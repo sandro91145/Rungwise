@@ -37,30 +37,18 @@ namespace TiaMcpBridge.Tia
         /// <summary>All tag tables of a PLC with their folder path.</summary>
         internal static IEnumerable<(object item, string folder)> AllTagTables(PlcRef plc) => Walk(TagRoot(plc), "TagTables", "");
 
-        static IEnumerable<(object item, string folder)> Walk(object group, string itemsProperty, string path)
+        /// <param name="folders">Filled on the way, when given: every folder below the start ("A", "A/B", ...) with how many items are directly in it, empty ones too.</param>
+        static IEnumerable<(object item, string folder)> Walk(object group, string itemsProperty, string path, List<(string path, int count)> folders = null)
         {
             if (group == null) yield break;
-            foreach (var item in Late.Items(Late.TryGet(group, itemsProperty))) yield return (item, path);
+            var items = Late.Items(Late.TryGet(group, itemsProperty));
+            if (path.Length > 0) folders?.Add((path, items.Count));
+            foreach (var item in items) yield return (item, path);
             foreach (var sub in Late.Items(Late.TryGet(group, "Groups")))
             {
                 var name = Late.Str(sub, "Name");
-                foreach (var x in Walk(sub, itemsProperty, path.Length == 0 ? name : path + "/" + name)) yield return x;
+                foreach (var x in Walk(sub, itemsProperty, path.Length == 0 ? name : path + "/" + name, folders)) yield return x;
             }
-        }
-
-        /// <summary>Every folder below a system group ("A", "A/B", ...), with how many items are directly in it. Empty folders included.</summary>
-        static List<(string path, int count)> Folders(object group, string itemsProperty, string path = "")
-        {
-            var list = new List<(string, int)>();
-            if (group == null) return list;
-            foreach (var sub in Late.Items(Late.TryGet(group, "Groups")))
-            {
-                var name = Late.Str(sub, "Name");
-                var here = path.Length == 0 ? name : path + "/" + name;
-                list.Add((here, Late.Items(Late.TryGet(sub, itemsProperty)).Count));
-                list.AddRange(Folders(sub, itemsProperty, here));
-            }
-            return list;
         }
 
         /// <summary>Finds an item by name using composition.Find in every group (much faster than reading every name).</summary>
@@ -180,7 +168,7 @@ namespace TiaMcpBridge.Tia
 
         internal const string OnlyThroughType = " (changes only through the type, in TIA Portal)";
 
-        public static Dictionary<string, object> Describe(Found f, bool consistency = true)
+        public static Dictionary<string, object> Describe(Found f, bool consistency = true, string language = null)
         {
             var item = f.Item;
             var d = new Dictionary<string, object> { ["name"] = Late.Str(item, "Name") };
@@ -192,7 +180,7 @@ namespace TiaMcpBridge.Tia
             {
                 d["kind"] = item.GetType().Name; // OB, FB, FC, GlobalDB, InstanceDB, ArrayDB
                 d["number"] = Phases.Timed("list: number", () => Late.TryGet(item, "Number"));
-                d["language"] = Phases.Timed("list: language", () => Late.Str(item, "ProgrammingLanguage"));
+                d["language"] = language ?? Phases.Timed("list: language", () => Late.Str(item, "ProgrammingLanguage"));
             }
             if (!string.IsNullOrEmpty(f.Folder)) d["folder"] = f.Folder;
             if (consistency && Phases.Timed("list: consistent", () => Late.TryGet(item, "IsConsistent")) is bool b && !b) d["consistent"] = false;
@@ -231,8 +219,11 @@ namespace TiaMcpBridge.Tia
         public static object ListBlocks(PlcRef plc, string folder, string nameContains, bool includeTypes, int? limit, bool includeFolders = true)
         {
             var maxRows = limit ?? 500;
-            var blockFolders = Folders(BlockRoot(plc), "Blocks");
-            var typeFolders = includeTypes ? Folders(TypeRoot(plc), "Types") : new List<(string path, int count)>();
+            // one walk gives the blocks and the folders with their counts: two took 2.9 of 7.7 s on 921 blocks (V20, 2026-12-20)
+            var blockFolders = new List<(string path, int count)>();
+            var typeFolders = new List<(string path, int count)>();
+            var blocks = Phases.Timed("list: walk the folders", () => Walk(BlockRoot(plc), "Blocks", "", blockFolders).ToList());
+            var types = includeTypes ? Phases.Timed("list: walk the type folders", () => Walk(TypeRoot(plc), "Types", "", typeFolders).ToList()) : new List<(object item, string folder)>();
             if (!string.IsNullOrWhiteSpace(folder))
             {
                 var wanted = folder.Trim().Trim('/');
@@ -257,12 +248,11 @@ namespace TiaMcpBridge.Tia
                 if (!counts.TryGetValue(type, out var byLanguage)) counts[type] = byLanguage = new SortedDictionary<string, int>(StringComparer.Ordinal);
                 byLanguage[language] = byLanguage.TryGetValue(language, out var c) ? c + 1 : 1;
                 (isType ? typeHits : blockHits).Add(path ?? "");
-                if (rows.Count < maxRows) rows.Add(Phases.Timed("list: describe", () => Describe(new Found { Item = item, Folder = path, IsType = isType }, rows.Count < ConsistencyRows)));
+                if (rows.Count < maxRows) rows.Add(Phases.Timed("list: describe", () => Describe(new Found { Item = item, Folder = path, IsType = isType }, rows.Count < ConsistencyRows, language == "-" ? null : language)));
             }
 
-            foreach (var (b, path) in Phases.Timed("list: walk the folders", () => Walk(BlockRoot(plc), "Blocks", "").ToList())) Add(b, path, false);
-            if (includeTypes)
-                foreach (var (t, path) in Walk(TypeRoot(plc), "Types", "")) Add(t, path, true);
+            foreach (var (b, path) in blocks) Add(b, path, false);
+            foreach (var (t, path) in types) Add(t, path, true);
 
             var answer = new Dictionary<string, object>
             {

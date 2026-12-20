@@ -110,7 +110,8 @@ bridge on its own. In that VM, these rules replace the ones above where they dif
 - **This repository is public.** No real project, PLC, library, company or person name, no real path from the
   owner's projects, no e-mail address, in any commit (code, tests, docs, commit messages). The local guard
   (`.git\hooks`, with the words in `C:\dev\rungwise-local\private-words.txt`) refuses such a commit; never bypass it
-  (`--no-verify`). A new clone has no hooks: copy them before the first commit there.
+  (`--no-verify`). Two local hooks run it: `pre-commit` checks the added lines, the file names and the author, `commit-msg` the
+  message. Neither is in the repository, and a new clone has none: copy them before the first commit there.
 - **Never:** change the version, tag, create releases (unless a backlog item names the version and says the owner
   approved it), change CI, touch safety (F) blocks, or delete anything outside `ZZ_`.
 - **When stuck** (a TIA Portal dialog that needs a person, a licence prompt, the same failure three times), or when an item

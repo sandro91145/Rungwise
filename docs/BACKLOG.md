@@ -87,10 +87,6 @@ archive repository.
   the F-CPU copy, find which change costs it (safety marks, plain words, the new checks), and win it back where the
   check is not needed for that call. Write the before and after times down.
 
-- [ ] **The guard also sees commit messages and file names** (reviewer, 2026-12-20): a `pre-commit` hook sees the staged
-  text, not the commit message, and a real name can also hide in a new file's path. Add a local `commit-msg` hook with the
-  same word list, and make the `pre-commit` one check staged paths too. Prove each with a throw-away commit, then undo it.
-  Note in DEVELOPMENT.md (no words from the list) that both hooks exist and are local.
 - [ ] **The release candidate installed from GitHub, as a user would** (reviewer, 2026-12-20): download `TiaMcpBridge.mcpb`
   and the zip of `v0.15.0-rc.1` from the Rungwise release page into `C:\Rel`, check they match a build of `763d7e6`
   (`--check`, the manifest, the version shown), install the `.mcpb` in a test that snapshots Claude's settings first, ask
@@ -218,6 +214,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-20 02:25 · V20 Whitelist **removed** Entry (103) (hash HJeWyFC/...), V21 AllowList **removed** Entry (88) (hash HJeWyFC/...) · `C:\Users\tia\AppData\Local\Temp\claude\c838353f660612bb\107c1806-90c6-4728-976e-07c720b31d6e\scratchpad\rn84-pub\TiaMcpBridge.exe`
 - 2026-12-20 02:31 · V20 Whitelist added, V21 AllowList added · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 74cc2ff (v0.15.0-rc.1-5-g74cc2ff)
 - 2026-12-20 02:48 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 65ea939 (v0.15.0-rc.1-6-g65ea939)
+- 2026-12-20 03:00 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 16a2e4a (v0.15.0-rc.1-7-g16a2e4a)
 
 ## Questions for the reviewer
 
@@ -232,7 +229,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-65ea939` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-16a2e4a` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
@@ -284,6 +281,10 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **The guard also sees commit messages and file names** (reviewer, 2026-12-20): it did so from the start, with the settle-in
+  item. Proven with throw-away commits: refused for a private word in a file, in a file name and in the commit message, for a
+  binary file, for a private author address, and when the word list is missing; a clean commit passed and was undone. The note
+  about the two local hooks is in DEVELOPMENT.md.
 - [x] **Offline: comments in more than one language** (reviewer, 2026-12-20): an export keeps every text once per language,
   German before English, and the tools showed the first. They now show the export's own language (from `.vci`) and name the others;
   a network's XML stays as in the file. `offline_compare` counts an object where only another language's text differs as the same
