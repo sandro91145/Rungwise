@@ -100,6 +100,14 @@ archive repository.
   reported as changes: only real ones, and a line saying the two exports come from different versions. Tests with
   made-up files that differ the same way.
 
+- [ ] **Offline: an incomplete export, said once and plainly** (reviewer, 2026-12-20): the compare now marks a badly copied
+  export as INCOMPLETE. Check that the same warning reaches every other offline answer that relies on the missing files
+  (`offline_find_references`, `offline_check`, *why is it off*, `offline_instances`), and the app's two-folder compare, in
+  the same words, first and only once, so a technician never reads a "no uses" or "unchanged" built on missing files.
+- [ ] **Online: one slow day or a slow bridge?** (reviewer, 2026-12-20): the F-CPU copy showed that TIA Portal's own speed
+  varies from day to day. Add the time of one fixed, cheap Openness read (for example the project's name) to the start of
+  `bridge.log` and to `tia_status`, so a slow answer can be told apart from a slow PC. Tests with the fake Openness.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
