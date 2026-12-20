@@ -750,16 +750,17 @@ Rules:
                 Title = "Check a whole export (offline)",
                 Description = "What in a whole opened export is worth a look, one kind of check per call (a list to check, not a verdict); start with " +
                               "what='all', then one kind for its full list; for one operand use offline_find_references. 'written_twice': outputs, memory " +
-                              "and data written in more than one place (usual patterns such as set/reset pairs left out, word moves only counted). " +
+                              "and data written in more than one place (set/reset pairs left out, word moves counted). " +
                               "'never_used': tags, blocks, DBs and data types the program does not use. 'timers_and_limits': timer presets, GRAPH " +
                               "supervision times and compared constants per block; with other_plc or other_export a second PLC side by side, differences " +
                               "first. 'graph': steps no transition leads to or with no way out, transitions always true, false or empty. 'why_off' with " +
                               "operand=…: what writes an output and its conditions in words, 3 levels back (no live values). 'call_tree': which OB calls " +
                               "which block, with instance DBs and cycles; paged with from. 'safety': the safety program for review only: what it calls, its " +
-                              "ESTOP, ACK and muting boxes and their tags, where acknowledgement comes from. An export has no HMI, hardware or online " +
+                              "ESTOP, ACK and muting boxes and their tags, where acknowledgement comes from. 'interlocks': inputs named like an interlock, " +
+                              "release or bypass fixed to TRUE/FALSE or left open. An export has no HMI, hardware or online " +
                               "values.",
                 InputSchema = new Schema()
-                    .Str("what", "'written_twice', 'never_used', 'timers_and_limits', 'graph', 'why_off', 'call_tree', 'safety' or 'all'.", true, "written_twice", "never_used", "timers_and_limits", "graph", "why_off", "call_tree", "safety", "all")
+                    .Str("what", "The kind of check.", true, "written_twice", "never_used", "timers_and_limits", "graph", "why_off", "call_tree", "safety", "interlocks", "all")
                     .Str("export", "The export folder's name or path; optional when only one is open.")
                     .Str("plc", "The PLC folder (needed when the export holds several PLCs).")
                     .Int("limit", "Maximum number of rows (default: 100; call_tree: 200 lines).")

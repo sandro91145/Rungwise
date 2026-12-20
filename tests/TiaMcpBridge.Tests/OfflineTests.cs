@@ -1699,6 +1699,68 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void Interlock_inputs_wired_to_a_constant_or_left_open_are_listed_safety_first()
+        {
+            // reviewer, 2026-12-20: a bypass left in the code
+            var export = CopyFixture();
+            var blocks = Path.Combine(export, "PLC_Line_A", "Program blocks");
+            string Document(string name, string language, string type, string attributes, string objects) =>
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?><Document><Engineering version=\"V20\" /><SW.Blocks." + type + " ID=\"0\"><AttributeList>" + attributes +
+                "<Name>" + name + "</Name><Number>430</Number><ProgrammingLanguage>" + language + "</ProgrammingLanguage></AttributeList><ObjectList>" + objects + "</ObjectList></SW.Blocks." + type + "></Document>";
+            string Network(string language, string parts, string wires) =>
+                "<SW.Blocks.CompileUnit ID=\"1\" CompositionName=\"CompileUnits\"><AttributeList><NetworkSource><FlgNet xmlns=\"http://www.siemens.com/automation/Openness/SW/NetworkSource/FlgNet/v4\">" +
+                "<Parts>" + parts + "</Parts><Wires>" + wires + "</Wires></FlgNet></NetworkSource><ProgrammingLanguage>" + language + "</ProgrammingLanguage></AttributeList></SW.Blocks.CompileUnit>";
+            string Bool(int uid, string value) => "<Access Scope=\"LiteralConstant\" UId=\"" + uid + "\"><Constant><ConstantType>Bool</ConstantType><ConstantValue>" + value + "</ConstantValue></Constant></Access>";
+            string Global(int uid, string name) => "<Access Scope=\"GlobalVariable\" UId=\"" + uid + "\"><Symbol><Component Name=\"" + name + "\" /></Symbol></Access>";
+            string Wire(int uid, string pin) => "<Wire UId=\"" + (uid + 100) + "\"><IdentCon UId=\"" + uid + "\" /><NameCon UId=\"50\" Name=\"" + pin + "\" /></Wire>";
+            string Open(int uid, string pin) => "<Wire UId=\"" + uid + "\"><OpenCon UId=\"" + (uid + 100) + "\" /><NameCon UId=\"50\" Name=\"" + pin + "\" /></Wire>";
+            string Pin(string name, string type = "Bool", string section = "Input") => "<Parameter Name=\"" + name + "\" Section=\"" + section + "\" Type=\"" + type + "\" />";
+            string ValveCall(string instance, string negated = "") =>
+                "<Call UId=\"50\"><CallInfo Name=\"Valve_Box\" BlockType=\"FB\"><Instance Scope=\"GlobalVariable\" UId=\"51\"><Component Name=\"" + instance + "\" /></Instance>" +
+                Pin("Start") + Pin("Interlock") + Pin("Release_Open") + Pin("In7") + Pin("Enable_Time", "Time") + Pin("Bypass_Active", "Bool", "Output") + "</CallInfo>" + negated + "</Call>";
+            File.WriteAllText(Path.Combine(blocks, "Valve_Box.xml"), Document("Valve_Box", "FBD", "FB",
+                "<Interface><Sections xmlns=\"http://www.siemens.com/automation/Openness/SW/Interface/v5\"><Section Name=\"Input\"><Member Name=\"In7\" Datatype=\"Bool\"><Comment>" +
+                "<MultiLanguageText Lang=\"en-US\">Door bypass</MultiLanguageText></Comment></Member></Section></Sections></Interface>", ""));
+            File.WriteAllText(Path.Combine(blocks, "Valves_Call.xml"), Document("Valves_Call", "FBD", "FC", "",
+                // 1: Start is no interlock, the release is wired to a real tag, In7 is a bypass by its comment
+                Network("FBD", Bool(21, "TRUE") + Bool(22, "TRUE") + Global(23, "Door_Closed") + Bool(24, "FALSE") + ValveCall("Valve_3_DB"),
+                        Wire(21, "Start") + Wire(22, "Interlock") + Wire(23, "Release_Open") + Wire(24, "In7")) +
+                // 2: constant by its name, inverted at the input, one left open
+                Network("FBD", Global(21, "AlwaysTRUE") + Bool(22, "true") + ValveCall("Valve_4_DB", "<Negated Name=\"Release_Open\" />"),
+                        Wire(21, "Interlock") + Wire(22, "Release_Open") + Open(60, "In7"))));
+            File.WriteAllText(Path.Combine(blocks, "F_Valves.xml"), Document("F_Valves", "F_FBD", "FC", "",
+                Network("F_FBD", Bool(21, "TRUE") + Global(22, "Door_Closed") + ValveCall("F_Valve_DB"), Wire(21, "Interlock") + Wire(22, "Release_Open") + Wire(22, "In7"))));
+            File.WriteAllText(Path.Combine(blocks, "Valves_Text.scl"),
+                "FUNCTION \"Valves_Text\" : Void\nVERSION : 0.1\nBEGIN\n   // \"Valve_Box\"(Interlock := TRUE);\n   #Enable := TRUE;\n   \"Valve_5_DB\"(Start := (#a AND #b),\n" +
+                "                Interlock := TRUE,   // until the sensor is there\n                Release_Open := \"Door_Closed\");\nEND_FUNCTION\n");
+            Call("offline_open", new JsonObject { ["folder"] = export });
+
+            var answer = Call("offline_check", new JsonObject { ["what"] = "interlocks" });
+            Assert.StartsWith("6 inputs that look like an interlock, release, enable or bypass are always TRUE or FALSE, in 4 blocks (2 in safety blocks, listed first).", answer["result"]!.GetValue<string>());
+            var by = answer["by_block"]!.AsObject();
+            Assert.Equal(new[] { "F_Guard (safety)", "F_Valves (safety)", "Valves_Call", "Valves_Text" }, by.Select(b => b.Key));
+            string[] Lines(string block) => by[block]!.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+            Assert.EndsWith("the input Enable is always TRUE", Assert.Single(Lines("F_Guard (safety)")));                  // the fixture's own
+            Assert.Equal(new[] { "network 1, Valve_Box (\"F_Valve_DB\"): the input Interlock is always TRUE" }, Lines("F_Valves (safety)"));
+            Assert.Equal(new[]
+            {
+                "network 1, Valve_Box (\"Valve_3_DB\"): the input Interlock is always TRUE",
+                "network 2, Valve_Box (\"Valve_4_DB\"): the input Interlock is always TRUE (wired to \"AlwaysTRUE\")",
+                "network 2, Valve_Box (\"Valve_4_DB\"): the input Release_Open is always FALSE (inverted at the input)",
+            }, Lines("Valves_Call"));
+            Assert.Equal(new[] { "line 7, \"Valve_5_DB\": the input Interlock is always TRUE" }, Lines("Valves_Text"));      // not the comment, not the assignment
+            Assert.Equal(new[] { "Valve_Box: In7 (Door bypass) not wired in 1 call (Valves_Call)" }, answer["left_open"]!.AsArray().Select(l => l!.GetValue<string>()));
+            Assert.Equal("1 bypass input always FALSE, so switched off: not listed.", answer["bypasses_off"]!.GetValue<string>());      // In7, a bypass by its comment
+            Assert.Contains("For review only", answer["review_only"]!.GetValue<string>());
+
+            var two = Call("offline_check", new JsonObject { ["what"] = "interlocks", ["limit"] = 2 });
+            Assert.Equal("4 more: limit=6 lists all.", two["left_out"]!.GetValue<string>());
+            var all = Call("offline_check", new JsonObject { ["what"] = "all" })["most_important_first"]!.AsArray().Select(l => l!.GetValue<string>()).ToList();
+            Assert.Contains("interlock, release, enable or bypass inputs wired to TRUE or FALSE: 6", all);
+            Assert.Contains("  F_Valves (safety), network 1, Valve_Box (\"F_Valve_DB\"): the input Interlock is always TRUE", all);
+        }
+
+        [Fact]
         public void Timers_and_limits_are_read_once_per_opened_export()
         {
             // reviewer, 2026-12-18: 3 to 4 s on every call on a real PLC, 7 to 9 s on one twice that size, and what='all' asks it
@@ -2045,7 +2107,7 @@ namespace TiaMcpBridge.Tests
             Assert.Contains("\\\"Válvula_Abierta\\\"", Raw("offline_read_networks", new JsonObject { ["name"] = "Diagnose_Förderband", ["from"] = 1 }));
             Assert.Contains("Diagnose_Förderband", Raw("offline_find_references", new JsonObject { ["operand"] = "Подача_Ошибка" }));
             Assert.Contains("\"Válvula_Abierta\": \"%Q10.0 // Belt 1 on\"", Raw("offline_find_references", new JsonObject { ["operand"] = "Válvula_Abierta" }));
-            foreach (var what in new[] { "written_twice", "never_used", "timers_and_limits", "graph", "call_tree", "safety", "all" })
+            foreach (var what in new[] { "written_twice", "never_used", "timers_and_limits", "graph", "call_tree", "safety", "interlocks", "all" })
                 Raw("offline_check", new JsonObject { ["what"] = what });
             Assert.Contains("Подача_Ошибка", Raw("offline_check", new JsonObject { ["what"] = "why_off", ["operand"] = "\"Подача_Ошибка\"" }));
             Assert.NotNull(Call("offline_instances", new JsonObject { ["name"] = "Conveyor_Ctrl" }));

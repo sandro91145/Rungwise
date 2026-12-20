@@ -106,7 +106,7 @@ All 42 tools:
 | Backups | `tia_list_backups`, `tia_restore_backup` |
 | Tags | `tia_list_tags`, `tia_write_tags` |
 | XML (LAD/FBD/GRAPH) | `tia_export_xml`, `tia_import_xml` |
-| Offline (an export folder, no TIA Portal) | `offline_open`, `offline_list_blocks`, `offline_read_networks`, `offline_find_references`, `offline_compare`, `offline_instances`, `offline_check` (`what=`: `written_twice`, `never_used`, `timers_and_limits`, `graph`, `why_off`, `call_tree`, `safety`, `all`); see `docs/OFFLINE-MODE.md` |
+| Offline (an export folder, no TIA Portal) | `offline_open`, `offline_list_blocks`, `offline_read_networks`, `offline_find_references`, `offline_compare`, `offline_instances`, `offline_check` (`what=`: `written_twice`, `never_used`, `timers_and_limits`, `graph`, `why_off`, `call_tree`, `safety`, `interlocks`, `all`); see `docs/OFFLINE-MODE.md` |
 
 **Not possible yet:** downloading to a PLC or going online (watch values, forcing); free LAD/FBD logic such as contacts and coils (Claude can create a LAD/FBD block and add networks that call an FB or FC, writes other new logic in SCL, and asks before it would turn an existing LAD/FBD block into SCL); changing GRAPH steps and transitions; changing the safety program (see [Safety](#safety)); HMI screens. See the [roadmap](#roadmap).
 

@@ -11,30 +11,6 @@ archive repository.
 
 ## Open
 
-- [ ] **First: settle in at Rungwise** (owner, 2026-12-20). The work moved from the private repository to this public
-  one; the private one is a frozen archive now: never pull, commit or push there again, and leave the old checkout
-  `C:\dev\T-IA-Connect-` as it is. Before any other item:
-  1. **Private words, on the VM only:** make `C:\dev\rungwise-local\private-words.txt` (outside every checkout, never
-     committed), one word per line: every real project and PLC name, the real library's block prefixes and its name,
-     company and person names you have seen in the projects, and the owner's e-mail address. Add a second file
-     `C:\dev\rungwise-local\projects.txt` that maps the names used here to the real ones: *Project A/B/C* (the owner's
-     three projects of 2026-12-14), *Line1* (the safety test project) and their paths.
-  2. **A guard:** a local `pre-commit` hook in `C:\dev\Rungwise\.git\hooks` (local, not committed) that refuses a commit
-     whose staged changes contain any line of `private-words.txt` (case-insensitive), naming the file but not the word.
-     Prove it once with a throw-away change, then undo it.
-  3. **Build here:** `build.ps1` in `C:\dev\Rungwise`, allow-list its `dist` exe and the probes you use with
-     `tools\Allow-Openness.ps1` (logged below), then remove the entries of the old checkout's exes with `-Remove`
-     (logged too). Review builds in `C:\TIA-MCP-builds` now come from Rungwise.
-  4. **Bring the docs here up to date with the move:** RELEASE-CHECKLIST.md (GitHub builds every push again, free on a
-     public repository; the release candidate 0.15.0-rc.1 is published) and DAILY-USE.md where it names the old repository.
-  Tick this item with the time the guard was proven.
-  *Progress 2026-12-20:* 1, 2 and 4 done. The guard was proven at 02:20: it refused throw-away commits with a private word in
-  a file (other case, an umlaut, a whole word only), in a binary file, in a file name, in the commit message and as the
-  author's address, and one while the list was missing; a clean one went through and was taken back. It also runs on the
-  commit message. It looks at added lines, so a line that takes a private word out can be committed. The list found seven
-  real library and folder names already in public tests and docs: replaced by neutral ones (the history still has them).
-  Of 3, the old checkout's entries are removed; the build here follows this commit.
-
 - [ ] **Offline 5: a real export, on the VM only** (owner, 2026-12-17): make a VCI export of the `ProjectA_Zap_Test`
   copy (never the archive) into a folder outside the checkout (e.g. `C:\TIA-MCP-exports`); if TIA Portal can't, ask
   under *Needs the owner* for the owner's zip. Run all offline tools over it and a compare against a second export with
@@ -106,23 +82,10 @@ archive repository.
   explain this GRAPH sequence, what does this F-block protect, what changed since the last export, which blocks call this
   FB, ...) through the bridge's tools as Claude would. For each, write down the calls, the answer size and the time; fix
   any answer that is wrong, cut off without saying so, or much bigger than it needs to be. Counts and times only in the repo.
-- [ ] **Why is it off, on a real export** (reviewer, 2026-12-19): on the VM only, take 10 outputs or coils of the
-  `ProjectA` export (FBD and F_FBD) and ask the offline *why is it off* for each. Check by hand in TIA Portal (read only)
-  that the conditions it names are the ones in the network and its callers; fix what is wrong or missing, and add the case
-  with made-up blocks to the tests.
-- [ ] **Answer sizes on the real projects** (reviewer, 2026-12-19): for every read tool, online and offline, find its
-  biggest answer on the `ProjectA` and `ProjectB` copies (the biggest block, tag table, DB, GRAPH, the busiest tag). Every
-  answer must fit the 60 KB cap or say how to get the next page; write the sizes down and fix any that is cut without a
-  note or could be much smaller.
 - [ ] **Why the F-CPU copy got slower** (reviewer, 2026-12-20): the everything run on 19 Dec listed all blocks in 6.9 s
   against 5.5 s on 14 Dec (and other calls a bit slower too). Time the same calls on the 14 Dec build and today's on
   the F-CPU copy, find which change costs it (safety marks, plain words, the new checks), and win it back where the
   check is not needed for that call. Write the before and after times down.
-- [ ] **Offline: interlocks wired to a constant** (reviewer, 2026-12-20): a classic plant problem is a bypass left in the
-  code. In an export, list every call of an FB or library block where an input that looks like an interlock, release
-  or safety condition (by its name or comment: `Interlock`, `Release`, `Enable`, `Perm`, `Bypass`, ...) is wired to
-  `TRUE`/`FALSE` or left open, per PLC and block, safety blocks first. Plain words ("Valve 3: the interlock input is
-  always TRUE"). Test with made-up blocks, then once on the VM's real exports (counts only in the repo).
 - [ ] **Offline: comments in more than one language** (reviewer, 2026-12-20): plant projects often hold comments and
   titles in two or three languages (for example German and English). Find how an export stores them, make the offline
   tools show the project's editing language by default and say which others exist, and let a compare not report a
@@ -238,6 +201,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-20 02:25 · V20 Whitelist **removed** Entry (hash zZOuTLKS...), V21 AllowList **removed** Entry (hash zZOuTLKS...) · `C:\dev\T-IA-Connect-\tools\UmacProbe\bin\Release\net48\UmacProbe.exe`
 - 2026-12-20 02:25 · V20 Whitelist **removed** Entry (hash ZuYMRHBh...), V21 AllowList **removed** Entry (hash ZuYMRHBh...) · `C:\dev\T-IA-Connect-\tools\XrefProbe\bin\Release\net48\XrefProbe.exe`
 - 2026-12-20 02:25 · V20 Whitelist **removed** Entry (103) (hash HJeWyFC/...), V21 AllowList **removed** Entry (88) (hash HJeWyFC/...) · `C:\Users\tia\AppData\Local\Temp\claude\c838353f660612bb\107c1806-90c6-4728-976e-07c720b31d6e\scratchpad\rn84-pub\TiaMcpBridge.exe`
+- 2026-12-20 02:31 · V20 Whitelist added, V21 AllowList added · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 74cc2ff (v0.15.0-rc.1-5-g74cc2ff)
 
 ## Questions for the reviewer
 
@@ -250,7 +214,10 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 ## Needs the owner
 
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-19-3b48b1f` (`.mcpb` and `.zip`). Nothing is installed by it.
+- [ ] **A few real library names are in this repository's history** (2026-12-20): block and data type names of the real library and
+      one folder name, in the first public commits' tests and *Everything run*. They are gone from the current files. Taking
+      them out of the history too means rewriting public commits and the `v0.15.0-rc.1` tag, so that is the owner's decision.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-74cc2ff` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
@@ -302,6 +269,34 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Offline: interlocks wired to a constant** (reviewer, 2026-12-20): `offline_check what=interlocks`: each call whose Bool
+  input looks like an interlock, release, enable or bypass (name or comment, English or German) and is always TRUE or
+  FALSE, also through `AlwaysTRUE` or inverted at the input, in LAD, FBD, SCL and STL; safety blocks first; inputs left open
+  counted per block and input. `what=all` lists the first eight. On the real exports: ProjectA 114 inputs in 58 blocks (29 of
+  the inputs in safety blocks), ProjectB 69 in 37 (15); among them 28 safety limit switch inputs fixed to TRUE. About half
+  (82 of 183) are the enable input of one alarm block, probably meant so. A bypass fixed to FALSE is switched off, so it is only counted (22 and
+  11). First call 2.1 s and 1.8 s, later ones at once. Made-up test. Not seen: calls in GRAPH steps and inside library blocks.
+- [x] **Answer sizes on the real projects** (reviewer, 2026-12-19): every read tool over both copies, 7,477 answers. 13 were over
+  60,000 bytes without a note, all from `tia_read_block` (8 and 5). Read again with `74cc2ff`, in bytes:
+  - SCL, the same three blocks in both: 92,520 to 47,380 + 45,550; 85,914 to 49,304 + 37,043; 92,570 to 47,359 + 45,653.
+  - One F-DB: 71,967 to 49,847 + 22,612. All seven read in parts are, joined, the whole source, character for character.
+  - Five FBD and one F_FBD block: 60,157 to 64,878, now 470 to 641: they point to `tia_read_networks`.
+  The biggest answer of every other tool, in KB (1,000 bytes): `tia_find_references` 52, `tia_list_blocks` 51,
+  `offline_read_networks` 50, `offline_find_references` 50, `tia_read_networks` 50 (overview 49), `offline_list_blocks` 49,
+  `tia_list_tags` with one table 46, `offline_check` 25, `tia_pending_changes` 19, `offline_instances` 8, others under 6.
+- [x] **Why is it off, on a real export** (reviewer, 2026-12-19): ten outputs of ProjectA (6 FBD, 4 F_FBD), traced offline and
+  compared with the project in TIA Portal, read only. The first round, against the export, found five faults, fixed in
+  `74cc2ff` with made-up tests (*After 0.15.0-rc.1* in the CHANGELOG). With that build all ten are right: the conditions
+  pin by pin with the networks TIA Portal returns, the same writers (one each), no caller missing. The jump that skips one
+  of the networks was checked in the export only.
+- [x] **First: settle in at Rungwise** (owner, 2026-12-20): the guard was proven at 02:20. It refused throw-away commits with a
+  private word in a file (other case, an umlaut, a whole word only), in a binary file, in a file name, in the commit
+  message and as the author's address, and one while the list was missing; a clean one went through and was taken back.
+  It looks at added lines, so a line that takes a private word out can be committed. The list found real library and
+  folder names already in public tests and docs: replaced by neutral ones (the history still has them, see *Needs the
+  owner*). Built here and allow-listed; the old checkout's entries are removed. The probes are built and allow-listed
+  when one is needed. Checklist and daily-use guide brought up to date: reports on GitHub are public now, so the guide
+  no longer says to attach the log files.
 - [x] **Second: carry over the old checkout's unfinished work** (owner, 2026-12-20): the changes were already in this checkout,
   uncommitted, and are line for line the old checkout's (compared), so no patch file was needed. Looked over for real names
   (none); CHANGELOG lines written fresh under *After 0.15.0-rc.1*. The old checkout stays as it was.

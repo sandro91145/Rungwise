@@ -23,11 +23,12 @@ namespace TiaMcpBridge.Offline
                 case "why_off": return OfflineTagNotes.Add(OfflineWhyOff.Check(export, plc, operand), export, plc);
                 case "call_tree": return OfflineCallTree.Check(export, plc, limit, from);
                 case "safety": return OfflineSafety.Check(export, plc, limit);
+                case "interlocks": return OfflineInterlocks.Check(export, plc, limit);
                 case "all": return All(export, plc);
                 default:
                     throw new UserError("'what' must be 'written_twice' (an output or memory written in more than one place) , 'never_used' " +
                                         "(tags, blocks, DBs and data types the PLC program does not use), 'timers_and_limits' (timer presets and " +
-                                        "compared constants per block), 'graph' (GRAPH sequence checks), 'why_off' (what an output needs to be on), 'call_tree' (which OB calls which block), 'safety' (the safety program at a glance) or 'all' (every check in one short answer); got '" + what + "'.");
+                                        "compared constants per block), 'graph' (GRAPH sequence checks), 'why_off' (what an output needs to be on), 'call_tree' (which OB calls which block), 'safety' (the safety program at a glance), 'interlocks' (interlock, release and bypass inputs wired to TRUE or FALSE) or 'all' (every check in one short answer); got '" + what + "'.");
             }
         }
 
@@ -57,7 +58,11 @@ namespace TiaMcpBridge.Offline
                 .Select(r => r["operand"] + ": " + string.Join("; ", ((List<string>)r["places"]).Take(3)) + (((List<string>)r["places"]).Count > 3 ? "; …" : "")).ToList();
             Section("written in more than one place: " + (twiceRows.Count == 0 ? "none" : twiceRows.Count.ToString()), twiceRows, 10, "what='written_twice'");
 
-            // 2. GRAPH: steps that never start or never end, constant transitions (steps with no actions only counted)
+            // 2. interlocks and bypasses wired to a constant (open inputs only in the check itself)
+            var fixedInputs = OfflineInterlocks.Find(export, plc).found.Where(x => x.Text != null && !x.Off).Select(x => x.Block.Name + (x.Block.IsSafety ? " (safety)" : "") + ", " + x.Text).ToList();
+            Section("interlock, release, enable or bypass inputs wired to TRUE or FALSE: " + (fixedInputs.Count == 0 ? "none" : fixedInputs.Count.ToString()), fixedInputs, 8, "what='interlocks'");
+
+            // 3. GRAPH: steps that never start or never end, constant transitions (steps with no actions only counted)
             var graph = OfflineGraphChecks.Check(export, plc, int.MaxValue);
             var graphRows = new List<string>();
             var idle = 0;
@@ -70,7 +75,7 @@ namespace TiaMcpBridge.Offline
                 Section("GRAPH sequences: " + (graphRows.Count == 0 ? "no step or transition that cannot work" : graphRows.Count + " findings") +
                         (idle > 0 ? " (" + idle + " steps with no actions, fine for waiting steps)" : ""), graphRows, 8, "what='graph'");
 
-            // 3. never used
+            // 4. never used
             var never = NeverUsed(export, plc, int.MaxValue);
             var counts = (Dictionary<string, object>)never["counts"];
             var groups = (Dictionary<string, object>)never["never_used"];
@@ -79,7 +84,7 @@ namespace TiaMcpBridge.Offline
                 if (groups.TryGetValue(key, out var names)) neverRows.AddRange(((List<string>)names).Select(n => key.TrimEnd('s').Replace("data_type", "data type").Replace("db", "DB") + " " + n));
             Section("never used by the PLC program: " + string.Join(", ", counts.Select(c => c.Key.Replace("_", " ").Replace("dbs", "DBs") + " " + c.Value)), neverRows, 8, "what='never_used'");
 
-            // 4. timers and limits: values, not faults; counted here
+            // 5. timers and limits: values, not faults; counted here
             var limits = OfflineLimits.Check(export, plc, int.MaxValue, null, null);
             lines.Add("timers and limits: " + limits["result"] + " offline_check what='timers_and_limits' lists them; with other_plc or other_export two lines side by side.");
 

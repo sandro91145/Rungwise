@@ -8,6 +8,9 @@
 - A condition with a fixed FALSE wired in says that it is never true, and a bit the program only resets says so.
 - `called` names where the writing block is called, and under what condition. A block nothing calls never runs.
 
+**A bypass left in the code.** New offline check, `offline_check what=interlocks`: every call whose interlock, release,
+enable or bypass input is wired to TRUE or FALSE, or left open, safety blocks first. `what=all` lists the first eight.
+
 **Big blocks in one answer.** `tia_read_block` returns a big SCL, DB or data type source in parts of whole lines: `lines`
 says which part it is, `next` how to get the following one (`from_line`). Before, one answer could be over 90 KB, more
 than Claude Desktop takes. A LAD, FBD or DB block that gets too big once its XML is sent points to
