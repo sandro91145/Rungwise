@@ -230,9 +230,8 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 ## Needs the owner
 
-- [ ] **A few real library names are in this repository's history** (2026-12-20): block and data type names of the real library and
-      one folder name, in the first public commits' tests and *Everything run*. They are gone from the current files. Taking
-      them out of the history too means rewriting public commits and the `v0.15.0-rc.1` tag, so that is the owner's decision.
+- **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
+      is (2026-12-20). They are gone from the current files; keep them out with the guard.
 - **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-65ea939` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
