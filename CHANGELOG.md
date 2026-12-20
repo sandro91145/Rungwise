@@ -16,10 +16,21 @@ an English project with German texts beside them they showed the German ones. `o
 name the other languages. `offline_compare` no longer reports an object as changed when only another language's text
 differs; it lists such objects under `same_but_another_language`. Files the app opens from an export follow the same rule.
 
+**A badly copied export says so.** Exports leave a plant on a USB stick, and copies go wrong:
+- A file that is cut or cannot be read no longer counts as a removed block in `offline_compare`. It is listed under
+  `not_compared`, and `safety_program` begins with INCOMPLETE when a safety block is, or may be, among them.
+- A folder with the export several levels down is no longer opened as a PLC; the answer names the right folder.
+- An SCL file cut off in the middle is named as damaged; it was read as a whole block.
+- `offline_check` names blocks and data types that are called or declared but not in the export (`missing_from_export`).
+- An export without any program block says so, and so does a compare with one.
+
 **Big blocks in one answer.** `tia_read_block` returns a big SCL, DB or data type source in parts of whole lines: `lines`
 says which part it is, `next` how to get the following one (`from_line`). Before, one answer could be over 90 KB, more
 than Claude Desktop takes. A LAD, FBD or DB block that gets too big once its XML is sent points to
 `tia_read_networks` or to the source, as bigger ones already did. `whole=true` still returns everything at once.
+
+**A faster block list.** `tia_list_blocks` goes through the folders once instead of twice: 5.2 s instead of 7.8 on a project with
+921 blocks. The answer is the same.
 
 **In the app.** A big STL block opens with its code; it came up without it.
 

@@ -86,6 +86,7 @@ namespace TiaMcpBridge.Offline
                 foreach (var i in left1.Values) map.Paths.Add(i.FullPath);
                 OfflineExport.Renamed.Value = map;
             }
+            var apart = OfflineIncomplete.TakeApart(a, pa, left1, b, pb, right1, byName, s => map == null ? s : map.Apply(s));
             var answer = new Dictionary<string, object>
             {
                 ["left"] = a.Name + "/" + pa,
@@ -100,6 +101,12 @@ namespace TiaMcpBridge.Offline
             if (map != null)
                 answer["rename"] = "The left side's names are read with " + string.Join(", ", map.Pairs.Select(p => "'" + p.from + "' as '" + p.to + "'")) +
                                    ", in object names and inside the files: objects, tags and operands that differ only so count as the same. Lists name the left side as exported.";
+            if (!string.IsNullOrWhiteSpace(name) && apart.WhyNot(name.Trim().Trim('"')) is string why)
+            {
+                answer["name"] = name.Trim().Trim('"');
+                answer["result"] = "not compared: " + why;
+                return answer;
+            }
             if (!string.IsNullOrWhiteSpace(name)) return Detail(answer, left1, right1, name.Trim().Trim('"'), codeOnly, map);
 
             var changed = new List<Dictionary<string, object>>();
@@ -168,6 +175,8 @@ namespace TiaMcpBridge.Offline
             var page = changed.Skip(first - 1).Take(last - first + 1).ToList();
             answer["changed_objects"] = page;
             var safetyProgram = OfflineSafety.Changed(left1, right1, k => kindOf[k] == Kind.Same ? 0 : kindOf[k] == Kind.TextsOnly ? 1 : 2);
+            safetyProgram = apart.Safety(safetyProgram);
+            apart.AddTo(answer);
             if (safetyProgram != null) answer["safety_program"] = safetyProgram;
             else answer.Remove("safety_program");
             // a safety block that differs: said once, with the names (reviewer, 2026-12-17)
@@ -631,6 +640,8 @@ namespace TiaMcpBridge.Offline
                 ["read_only"] = full["read_only"],
             };
             if (full.TryGetValue("safety", out var safe)) answer["safety"] = safe;
+            foreach (var key in new[] { "incomplete", "not_compared_count", "not_compared", "not_compared_note" })
+                if (full.TryGetValue(key, out var gap)) answer[key] = gap;
             if (full.TryGetValue("rename", out var renamed)) answer["rename"] = renamed;
             int common = (int)full["same"] + (int)full["changed"] + (int)full["texts_only"], onlyLeft = (int)full["only_left"], onlyRight = (int)full["only_right"];
             if (common * 2 < Math.Min(common + onlyLeft, common + onlyRight))

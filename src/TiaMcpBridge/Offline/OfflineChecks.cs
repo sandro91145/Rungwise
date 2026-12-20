@@ -96,6 +96,7 @@ namespace TiaMcpBridge.Offline
                 ["not_in_export"] = "Writes and uses by the HMI, other PLCs and online access, and the insides of library blocks, are not in an export.",
                 ["read_only"] = "Read from the exported files, without TIA Portal.",
             };
+            if (never.TryGetValue("missing_from_export", out var missing)) answer["missing_from_export"] = missing;
             if (more.Count > 0) answer["see_all"] = "offline_check with " + string.Join(", ", more) + " lists all of each.";
             answer["seconds"] = Math.Round(watch.Elapsed.TotalSeconds, 1);
             return answer;
@@ -186,6 +187,7 @@ namespace TiaMcpBridge.Offline
                 ["not_in_export"] = NotInExport,
                 ["read_only"] = "Read from the exported files, without TIA Portal.",
             };
+            if (OfflineIncomplete.Missing(export, plc) is string missing) answer["missing_from_export"] = missing;
             if (safety.Count > 0)
                 answer["safety_not_called_here"] = new Dictionary<string, object>
                 {

@@ -85,6 +85,9 @@ same blocks in different folders. It compares:
   interlocks, objects added or removed, tag addresses), then timers and start values, then structure, comments last;
   "and N more" says how to see all. With more changes than that, one object gets three lines and "and N more changes", so a
   much changed block does not hide the others. Two exports that have few objects in common are named as two different PLCs.
+- **Files that cannot be read** (a cut copy, for example) are not counted as changed or removed. `not_compared` lists them, and
+  `safety_program` begins with INCOMPLETE when a safety block is, or may be, among them. A file that is missing altogether
+  looks like a removed block; `offline_check` then says under `missing_from_export` what the code still names.
 - **Several languages:** comments and titles count in the export's language only. An object where only another language's text
   differs is the same, and is named under `same_but_another_language`. An export without its `.vci` folder does not say
   its language: there every language counts, and the first text is shown.

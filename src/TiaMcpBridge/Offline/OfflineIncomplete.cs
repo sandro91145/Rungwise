@@ -1,0 +1,123 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+namespace TiaMcpBridge.Offline
+{
+    /// <summary>
+    /// Exports that lost something on the way (reviewer, 2026-12-20: they leave plants on USB sticks): a file that cannot be read,
+    /// or is not there, must never pass for a block somebody removed, least of all a safety block.
+    /// </summary>
+    internal static class OfflineIncomplete
+    {
+        internal sealed class Apart
+        {
+            /// <summary>"right: PLC_1/…/Motor.xml: the file is cut …", for the answer.</summary>
+            public readonly List<string> Files = new List<string>();
+            /// <summary>Objects only one side could read, taken out of the compare: the object and why.</summary>
+            public readonly List<(OfflineItem item, string why)> Items = new List<(OfflineItem, string)>();
+            /// <summary>Unreadable files with no object of that place on the other side: nobody knows what was in them.</summary>
+            public int Unknown;
+            public string EmptySide;
+
+            public string WhyNot(string name) =>
+                Items.Where(i => string.Equals(i.item.Name, name, StringComparison.OrdinalIgnoreCase)).Select(i => i.why).FirstOrDefault();
+
+            /// <summary>The compare's line about the safety program, with what it could not see said first.</summary>
+            public string Safety(string compared)
+            {
+                var names = Items.Where(i => i.item.IsSafety).Select(i => i.item.Name).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+                var parts = new List<string>();
+                if (names.Count > 0)
+                    parts.Add(string.Join(", ", names.Take(10)) + (names.Count > 10 ? " and " + (names.Count - 10) + " more" : "") + " could not be compared, the file on one side cannot be read");
+                if (Unknown > 0) parts.Add(Unknown + (Unknown == 1 ? " file" : " files") + " could not be read, and safety blocks may be among them (not_compared)");
+                if (EmptySide != null) parts.Add("the " + EmptySide + " side holds no program blocks at all");
+                if (parts.Count == 0) return compared;
+                return "INCOMPLETE: " + string.Join("; ", parts) + ". " + (compared == null ? "No safety block was compared." : "What could be compared: " + compared);
+            }
+
+            public void AddTo(Dictionary<string, object> answer)
+            {
+                if (EmptySide != null)
+                    answer["incomplete"] = "The " + EmptySide + " side holds no program blocks at all, the other one does: probably the export or its copy is not complete. Check that folder before trusting this compare.";
+                if (Files.Count == 0) return;
+                answer["not_compared_count"] = Files.Count;
+                answer["not_compared"] = Files.Take(20).ToList();
+                answer["not_compared_note"] = "These files could not be read, so their objects are not counted as changed or removed" +
+                                              (Files.Count > 20 ? " (the first 20 of " + Files.Count + ")" : "") + ". Copy or export them again, then compare again.";
+            }
+        }
+
+        /// <summary>Takes out of both sides what one of them could not read, and says what it was.</summary>
+        internal static Apart TakeApart(OfflineExport a, string pa, Dictionary<string, OfflineItem> left, OfflineExport b, string pb, Dictionary<string, OfflineItem> right,
+                                        bool byName, Func<string, string> renamed)
+        {
+            var apart = new Apart();
+            string Place(string plc, string file, bool map)
+            {
+                var inPlc = file.StartsWith(plc + "/", StringComparison.OrdinalIgnoreCase) ? file.Substring(plc.Length + 1) : file;
+                if (map) inPlc = renamed(inPlc);
+                if (inPlc.EndsWith("/", StringComparison.Ordinal)) return inPlc;                     // a folder
+                var slash = inPlc.LastIndexOf('/');
+                var dot = inPlc.LastIndexOf('.');
+                if (dot > slash) inPlc = inPlc.Substring(0, dot);                                   // a library link on one side, the block on the other
+                return byName ? inPlc.Substring(slash + 1) : inPlc;
+            }
+            void Side(string side, OfflineExport e, string plc, bool mapped, Dictionary<string, OfflineItem> own, string otherPlc, Dictionary<string, OfflineItem> other)
+            {
+                var whole = string.Equals(Path.GetFileName(e.Folder), plc, StringComparison.OrdinalIgnoreCase);       // the folder is the PLC itself
+                foreach (var u in e.Unreadable.Where(u => whole || u.Key.StartsWith(plc + "/", StringComparison.OrdinalIgnoreCase)))
+                {
+                    apart.Files.Add(side + ": " + u.Key + ": " + u.Value);
+                    var place = Place(plc, u.Key, mapped);
+                    var hit = other.Where(o => !own.ContainsKey(o.Key)).Where(o =>
+                    {
+                        var there = Place(otherPlc, o.Value.Source, !mapped);
+                        return place.EndsWith("/", StringComparison.Ordinal) ? Place(otherPlc, o.Value.Source, !mapped).StartsWith(place, StringComparison.OrdinalIgnoreCase)
+                                                                            : string.Equals(there, place, StringComparison.OrdinalIgnoreCase);
+                    }).ToList();
+                    if (hit.Count == 0) apart.Unknown++;
+                    foreach (var h in hit)
+                    {
+                        apart.Items.Add((h.Value, "its file on the " + side + " could not be read: " + u.Value));
+                        other.Remove(h.Key);
+                    }
+                }
+            }
+            bool Blocks(Dictionary<string, OfflineItem> side) => side.Values.Any(i => i.IsBlock);
+            var (l, r) = (Blocks(left), Blocks(right));
+            if (l != r) apart.EmptySide = l ? "right" : "left";
+            Side("left", a, pa, true, left, pb, right);
+            Side("right", b, pb, false, right, pa, left);
+            return apart;
+        }
+
+        /// <summary>Blocks and data types the code names that are not in the export, or null. A deleted block leaves the same trace.</summary>
+        internal static string Missing(OfflineExport export, string plc)
+        {
+            var there = new HashSet<string>(export.Items.Where(i => i.Plc == plc && !i.IsTagTable).Select(i => i.Name), StringComparer.OrdinalIgnoreCase);
+            var gone = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var u in OfflineExports.AllUsages(export, plc))
+            {
+                if (u.Access != "Call" && u.Access != "Multiinstance" && u.Access != "InstanceDB" && u.Access != "Declaration") continue;
+                // TIA Portal's own instructions (TON, ACK_GL, RCVDP) are named by their instance DB, which a complete export may lack:
+                // 15 and 170 false alarms on two real exports
+                if ((u.Context ?? "").EndsWith("(instance)", StringComparison.Ordinal)) continue;
+                var op = (u.Operand ?? "").Trim();
+                var end = op.StartsWith("\"", StringComparison.Ordinal) ? op.IndexOf('"', 1) : -1;
+                if (end <= 1) continue;
+                var name = op.Substring(1, end - 1);
+                if (there.Contains(name)) continue;
+                if (!gone.TryGetValue(name, out var by)) gone[name] = by = new List<string>();
+                if (u.Block != null && !by.Contains(u.Block, StringComparer.OrdinalIgnoreCase)) by.Add(u.Block);
+            }
+            if (gone.Count == 0) return null;
+            return gone.Count + (gone.Count == 1 ? " block or data type" : " blocks or data types") + " named in the code, but not in this export: " +
+                   string.Join("; ", gone.OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase).Take(10)
+                                         .Select(g => g.Key + " (in " + string.Join(", ", g.Value.Take(3)) + (g.Value.Count > 3 ? ", …" : "") + ")")) +
+                   (gone.Count > 10 ? "; and " + (gone.Count - 10) + " more" : "") +
+                   ". Files may be missing from the export or its copy; what is used only there shows as not used.";
+        }
+    }
+}

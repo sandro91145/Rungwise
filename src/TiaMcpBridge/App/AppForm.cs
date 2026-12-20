@@ -1045,7 +1045,8 @@ namespace TiaMcpBridge.App
                 Dock = DockStyle.Top, Height = program == null ? 48 : 66, Padding = new Padding(12, 0, 0, 0), TextAlign = ContentAlignment.MiddleLeft, Font = Theme.Font(9f),
                 UseMnemonic = false, AutoEllipsis = true,
                 Text = answer["left"] + "  /  " + answer["right"] + "\n" + (program == null ? "" : "Safety program: " + program + "\n") + answer["same"] + " the same, " + answer["changed"] + " changed, " + answer["texts_only"] +
-                       " only comments or titles, " + answer["only_left"] + " only left, " + answer["only_right"] + " only right. Double-click one to see it side by side. Read only.",
+                       " only comments or titles, " + answer["only_left"] + " only left, " + answer["only_right"] + " only right" +
+                       (answer.TryGetValue("not_compared_count", out var unread) ? ", " + unread + " files could not be read" : "") + ". Double-click one to see it side by side. Read only.",
             };
             var list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, BorderStyle = BorderStyle.None };
             list.Columns.Add("", 100);

@@ -82,10 +82,6 @@ archive repository.
   explain this GRAPH sequence, what does this F-block protect, what changed since the last export, which blocks call this
   FB, ...) through the bridge's tools as Claude would. For each, write down the calls, the answer size and the time; fix
   any answer that is wrong, cut off without saying so, or much bigger than it needs to be. Counts and times only in the repo.
-- [ ] **Why the F-CPU copy got slower** (reviewer, 2026-12-20): the everything run on 19 Dec listed all blocks in 6.9 s
-  against 5.5 s on 14 Dec (and other calls a bit slower too). Time the same calls on the 14 Dec build and today's on
-  the F-CPU copy, find which change costs it (safety marks, plain words, the new checks), and win it back where the
-  check is not needed for that call. Write the before and after times down.
 
 - [ ] **The release candidate installed from GitHub, as a user would** (reviewer, 2026-12-20): download `TiaMcpBridge.mcpb`
   and the zip of `v0.15.0-rc.1` from the Rungwise release page into `C:\Rel`, check they match a build of `763d7e6`
@@ -94,10 +90,6 @@ archive repository.
 - [ ] **A technician's first hour, from the README** (reviewer, 2026-12-20): follow the README from *Quick start* to a first
   answer as a new user would, read-only on, on a fresh Windows user in the VM if you can make one. Time each step and fix
   every sentence that is wrong, unclear or out of order. The offline part too: export, copy, open, compare.
-- [ ] **Offline: an export folder copied badly** (reviewer, 2026-12-20): exports leave plants on USB sticks. Make copies of the
-  made-up export with files missing, names in another letter case, a path longer than 260 characters, a zip unpacked one
-  level too deep, and files with a different line end; every offline tool must say clearly what is wrong or still answer,
-  never crash or report false changes. Tests with made-up files only.
 - [ ] **Offline: many exports in one bridge** (reviewer, 2026-12-20): open the three real exports and the made-up one one after
   another in one bridge, 200 offline calls in all, and check that memory stays flat and that each answer names the right
   export. Counts and times only in the repository.
@@ -221,6 +213,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-20 02:31 · V20 Whitelist added, V21 AllowList added · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 74cc2ff (v0.15.0-rc.1-5-g74cc2ff)
 - 2026-12-20 02:48 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 65ea939 (v0.15.0-rc.1-6-g65ea939)
 - 2026-12-20 03:00 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 16a2e4a (v0.15.0-rc.1-7-g16a2e4a)
+- 2026-12-20 03:28 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 532c577 (v0.15.0-rc.1-10-g532c577)
 
 ## Questions for the reviewer
 
@@ -235,7 +228,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-16a2e4a` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-532c577` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
@@ -287,6 +280,23 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Offline: an export folder copied badly** (reviewer, 2026-12-20): eight bad copies of the made-up export through the offline
+  tools. Nothing crashed. Other line ends, upper-case names and a missing `.vci` gave no false change; long paths were tested before.
+  Wrong, and fixed: an export two or more folders too deep opened as a PLC, and a compare called its whole safety program
+  changed; a file that cannot be read counted as a removed block, also a safety block; half an SCL file was read as a whole
+  one; nothing said that called blocks, or all program blocks, were missing. The notice about missing blocks was also checked
+  on two real exports, where it first gave 15 and 170 false names (instance DBs of TIA Portal's own instructions, now left out).
+- [x] **Why the F-CPU copy got slower** (reviewer, 2026-12-20): for the block list it was not the bridge. The 14 Dec build is gone
+  and its commit is not in this repository, so 0.14.2 and today's build took turns in one TIA Portal session on the copy
+  (921 blocks, 15 calls each after the first, medians):
+  - `tia_list_blocks`: 0.14.2 9.5 s, `16a2e4a` 7.8 s. The logs of 14 and 19 Dec show the same steps, each read from TIA Portal
+    slower on the 19th: the PC or TIA Portal varies that much from day to day.
+  - Won back there: the list walked all folders twice and read the language twice. Once each (`532c577`): 5.2 s, 0.14.2 beside it
+    9.1 s, the answer the same byte for byte.
+  - `tia_find_references`: 2.3 s in 0.14.2, now 3.5 s. It also searches DBs, data types and tag tables (12 instance DBs that 0.14.2
+    missed), and compares 934 change dates each time (3.0 s). Left so: without that an answer could be out of date.
+  - `tia_list_tags` 10.6 s in 0.14.2, now 0.5 s. Reading two networks 0.13 and 0.18 s. `tia_compile` (2.2 and 2.6 s in the two
+    runs) was not timed again. The runs of 14 and 19 Dec read and searched different things, so those medians do not compare.
 - [x] **The guard also sees commit messages and file names** (reviewer, 2026-12-20): it did so from the start, with the settle-in
   item. Proven with throw-away commits: refused for a private word in a file, in a file name and in the commit message, for a
   binary file, for a private author address, and when the word list is missing; a clean commit passed and was undone. The note

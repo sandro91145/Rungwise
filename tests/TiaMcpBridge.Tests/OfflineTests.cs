@@ -2364,6 +2364,106 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_badly_copied_export_says_what_is_wrong_and_never_reports_false_changes()
+        {
+            // exports leave plants on USB sticks (reviewer, 2026-12-20)
+            var good = CopyFixture();
+            string Copy(string name, bool upper = false)
+            {
+                var to = Path.Combine(workDir, name);
+                foreach (var file in Directory.GetFiles(good, "*", SearchOption.AllDirectories))
+                {
+                    var relative = file.Substring(good.Length + 1);
+                    var target = Path.Combine(to, upper && !relative.StartsWith(".vci") ? relative.ToUpperInvariant() : relative);
+                    Directory.CreateDirectory(Path.GetDirectoryName(target));
+                    File.Copy(file, target);
+                }
+                return to;
+            }
+            JsonNode Compare(string right, string name = null, bool brief = false)
+            {
+                var args = new JsonObject { ["left"] = good, ["right"] = right, ["brief"] = brief };
+                if (name != null) args["name"] = name;
+                return Call("offline_compare", args);
+            }
+            string Blocks(string root, params string[] rest) => Path.Combine(new[] { root, "PLC_Line_A", "Program blocks" }.Concat(rest).ToArray());
+            void Same(string right)
+            {
+                var all = Compare(right);
+                foreach (var key in new[] { "changed", "texts_only", "only_left", "only_right" }) Assert.Equal(0, all[key]!.GetValue<int>());
+                Assert.StartsWith("not changed: all 3", all["safety_program"]!.GetValue<string>());
+                Assert.Null(all["not_compared"]);
+            }
+
+            // other line ends, and no .vci folder
+            var lf = Copy("Other_Line_Ends");
+            foreach (var file in Directory.GetFiles(lf, "*", SearchOption.AllDirectories))
+            {
+                var text = File.ReadAllText(file);
+                File.WriteAllText(file, text.Contains("\r\n") ? text.Replace("\r\n", "\n") : text.Replace("\n", "\r\n"));
+            }
+            Same(lf);
+            var bare = Copy("No_Vci");
+            Directory.Delete(Path.Combine(bare, ".vci"), true);
+            Same(bare);
+            if (System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows)) Same(Copy("Upper_Case", upper: true));
+
+            // a zip unpacked one or several folders too deep is named, not opened as a PLC
+            Directory.CreateDirectory(Path.Combine(workDir, "Stick", "Monday", "Line"));
+            Directory.Move(Copy("To_Move"), Path.Combine(workDir, "Stick", "Monday", "Line", "Line_Export"));
+            var inner = Path.Combine("Stick", "Monday", "Line", "Line_Export");
+            foreach (var given in new[] { "Stick", Path.Combine("Stick", "Monday"), Path.Combine("Stick", "Monday", "Line") })
+                Assert.Contains("the export is the folder in it: give " + Path.Combine(workDir, inner) + ".", Error("offline_open", new JsonObject { ["folder"] = Path.Combine(workDir, given) }));
+
+            // cut files, a safety block among them: not compared, not removed
+            var cut = Copy("Cut");
+            foreach (var file in new[] { Blocks(cut, "Safety", "F_Guard.xml"), Blocks(cut, "Diagnostics", "Line_Diag.scl") })
+                File.WriteAllText(file, File.ReadAllText(file).Substring(0, 250));
+            var opened = Call("offline_open", new JsonObject { ["folder"] = cut });
+            Assert.Equal(2, opened["unreadable_count"]!.GetValue<int>());
+            Assert.Contains("END_FUNCTION is missing at its end", opened["unreadable"]!.ToJsonString());
+            var compared = Compare(cut);
+            Assert.Equal(0, compared["only_left"]!.GetValue<int>());
+            Assert.Equal(2, compared["not_compared_count"]!.GetValue<int>());
+            Assert.StartsWith("INCOMPLETE: F_Guard could not be compared", compared["safety_program"]!.GetValue<string>());
+            Assert.StartsWith("INCOMPLETE: F_Guard", Compare(cut, brief: true)["safety_program"]!.GetValue<string>());
+            Assert.Equal(2, Compare(cut, brief: true)["not_compared_count"]!.GetValue<int>());
+            Assert.StartsWith("not compared: its file on the right could not be read", Compare(cut, "F_Guard")["result"]!.GetValue<string>());
+            // the same file cut on both sides: nobody knows what was in it
+            var twice = Call("offline_compare", new JsonObject { ["left"] = cut, ["right"] = CopyOf(cut, "Cut_Too") });
+            Assert.StartsWith("INCOMPLETE: 4 files could not be read, and safety blocks may be among them", twice["safety_program"]!.GetValue<string>());
+
+            // files that did not come along
+            var less = Copy("Less");
+            File.Delete(Blocks(less, "Line A", "Conveyors", "Belt_Calc.xml"));
+            Call("offline_open", new JsonObject { ["folder"] = less });
+            foreach (var what in new[] { "never_used", "call_tree", "all" })
+            {
+                var missing = Call("offline_check", new JsonObject { ["what"] = what, ["export"] = "Less" })["missing_from_export"]!.GetValue<string>();
+                Assert.Contains("Belt_Calc (in Conveyor_Ctrl, F_Guard)", missing);
+                Assert.DoesNotContain("Belt_Calc_DB", missing);      // an instance DB: those of TIA Portal's own instructions are not always exported
+            }
+            var none = Copy("No_Blocks");
+            Directory.Delete(Blocks(none), true);
+            Assert.Contains("No program blocks in this folder", Call("offline_open", new JsonObject { ["folder"] = none })["plcs"]![0]!["note"]!.GetValue<string>());
+            var half = Compare(none);
+            Assert.StartsWith("INCOMPLETE: the right side holds no program blocks at all", half["safety_program"]!.GetValue<string>());
+            Assert.Contains("probably the export or its copy is not complete", half["incomplete"]!.GetValue<string>());
+        }
+
+        string CopyOf(string from, string name)
+        {
+            var to = Path.Combine(workDir, name);
+            foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+            {
+                var target = to + file.Substring(from.Length);
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(file, target);
+            }
+            return to;
+        }
+
+        [Fact]
         public void Two_exports_are_compared_object_by_object_and_one_block_in_detail()
         {
             var left = CopyFixture();
@@ -2677,6 +2777,7 @@ namespace TiaMcpBridge.Tests
                 "left_plc and right_plc are the same PLC (…): there is nothing to compa",
                 "no FUNCTION, FUNCTION_BLOCK, ORGANIZATION_BLOCK, DATA_BLOCK or TYPE in",
                 "no TIA Portal object in it (not a file TIA Portal exported)",
+                "the file is cut or damaged: END_… is missing at its end",
                 "plc and other_plc are the same PLC (…): name two different PLCs, or a ",
             };
             var source = Directory.GetFiles(Path.Combine(RepositoryRoot(), "src", "TiaMcpBridge", "Offline"), "*.cs").OrderBy(f => f, StringComparer.Ordinal)

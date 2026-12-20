@@ -197,8 +197,17 @@ namespace TiaMcpBridge.Offline
         static string SeveralExports(string root, List<string> folders)
         {
             if (folders.Any(IsPlcFolder)) return null;
-            var exports = folders.Select(f => (folder: f, plcs: SafeDirectories(f).Where(IsPlcFolder).Select(Path.GetFileName).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList()))
-                                 .Where(e => e.plcs.Count > 0).ToList();
+            List<(string folder, List<string> plcs)> Exports(List<string> of, Func<string, bool> isPlc) =>
+                of.Select(f => (folder: f, plcs: SafeDirectories(f).Where(isPlc).Select(Path.GetFileName).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList()))
+                  .Where(e => e.plcs.Count > 0).ToList();
+            var exports = Exports(folders, IsPlcFolder);
+            // a zip unpacked into a folder in a folder: two levels down the first folder passed for a PLC, and a compare called
+            // the whole safety program changed (2026-12-20). Deeper down only the area folders count, not any .xml file.
+            for (var level = 0; exports.Count == 0 && level < 5 && folders.Count > 0 && folders.Count <= 1000; level++)
+            {
+                folders = folders.SelectMany(SafeDirectories).Where(d => !Path.GetFileName(d).StartsWith(".", StringComparison.Ordinal) && !IsLinked(d)).ToList();
+                exports = Exports(folders, d => Areas.Any(a => Directory.Exists(Io(Path.Combine(d, a)))));
+            }
             if (exports.Count == 0) return null;
             if (exports.Count == 1) return root + " is not the export itself, the export is the folder in it: give " + exports[0].folder + ".";
             var twice = exports.SelectMany(e => e.plcs).GroupBy(p => p, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
@@ -208,6 +217,12 @@ namespace TiaMcpBridge.Offline
                    string.Join(", ", exports.Take(10).Select(e => Path.GetFileName(e.folder) + " (" + string.Join(", ", e.plcs) + ")")) +
                    (exports.Count > 10 ? " and " + (exports.Count - 10) + " more" : "") + ". Nothing was opened. Open one of them with offline_open" +
                    (twice.Count > 0 ? ", or see what changed between two with offline_compare, e.g. left='" + pair[pair.Count - 2] + "', right='" + pair[pair.Count - 1] + "'." : ".");
+        }
+
+        static bool IsLinked(string dir)
+        {
+            try { return (File.GetAttributes(Io(dir)) & FileAttributes.ReparsePoint) != 0; }
+            catch { return true; }
         }
 
         static bool IsPlcFolder(string dir) =>
@@ -459,6 +474,9 @@ namespace TiaMcpBridge.Offline
             var text = OfflineExport.ReadText(path);
             var m = SclUnit.Match(text);
             if (!m.Success) throw new UserError("no FUNCTION, FUNCTION_BLOCK, ORGANIZATION_BLOCK, DATA_BLOCK or TYPE in the SCL source");
+            // half a file read as a whole block: "7 lines differ" (copied badly, 2026-12-20)
+            if (text.IndexOf("END_" + m.Groups[1].Value, m.Index + m.Length, StringComparison.OrdinalIgnoreCase) < 0)
+                throw new UserError("the file is cut or damaged: END_" + m.Groups[1].Value.ToUpperInvariant() + " is missing at its end");
             item.Name = m.Groups["name"].Value;
             switch (m.Groups[1].Value.ToUpperInvariant())
             {
@@ -644,6 +662,7 @@ namespace TiaMcpBridge.Offline
             };
             var scl = blocks.Count(i => i.Lines.HasValue);
             if (scl > 0) d["scl_files"] = scl;
+            if (!items.Any(i => i.IsBlock)) d["note"] = "No program blocks in this folder. If this PLC has blocks, the export or its copy is not complete.";
             return d;
         }
 
