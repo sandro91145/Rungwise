@@ -97,6 +97,12 @@ archive repository.
   answer about the safety program (which blocks are F-blocks, the safety OB and its calls, uses found inside F-blocks, a
   compare that changes one F-block) checked by hand against TIA Portal, read only. Nothing may be called safe or
   unchanged that is not; write down every difference and fix it, with made-up tests.
+  *Progress (2026-12-20):* on V20, the Line1 copy against its export. The same 108 safety blocks and F-DBs on both sides. For 44 names (the safety
+  blocks and what they use most) TIA Portal's own cross-reference list has 841 places, and the export's search lacks none of them. One safety change
+  per export copy (constant, negation, operand, box, call, interface, language, number, F-DB, block deleted): all 10 said CHANGED; a file cut short said
+  INCOMPLETE; only a comment, or nothing: not changed. Left: the places only the export's search lists, for 33 of the 44 names (most are inside the FB
+  itself; 6 F-I/O DBs the probe did not find; one block, that only the export search names, perhaps not in this copy any
+  more: 936 objects in the export, 923 blocks and types listed in the copy); the safety OB and its calls by hand; a changed start value in an instance F-DB.
 - [ ] **Every `offline_check` kind on Project B, false alarms counted** (reviewer, 2026-12-20): run each kind (`all`,
   written twice, never used, GRAPH, interlocks, timers and limits, why_off, call_tree, safety) on Project B's export and
   check 10 findings of each by hand in TIA Portal, read only. Count true and false findings per kind; fix the false ones
@@ -224,6 +230,9 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-20 13:38 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b1c678b (v0.15.0-rc.1-16-gb1c678b)
 - 2026-12-20 13:50 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b7fdca5 (v0.15.0-rc.1-17-gb7fdca5)
 - 2026-12-20 14:20 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 90bdfec (v0.15.0-rc.1-19-g90bdfec)
+- 2026-12-20 14:45 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 9de7562 (v0.15.0-rc.1-20-g9de7562)
+- 2026-12-20 14:50 · V20 Whitelist added, V21 AllowList added · `C:\dev\Rungwise\tools\XrefProbe\bin\Release\net48\XrefProbe.exe` · commit 9de7562 (v0.15.0-rc.1-20-g9de7562)
+- 2026-12-20 15:01 · V20 Whitelist **removed** Entry (hash 9BJAJsaq...), V21 AllowList **removed** Entry (hash 9BJAJsaq...) · `C:\dev\Rungwise\tools\XrefProbe\bin\Release\net48\XrefProbe.exe`
 
 ## Questions for the reviewer
 
@@ -238,7 +247,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-90bdfec` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-9de7562` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
