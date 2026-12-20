@@ -102,6 +102,12 @@ archive repository.
   another in one bridge, 200 offline calls in all, and check that memory stays flat and that each answer names the right
   export. Counts and times only in the repository.
 
+- [ ] **Offline: the same PLC exported from V20 and from V21** (reviewer, 2026-12-20): a plant upgrades TIA Portal and
+  then compares last month's export with today's. Export Line1 from V20 and its upgraded copy from V21 (block by block
+  if the VCI menu needs a click), compare them offline, and make sure format differences between the versions are not
+  reported as changes: only real ones, and a line saying the two exports come from different versions. Tests with
+  made-up files that differ the same way.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
