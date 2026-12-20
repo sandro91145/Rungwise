@@ -24,7 +24,7 @@ namespace TiaMcpBridge.Offline
 
         public static Dictionary<string, object> OfCheck(Dictionary<string, object> all, string export)
         {
-            var text = new StringBuilder("## Check of " + Cell((string)all["export"]) + "\n\nExported files dated " + Dated(export, (string)all["export"]) + ".\n\n| Check | Finding |\n|---|---|\n");
+            var text = new StringBuilder("## Check of " + Cell((string)all["export"]) + "\n\nExported files dated " + Dated(export, (string)all["export"]) + ".\n\n" + Incomplete(all) + "| Check | Finding |\n|---|---|\n");
             var check = "";
             foreach (var line in (List<string>)all["most_important_first"])
             {
@@ -44,7 +44,7 @@ namespace TiaMcpBridge.Offline
                 text.Append("| **" + Cell(char.ToUpperInvariant(check[0]) + check.Substring(1)) + "** | " + Cell(found) + " |\n");
             }
             text.Append("\nA list to check, not a verdict. " + all["not_in_export"] + "\n");
-            return Answer(all, text, "export", "check", "see_all");
+            return Answer(all, text, "incomplete", "export", "check", "see_all");
         }
 
         public static Dictionary<string, object> OfCompare(Dictionary<string, object> brief, string leftExport, string rightExport)
@@ -52,7 +52,7 @@ namespace TiaMcpBridge.Offline
             var left = (string)brief["left"];
             var right = (string)brief["right"];
             var text = new StringBuilder("## " + Cell(left) + " → " + Cell(right) + "\n\nExported files dated " + Dated(leftExport, left) + " → " + Dated(string.IsNullOrWhiteSpace(rightExport) ? leftExport : rightExport, right) + ".\n" +
-                                         "Safety program: " + Cell((string)brief["safety_program"]) + ".\n" +
+                                         Incomplete(brief) + "Safety program: " + Cell((string)brief["safety_program"]) + ".\n" +
                                          Cell((string)brief["result"]) + ".\n\n| Kind | Object | Change |\n|---|---|---|\n");
             foreach (var line in (List<string>)brief["most_important_first"])
             {
@@ -69,8 +69,11 @@ namespace TiaMcpBridge.Offline
             if (brief.TryGetValue("different_plcs", out var two)) { var t = (string)two; text.Append("\n" + Cell(t.Substring(0, t.IndexOf(". ", StringComparison.Ordinal) + 1)) + "\n"); }
             if (brief.TryGetValue("rename", out var rename)) text.Append("\n" + Cell((string)rename) + "\n");
             if (brief.TryGetValue("safety", out var safety)) text.Append("\n" + Cell((string)safety) + "\n");
-            return Answer(brief, text, "left", "right", "and_more");
+            return Answer(brief, text, "incomplete", "left", "right", "and_more");
         }
+
+        static string Incomplete(Dictionary<string, object> answer) =>
+            answer.TryGetValue("incomplete", out var line) ? "**" + Cell(OfflineIncomplete.ForPeople((string)line)) + "**\n\n" : "";
 
         static Dictionary<string, object> Answer(Dictionary<string, object> from, StringBuilder text, params string[] keep)
         {

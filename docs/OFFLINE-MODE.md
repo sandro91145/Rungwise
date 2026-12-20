@@ -87,7 +87,11 @@ same blocks in different folders. It compares:
   much changed block does not hide the others. Two exports that have few objects in common are named as two different PLCs.
 - **Files that cannot be read** (a cut copy, for example) are not counted as changed or removed. `not_compared` lists them, and
   `safety_program` begins with INCOMPLETE when a safety block is, or may be, among them. A file that is missing altogether
-  looks like a removed block; `offline_check` then says under `missing_from_export` what the code still names.
+  looks like a removed block.
+- **Is the export complete?** When files could not be read, when there are no program blocks, or when the code names blocks or data
+  types that are not there, every answer that relies on them begins with `incomplete`: where used, all checks, *why is it off*,
+  instances and the compare, and the same line heads the app's export views and the report for a ticket. A block deleted in the
+  project but still called leaves the same trace, so the line says both. TIA Portal's own instructions are not counted.
 - **Several languages:** comments and titles count in the export's language only. An object where only another language's text
   differs is the same, and is named under `same_but_another_language`. An export without its `.vci` folder does not say
   its language: there every language counts, and the first text is shown.

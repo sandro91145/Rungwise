@@ -96,10 +96,6 @@ archive repository.
   every sentence that is wrong, unclear or out of order. The offline part too: export, copy, open, compare.
 
 
-- [ ] **Offline: an incomplete export, said once and plainly** (reviewer, 2026-12-20): the compare now marks a badly copied
-  export as INCOMPLETE. Check that the same warning reaches every other offline answer that relies on the missing files
-  (`offline_find_references`, `offline_check`, *why is it off*, `offline_instances`), and the app's two-folder compare, in
-  the same words, first and only once, so a technician never reads a "no uses" or "unchanged" built on missing files.
 - [ ] **Online: one slow day or a slow bridge?** (reviewer, 2026-12-20): the F-CPU copy showed that TIA Portal's own speed
   varies from day to day. Add the time of one fixed, cheap Openness read (for example the project's name) to the start of
   `bridge.log` and to `tia_status`, so a slow answer can be told apart from a slow PC. Tests with the fake Openness.
@@ -228,6 +224,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-20 03:00 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 16a2e4a (v0.15.0-rc.1-7-g16a2e4a)
 - 2026-12-20 03:28 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 532c577 (v0.15.0-rc.1-10-g532c577)
 - 2026-12-20 03:54 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 56ec576 (v0.15.0-rc.1-12-g56ec576)
+- 2026-12-20 05:02 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit c1a0c5e (v0.15.0-rc.1-14-gc1a0c5e)
 
 ## Questions for the reviewer
 
@@ -242,7 +239,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-56ec576` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-c1a0c5e` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
@@ -294,6 +291,12 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Offline: an incomplete export, said once and plainly** (reviewer, 2026-12-20): one line, `incomplete`, now comes first and once in every
+  offline answer that relies on missing files: where used (one PLC and two), all checks with *why is it off*, instances, the block
+  list, the compare (whole, brief, one object), the report for a ticket, and the app's two export views. It counts the files that
+  could not be read and names blocks the code calls that are not there; the compare used to list those only as "only on the left".
+  No false line on two real exports. Speed on four open exports as before, but for the first search after opening: 3.0 to 4.3 s
+  instead of 2.3 to 2.6 s, once per export.
 - [x] **Offline: the same PLC exported from V20 and from V21** (reviewer, 2026-12-20): Line1 exported block by block from V20 (12 min) and,
   upgraded, from V21: 936 objects each, one F-OB TIA Portal protects missing in both. The compare called 102 blocks and the safety
   program changed; nothing had. Causes: V21 wrote no author, family and version for 101 of 122 code blocks, more flags for the pins

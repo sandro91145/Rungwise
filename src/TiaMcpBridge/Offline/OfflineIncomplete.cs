@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace TiaMcpBridge.Offline
 {
@@ -39,14 +40,65 @@ namespace TiaMcpBridge.Offline
 
             public void AddTo(Dictionary<string, object> answer)
             {
-                if (EmptySide != null)
-                    answer["incomplete"] = "The " + EmptySide + " side holds no program blocks at all, the other one does: probably the export or its copy is not complete. Check that folder before trusting this compare.";
                 if (Files.Count == 0) return;
                 answer["not_compared_count"] = Files.Count;
                 answer["not_compared"] = Files.Take(20).ToList();
                 answer["not_compared_note"] = "These files could not be read, so their objects are not counted as changed or removed" +
                                               (Files.Count > 20 ? " (the first 20 of " + Files.Count + ")" : "") + ". Copy or export them again, then compare again.";
             }
+        }
+
+        const string Where = " (offline_open names them)";
+
+        /// <summary>One export's lines stay the same until it is opened again, which makes a new object.</summary>
+        static readonly ConditionalWeakTable<OfflineExport, Dictionary<string, string>> Lines = new ConditionalWeakTable<OfflineExport, Dictionary<string, string>>();
+
+        /// <summary>
+        /// The one line every offline answer begins with when files of that PLC are missing (reviewer, 2026-12-20): "no uses" or "not
+        /// written" may then only mean that the file is not there. Null when nothing is known to be missing. <paramref name="names"/>:
+        /// also look for blocks the code names (needs the index of all uses); <paramref name="blocks"/>: an export without blocks counts.
+        /// </summary>
+        internal static string Line(OfflineExport export, string plc, bool names = true, bool blocks = true)
+        {
+            var known = Lines.GetOrCreateValue(export);
+            var key = plc + "|" + names + "|" + blocks;
+            lock (known) if (known.TryGetValue(key, out var before)) return before;
+            var parts = new List<string>();
+            var unread = UnreadableIn(export, plc).Count();
+            if (unread > 0) parts.Add(unread + (unread == 1 ? " file" : " files") + " could not be read" + Where);
+            if (blocks && !export.Items.Any(i => i.Plc == plc && i.IsBlock)) parts.Add("there are no program blocks in it");
+            if (names && Missing(export, plc) is string missing) parts.Add(missing);
+            var line = parts.Count == 0 ? null : "INCOMPLETE: " + export.Name + "/" + plc + ": " + string.Join("; ", parts) +
+                       ". So something can look unused, not written or removed that is only missing here. Copy or export the folder again to be sure.";
+            lock (known) known[key] = line;
+            return line;
+        }
+
+        /// <summary>The line for a person (the app, a ticket), without the tool's name.</summary>
+        internal static string ForPeople(string line) => line?.Replace(Where, "");
+
+        /// <summary>The answer with that line first, and only once.</summary>
+        internal static Dictionary<string, object> Put(Dictionary<string, object> answer, params string[] lines)
+        {
+            var said = lines.Where(l => l != null).Distinct().ToList();
+            if (said.Count == 0) return answer;
+            var first = new Dictionary<string, object> { ["incomplete"] = string.Join(" ", said) };
+            foreach (var part in answer.Where(p => p.Key != "incomplete")) first[part.Key] = part.Value;
+            return first;
+        }
+
+        /// <summary>The lines of a compare's two sides. Blocks the code names are only looked for on a side that lacks an object the other has.</summary>
+        internal static string[] OfCompare(OfflineExport a, string pa, Dictionary<string, OfflineItem> left, OfflineExport b, string pb, Dictionary<string, OfflineItem> right)
+        {
+            bool Blocks(Dictionary<string, OfflineItem> side) => side.Values.Any(i => i.IsBlock);
+            bool Lacks(Dictionary<string, OfflineItem> side, Dictionary<string, OfflineItem> other) => other.Any(o => !o.Value.IsTagTable && !side.ContainsKey(o.Key));
+            return new[] { Line(a, pa, Lacks(left, right), Blocks(right)), Line(b, pb, Lacks(right, left), Blocks(left)) };
+        }
+
+        static IEnumerable<KeyValuePair<string, string>> UnreadableIn(OfflineExport export, string plc)
+        {
+            var whole = string.Equals(Path.GetFileName(export.Folder), plc, StringComparison.OrdinalIgnoreCase);       // the folder is the PLC itself
+            return export.Unreadable.Where(u => whole || u.Key.StartsWith(plc + "/", StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>Takes out of both sides what one of them could not read, and says what it was.</summary>
@@ -66,8 +118,7 @@ namespace TiaMcpBridge.Offline
             }
             void Side(string side, OfflineExport e, string plc, bool mapped, Dictionary<string, OfflineItem> own, string otherPlc, Dictionary<string, OfflineItem> other)
             {
-                var whole = string.Equals(Path.GetFileName(e.Folder), plc, StringComparison.OrdinalIgnoreCase);       // the folder is the PLC itself
-                foreach (var u in e.Unreadable.Where(u => whole || u.Key.StartsWith(plc + "/", StringComparison.OrdinalIgnoreCase)))
+                foreach (var u in UnreadableIn(e, plc))
                 {
                     apart.Files.Add(side + ": " + u.Key + ": " + u.Value);
                     var place = Place(plc, u.Key, mapped);
@@ -97,6 +148,7 @@ namespace TiaMcpBridge.Offline
         internal static string Missing(OfflineExport export, string plc)
         {
             var there = new HashSet<string>(export.Items.Where(i => i.Plc == plc && !i.IsTagTable).Select(i => i.Name), StringComparer.OrdinalIgnoreCase);
+            foreach (var u in UnreadableIn(export, plc)) there.Add(Path.GetFileNameWithoutExtension(u.Key.TrimEnd('/')));       // counted as unreadable already
             var gone = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             foreach (var u in OfflineExports.AllUsages(export, plc))
             {
@@ -113,11 +165,10 @@ namespace TiaMcpBridge.Offline
                 if (u.Block != null && !by.Contains(u.Block, StringComparer.OrdinalIgnoreCase)) by.Add(u.Block);
             }
             if (gone.Count == 0) return null;
-            return gone.Count + (gone.Count == 1 ? " block or data type" : " blocks or data types") + " named in the code, but not in this export: " +
+            return gone.Count + (gone.Count == 1 ? " block or data type is" : " blocks or data types are") + " named in the code, but not in this export: " +
                    string.Join("; ", gone.OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase).Take(10)
                                          .Select(g => g.Key + " (in " + string.Join(", ", g.Value.Take(3)) + (g.Value.Count > 3 ? ", …" : "") + ")")) +
-                   (gone.Count > 10 ? "; and " + (gone.Count - 10) + " more" : "") +
-                   ". Files may be missing from the export or its copy; what is used only there shows as not used.";
+                   (gone.Count > 10 ? "; and " + (gone.Count - 10) + " more" : "") + " (not copied along, or deleted in the project but still named)";
         }
     }
 }

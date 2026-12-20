@@ -763,6 +763,7 @@ namespace TiaMcpBridge.Offline
             // as tia_list_blocks: a limit asked for is given in full; only the default list is kept short (seen on a real export:
             // limit=5000 gave 155 of 1,556 items, 2026-12-17)
             if (rows.Any(r => r.ContainsKey("safety"))) answer["safety"] = "Objects marked safety are " + SafetyBlock;
+            answer = OfflineIncomplete.Put(answer, OfflineIncomplete.Line(export, plc, names: false));
             var dropped = limit == null && Tia.PlcOps.FitAnswer(answer, rows);
             if (rows.Count < total)
             {
@@ -960,6 +961,7 @@ namespace TiaMcpBridge.Offline
             if (links.Count > 0)
                 answer["not_visible"] = links.Count + " library blocks (" + string.Join(", ", links.Take(5)) + (links.Count > 5 ? ", …" : "") +
                                         ") are only links: uses inside them are not listed.";
+            answer = OfflineIncomplete.Put(answer, plcs.Select(p => OfflineIncomplete.Line(export, p)).ToArray());
             if (limit == null) Tia.PlcOps.FitAnswer(answer, (List<Dictionary<string, object>>)answer["usages"]);   // not_visible came after the fitting
             if (plcs.Count == 1) OfflineTagNotes.Add(answer, export, plcs[0]);
             return answer;
@@ -1037,6 +1039,7 @@ namespace TiaMcpBridge.Offline
             var safety = blocks.Select(x => (string)x["block"]).Where(n => a.Items.Concat(b.Items).Any(i => i.IsSafety && (i.Plc == pa || i.Plc == pb) && string.Equals(i.Name, n, StringComparison.OrdinalIgnoreCase))).ToList();
             if (safety.Count > 0) answer["safety"] = "Safety blocks among them (" + string.Join(", ", safety) + "): " + SafetyBlock;
             if (left.Count == 0 && right.Count == 0) answer["hint"] = "No use of '" + query + "' on either side; check the name (contains=true finds names that contain it).";
+            answer = OfflineIncomplete.Put(answer, OfflineIncomplete.Line(a, pa), OfflineIncomplete.Line(b, pb));
             if (limit == null) Tia.PlcOps.FitAnswer(answer, (List<Dictionary<string, object>>)answer["blocks_that_differ"]);
             return answer;
         }
@@ -1049,8 +1052,6 @@ namespace TiaMcpBridge.Offline
             var info = new Dictionary<string, object> { ["plc"] = plc, ["blocks_indexed"] = index.Blocks.Count, ["seconds"] = seconds };
             var notIndexed = Tia.XrefIndex.NotIndexed(failed);
             if (notIndexed != null) info["not_indexed"] = notIndexed;
-            var unreadable = export.Unreadable.Count(u => u.Key.StartsWith(plc + "/", StringComparison.Ordinal));
-            if (unreadable > 0) info["unreadable_files"] = unreadable + " files could not be read (offline_open lists them); uses in them are not listed.";
             return info;
         }
 

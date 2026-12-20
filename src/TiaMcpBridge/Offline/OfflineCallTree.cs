@@ -101,7 +101,6 @@ namespace TiaMcpBridge.Offline
             };
             var shared = reachedFrom.Where(r => r.Value.Count > 1).OrderBy(r => r.Key, StringComparer.OrdinalIgnoreCase)
                                     .Select(r => r.Key + " (" + string.Join(", ", r.Value.OrderBy(o => o, StringComparer.OrdinalIgnoreCase)) + ")").ToList();
-            if (OfflineIncomplete.Missing(export, plc) is string missing) answer["missing_from_export"] = missing;
             if (shared.Count > 0) answer["called_from_more_than_one_ob"] = shared.Take(50).ToList();
             if (cycles.Count > 0) answer["cycles"] = cycles.Distinct().ToList();
             if (notReached.Count > 0)

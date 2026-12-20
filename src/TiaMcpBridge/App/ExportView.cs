@@ -64,11 +64,12 @@ namespace TiaMcpBridge.App
             Findings.Resize += (s, e) => Findings.Columns[0].Width = Math.Max(300, Findings.ClientSize.Width - 4);
 
             var links = export.Items.Count(i => i.IsLibraryLink);
+            var incomplete = string.Join(" ", export.Plcs.Select(p => OfflineIncomplete.ForPeople(OfflineIncomplete.Line(export, p))).Where(l => l != null));
             var head = new Label
             {
-                Dock = DockStyle.Top, Height = 48, Padding = new Padding(12, 0, 0, 0), TextAlign = ContentAlignment.MiddleLeft, Font = Theme.Font(9f), UseMnemonic = false, AutoEllipsis = true,
-                Text = export.Folder + "\n" + (export.Items.Count - links) + " objects" + (links > 0 ? ", " + links + " library links (their inside is not in an export)" : "") +
-                       (export.Unreadable.Count > 0 ? ", " + export.Unreadable.Count + " files could not be read" : "") + ". Double-click one to open it. Read only.",
+                Dock = DockStyle.Top, Height = incomplete.Length == 0 ? 48 : 84, Padding = new Padding(12, 0, 0, 0), TextAlign = ContentAlignment.MiddleLeft, Font = Theme.Font(9f), UseMnemonic = false, AutoEllipsis = true,
+                Text = (incomplete.Length == 0 ? "" : incomplete + "\n") + export.Folder + "\n" + (export.Items.Count - links) + " objects" + (links > 0 ? ", " + links + " library links (their inside is not in an export)" : "") +
+                       (export.Unreadable.Count > 0 && incomplete.Length == 0 ? ", " + export.Unreadable.Count + " files could not be read" : "") + ". Double-click one to open it. Read only.",
             };
             var sides = new SplitContainer { Dock = DockStyle.Fill, SplitterWidth = 6 };
             sides.Panel1.Controls.Add(Tree);

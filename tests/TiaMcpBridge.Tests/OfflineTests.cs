@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
@@ -1523,7 +1524,8 @@ namespace TiaMcpBridge.Tests
             // the same as a table to paste (reviewer, 2026-12-18)
             foreach (var f in Directory.GetFiles(export, "*", SearchOption.AllDirectories)) File.SetLastWriteTime(f, new DateTime(2026, 12, 17, 12, 0, 0));
             var text = Call("offline_check", new JsonObject { ["what"] = "all", ["format"] = "markdown" })["markdown"]!.GetValue<string>();
-            Assert.StartsWith("## Check of " + Path.GetFileName(export) + "/PLC_Line_A\n\nExported files dated 2026-12-17.\n\n| Check | Finding |\n|---|---|\n| **Written in more than one place** | 2 |\n" +
+            Assert.StartsWith("## Check of " + Path.GetFileName(export) + "/PLC_Line_A\n\nExported files dated 2026-12-17.\n\n**INCOMPLETE: ", text);      // Door_Logic names blocks this export does not have
+            Assert.Contains("**\n\n| Check | Finding |\n|---|---|\n| **Written in more than one place** | 2 |\n" +
                               "| | \"Release\": Door_Logic, network 1 (Coil); Door_Logic_D, network 1 (Coil)", text);
             Assert.DoesNotContain("offline_check", text);                                              // for a reader without the tools
             Assert.DoesNotContain(workDir, text);
@@ -2501,7 +2503,7 @@ namespace TiaMcpBridge.Tests
             Call("offline_open", new JsonObject { ["folder"] = less });
             foreach (var what in new[] { "never_used", "call_tree", "all" })
             {
-                var missing = Call("offline_check", new JsonObject { ["what"] = what, ["export"] = "Less" })["missing_from_export"]!.GetValue<string>();
+                var missing = Call("offline_check", new JsonObject { ["what"] = what, ["export"] = "Less" })["incomplete"]!.GetValue<string>();
                 Assert.Contains("Belt_Calc (in Conveyor_Ctrl, F_Guard)", missing);
                 Assert.DoesNotContain("Belt_Calc_DB", missing);      // an instance DB: those of TIA Portal's own instructions are not always exported
             }
@@ -2510,7 +2512,59 @@ namespace TiaMcpBridge.Tests
             Assert.Contains("No program blocks in this folder", Call("offline_open", new JsonObject { ["folder"] = none })["plcs"]![0]!["note"]!.GetValue<string>());
             var half = Compare(none);
             Assert.StartsWith("INCOMPLETE: the right side holds no program blocks at all", half["safety_program"]!.GetValue<string>());
-            Assert.Contains("probably the export or its copy is not complete", half["incomplete"]!.GetValue<string>());
+            Assert.Contains("there are no program blocks in it", half["incomplete"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void An_incomplete_export_is_said_first_and_once_in_every_answer_that_relies_on_it()
+        {
+            // reviewer, 2026-12-20: "no uses", "not written" or "only on the left" must not rest on a file that is not there
+            string Line(string name) => Path.Combine(workDir, name, "PLC_Line_A", "Program blocks");
+            CopyOf(CopyFixture(), "Good");
+            File.Copy(Path.Combine(Fixture, "..", "Versions", "V20", "PLC_1", "Program blocks", "ZZ_Versions", "ZZ_Scale.xml"), Path.Combine(Line("Good"), "ZZ_Scale.xml"));      // F_Guard calls it; the made-up export lacks it
+            CopyOf(Path.Combine(workDir, "Good"), "Good_Too"); CopyOf(Path.Combine(workDir, "Good"), "Less"); CopyOf(Path.Combine(workDir, "Good"), "Cut");
+            File.Delete(Path.Combine(Line("Less"), "Line A", "Conveyors", "Belt_Calc.xml"));
+            var guard = Path.Combine(Line("Cut"), "Safety", "F_Guard.xml");
+            File.WriteAllText(guard, File.ReadAllText(guard).Substring(0, 250));
+            foreach (var name in new[] { "Good", "Good_Too", "Less", "Cut" }) Call("offline_open", new JsonObject { ["folder"] = Path.Combine(workDir, name) });
+
+            JsonObject Args(string export, params (string key, string value)[] more)
+            {
+                var args = new JsonObject { ["export"] = export };
+                foreach (var (key, value) in more) args[key] = value;
+                return args;
+            }
+            List<(string what, JsonNode answer)> Answers(string export)
+            {
+                var good = export == "Good" ? "Good_Too" : "Good";
+                var all = new List<(string, JsonNode)>
+                {
+                    ("references", Call("offline_find_references", Args(export, ("operand", "No_Such_Tag")))),
+                    ("references on two", Call("offline_find_references", Args(export, ("operand", "No_Such_Tag"), ("other_export", good)))),
+                    ("instances", Call("offline_instances", Args(export, ("name", "Conveyor_Ctrl")))),
+                    ("why_off", Call("offline_check", Args(export, ("what", "why_off"), ("operand", "No_Such_Tag")))),
+                    ("limits on two", Call("offline_check", Args(good, ("what", "timers_and_limits"), ("other_export", export)))),
+                    ("report", Call("offline_check", Args(export, ("what", "all"), ("format", "markdown")))),
+                    ("compare", Call("offline_compare", new JsonObject { ["left"] = good, ["right"] = export })),
+                    ("compare brief", Call("offline_compare", new JsonObject { ["left"] = good, ["right"] = export, ["brief"] = true })),
+                    ("compare report", Call("offline_compare", new JsonObject { ["left"] = export, ["right"] = good, ["brief"] = true, ["format"] = "markdown" })),
+                    ("compare one", Call("offline_compare", new JsonObject { ["left"] = good, ["right"] = export, ["name"] = export == "Cut" ? "F_Guard" : "Belt_Calc" })),
+                };
+                foreach (var what in new[] { "written_twice", "never_used", "timers_and_limits", "graph", "call_tree", "safety", "interlocks", "all" })
+                    all.Add((what, Call("offline_check", Args(export, ("what", what)))));
+                return all;
+            }
+            foreach (var (what, answer) in Answers("Good")) Assert.True(answer["incomplete"] == null, what + ": " + answer["incomplete"]);
+            foreach (var (export, expected) in new[] { ("Less", "INCOMPLETE: Less/PLC_Line_A: 1 block or data type is named in the code, but not in this export: Belt_Calc (in "),
+                                                       ("Cut", "INCOMPLETE: Cut/PLC_Line_A: 1 file could not be read") })
+                foreach (var (what, answer) in Answers(export))
+                {
+                    Assert.True(answer.AsObject().First().Key == "incomplete", export + ", " + what + ": first is " + answer.AsObject().First().Key);
+                    Assert.True(answer["incomplete"]!.GetValue<string>().StartsWith(expected, StringComparison.Ordinal), export + ", " + what + ": " + answer["incomplete"]);
+                    Assert.True(answer["incomplete"]!.GetValue<string>().Split(new[] { "INCOMPLETE" }, StringSplitOptions.None).Length == 2, what + " says it twice");
+                    if (what.EndsWith("report")) { Assert.Contains("**INCOMPLETE: " + export, answer["markdown"]!.GetValue<string>().Replace("\\_", "_")); Assert.DoesNotContain("offline_open", answer["markdown"]!.GetValue<string>()); }
+                }
+            Assert.Equal("incomplete", Call("offline_list_blocks", Args("Cut")).AsObject().First().Key);
         }
 
         string CopyOf(string from, string name)

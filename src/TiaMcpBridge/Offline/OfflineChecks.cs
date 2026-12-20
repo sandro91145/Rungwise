@@ -14,6 +14,16 @@ namespace TiaMcpBridge.Offline
         {
             var export = OfflineExports.FindOrOpen(exportName);
             var plc = OfflineExports.ResolvePlc(export, plcName);
+            var answer = Run(export, plc, what, limit, includeValues, otherExport, otherPlc, operand, from);
+            var line = OfflineIncomplete.Line(export, plc);
+            if (string.IsNullOrWhiteSpace(otherExport) && string.IsNullOrWhiteSpace(otherPlc)) return OfflineIncomplete.Put(answer, line);
+            var other = string.IsNullOrWhiteSpace(otherExport) ? export : OfflineExports.FindOrOpen(otherExport);
+            var two = OfflineExports.ResolvePlc(other, string.IsNullOrWhiteSpace(otherPlc) && other.Plcs.Count > 1 ? plc : otherPlc);
+            return OfflineIncomplete.Put(answer, line, OfflineIncomplete.Line(other, two));
+        }
+
+        static Dictionary<string, object> Run(OfflineExport export, string plc, string what, int? limit, bool includeValues, string otherExport, string otherPlc, string operand, int? from)
+        {
             switch ((what ?? "").Trim().ToLowerInvariant())
             {
                 case "written_twice": return OfflineTagNotes.Add(WrittenTwice(export, plc, limit, includeValues), export, plc);
@@ -96,7 +106,6 @@ namespace TiaMcpBridge.Offline
                 ["not_in_export"] = "Writes and uses by the HMI, other PLCs and online access, and the insides of library blocks, are not in an export.",
                 ["read_only"] = "Read from the exported files, without TIA Portal.",
             };
-            if (never.TryGetValue("missing_from_export", out var missing)) answer["missing_from_export"] = missing;
             if (more.Count > 0) answer["see_all"] = "offline_check with " + string.Join(", ", more) + " lists all of each.";
             answer["seconds"] = Math.Round(watch.Elapsed.TotalSeconds, 1);
             return answer;
@@ -187,7 +196,6 @@ namespace TiaMcpBridge.Offline
                 ["not_in_export"] = NotInExport,
                 ["read_only"] = "Read from the exported files, without TIA Portal.",
             };
-            if (OfflineIncomplete.Missing(export, plc) is string missing) answer["missing_from_export"] = missing;
             if (safety.Count > 0)
                 answer["safety_not_called_here"] = new Dictionary<string, object>
                 {

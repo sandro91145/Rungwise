@@ -1040,13 +1040,14 @@ namespace TiaMcpBridge.App
             // what is checked first after a change; where the signature is stays in the tool's answer
             var program = answer.TryGetValue("safety_program", out var said) ? (string)said : null;
             if (program != null && program.IndexOf(". Compared by content", StringComparison.Ordinal) is int cut && cut > 0) program = program.Substring(0, cut);
+            var incomplete = answer.TryGetValue("incomplete", out var lost) ? Offline.OfflineIncomplete.ForPeople((string)lost) : null;
             var head = new Label
             {
-                Dock = DockStyle.Top, Height = program == null ? 48 : 66, Padding = new Padding(12, 0, 0, 0), TextAlign = ContentAlignment.MiddleLeft, Font = Theme.Font(9f),
+                Dock = DockStyle.Top, Height = (program == null ? 48 : 66) + (incomplete == null ? 0 : 36), Padding = new Padding(12, 0, 0, 0), TextAlign = ContentAlignment.MiddleLeft, Font = Theme.Font(9f),
                 UseMnemonic = false, AutoEllipsis = true,
-                Text = answer["left"] + "  /  " + answer["right"] + "\n" + (program == null ? "" : "Safety program: " + program + "\n") + answer["same"] + " the same, " + answer["changed"] + " changed, " + answer["texts_only"] +
+                Text = (incomplete == null ? "" : incomplete + "\n") + answer["left"] + "  /  " + answer["right"] + "\n" + (program == null ? "" : "Safety program: " + program + "\n") + answer["same"] + " the same, " + answer["changed"] + " changed, " + answer["texts_only"] +
                        " only comments or titles, " + answer["only_left"] + " only left, " + answer["only_right"] + " only right" +
-                       (answer.TryGetValue("not_compared_count", out var unread) ? ", " + unread + " files could not be read" : "") + ". Double-click one to see it side by side. Read only.",
+                       ". Double-click one to see it side by side. Read only.",
             };
             var list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, BorderStyle = BorderStyle.None };
             list.Columns.Add("", 100);

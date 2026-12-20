@@ -31,7 +31,9 @@ differs; it lists such objects under `same_but_another_language`. Files the app 
   `not_compared`, and `safety_program` begins with INCOMPLETE when a safety block is, or may be, among them.
 - A folder with the export several levels down is no longer opened as a PLC; the answer names the right folder.
 - An SCL file cut off in the middle is named as damaged; it was read as a whole block.
-- `offline_check` names blocks and data types that are called or declared but not in the export (`missing_from_export`).
+- Every offline answer that relies on missing files begins with the same line, `incomplete`: how many files could not be read, and
+  which blocks and data types the code names that are not in the export. So "no uses", "not written" or "only on the left" is not
+  taken for a fact when the file is just not there. The app's two export views and the report for a ticket show the line too.
 - An export without any program block says so, and so does a compare with one.
 
 **Big blocks in one answer.** `tia_read_block` returns a big SCL, DB or data type source in parts of whole lines: `lines`

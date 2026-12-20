@@ -81,6 +81,7 @@ namespace TiaMcpBridge.Offline
                 e.Items.Where(i => i.Plc == plc).GroupBy(i => Key(i, mapped)).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
             var left1 = Objects(a, pa, map != null);
             var right1 = Objects(b, pb, false);
+            var incomplete = OfflineIncomplete.OfCompare(a, pa, left1, b, pb, right1);      // before the renamed reading: it may build the index of uses, which is kept
             if (map != null)
             {
                 foreach (var i in left1.Values) map.Paths.Add(i.FullPath);
@@ -92,6 +93,7 @@ namespace TiaMcpBridge.Offline
                 ["left"] = a.Name + "/" + pa,
                 ["right"] = b.Name + "/" + pb,
             };
+            answer = OfflineIncomplete.Put(answer, incomplete);
             if (string.IsNullOrWhiteSpace(name)) answer["safety_program"] = null;      // what is checked first after a change: filled in below
             answer["read_only"] = "Compared from the exported files, without TIA Portal; nothing is changed.";
             if (a.Language != b.Language) answer["languages"] = (a.Language ?? "?") + " / " + (b.Language ?? "?") + ": comments and titles may differ by translation only (counted as texts_only).";
@@ -268,7 +270,7 @@ namespace TiaMcpBridge.Offline
                 answer["library_versions"] = rows.Take(MaxLinks).ToList();
                 if (rows.Count > MaxLinks) answer["library_versions_left_out"] = (rows.Count - MaxLinks) + " more are not listed.";
             }
-            if (brief && firstPage) return Brief(answer, left1, right1, keys.Where(k => kindOf[k] == Kind.Changed).ToList(), codeOnly, watch);
+            if (brief && firstPage) return OfflineIncomplete.Put(Brief(answer, left1, right1, keys.Where(k => kindOf[k] == Kind.Changed).ToList(), codeOnly, watch), incomplete);
             answer["seconds"] = Math.Round(watch.Elapsed.TotalSeconds, 1);
             // under the size limit: fewer changed objects on this page first, then the other parts, the least needed first
             Tia.PlcOps.FitAnswer(answer, page);
@@ -544,6 +546,13 @@ namespace TiaMcpBridge.Offline
         /// an odd one out stands out. A member without a start value of its own counts as "(the block's default)".
         /// </summary>
         public static Dictionary<string, object> Instances(string exportName, string plcName, string name, int? limit)
+        {
+            var answer = InstancesOf(exportName, plcName, name, limit);
+            var export = OfflineExports.FindOrOpen(exportName);
+            return OfflineIncomplete.Put(answer, OfflineIncomplete.Line(export, OfflineExports.ResolvePlc(export, plcName)));
+        }
+
+        static Dictionary<string, object> InstancesOf(string exportName, string plcName, string name, int? limit)
         {
             if (string.IsNullOrWhiteSpace(name)) throw new UserError("'name' must name a function block (or a library block) whose instance DBs to compare.");
             var export = OfflineExports.FindOrOpen(exportName);
