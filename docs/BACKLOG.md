@@ -29,6 +29,20 @@ archive repository.
      public repository; the release candidate 0.15.0-rc.1 is published) and DAILY-USE.md where it names the old repository.
   Tick this item with the time the guard was proven.
 
+- [ ] **Second: carry over the old checkout's unfinished work** (owner, 2026-12-20). The old session left four finished
+  but uncommitted changes in `C:\dev\T-IA-Connect-` (the shorter tool list; big SCL and FBD answers in parts; big STL
+  blocks in the app; five *why is it off* fixes from 10 real outputs). The code there is the same as here, so:
+  1. Only after the guard from the first item works, and only once the old session's answer-size check has ended and
+     TIA Portal is closed.
+  2. `git -C C:\dev\T-IA-Connect- diff -- src tests tools > C:\dev\rungwise-local\carry-over.patch` (code only: never
+     its `docs`, backlog or README). Look the patch over for real names before applying it.
+  3. In `C:\dev\Rungwise`: `git apply --3way` it; let the guard check the commit; run both full suites (.NET 8 and the
+     net48 build); fix what fails. The CHANGELOG lines for these changes are written fresh here, in neutral words.
+  4. Commit and push, then delete the patch file. Leave `C:\dev\T-IA-Connect-` itself as it is (the owner's archive).
+  5. The *why is it off* fixes were checked against the export only: check them in TIA Portal (read only) as part of
+     *Why is it off, on a real export* below, and the answer sizes as part of *Answer sizes on the real projects*.
+  Tick with a one-line result.
+
 - [ ] **Offline 5: a real export, on the VM only** (owner, 2026-12-17): make a VCI export of the `ProjectA_Zap_Test`
   copy (never the archive) into a folder outside the checkout (e.g. `C:\TIA-MCP-exports`); if TIA Portal can't, ask
   under *Needs the owner* for the owner's zip. Run all offline tools over it and a compare against a second export with
