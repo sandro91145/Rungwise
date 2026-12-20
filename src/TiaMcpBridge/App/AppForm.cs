@@ -506,13 +506,15 @@ namespace TiaMcpBridge.App
                 OpenItem(item);
         }
 
+        string TitleOf(TreeItem item) => ProjectTree.NameWithPlc(item.Name, item.Plc, ProjectTree.PlcCount(projectRoot));
+
         void OpenItem(TreeItem item) => OpenItem(item, null);
 
         void OpenItem(TreeItem item, Usage focus)
         {
             var key = item.Plc + "|" + item.Kind + "|" + item.Name;
             var page = documents.Pages.FirstOrDefault(p => p.Name == key);
-            if (page == null) page = documents.Add(new DocPage(item.Name) { Name = key, Tag = item, ToolTipText = item.Plc + " / " + item.Text });
+            if (page == null) page = documents.Add(new DocPage(TitleOf(item)) { Name = key, Tag = item, ToolTipText = item.Plc + " / " + item.Text });
             documents.Selected = page;
             if (focus != null)
             {
@@ -908,7 +910,7 @@ namespace TiaMcpBridge.App
         {
             if (opened.After == null) { SetStatus(opened.CompareError ?? "Nothing to compare."); return; }
             var key = "compare|" + item.Plc + "|" + item.Name;
-            var page = documents.Pages.FirstOrDefault(p => p.Name == key) ?? documents.Add(new DocPage("Compare: " + item.Name) { Name = key, ToolTipText = "Before and now: " + item.Plc + " / " + item.Name });
+            var page = documents.Pages.FirstOrDefault(p => p.Name == key) ?? documents.Add(new DocPage("Compare: " + TitleOf(item)) { Name = key, ToolTipText = "Before and now: " + item.Plc + " / " + item.Name });
             documents.Selected = page;
             SetContent(page, new CompareView(opened.Before, opened.After, opened.BeforeLabel, "now in TIA Portal"));
             SetStatus("Compare " + item.Name + ": " + opened.Diff?.Summary);
@@ -1205,7 +1207,7 @@ namespace TiaMcpBridge.App
                     failed.AddRange(r.Failed);
                     foreach (var u in CrossReference.Search(r.Usages, query, contains)) { u.Plc = plc.Label; found.Add(u); }
                 }
-                return (found, failed, blocks);
+                return (found, failed, blocks, plcs: s.Plcs.Count);
             }, result =>
             {
                 xrefBusy = false;
@@ -1214,14 +1216,14 @@ namespace TiaMcpBridge.App
                 {
                     var item = new ListViewItem(new[]
                     {
-                        u.Operand, AccessText(u.Access), u.Block, u.Where + (string.IsNullOrEmpty(u.NetworkTitle) || u.Place != null ? "" : "  " + u.NetworkTitle), u.Context,
+                        u.Operand, AccessText(u.Access), ProjectTree.NameWithPlc(u.Block, u.Plc, result.plcs), u.Where + (string.IsNullOrEmpty(u.NetworkTitle) || u.Place != null ? "" : "  " + u.NetworkTitle), u.Context,
                     }) { Tag = u };
                     if (u.Access == "W" || u.Access == "RW") item.ForeColor = ErrorColor;
                     xrefList.Items.Add(item);
                 }
                 xrefList.EndUpdate();
                 var writes = result.found.Count(u => u.Access == "W" || u.Access == "RW");
-                xrefStatus.Text = result.found.Count + " uses (" + writes + " written) in " + result.found.Select(u => u.Block).Distinct().Count() + " blocks · "
+                xrefStatus.Text = result.found.Count + " uses (" + writes + " written) in " + result.found.Select(u => (u.Plc, u.Block)).Distinct().Count() + " blocks · "
                                   + result.blocks + " blocks searched" + (result.failed.Count > 0 ? " · " + result.failed.Count + " could not be read (compile the PLC)" : "")
                                   + " · double-click to open";
                 xrefShown = (query, contains);

@@ -23,6 +23,9 @@ of `main`. The extension's own version in Claude Desktop stays three numbers.
 **A slow TIA Portal or a slow bridge?** `tia_status` times one small read that is always the same (`tia_portal_speed`), and the log gets
 a line with it for each opened project, so days can be compared.
 
+**Two PLCs in one project, in the app.** With more than one PLC, the rows under *Cross-references* and the tabs of opened blocks name the
+PLC; the same block of two mirror PLCs looked alike, and counted as one block.
+
 **Refused access is said again.** When someone answered TIA Portal's *Openness access* window with No, `tia_status` left that out while an
 export was open offline.
 

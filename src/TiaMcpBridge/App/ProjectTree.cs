@@ -26,6 +26,12 @@ namespace TiaMcpBridge.App
     /// <summary>Reads the open project's structure through Openness (run it on the TIA worker thread).</summary>
     internal static class ProjectTree
     {
+        /// <summary>A block's name for a tab or a list; with its PLC when the project has more than one (mirror PLCs have the same block names).</summary>
+        internal static string NameWithPlc(string name, string plc, int plcs) => plcs > 1 && !string.IsNullOrEmpty(plc) ? name + " (" + plc + ")" : name;
+
+        /// <summary>How many PLCs the tree shows.</summary>
+        internal static int PlcCount(TreeItem root) => root?.Children.Count(c => c.Kind == TreeKind.Plc) ?? 0;
+
         public static TreeItem Build(TiaSession session)
         {
             var project = session.Project;

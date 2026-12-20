@@ -119,7 +119,7 @@ namespace TiaMcpBridge.Tools
                         {
                             ["now_ms"] = now,
                             ["when_opened_ms"] = session.SpeedAtOpen,
-                            ["what"] = "Time per read of the project's name, always the same small read. Much more than on another day (bridge.log has a line per opened project): TIA Portal or the PC is slow, not the bridge.",
+                            ["what"] = "Time per read of the project's name, always the same small read: about 0.3 to 0.5 ms with V20 and V21 on an idle test PC, 2 to 4 times that with the PC busy. Much more than on another day (bridge.log has a line per opened project): TIA Portal or the PC is slow, not the bridge.",
                         };
                 }
                 catch (Exception e) { report["project_error"] = Offline.PlainWords.Said(e); }

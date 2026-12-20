@@ -152,6 +152,9 @@ TIA Portal; nothing is changed. The names below are made up: use your own.
    tags on their pins, and where each acknowledgement comes from (an input, a block, or nowhere in the program). (`what=safety`)
 6. **Two lines side by side (if you have mirror PLCs):** "show the timers and limits of PLC_Line_A next to PLC_Line_B"
    and "where is Start_Button used, on both lines". The ones that differ come first. (`what=timers_and_limits` and `offline_find_references`, each with `other_plc`)
+   To compare all their blocks: export the project (both PLCs into one folder), then ask "compare PLC_Line_A with PLC_Line_B",
+   or in the app press *Compare two export folders* and pick that same folder twice. With TIA Portal open and no export, ask
+   Claude to read the block in both PLCs and say what differs.
 
 **Worth reporting:** a check that names a block, tag or network the export does not have; a trace or compare that says
 "(open)" or "?" where TIA Portal shows a tag; a comment-only change listed as logic; a check that takes more than about

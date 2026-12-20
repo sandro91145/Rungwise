@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 
@@ -13,7 +14,7 @@ namespace TiaMcpBridge.Tia
         const int Reads = 20;
         const int EnoughMs = 1000;      // a very slow TIA Portal is not asked 20 times
 
-        /// <summary>Milliseconds per read, or null when it cannot be read. The first read is not counted: it looks up the property.</summary>
+        /// <summary>Milliseconds per read (the median), or null when it cannot be read. The first read is not counted: it looks up the property.</summary>
         internal static double? Measure(object project)
         {
             if (project == null) return null;
@@ -21,9 +22,15 @@ namespace TiaMcpBridge.Tia
             {
                 Late.Get(project, "Name");
                 var watch = Stopwatch.StartNew();
-                var reads = 0;
-                while (reads < Reads && watch.ElapsedMilliseconds < EnoughMs) { Late.Get(project, "Name"); reads++; }
-                return Math.Round(watch.Elapsed.TotalMilliseconds / reads, 3);
+                var times = new List<double>();
+                while (times.Count < Reads && watch.ElapsedMilliseconds < EnoughMs)
+                {
+                    var before = watch.Elapsed.TotalMilliseconds;
+                    Late.Get(project, "Name");
+                    times.Add(watch.Elapsed.TotalMilliseconds - before);
+                }
+                times.Sort();
+                return Math.Round(times[times.Count / 2], 3);       // the middle one: V21 once averaged 5.6 ms while opening, against 0.35 ms idle
             }
             catch { return null; }      // only extra information
         }

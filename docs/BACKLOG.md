@@ -67,9 +67,6 @@ archive repository.
   should); long overviews and the 110/115-step sequences fixed (`b9774fa`, `0246bcb`). Second project (V20, 2026-12-17): 1,504
   blocks, 26 GRAPH (none cut to names only), 53 tag tables, 1,993 calls in 33 min, only the F-OB refused; first search 81.6 s,
   later 4.4 s; first tag table 62.4 s, the others about 1 s; long STL network reads fixed (`dc6b647`). Left: the third project.
-- [ ] **Two similar PLCs in one project** (reviewer, 2026-12-14): plants often have mirror PLCs. If a new project has
-  two PLCs with the same blocks, check the bridge never mixes them up (lists, reads, where-used, a staged change) and
-  that comparing the same block of both is possible in the app; if not, write how a technician would do it today.
 - [ ] **What a long wait looks like in Claude Desktop** (reviewer, 2026-12-14): an MCP client sees the progress texts
   only after 40 s. On the F-CPU copy with TIA Portal freshly started, ask Claude Desktop for the block list and note
   what the user sees during the 34 s; if it looks hung, make the first answer (or `tia_status`) say what to expect.
@@ -96,11 +93,6 @@ archive repository.
   every sentence that is wrong, unclear or out of order. The offline part too: export, copy, open, compare.
 
 
-- [ ] **Online: one slow day or a slow bridge?** (reviewer, 2026-12-20): the F-CPU copy showed that TIA Portal's own speed
-  varies from day to day. Add the time of one fixed, cheap Openness read (for example the project's name) to the start of
-  `bridge.log` and to `tia_status`, so a slow answer can be told apart from a slow PC. Tests with the fake Openness.
-  *Progress (2026-12-20):* built and tested with the fake Openness (the average of up to 20 reads of the project's name, in `tia_status` and one log
-  line per opened project). Next: look at the real numbers in V20 and V21, and whether the read is slow when the PC is.
 
 
 - [ ] **The safety program offline, checked against TIA Portal** (reviewer, 2026-12-20): on Line1's export, every offline
@@ -232,6 +224,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-20 03:54 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 56ec576 (v0.15.0-rc.1-12-g56ec576)
 - 2026-12-20 05:02 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit c1a0c5e (v0.15.0-rc.1-14-gc1a0c5e)
 - 2026-12-20 13:38 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b1c678b (v0.15.0-rc.1-16-gb1c678b)
+- 2026-12-20 13:50 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b7fdca5 (v0.15.0-rc.1-17-gb7fdca5)
 
 ## Questions for the reviewer
 
@@ -246,7 +239,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-b1c678b` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-b7fdca5` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
@@ -298,6 +291,15 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Two similar PLCs in one project** (reviewer, 2026-12-14; done 2026-12-20): on V20, a new project (`ZZ_TwoPlc_Test`, not saved) with two
+  PLCs holding blocks, DB and tag of the same name but other values: 32 checks, none mixed up. Nine tools called without a PLC refuse and name
+  both; lists, reads, tags and where-used show their own PLC; a staged change, a backup, a restore without a PLC and a delete reach only theirs;
+  the offline compare of the two finds exactly the two that differ. Found in the app: the search rows and tabs did not say which PLC, fixed
+  with a test, not looked at on screen. Comparing both PLCs without an export is not possible in the app: the way to do it is in DAILY-USE.md.
+- [x] **Online: one slow day or a slow bridge?** (reviewer, 2026-12-20): `tia_status` gives the median of up to 20 reads of the project's name
+  (`tia_portal_speed`: now, and when the project was opened), and the log one line per opened project. On the VM: V20 (Line1 copy) 0.35 ms
+  and V21 (an empty project) 0.37 ms idle; 1.28 and 0.78 ms with both cores busy. Right after opening it varies more (0.3 to 2.2 ms).
+  The line comes when a project is opened, not at the start of the log: before that there is nothing to read.
 - [x] **The version a user sees, everywhere the same** (reviewer, 2026-12-20): one text for `tia_status`, `--check`, the app's title, the setup
   window, the log, the server's own name card and the extension's description. A build that did not get its version from outside adds its
   commit (`0.14.2+b1c678b`), a release does not (checked with a release-style build). The app's title had no version; there is no About

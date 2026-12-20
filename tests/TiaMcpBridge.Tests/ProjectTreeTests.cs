@@ -39,6 +39,20 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_tab_and_a_search_row_name_the_PLC_only_when_there_is_more_than_one()
+        {
+            // two mirror PLCs, 2026-12-20: the rows and tabs of the same block in both looked alike
+            var root = new TreeItem { Kind = TreeKind.Project, Name = "P" };
+            Assert.Equal(0, ProjectTree.PlcCount(null));
+            root.Children.Add(new TreeItem { Kind = TreeKind.Plc, Name = "PLC_1", Plc = "PLC_1" });
+            Assert.Equal("Main", ProjectTree.NameWithPlc("Main", "PLC_1", ProjectTree.PlcCount(root)));
+            root.Children.Add(new TreeItem { Kind = TreeKind.Plc, Name = "PLC_2", Plc = "PLC_2" });
+            Assert.Equal("Main (PLC_1)", ProjectTree.NameWithPlc("Main", "PLC_1", ProjectTree.PlcCount(root)));
+            Assert.Equal("Main (PLC_2)", ProjectTree.NameWithPlc("Main", "PLC_2", ProjectTree.PlcCount(root)));
+            Assert.Equal("Main", ProjectTree.NameWithPlc("Main", null, 2));
+        }
+
+        [Fact]
         public void Tree_shows_plcs_folders_blocks_types_and_tag_tables_and_opens_them()
         {
             Call("tia_connect", new JsonObject { ["mode"] = "start", ["with_ui"] = false });
