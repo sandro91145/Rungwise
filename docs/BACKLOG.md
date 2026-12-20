@@ -103,6 +103,18 @@ archive repository.
   line per opened project). Next: look at the real numbers in V20 and V21, and whether the read is slow when the PC is.
 
 
+- [ ] **The safety program offline, checked against TIA Portal** (reviewer, 2026-12-20): on Line1's export, every offline
+  answer about the safety program (which blocks are F-blocks, the safety OB and its calls, uses found inside F-blocks, a
+  compare that changes one F-block) checked by hand against TIA Portal, read only. Nothing may be called safe or
+  unchanged that is not; write down every difference and fix it, with made-up tests.
+- [ ] **Every `offline_check` kind on Project B, false alarms counted** (reviewer, 2026-12-20): run each kind (`all`,
+  written twice, never used, GRAPH, interlocks, timers and limits, why_off, call_tree, safety) on Project B's export and
+  check 10 findings of each by hand in TIA Portal, read only. Count true and false findings per kind; fix the false ones
+  that have a clear cause; write the counts down (no names).
+- [ ] **Release notes for a second release candidate** (reviewer, 2026-12-20): gather everything since `v0.15.0-rc.1` in
+  CHANGELOG.md under a heading for `0.15.0-rc.2`, in plain words for a technician (what you will notice, what is now
+  refused), so the owner can approve a second release candidate when they want. No tag: the owner decides.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
