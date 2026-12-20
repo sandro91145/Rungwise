@@ -86,10 +86,6 @@ archive repository.
   against 5.5 s on 14 Dec (and other calls a bit slower too). Time the same calls on the 14 Dec build and today's on
   the F-CPU copy, find which change costs it (safety marks, plain words, the new checks), and win it back where the
   check is not needed for that call. Write the before and after times down.
-- [ ] **Offline: comments in more than one language** (reviewer, 2026-12-20): plant projects often hold comments and
-  titles in two or three languages (for example German and English). Find how an export stores them, make the offline
-  tools show the project's editing language by default and say which others exist, and let a compare not report a
-  change when only another language's comment changed, unless asked. Test with a made-up export in two languages.
 
 ## After 1.0 (feature freeze until then)
 
@@ -202,6 +198,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-20 02:25 · V20 Whitelist **removed** Entry (hash ZuYMRHBh...), V21 AllowList **removed** Entry (hash ZuYMRHBh...) · `C:\dev\T-IA-Connect-\tools\XrefProbe\bin\Release\net48\XrefProbe.exe`
 - 2026-12-20 02:25 · V20 Whitelist **removed** Entry (103) (hash HJeWyFC/...), V21 AllowList **removed** Entry (88) (hash HJeWyFC/...) · `C:\Users\tia\AppData\Local\Temp\claude\c838353f660612bb\107c1806-90c6-4728-976e-07c720b31d6e\scratchpad\rn84-pub\TiaMcpBridge.exe`
 - 2026-12-20 02:31 · V20 Whitelist added, V21 AllowList added · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 74cc2ff (v0.15.0-rc.1-5-g74cc2ff)
+- 2026-12-20 02:48 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 65ea939 (v0.15.0-rc.1-6-g65ea939)
 
 ## Questions for the reviewer
 
@@ -217,7 +214,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 - [ ] **A few real library names are in this repository's history** (2026-12-20): block and data type names of the real library and
       one folder name, in the first public commits' tests and *Everything run*. They are gone from the current files. Taking
       them out of the history too means rewriting public commits and the `v0.15.0-rc.1` tag, so that is the owner's decision.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-74cc2ff` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-65ea939` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
@@ -269,6 +266,12 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Offline: comments in more than one language** (reviewer, 2026-12-20): an export keeps every text once per language,
+  German before English, and the tools showed the first. They now show the export's own language (from `.vci`) and name the others;
+  a network's XML stays as in the file. `offline_compare` counts an object where only another language's text differs as the same
+  and lists it under `same_but_another_language`. On a copy of a real export (1,556 files, two languages) with one German title
+  changed: 1,556 the same, 1 of them named; before, 1 in `texts_only`. Opening 1.42 s instead of 1.35 s, compare the same.
+  Made-up test. An export without `.vci` does not say its language: there the first text is shown and every language counts.
 - [x] **Offline: interlocks wired to a constant** (reviewer, 2026-12-20): `offline_check what=interlocks`: each call whose Bool
   input looks like an interlock, release, enable or bypass (name or comment, English or German) and is always TRUE or
   FALSE, also through `AlwaysTRUE` or inverted at the input, in LAD, FBD, SCL and STL; safety blocks first; inputs left open

@@ -104,6 +104,7 @@ namespace TiaMcpBridge.Offline
 
             var changed = new List<Dictionary<string, object>>();
             var textsOnly = new List<string>();
+            var otherLanguage = new List<string>();
             var same = 0;
             // in parallel: two real exports of 1,556 objects, where every file differs in its export time, took 14 s one by one
             var keys = left1.Keys.Intersect(right1.Keys).OrderBy(k => k, StringComparer.Ordinal).ToList();
@@ -119,6 +120,7 @@ namespace TiaMcpBridge.Offline
                     objects.Add(new Row { State = kind == Kind.TextsOnly ? "texts only" : "changed", Type = left1[key].Type, Folder = left1[key].Folder, Name = left1[key].Name,
                                        Summary = kind == Kind.TextsOnly ? "only comments or titles differ" : summary, Safety = left1[key].IsSafety || right1[key].IsSafety,
                                        Left = left1[key], Right = right1[key] });
+                if (kind == Kind.Same && summary == OtherLanguage) otherLanguage.Add(left1[key].Name);
                 if (kind == Kind.Same) same++;
                 else if (kind == Kind.TextsOnly) textsOnly.Add(left1[key].Name);
                 else
@@ -140,6 +142,9 @@ namespace TiaMcpBridge.Offline
             var onlyLeft = left1.Keys.Except(right1.Keys).Select(k => left1[k].Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
             var onlyRight = right1.Keys.Except(left1.Keys).Select(k => right1[k].Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
             answer["same"] = same;
+            if (otherLanguage.Count > 0)
+                answer["same_but_another_language"] = otherLanguage.Count + " of them differ only in comments or titles in another language than " + a.Language + ": " +
+                    string.Join(", ", otherLanguage.Take(20)) + (otherLanguage.Count > 20 ? ", …" : "");
             answer["changed"] = changed.Count;
             answer["texts_only"] = textsOnly.Count;
             answer["only_left"] = onlyLeft.Count;
@@ -266,6 +271,8 @@ namespace TiaMcpBridge.Offline
             return answer;
         }
 
+        const string OtherLanguage = "only comments or titles in a language the project is not edited in differ";
+
         static (Kind kind, string summary) CompareSafely(OfflineItem x, OfflineItem y, bool codeOnly)
         {
             try { return CompareItems(x, y, codeOnly); }
@@ -300,12 +307,15 @@ namespace TiaMcpBridge.Offline
                 if (lines == 0) return sx == sy || !codeOnly ? (Kind.Same, null) : (Kind.TextsOnly, null);
                 return (Kind.Changed, lines + (lines == 1 ? " line" : " lines") + (codeOnly ? " of code" : "") + (lines == 1 ? " differs" : " differ"));
             }
-            var dx = Canonical(x.FullPath);
-            var dy = Canonical(y.FullPath);
-            if (dx.code == dy.code) return dx.all == dy.all ? (Kind.Same, null) : (Kind.TextsOnly, null);
-            if (x.IsTagTable) return (Kind.Changed, TagSummary(TagLines(x.FullPath, y.FullPath)));
-            var bx = Viewer.SimaticMl.Parse(OfflineExport.ReadText(x.FullPath));
-            var by = Viewer.SimaticMl.Parse(OfflineExport.ReadText(y.FullPath));
+            var dx = Canonical(x.FullPath, x.TextLanguage);
+            var dy = Canonical(y.FullPath, y.TextLanguage);
+            if (dx.code == dy.code && dx.all == dy.all) return (Kind.Same, null);
+            // a comment changed in a language the project is not edited in: no change here, but said (reviewer, 2026-12-20)
+            if (dx.code == dy.code && dx.shown != null && dx.shown == dy.shown) return (Kind.Same, OtherLanguage);
+            if (dx.code == dy.code) return (Kind.TextsOnly, null);
+            if (x.IsTagTable) return (Kind.Changed, TagSummary(TagLines(x, y)));
+            var bx = Viewer.SimaticMl.Parse(OfflineExport.ReadText(x.FullPath), x.TextLanguage);
+            var by = Viewer.SimaticMl.Parse(OfflineExport.ReadText(y.FullPath), y.TextLanguage);
             var diff = Viewer.BlockDiff.Compare(bx, by);
             var attributes = AttributeLines(x.FullPath, y.FullPath);
             // code_only: STL / SCL networks whose code is the same apart from comments and blank lines
@@ -338,7 +348,7 @@ namespace TiaMcpBridge.Offline
         /// The file without what every export changes (when and by what it was exported, the element IDs): all of it, and the
         /// code alone, without comments and titles (a translation alone is not a code change).
         /// </summary>
-        static (string all, string code) Canonical(string path)
+        static (string all, string shown, string code) Canonical(string path, string culture)
         {
             var doc = Load(path);
             doc.Root?.Elements().Where(e => e.Name.LocalName == "DocumentInfo" || e.Name.LocalName == "Engineering").ToList().ForEach(e => e.Remove());
@@ -359,9 +369,15 @@ namespace TiaMcpBridge.Offline
                 st.Descendants().Where(e => e.Name.LocalName == "Blank" || e.Name.LocalName == "NewLine").ToList().ForEach(e => e.Remove());
             }
             var all = doc.ToString(SaveOptions.DisableFormatting);
+            string shown = null;
+            if (culture != null)
+            {
+                doc.Descendants().Where(e => Viewer.SimaticMl.CultureOf(e) is string c && !string.Equals(c, culture, StringComparison.OrdinalIgnoreCase)).ToList().ForEach(e => e.Remove());
+                shown = doc.ToString(SaveOptions.DisableFormatting);
+            }
             doc.Descendants().Where(e => e.Name.LocalName == "MultilingualText" || e.Name.LocalName == "Comment" || e.Name.LocalName == "LineComment")
                .ToList().ForEach(e => { if (e.Parent != null) e.Remove(); });
-            return (all, doc.ToString(SaveOptions.DisableFormatting));
+            return (all, shown, doc.ToString(SaveOptions.DisableFormatting));
         }
 
         /// <summary>The block attributes that differ (number, memory layout, ...), outside the interface and the code.</summary>
@@ -389,8 +405,8 @@ namespace TiaMcpBridge.Offline
 
         sealed class TagInfo { public string Table, Name, Type, Address, Value, Comment; }
 
-        static List<TagInfo> TagInfos(string path, string table) =>
-            Load(path).Descendants().Where(e => e.Name.LocalName == "SW.Tags.PlcTag" || e.Name.LocalName == "SW.Tags.PlcUserConstant").Select(t =>
+        static List<TagInfo> TagInfos(string path, string table, string culture = null) =>
+            Viewer.SimaticMl.PutFirst(Load(path), culture).Descendants().Where(e => e.Name.LocalName == "SW.Tags.PlcTag" || e.Name.LocalName == "SW.Tags.PlcUserConstant").Select(t =>
             {
                 var list = t.Elements().FirstOrDefault(e => e.Name.LocalName == "AttributeList");
                 string A(string n) => list?.Elements().FirstOrDefault(e => e.Name.LocalName == n)?.Value;
@@ -404,7 +420,7 @@ namespace TiaMcpBridge.Offline
         /// <summary>The tags and constants of an exported tag table, by name, as the app's tag grid takes them; null when the file is no tag table.</summary>
         internal static List<Dictionary<string, object>> TagRows(string path) =>
             Load(path).Root?.Elements().Any(e => e.Name.LocalName == "SW.Tags.PlcTagTable") != true ? null
-                : TagInfos(path, "").OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
+                : TagInfos(path, "", OfflineExport.LanguageFor(path)).OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
                     .Select(t => new Dictionary<string, object> { ["name"] = t.Name, ["data_type"] = t.Type, ["address"] = t.Address ?? t.Value, ["comment"] = t.Comment }).ToList();
 
         /// <summary>A tag table as text, one tag a line, to compare line by line; null when the file is no tag table.</summary>
@@ -430,7 +446,7 @@ namespace TiaMcpBridge.Offline
         /// <summary>Every tag added, removed, moved to another table or changed, grouped by table (the right side's table).</summary>
         static (Dictionary<string, object> tables, int count) TagChanges(IEnumerable<OfflineItem> left, IEnumerable<OfflineItem> right)
         {
-            Dictionary<string, TagInfo> All(IEnumerable<OfflineItem> side) => side.SelectMany(i => TagInfos(i.FullPath, i.Name))
+            Dictionary<string, TagInfo> All(IEnumerable<OfflineItem> side) => side.SelectMany(i => TagInfos(i.FullPath, i.Name, i.TextLanguage))
                 .GroupBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             var a = All(left);
             var b = All(right);
@@ -734,10 +750,10 @@ namespace TiaMcpBridge.Offline
                 return (name: A("Name") ?? "?", text: (A("DataTypeName") + " " + (A("LogicalAddress") ?? A("Value"))).Trim() + (comment == null ? "" : " // " + comment));
             }).GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First().text, StringComparer.Ordinal);
 
-        static List<string> TagLines(string left, string right)
+        static List<string> TagLines(OfflineItem left, OfflineItem right)
         {
-            var a = TagInfos(left, "").GroupBy(t => t.Name).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
-            var b = TagInfos(right, "").GroupBy(t => t.Name).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            var a = TagInfos(left.FullPath, "", left.TextLanguage).GroupBy(t => t.Name).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            var b = TagInfos(right.FullPath, "", right.TextLanguage).GroupBy(t => t.Name).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
             var lines = new List<string>();
             foreach (var k in a.Keys.Union(b.Keys).OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
             {
@@ -776,11 +792,11 @@ namespace TiaMcpBridge.Offline
 
             List<string> lines;
             if (x.Lines.HasValue) lines = SclLines(OfflineExport.ReadText(x.FullPath), OfflineExport.ReadText(y.FullPath), codeOnly);
-            else if (x.IsTagTable) lines = TagLines(x.FullPath, y.FullPath);
+            else if (x.IsTagTable) lines = TagLines(x, y);
             else
             {
-                var bx = Viewer.SimaticMl.Parse(OfflineExport.ReadText(x.FullPath));
-                var by = Viewer.SimaticMl.Parse(OfflineExport.ReadText(y.FullPath));
+                var bx = Viewer.SimaticMl.Parse(OfflineExport.ReadText(x.FullPath), x.TextLanguage);
+                var by = Viewer.SimaticMl.Parse(OfflineExport.ReadText(y.FullPath), y.TextLanguage);
                 var diff = Viewer.BlockDiff.Compare(bx, by);
                 if (bx.Graph != null && by.Graph != null)
                     lines = GraphChanges(bx, by, diff).Select(g => g.line)

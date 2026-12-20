@@ -42,6 +42,12 @@ namespace TiaMcpBridge.Offline
         public int? Tags { get; set; }
         public int? Constants { get; set; }
 
+        /// <summary>The export's editing language (en-US), whose comments and titles are shown; null when the export does not say.</summary>
+        public string TextLanguage { get; set; }
+        /// <summary>The languages this object has comments or titles in.</summary>
+        public List<string> Texts { get; set; } = new List<string>();
+        public List<string> OtherTexts => TextLanguage == null ? new List<string>() : Texts.Where(t => !string.Equals(t, TextLanguage, StringComparison.OrdinalIgnoreCase)).ToList();
+
         public bool IsLibraryLink => Type == LibraryBlock || Type == LibraryType;
         public bool IsTagTable => Type == "TagTable";
         public bool IsDataType => Type == "PlcStruct" || Type == LibraryType;
@@ -369,6 +375,18 @@ namespace TiaMcpBridge.Offline
         internal static string Relative(string root, string path) =>
             (path.Length > root.Length ? path.Substring(root.Length) : "").TrimStart('\\', '/').Replace('\\', '/');
 
+        /// <summary>The language of the export a single file lies in (the app opens files, not exports); null outside an export.</summary>
+        internal static string LanguageFor(string file)
+        {
+            try
+            {
+                for (var dir = Path.GetDirectoryName(Path.GetFullPath(file)); !string.IsNullOrEmpty(dir); dir = Path.GetDirectoryName(dir))
+                    if (Directory.Exists(Io(Path.Combine(dir, ".vci")))) return ReadLanguage(dir);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException)) { /* the first language then */ }
+            return null;
+        }
+
         /// <summary>The export's language from .vci/workspace.vci.config (e.g. en-US); null when it is not there.</summary>
         static string ReadLanguage(string root)
         {
@@ -391,7 +409,7 @@ namespace TiaMcpBridge.Offline
             var item = new OfflineItem
             {
                 Plc = plc, Area = area, Folder = folder, Source = source, FullPath = path,
-                Name = Path.GetFileNameWithoutExtension(path),
+                Name = Path.GetFileNameWithoutExtension(path), TextLanguage = export.Language,
             };
             try
             {
@@ -499,6 +517,8 @@ namespace TiaMcpBridge.Offline
             var name = Attr("Name");
             if (!string.IsNullOrEmpty(name)) item.Name = name;
             item.Number = Attr("Number");
+            item.Texts = sw.Descendants().Select(e => (culture: Viewer.SimaticMl.CultureOf(e), e)).Where(x => x.culture != null && !string.IsNullOrWhiteSpace(Viewer.SimaticMl.CultureText(x.e)))
+                           .Select(x => x.culture).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c, StringComparer.OrdinalIgnoreCase).ToList();
             item.Language = Attr("ProgrammingLanguage");
             item.InstanceOf = Attr("InstanceOfName");
             var kind = L(sw);
@@ -564,6 +584,7 @@ namespace TiaMcpBridge.Offline
                 ["folder"] = export.Folder,
                 ["read_only"] = "Offline: read from the exported files, without TIA Portal. Nothing is written into the folder or imported into TIA Portal.",
                 ["language"] = export.Language,
+                ["comment_languages"] = CommentLanguages(export),
                 ["tia_portal"] = export.Versions.Count == 1 ? (object)export.Versions[0] : export.Versions.Count == 0 ? null : export.Versions,
                 ["plcs"] = export.Plcs.Select(p => Describe(export, p)).ToList(),
                 ["seconds"] = export.Seconds,
@@ -591,6 +612,17 @@ namespace TiaMcpBridge.Offline
             answer["next"] = "offline_list_blocks lists the blocks, data types, tag tables and library links" +
                              (export.Plcs.Count > 1 ? " of one PLC (plc=...)" : "") + ".";
             return answer;
+        }
+
+        /// <summary>Which languages the comments and titles are in, and which one the offline tools show; null without any.</summary>
+        static string CommentLanguages(OfflineExport export)
+        {
+            var all = export.Items.SelectMany(i => i.Texts).GroupBy(t => t, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g => g.Key).ToList();
+            if (all.Count == 0) return null;
+            if (all.Count == 1) return all[0];
+            return string.Join(", ", all) + (export.Language == null
+                ? ": the export does not say which one is the project's editing language, so the first one with a text is shown"
+                : ": " + export.Language + " is shown, the export's language; where it has no text, another one");
         }
 
         static Dictionary<string, object> Describe(OfflineExport export, string plc)
@@ -774,10 +806,11 @@ namespace TiaMcpBridge.Offline
             string xml;
             try { xml = OfflineExport.ReadText(item.FullPath); doc = OfflineExport.LoadXml(item.FullPath); }
             catch (Exception e) { throw new UserError("The file " + item.Source + " could not be read (" + PlainWords.Why(e) + "): if another program is writing it, wait and try again; if it is damaged, export this object again."); }
-            if (item.IsTagTable) return TagRows(result, doc, from, to);
+            if (item.OtherTexts.Count > 0) result["comment_languages"] = "shown in " + item.TextLanguage + "; also in the export: " + string.Join(", ", item.OtherTexts);
+            if (item.IsTagTable) return TagRows(result, Viewer.SimaticMl.PutFirst(doc, item.TextLanguage), from, to);
 
             Viewer.BlockDocument parsed = null;
-            try { parsed = Viewer.SimaticMl.Parse(xml); } catch { /* the networks below still come from the XML */ }
+            try { parsed = Viewer.SimaticMl.Parse(xml, item.TextLanguage); } catch { /* the networks below still come from the XML */ }
             var members = parsed?.Interface.Where(m => !m.IsSection).Select(Member).ToList() ?? new List<string>();
             var constants = OfflineTagNotes.ConstantsOf(export, plc);     // Array[1.."MAX_LEN"] → its value next to it
             if (constants.Count > 0) members = members.Select(m => m.IndexOf("Array", StringComparison.OrdinalIgnoreCase) >= 0 ? OfflineTagNotes.WithValues(m, constants) : m).ToList();
@@ -794,7 +827,7 @@ namespace TiaMcpBridge.Offline
             {
                 // the sequence first, the interface in the room that is left: with the interface first, a big sequence lost its
                 // conditions, which tia_read_block gives (a real 60-step sequence, 2026-12-19)
-                Tia.PlcOps.GraphOutline(xml, result, "the exported file (source) has them");
+                Tia.PlcOps.GraphOutline(item.TextLanguage == null ? xml : Viewer.SimaticMl.PutFirst(doc, item.TextLanguage).ToString(SaveOptions.DisableFormatting), result, "the exported file (source) has them");
                 if (from != null || to != null) { result["note"] = "A GRAPH block has steps and transitions, not networks: from/to do not apply; all of them are listed."; return result; }
                 var shown = members.Take(MaxInterfaceRows).ToList();
                 result["interface"] = shown;
@@ -808,7 +841,7 @@ namespace TiaMcpBridge.Offline
                 if (members.Count > MaxInterfaceRows) result["interface_left_out"] = (members.Count - MaxInterfaceRows) + " more members are not listed.";
             }
             result["network_count"] = Tia.NetworkEdit.Units(doc).Count;
-            return Tia.NetworkEdit.ReadUnits(result, xml, doc, item.Name, from, to, overview, OnlyRead, codeLines: true);
+            return Tia.NetworkEdit.ReadUnits(result, xml, doc, item.Name, from, to, overview, OnlyRead, codeLines: true, culture: item.TextLanguage);
         }
 
         /// <summary>The interface rows a block's overview shows at most (a DB or data type lists all members that fit).</summary>

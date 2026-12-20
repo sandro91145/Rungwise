@@ -107,7 +107,7 @@ namespace TiaMcpBridge.Offline
             foreach (var item in blocks.Where(b => !b.IsLibraryLink && !b.Lines.HasValue).OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase))
             {
                 Viewer.BlockDocument doc;
-                try { doc = Viewer.SimaticMl.Parse(OfflineExport.ReadText(item.FullPath)); }
+                try { doc = Viewer.SimaticMl.Parse(OfflineExport.ReadText(item.FullPath), item.TextLanguage); }
                 catch (Exception e) when (!(e is OutOfMemoryException)) { continue; }
                 var lines = new List<string>();
                 foreach (var net in doc.Networks)

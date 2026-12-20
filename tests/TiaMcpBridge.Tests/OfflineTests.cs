@@ -2310,6 +2310,59 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void Comments_in_two_languages_are_shown_in_the_exports_language_and_another_language_is_no_change()
+        {
+            // TIA Portal writes the languages in the order of their names, so German came first in an English project (2026-12-20)
+            var left = CopyFixture();
+            const string block = "PLC_Line_A/Program blocks/Line A/Conveyors/Conveyor_Ctrl.xml";
+            void Write(string root, string file, string culture, string old, string text)
+            {
+                var path = Path.Combine(root, file);
+                var xml = File.ReadAllText(path);
+                var at = xml.IndexOf("<Culture>" + culture + "</Culture>", xml.IndexOf("<Text>" + old + "</Text>", StringComparison.Ordinal) - 120, StringComparison.Ordinal);
+                at = xml.IndexOf("<Text>", at, StringComparison.Ordinal);
+                File.WriteAllText(path, xml.Substring(0, at) + "<Text>" + text + xml.Substring(xml.IndexOf("</Text>", at, StringComparison.Ordinal)));
+            }
+            Write(left, block, "en-US", "Call Belt_Calc", "Belt calculation");
+            Write(left, block, "de-DE", "Call Belt_Calc", "Bandberechnung");
+            var right = Path.Combine(workDir, "Line_Export_New");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                var target = right + file.Substring(left.Length);
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(file, target);
+            }
+            Write(right, block, "de-DE", "Bandberechnung", "Berechnung des Bandes");
+
+            var open = Call("offline_open", new JsonObject { ["folder"] = left });
+            Assert.Contains("en-US is shown", open["comment_languages"]!.GetValue<string>());
+            Assert.Contains("de-DE", open["comment_languages"]!.GetValue<string>());
+            var read = Call("offline_read_networks", new JsonObject { ["name"] = "Conveyor_Ctrl" });
+            Assert.Equal("shown in en-US; also in the export: de-DE", read["comment_languages"]!.GetValue<string>());
+            var title = read["networks"]!.AsArray().Single(n => n!["title"]?.GetValue<string>() == "Belt calculation");
+            var at = title!["network"]!.GetValue<int>();
+            var xmlOf = Call("offline_read_networks", new JsonObject { ["name"] = "Conveyor_Ctrl", ["from"] = at, ["to"] = at })["networks"]![0]!["xml"]!.GetValue<string>();
+            Assert.True(xmlOf.IndexOf("Bandberechnung", StringComparison.Ordinal) < xmlOf.IndexOf("Belt calculation", StringComparison.Ordinal));   // the XML stays as in the file
+            Assert.Equal("en-US", OfflineExport.LanguageFor(Path.Combine(left, block)));
+            Assert.Null(OfflineExport.LanguageFor(Path.Combine(workDir, "alone.xml")));
+
+            // only the German title changed: the same for this project, but said
+            var all = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right });
+            Assert.Equal(0, all["texts_only"]!.GetValue<int>());
+            Assert.Equal(0, all["changed"]!.GetValue<int>());
+            Assert.Contains("Conveyor_Ctrl", all["same_but_another_language"]!.GetValue<string>());
+            var one = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["name"] = "Conveyor_Ctrl" });
+            Assert.Equal("the same", one["result"]!.GetValue<string>());
+            Assert.Contains("a language the project is not edited in", one["summary"]!.GetValue<string>());
+
+            // the project's own language changed: a text change as before
+            Write(right, block, "en-US", "Belt calculation", "Belt length calculation");
+            all = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right });
+            Assert.Equal("Conveyor_Ctrl", all["texts_only_objects"]!.AsArray().Single()!.GetValue<string>());
+            Assert.Null(all["same_but_another_language"]);
+        }
+
+        [Fact]
         public void Two_exports_are_compared_object_by_object_and_one_block_in_detail()
         {
             var left = CopyFixture();
@@ -2325,7 +2378,7 @@ namespace TiaMcpBridge.Tests
             Replace(Path.Combine(blocks, "Diagnostics", "Line_Diag.scl"), ".cycleCount + 1;", ".cycleCount + 2;");                                       // SCL line 17
             Replace(Path.Combine(blocks, "Line A", "Valves", "libValve_Ctrl.liblink"), "b81e4d02", "4c07aaaa");                                           // library version
             Replace(Path.Combine(blocks, "Line A", "Lift_Sequence.xml"), "2026-12-14T15:37:42.7054434Z", "2026-12-17T09:00:00.0000000Z");               // only exported again
-            Replace(Path.Combine(blocks, "Safety", "F_Guard.xml"), "<Text />", "<Text>Translated</Text>");                                                // a comment only
+            Replace(Path.Combine(blocks, "Safety", "F_Guard.xml"), "<Culture>en-US</Culture>\r\n              <Text />", "<Culture>en-US</Culture>\r\n              <Text>Reworded</Text>");   // a comment only
             Replace(Path.Combine(right, "PLC_Line_A", "PLC tags", "Outputs Line A.xml"), "%Q10.1", "%Q10.2");                                             // a tag
             File.Delete(Path.Combine(blocks, "Line A", "Conveyors", "Belt_Calc.xml"));
             File.WriteAllText(Path.Combine(blocks, "Diagnostics", "New_Diag.scl"), "FUNCTION \"New_Diag\" : Void\nBEGIN\nEND_FUNCTION\n");

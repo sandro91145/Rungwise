@@ -38,10 +38,12 @@ namespace TiaMcpBridge.Tia
         internal static string Language(XElement block) =>
             block.Element(block.Name.Namespace + "AttributeList")?.Elements().FirstOrDefault(e => e.Name.LocalName == "ProgrammingLanguage")?.Value;
 
-        static string UnitTitle(XElement unit)
+        static string UnitTitle(XElement unit, string culture = null)
         {
             var title = unit.Descendants().FirstOrDefault(e => e.Name.LocalName == "MultilingualText" && (string)e.Attribute("CompositionName") == "Title");
-            return title?.Descendants().Where(e => e.Name.LocalName == "Text").Select(e => e.Value).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
+            var own = culture == null ? null : title?.Descendants().Where(e => string.Equals(SimaticMl.CultureOf(e), culture, StringComparison.OrdinalIgnoreCase))
+                                                     .Select(SimaticMl.CultureText).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
+            return own ?? title?.Descendants().Where(e => e.Name.LocalName == "Text").Select(e => e.Value).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
         }
 
         static string UnitLanguage(XElement unit) =>
@@ -115,7 +117,7 @@ namespace TiaMcpBridge.Tia
         /// takes about 300 characters for a line of STL).
         /// </summary>
         internal static Dictionary<string, object> ReadUnits(Dictionary<string, object> result, string xml, XDocument doc, string name, int? from, int? to,
-                                                            bool overview, string onlyRead, bool codeLines = false)
+                                                            bool overview, string onlyRead, bool codeLines = false, string culture = null)
         {
             var units = Units(doc);
             var readOnly = onlyRead != null;
@@ -128,12 +130,12 @@ namespace TiaMcpBridge.Tia
                 var end = Math.Min(units.Count, Math.Min(to ?? int.MaxValue, start + MaxOverviewRows - 1));
                 if (end < start) throw new UserError("'to' must not be smaller than 'from'.");
                 BlockDocument parsed = null;
-                try { parsed = SimaticMl.Parse(xml); } catch { /* titles only */ }
+                try { parsed = SimaticMl.Parse(xml, culture); } catch { /* titles only */ }
                 if (start > 1 || end < units.Count) { result["from"] = start; result["to"] = end; }
                 var rows = units.Select((u, i) => (u, i)).Skip(start - 1).Take(end - start + 1).Select(p =>
                 {
                     var (u, i) = p;
-                    var row = new Dictionary<string, object> { ["network"] = i + 1, ["title"] = UnitTitle(u), ["language"] = UnitLanguage(u) };
+                    var row = new Dictionary<string, object> { ["network"] = i + 1, ["title"] = UnitTitle(u, culture), ["language"] = UnitLanguage(u) };
                     var n = parsed != null && parsed.Networks.Count == units.Count ? parsed.Networks[i] : null;
                     if (n?.Graph != null)
                     {
@@ -172,11 +174,11 @@ namespace TiaMcpBridge.Tia
             result["from"] = first;
             result["to"] = last;
             BlockDocument code = null;
-            if (codeLines) try { code = SimaticMl.Parse(xml); } catch { /* the SimaticML then */ }
+            if (codeLines) try { code = SimaticMl.Parse(xml, culture); } catch { /* the SimaticML then */ }
             if (code?.Networks.Count != units.Count) code = null;
             var read = Enumerable.Range(first, last - first + 1).Select(i =>
             {
-                var row = new Dictionary<string, object> { ["network"] = i, ["title"] = UnitTitle(units[i - 1]), ["language"] = UnitLanguage(units[i - 1]) };
+                var row = new Dictionary<string, object> { ["network"] = i, ["title"] = UnitTitle(units[i - 1], culture), ["language"] = UnitLanguage(units[i - 1]) };
                 var text = code?.Networks[i - 1].Text;
                 // numbered as offline_compare and offline_find_references count them
                 if (!string.IsNullOrEmpty(text)) row["lines"] = text.Replace("\r\n", "\n").TrimEnd('\n').Split('\n').Select((l, at) => (at + 1) + ": " + l).ToList();

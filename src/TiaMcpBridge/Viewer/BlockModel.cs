@@ -187,9 +187,33 @@ namespace TiaMcpBridge.Viewer
         static XElement Kid(XElement e, string name) => e?.Elements().FirstOrDefault(x => L(x) == name);
         static string KidText(XElement e, string name) => Kid(e, name)?.Value;
 
-        public static BlockDocument Parse(string xml)
+        /// <summary>
+        /// Puts the texts of one language first wherever a comment or title is kept in several, so that "the first text" is in
+        /// that language (reviewer, 2026-12-20). Where it has no text in that language the others stay first.
+        /// </summary>
+        internal static XDocument PutFirst(XDocument doc, string culture)
         {
-            var doc = XDocument.Parse(xml);
+            if (culture == null) return doc;
+            foreach (var item in doc.Descendants().Where(e => string.Equals(CultureOf(e), culture, StringComparison.OrdinalIgnoreCase)).ToList())
+            {
+                var parent = item.Parent;
+                if (parent == null || string.IsNullOrWhiteSpace(CultureText(item)) || CultureOf(parent.Elements().First()) == null || parent.Elements().First() == item) continue;
+                item.Remove();
+                parent.AddFirst(item);
+            }
+            return doc;
+        }
+
+        /// <summary>The language of a text kept per language ("de-DE"), or null when the element is no such text.</summary>
+        internal static string CultureOf(XElement e) =>
+            L(e) == "MultilingualTextItem" ? KidText(Kid(e, "AttributeList"), "Culture") : L(e) == "MultiLanguageText" ? (string)e.Attribute("Lang") : null;
+
+        internal static string CultureText(XElement e) => L(e) == "MultilingualTextItem" ? KidText(Kid(e, "AttributeList"), "Text") : e.Value;
+
+        /// <param name="culture">The language whose comments and titles to read (null: the first one that has a text).</param>
+        public static BlockDocument Parse(string xml, string culture = null)
+        {
+            var doc = PutFirst(XDocument.Parse(xml), culture);
             var block = doc.Root?.Elements().FirstOrDefault(e => L(e).StartsWith("SW.", StringComparison.Ordinal))
                         ?? throw new UserError("There is no block in this file.");
             var attributes = Kid(block, "AttributeList");

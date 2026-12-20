@@ -22,7 +22,7 @@ namespace TiaMcpBridge.Offline
                                              .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
             {
                 Viewer.BlockDocument doc;
-                try { doc = Viewer.SimaticMl.Parse(OfflineExport.ReadText(item.FullPath)); }
+                try { doc = Viewer.SimaticMl.Parse(OfflineExport.ReadText(item.FullPath), item.TextLanguage); }
                 catch (Exception e) when (!(e is OutOfMemoryException)) { unreadable.Add(item.Name); continue; }
                 if (doc.Graph == null) continue;
                 graphs++;

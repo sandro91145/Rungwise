@@ -946,7 +946,7 @@ namespace TiaMcpBridge.App
                 }
                 var tags = ext == "xml" ? Offline.OfflineCompare.TagRows(path) : null;
                 if (tags != null) { SetContent(page, WithCompareBar(TagGrid(tags), path)); return; }      // a tag table has no networks to draw
-                var block = SimaticMl.Parse(File.ReadAllText(Offline.OfflineExport.Io(path)));
+                var block = SimaticMl.Parse(File.ReadAllText(Offline.OfflineExport.Io(path)), Offline.OfflineExport.LanguageFor(path));
                 page.Text = block.Name ?? page.Text;
                 SetContent(page, WithCompareBar(BlockView(block), path));
             }
@@ -1098,8 +1098,8 @@ namespace TiaMcpBridge.App
                 }
                 else if (xml)
                 {
-                    var before = SimaticMl.Parse(File.ReadAllText(Offline.OfflineExport.Io(path)));
-                    var after = SimaticMl.Parse(File.ReadAllText(Offline.OfflineExport.Io(other)));
+                    var before = SimaticMl.Parse(File.ReadAllText(Offline.OfflineExport.Io(path)), Offline.OfflineExport.LanguageFor(path));
+                    var after = SimaticMl.Parse(File.ReadAllText(Offline.OfflineExport.Io(other)), Offline.OfflineExport.LanguageFor(other));
                     SetContent(page, new CompareView(before, after, path, other, leftLabel, rightLabel));
                     SetStatus("Compare " + (before.Name ?? Path.GetFileName(path)) + ": " + BlockDiff.Compare(before, after).Summary);
                 }

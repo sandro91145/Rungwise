@@ -11,6 +11,11 @@
 **A bypass left in the code.** New offline check, `offline_check what=interlocks`: every call whose interlock, release,
 enable or bypass input is wired to TRUE or FALSE, or left open, safety blocks first. `what=all` lists the first eight.
 
+**Comments in more than one language, offline.** The offline tools show comments and titles in the export's own language; in
+an English project with German texts beside them they showed the German ones. `offline_open` and `offline_read_networks`
+name the other languages. `offline_compare` no longer reports an object as changed when only another language's text
+differs; it lists such objects under `same_but_another_language`. Files the app opens from an export follow the same rule.
+
 **Big blocks in one answer.** `tia_read_block` returns a big SCL, DB or data type source in parts of whole lines: `lines`
 says which part it is, `next` how to get the following one (`from_line`). Before, one answer could be over 90 KB, more
 than Claude Desktop takes. A LAD, FBD or DB block that gets too big once its XML is sent points to
