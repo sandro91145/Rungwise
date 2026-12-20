@@ -104,6 +104,15 @@ archive repository.
   varies from day to day. Add the time of one fixed, cheap Openness read (for example the project's name) to the start of
   `bridge.log` and to `tia_status`, so a slow answer can be told apart from a slow PC. Tests with the fake Openness.
 
+- [ ] **The version a user sees, everywhere the same** (reviewer, 2026-12-20): a build now says `0.15.0-rc.1` instead of
+  `0.15.0`. Check every place that shows a version (the app's title and About, the setup window, `tia_status`, the
+  extension's manifest, the log's first line, the README's *What's new*) says the same for a release build and for a
+  review build of `main` (and that a review build can be told from the release). Tests for what can be tested off-Windows.
+- [ ] **A weekly limit in the middle of an item** (reviewer, 2026-12-20): the session stopped at its usage limit at 05:06
+  while an item was half done. Add to DEVELOPMENT.md how to leave work when a stop can come at any time: commit and push
+  each finished step of a long item (with *Progress:* in the backlog), never leave a test project open with unsaved
+  changes between steps, and on start, check `git status` and the backlog's *Progress:* lines before taking a new item.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
