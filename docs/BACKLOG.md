@@ -11,6 +11,9 @@ archive repository.
 
 ## Open
 
+- [ ] **STOP: the owner needs the PC (2026-12-20)**: finish the step you are on, commit and push it, close TIA Portal
+  (no unsaved changes in any test project) and the TIA MCP Bridge app, then stop your `/loop` and start no new item.
+  Leave this item unticked; the owner removes it when they want you to carry on.
 - [ ] **Offline 5: a real export, on the VM only** (owner, 2026-12-17): make a VCI export of the `ProjectA_Zap_Test`
   copy (never the archive) into a folder outside the checkout (e.g. `C:\TIA-MCP-exports`); if TIA Portal can't, ask
   under *Needs the owner* for the owner's zip. Run all offline tools over it and a compare against a second export with
