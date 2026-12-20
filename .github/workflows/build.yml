@@ -1,7 +1,7 @@
 name: build
 
 on:
-  # only for a release tag or when started by hand: the account's Actions minutes ran out (owner, 2026-12-14)
+  # for a release tag, or when started by hand
   push:
     tags: ['v*']
   workflow_dispatch:
@@ -77,6 +77,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
+          prerelease: ${{ contains(github.ref_name, '-') }}   # v1.2.3-rc.1 is a pre-release
           files: |
             dist/TiaMcpBridge-win-x64.zip
             dist/TiaMcpBridge.mcpb

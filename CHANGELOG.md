@@ -1,6 +1,6 @@
-# Changes since 0.14.2
+# 0.15.0-rc.1 (release candidate, 2026-12-20)
 
-The next release, after 0.14.2: about a hundred fixes from a week of unattended testing on real TIA Portal V20 and V21
+The release candidate after 0.14.2: about a hundred fixes from a week of unattended testing on real TIA Portal V20 and V21
 projects, among them a 1000-device project with a safety program. One new part, offline mode: reading a folder TIA
 Portal exported, without TIA Portal. The README's *What's new* table lists the older versions.
 
