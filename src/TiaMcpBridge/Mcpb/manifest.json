@@ -1,0 +1,66 @@
+{
+  "manifest_version": "0.3",
+  "name": "tia-portal",
+  "display_name": "TIA Portal (Openness)",
+  "version": "0.0.0",
+  "description": "Lets Claude read, write and compile PLC programs in Siemens TIA Portal V17 and later through the Openness API.",
+  "long_description": "Connects Claude to the TIA Portal running on this PC. Claude can open projects, list and read blocks, write SCL / DB / UDT sources, compile and read the errors, manage PLC tags and import/export XML.\n\nRequirements: Windows, TIA Portal V17 or later with the **TIA Openness** option, and membership in the local Windows group **Siemens TIA Openness**. The extension never downloads to a PLC. TIA Portal asks once for permission the first time Claude connects.",
+  "author": {
+    "name": "sandro91145"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sandro91145/Rungwise"
+  },
+  "icon": "icon.png",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/TiaMcpBridge.exe",
+    "mcp_config": {
+      "command": "${__dirname}/server/TiaMcpBridge.exe",
+      "args": [],
+      "env": {
+        "TIA_MCP_VERSION": "${user_config.tia_version}",
+        "TIA_MCP_READ_ONLY": "${user_config.read_only}",
+        "TIA_MCP_LOG": "${HOME}/AppData/Local/TiaMcpBridge/bridge.log",
+        "TIA_MCP_REVIEW": "${user_config.review_changes}"
+      }
+    }
+  },
+  "user_config": {
+    "tia_version": {
+      "type": "string",
+      "title": "TIA Portal version",
+      "description": "'auto' uses the TIA Portal that is running (or the newest installed). Enter 17, 18, 19, 20 or 21 to force a version.",
+      "default": "auto",
+      "required": false
+    },
+    "read_only": {
+      "type": "boolean",
+      "title": "Read-only mode",
+      "description": "Claude can read and explain the project, but not change it.",
+      "default": false,
+      "required": false
+    },
+    "review_changes": {
+      "type": "boolean",
+      "title": "Review changes first",
+      "description": "Claude's changes do not go into TIA Portal directly: they wait in the TIA MCP Bridge app (Pending changes), where you compare and apply them. The 'Review: on' button in the app's header does the same.",
+      "default": false,
+      "required": false
+    }
+  },
+  "keywords": [
+    "siemens",
+    "tia portal",
+    "plc",
+    "scl",
+    "openness",
+    "automation"
+  ],
+  "compatibility": {
+    "platforms": [
+      "win32"
+    ]
+  }
+}

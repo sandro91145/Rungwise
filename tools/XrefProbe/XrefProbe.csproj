@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A developer probe, not shipped and not in TiaMcpBridge.sln: prints TIA Portal V20's own cross-reference list
+       (CrossReferenceService) so it can be compared with tia_find_references. Builds only where TIA Portal V20 is installed. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>12</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Version>0.1.0</Version>
+    <OpennessDir>C:\Program Files\Siemens\Automation\Portal V20\PublicAPI\V20</OpennessDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <!-- TIA Portal's own copy is loaded at run time (Program.cs), never copied next to the exe -->
+    <Reference Include="Siemens.Engineering">
+      <HintPath>$(OpennessDir)\Siemens.Engineering.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

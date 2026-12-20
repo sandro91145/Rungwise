@@ -1,0 +1,604 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+using TiaMcpBridge.Setup;
+
+namespace TiaMcpBridge.Tia
+{
+    /// <summary>
+    /// Review mode: instead of changing TIA Portal, the write tools put their change here as a "pending change".
+    /// The user reviews it in the app and applies it (or discards it). Stored as &lt;id&gt;.json + &lt;id&gt;.payload in
+    /// %LOCALAPPDATA%\TiaMcpBridge\staging (inside the Microsoft Store Claude Desktop's folder for the extension;
+    /// the app reads and updates both places).
+    /// </summary>
+    internal static class Staging
+    {
+        public static class Kinds
+        {
+            public const string Source = "source", Xml = "xml", Tags = "tags", Delete = "delete", Restore = "restore";
+        }
+
+        public static class States
+        {
+            public const string Pending = "pending", Applied = "applied", Discarded = "discarded", Failed = "failed";
+        }
+
+        internal sealed class Item
+        {
+            [JsonPropertyName("id")] public string Id { get; set; }
+            [JsonPropertyName("time")] public DateTime Time { get; set; }
+            [JsonPropertyName("project")] public string Project { get; set; }
+            /// <summary>The project file it was made for (null in changes staged before 2026-12-07: then the name decides).</summary>
+            [JsonPropertyName("project_path")] public string ProjectPath { get; set; }
+            [JsonPropertyName("plc")] public string Plc { get; set; }
+            [JsonPropertyName("tool")] public string Tool { get; set; }
+            [JsonPropertyName("kind")] public string Kind { get; set; }
+            /// <summary>The blocks / types / tag table this change creates or replaces (or deletes).</summary>
+            [JsonPropertyName("targets")] public List<string> Targets { get; set; } = new List<string>();
+            [JsonPropertyName("source_type")] public string SourceType { get; set; }   // scl, db, udt, awl
+            [JsonPropertyName("xml_kind")] public string XmlKind { get; set; }         // block, type, tagtable
+            [JsonPropertyName("folder")] public string Folder { get; set; }
+            [JsonPropertyName("table")] public string Table { get; set; }
+            [JsonPropertyName("backup")] public string Backup { get; set; }             // restore: backup id
+            [JsonPropertyName("allow_language_change")] public bool AllowLanguageChange { get; set; }
+            [JsonPropertyName("allow_without_backup")] public bool AllowWithoutBackup { get; set; }
+            [JsonPropertyName("allow_other_project")] public bool AllowOtherProject { get; set; }   // restore: allowed from another project or PLC
+            /// <summary>tia_write_source: the number asked for, and whether to compile after Apply (null in changes staged before: compile).</summary>
+            [JsonPropertyName("number")] public int? Number { get; set; }
+            [JsonPropertyName("compile")] public bool? Compile { get; set; }
+            [JsonPropertyName("compile_all")] public bool CompileAll { get; set; }
+            [JsonPropertyName("summary")] public string Summary { get; set; }
+            [JsonPropertyName("status")] public string Status { get; set; } = States.Pending;
+            [JsonPropertyName("result")] public string Result { get; set; }
+            [JsonPropertyName("done")] public DateTime? Done { get; set; }
+            [JsonIgnore] public string Dir { get; set; }
+
+            public string JsonPath => Path.Combine(Dir, Id + ".json");
+            public string PayloadPath => Path.Combine(Dir, Id + ".payload");
+
+            public Dictionary<string, object> Describe() => new Dictionary<string, object>
+            {
+                ["id"] = Id,
+                ["time"] = Time.ToString("yyyy-MM-dd HH:mm:ss"),
+                ["plc"] = Plc,
+                ["kind"] = Kind,
+                ["targets"] = Targets,
+                ["summary"] = Summary,
+                ["status"] = Status,
+                ["result"] = Result,
+            };
+        }
+
+        static string root;
+
+        /// <summary>This process's staging folder (tests set it).</summary>
+        public static string Root
+        {
+            get => root ?? Path.Combine(SetupPaths.DataDir, "staging");
+            set => root = value;
+        }
+
+        /// <summary>All staging folders: this one and, unless set explicitly, the Microsoft Store Claude Desktop's copy.</summary>
+        public static List<string> Roots()
+        {
+            var roots = new List<string> { Root };
+            if (root == null) roots.AddRange(SetupPaths.DataDirCandidates().Select(d => Path.Combine(d, "staging")));
+            return roots.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        // ------------------------------------------------------------- review mode switch
+
+        const string ModeFile = "review-mode.on";
+        static bool? forced;
+
+        /// <summary>Tests: force the mode on or off (null = from the extension setting / the app's switch).</summary>
+        public static bool? Forced { get => forced; set => forced = value; }
+
+        /// <summary>
+        /// On when the extension setting says so (TIA_MCP_REVIEW), or when the app's "Review first" switch is on
+        /// (a marker file in every data folder, so the bridge inside Claude Desktop sees it too).
+        /// </summary>
+        public static bool ReviewMode
+        {
+            get
+            {
+                if (forced.HasValue) return forced.Value;
+                if (ReviewModeFromSetting) return true;
+                return Roots().Any(r => File.Exists(Path.Combine(r, ModeFile)));
+            }
+        }
+
+        /// <summary>True when the extension setting turns it on (the app's switch cannot turn it off then).</summary>
+        public static bool ReviewModeFromSetting
+        {
+            get
+            {
+                return Switches.On(Environment.GetEnvironmentVariable("TIA_MCP_REVIEW"), "TIA_MCP_REVIEW");
+            }
+        }
+
+        public static void SetReviewMode(bool on)
+        {
+            foreach (var r in Roots())
+            {
+                try
+                {
+                    var file = Path.Combine(r, ModeFile);
+                    if (on) { Directory.CreateDirectory(r); File.WriteAllText(file, "Claude's changes wait in the TIA MCP Bridge app until they are applied."); }
+                    else if (File.Exists(file)) File.Delete(file);
+                }
+                catch (Exception e) { Log.Warn("Could not switch review mode in " + r + ": " + e.Message); }
+            }
+        }
+
+        // ------------------------------------------------------------- store
+
+        public static Item Stage(TiaSession session, PlcRef plc, string tool, string kind, string payload, Action<Item> fill)
+        {
+            WhatChanged.ChangeStaged();
+            var item = new Item
+            {
+                Id = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "_" + Guid.NewGuid().ToString("N").Substring(0, 6),
+                Time = DateTime.Now,
+                Project = SafeProject(session),
+                ProjectPath = plc?.ProjectPath ?? SafeProjectPath(session),
+                Plc = plc?.Label,
+                Tool = tool,
+                Kind = kind,
+                Dir = Root,
+            };
+            fill?.Invoke(item);
+            Phases.Mark("staging: describe");
+            Directory.CreateDirectory(item.Dir);
+            WriteWhole(item.PayloadPath, payload ?? "");
+            try
+            {
+                var needs = DependsOn(item, payload).Select(o => o.Id).ToList();
+                if (needs.Count > 0) item.Summary = (item.Summary ?? "") + " – needs " + string.Join(", ", needs) + " applied first";
+            }
+            catch { /* only a hint */ }
+            Phases.Mark("staging: depends on");
+            Save(item);
+            Log.Info("Staged " + kind + " for review: " + string.Join(", ", item.Targets) + " (" + item.Id + ")");
+            return item;
+        }
+
+        static string SafeProject(TiaSession session)
+        {
+            try { return session == null ? null : Backups.ProjectName(session); }
+            catch { return null; }
+        }
+
+        static string SafeProjectPath(TiaSession session)
+        {
+            try { return session == null ? null : TiaSession.ProjectPath(session.CurrentProjectOrNull()); }
+            catch { return null; }
+        }
+
+        /// <summary>
+        /// Whether a change belongs to this project: the same project file when both are known (two copies of a project, or a
+        /// project and its upgrade, can have the same name), else the same name; unknown on either side counts as the same.
+        /// </summary>
+        public static bool SameProject(string name, string path, string otherName, string otherPath)
+        {
+            if (!string.IsNullOrEmpty(path) && !string.IsNullOrEmpty(otherPath)) return SamePath(path, otherPath);
+            return string.IsNullOrEmpty(name) || string.IsNullOrEmpty(otherName) || string.Equals(name, otherName, StringComparison.OrdinalIgnoreCase);
+        }
+
+        static bool SamePath(string a, string b)
+        {
+            return ProjectFiles.Same(a, b);
+        }
+
+        static string Describe(string name, string path) =>
+            "'" + (name ?? "?") + "'" + (string.IsNullOrEmpty(path) ? "" : " (" + path + ")");
+
+        static bool SameProject(Item a, Item b) => SameProject(a.Project, a.ProjectPath, b.Project, b.ProjectPath);
+
+        /// <summary>The changes waiting for review for this PLC of this project (the write tools ask: a pending block, its number).</summary>
+        public static List<Item> Pending(PlcRef plc) =>
+            List(pendingOnly: true).Where(i => string.Equals(i.Plc, plc.Label, StringComparison.OrdinalIgnoreCase) &&
+                                               SameProject(i.Project, i.ProjectPath, plc.Project, plc.ProjectPath)).ToList();
+
+        /// <summary>A further change to a block that is still pending (e.g. a network added to a new block): the payload is replaced.</summary>
+        public static void UpdatePayload(Item item, string payload, string addition)
+        {
+            using (Claim(item)) UpdatePayloadClaimed(item, payload, addition);
+        }
+
+        static void UpdatePayloadClaimed(Item item, string payload, string addition)
+        {
+            var current = List().FirstOrDefault(i => i.Id == item.Id) ?? item;
+            if (current.Status != States.Pending) throw new UserError("Change " + item.Id + " is " + current.Status + "; it cannot be extended.");
+            WriteWhole(item.PayloadPath, payload ?? "");
+            var summary = Regex.Replace(item.Summary ?? "", @" – needs .* applied first$", "");
+            summary += (string.IsNullOrEmpty(addition) ? "" : ", then " + addition);
+            try
+            {
+                var needs = DependsOn(item, payload).Select(o => o.Id).ToList();
+                if (needs.Count > 0) summary += " – needs " + string.Join(", ", needs) + " applied first";
+            }
+            catch { /* only a hint */ }
+            item.Summary = summary;
+            Save(item);
+        }
+
+        // ------------------------------------------------------------- two processes, one folder
+        // The app and the server (and a second server) share this folder. Seen in a stress test: a save failed with "used by
+        // another process" while the other side was reading the file (a status lost: an applied change stayed pending), a
+        // reader saw half a file (the change vanished from the list), and both sides could apply the same change at once.
+
+        [ThreadStatic] static HashSet<string> claimedHere;
+
+        /// <summary>
+        /// Only one process applies, discards or extends a change at a time: a lock file next to it, held while working and
+        /// deleted on close. The other process is refused at once (an apply can take minutes in TIA Portal).
+        /// </summary>
+        internal static IDisposable Claim(Item item)
+        {
+            claimedHere = claimedHere ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (!claimedHere.Add(item.Id)) return new Released(null, null);            // this thread holds it already
+            Directory.CreateDirectory(item.Dir);
+            try
+            {
+                var lockFile = new FileStream(Path.Combine(item.Dir, item.Id + ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite,
+                                              FileShare.None, 1, FileOptions.DeleteOnClose);
+                return new Released(lockFile, item.Id);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                claimedHere.Remove(item.Id);
+                throw new UserError("Change " + item.Id + " is being applied or discarded right now in another window (the TIA MCP Bridge app or " +
+                                    "Claude). Nothing was done; tia_pending_changes shows its status in a moment.");
+            }
+        }
+
+        sealed class Released : IDisposable
+        {
+            readonly FileStream lockFile;
+            readonly string id;
+            public Released(FileStream lockFile, string id) { this.lockFile = lockFile; this.id = id; }
+            public void Dispose()
+            {
+                if (id == null) return;
+                claimedHere?.Remove(id);
+                lockFile.Dispose();
+            }
+        }
+
+        /// <summary>Written to a temporary file first, then renamed over in one step (<see cref="SharedFile.WriteWhole"/>).</summary>
+        static void WriteWhole(string path, string text) => SharedFile.WriteWhole(path, text);
+
+        /// <summary>Reads a file without keeping the other process from replacing it meanwhile.</summary>
+        static string ReadShared(string path) => SharedFile.ReadShared(path);
+
+        public static void Save(Item item) =>
+            WriteWhole(item.JsonPath, JsonSerializer.Serialize(item, new JsonSerializerOptions { WriteIndented = true }));
+
+        public static string Payload(Item item)
+        {
+            // While another process replaces the payload, its name can be missing or delete-pending for a moment: the
+            // .NET Framework concurrency test read "" about once in 300 reads (2026-12-14). Read again for up to 0.5 s, but
+            // only while it is being written (its temp file is there, or the name is back); a file that is really gone is
+            // answered at once (reviewer, 2026-12-14: 20 broken changes must not cost 10 s).
+            for (var attempt = 0; ; attempt++)
+            {
+                try { return ReadShared(item.PayloadPath); }
+                catch (DirectoryNotFoundException) { return ""; }
+                catch (FileNotFoundException) when (attempt < 50 && BeingWritten(item)) { System.Threading.Thread.Sleep(10); }
+                catch (FileNotFoundException) { return ""; }
+                catch (Exception e) when ((e is UnauthorizedAccessException || e is IOException) && attempt < 50) { System.Threading.Thread.Sleep(10); }
+            }
+        }
+
+        static bool BeingWritten(Item item)
+        {
+            try
+            {
+                return File.Exists(item.PayloadPath) ||
+                       Directory.GetFiles(item.Dir, "~" + Path.GetFileName(item.PayloadPath) + ".*.tmp").Length > 0;
+            }
+            catch { return false; }
+        }
+
+        /// <summary>A pending change whose file is gone (deleted by hand, a disk tool): it cannot be shown or applied, only discarded.</summary>
+        public static bool IsBroken(Item item) =>
+            item?.Dir != null && !BeingWritten(item);
+
+        static string BrokenText(Item item) =>
+            "broken: the file of this change (" + Path.GetFileName(item.PayloadPath) + ") is missing, so it cannot be shown or applied. " +
+            "Nothing was changed in TIA Portal; discard it.";
+
+        /// <summary>Staged changes, oldest first. Without filters all of them.</summary>
+        public static List<Item> List(string project = null, bool pendingOnly = false, string projectPath = null)
+        {
+            var list = new List<Item>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var dir in Roots().Where(Directory.Exists))
+                foreach (var json in Directory.GetFiles(dir, "*.json"))
+                {
+                    Item item;
+                    try { item = JsonSerializer.Deserialize<Item>(ReadShared(json)); }
+                    catch { continue; }
+                    if (item == null || string.IsNullOrEmpty(item.Id) || !seen.Add(item.Id)) continue;
+                    item.Dir = dir;
+                    if (item.Status == States.Pending) MarkIfInterrupted(item);
+                    if (item.Status == States.Pending && IsBroken(item)) item.Result = BrokenText(item);
+                    if (pendingOnly && item.Status != States.Pending) continue;
+                    if (project != null && item.Project != null && !string.Equals(item.Project, project, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (projectPath != null && !SameProject(item.Project, item.ProjectPath, project, projectPath)) continue;
+                    list.Add(item);
+                }
+            return list.OrderBy(i => i.Time).ToList();
+        }
+
+        // ------------------------------------------------------------- an apply that was cut off
+
+        /// <summary>Written before an apply touches TIA Portal, deleted after its status is saved.</summary>
+        static string ApplyingPath(Item item) => Path.Combine(item.Dir, item.Id + ".applying");
+        static string LockPath(Item item) => Path.Combine(item.Dir, item.Id + ".lock");
+
+        /// <summary>
+        /// A change still pending whose apply began but never saved a status: the bridge or the app was stopped in the middle
+        /// (reviewer, 2026-12-07). Its marker is there and nobody holds its lock (the lock file is deleted when the process that
+        /// held it ends). It may be in TIA Portal already, so it is shown as failed with what to check, and can be applied again
+        /// (which is safe: the same blocks or tags are written once more) or discarded.
+        /// </summary>
+        static void MarkIfInterrupted(Item item)
+        {
+            var marker = ApplyingPath(item);
+            if (!File.Exists(marker) || File.Exists(LockPath(item))) return;   // not started, or running in another process now
+            var started = File.GetLastWriteTime(marker);
+            item.Status = States.Failed;
+            item.Done = started;
+            item.Result = "interrupted: an apply started " + started.ToString("yyyy-MM-dd HH:mm:ss") + " stopped before it finished (the bridge or " +
+                          "the app was closed or crashed). It may be in TIA Portal already: look at " + string.Join(", ", item.Targets) +
+                          " there, then apply it again or discard it.";
+        }
+
+        static void Forget(string path)
+        {
+            try { File.Delete(path); }
+            catch (Exception e) { Log.Warn("Could not delete " + path + ": " + e.Message); }
+        }
+
+        public static Item Find(string id) =>
+            List().FirstOrDefault(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase)) ?? throw new UserError("No pending change with id '" + id + "'. tia_pending_changes lists them with their ids.");
+
+        /// <summary>Throws a pending (or failed) change away. A change that was applied meanwhile stays applied.</summary>
+        public static void Discard(Item item)
+        {
+            using (Claim(item)) DiscardClaimed(item);
+        }
+
+        static void DiscardClaimed(Item item)
+        {
+            var current = List().FirstOrDefault(i => i.Id == item.Id) ?? item;   // read again: it may have been applied meanwhile
+            if (current.Status == States.Applied || current.Status == States.Discarded)
+            {
+                item.Status = current.Status;
+                throw new UserError("This change was already " + current.Status + "; it cannot be discarded.");
+            }
+            current.Status = States.Discarded;
+            current.Done = DateTime.Now;
+            Save(current);
+            Forget(ApplyingPath(current));
+            item.Status = current.Status;
+        }
+
+        // ------------------------------------------------------------- applying (in the app, or by Claude when asked)
+
+        /// <summary>Carries out a pending change in TIA Portal, with the usual backups and change log. Updates its status.</summary>
+        public static object Apply(TiaSession session, Item item)
+        {
+            RefuseIfReadOnly("pending changes are not applied");
+            using (WhatChanged.Watch())                                       // the app has no tool call around it
+            {
+                try { using (Claim(item)) return ApplyClaimed(session, item); }
+                catch (Exception e) when (WhatChanged.Keep(e) || LogFailure(item, e)) { throw; }      // not reached: the filter only keeps what was changed and logs it
+            }
+        }
+
+        /// <summary>Applies them in this order, going on after a failure; returns what failed and whether it changed anything, for the app's message.</summary>
+        public static List<string> ApplyAll(TiaSession session, IEnumerable<Item> items)
+        {
+            var failed = new List<string>();
+            foreach (var i in items)
+            {
+                try { Apply(session, i); }
+                catch (Exception e) { failed.Add(string.Join(", ", i.Targets) + ": " + Failure(e)); }
+            }
+            return failed;
+        }
+
+        /// <summary>Read-only (the extension's setting or --read-only) also holds for the app and the dashboard (reviewer, 2026-12-10).</summary>
+        internal static void RefuseIfReadOnly(string what)
+        {
+            if (Switches.ReadOnly)
+                throw new UserError("The bridge is read-only (" + Switches.ReadOnlyBecause + "): " + what + ". Nothing was changed in TIA Portal. " +
+                                    "To change the project, " + Switches.HowToSwitchReadOnlyOff + ".");
+        }
+
+        static object ApplyClaimed(TiaSession session, Item item)
+        {
+            var onDisk = List().FirstOrDefault(i => i.Id == item.Id);   // read again under the claim: finished meanwhile?
+            if (onDisk != null && onDisk.Status != States.Pending && !(onDisk.Status == States.Failed && item.Status == States.Pending))
+                item.Status = onDisk.Status;   // applied or discarded meanwhile (e.g. in another window or by Claude)
+            else if (onDisk?.Status == States.Pending)
+                item.Status = States.Pending;  // listed as interrupted before the claim; under it (the lock is ours) it is pending again
+            if (item.Status != States.Pending) throw new UserError("Change " + item.Id + " is " + item.Status + ", not pending.");
+            // a change applies only to the project it was made for: found by id among every staged change, it once went into
+            // whatever project was open, also another copy or the other TIA Portal version's upgrade of it (reviewer, 2026-12-07)
+            var openName = SafeProject(session);
+            var openPath = SafeProjectPath(session);
+            if (!SameProject(item.Project, item.ProjectPath, openName, openPath))
+                throw new UserError("Change " + item.Id + " was made for project " + Describe(item.Project, item.ProjectPath) + ", but " +
+                                    Describe(openName, openPath) + " is open in TIA Portal." +
+                                    (string.Equals(item.Project, openName, StringComparison.OrdinalIgnoreCase) ? " They have the same name but are different files." : "") +
+                                    " Nothing was changed. Open that project to apply it, or discard it.");
+            if (IsBroken(item)) throw new UserError("Change " + item.Id + " is " + BrokenText(item));
+            var plc = session.ResolvePlc(item.Plc);
+            CheckOrder(plc, item);
+            var marker = ApplyingPath(item);
+            var again = File.Exists(marker);
+            WriteWhole(marker, DateTime.Now.ToString("o") + " process " + System.Diagnostics.Process.GetCurrentProcess().Id);
+            object result;
+            try
+            {
+                var payload = Payload(item);
+                switch (item.Kind)
+                {
+                    case Kinds.Source:
+                        // compiled as tia_write_source does without review mode: a block left uncompiled made the next call into it fail
+                        result = PlcOps.WriteSource(session, plc, payload, null, item.SourceType, keepSource: false, compile: item.Compile ?? true,
+                                                    allowLanguageChange: item.AllowLanguageChange, folder: item.Folder, number: item.Number, compileAll: item.CompileAll,
+                                                    allowWithoutBackup: item.AllowWithoutBackup);
+                        break;
+                    case Kinds.Xml:
+                        result = PlcOps.ImportXml(session, plc, item.XmlKind, payload, item.Folder, tool: item.Tool ?? "tia_import_xml", allowWithoutBackup: item.AllowWithoutBackup);
+                        break;
+                    case Kinds.Tags:
+                        result = PlcOps.WriteTags(session, plc, item.Table, JsonNode.Parse(payload) as JsonArray);
+                        break;
+                    case Kinds.Delete:
+                        result = item.XmlKind == "tagtable" ? PlcOps.DeleteTagTable(session, plc, item.Targets.FirstOrDefault())
+                               : item.XmlKind == "folder" ? PlcOps.DeleteFolder(session, plc, item.Targets.FirstOrDefault())
+                               : PlcOps.DeleteBlock(session, plc, item.Targets.FirstOrDefault(), allowWithoutBackup: item.AllowWithoutBackup);
+                        break;
+                    case Kinds.Restore:
+                        result = PlcOps.RestoreBackup(session, plc, item.Backup, allowOtherProject: item.AllowOtherProject, allowWithoutBackup: item.AllowWithoutBackup);
+                        break;
+                    default:
+                        throw new UserError("Unknown kind of change: " + item.Kind);
+                }
+            }
+            catch (Exception e)
+            {
+                item.Status = States.Failed;
+                item.Result = Failure(e);
+                item.Done = DateTime.Now;
+                Save(item);
+                Forget(marker);
+                throw;
+            }
+            item.Status = States.Applied;
+            item.Result = (again ? "applied again after an interrupted apply: " : "") + Mcp.ActivityJournal.Summarize(result);
+            item.Done = DateTime.Now;
+            Save(item);
+            Forget(marker);
+            return result;
+        }
+
+        /// <summary>
+        /// Refuses to apply a change that uses a block another pending change creates (e.g. a network calling a new FB):
+        /// importing it first would leave a call to a block that does not exist yet.
+        /// </summary>
+        static void CheckOrder(PlcRef plc, Item item)
+        {
+            if (item.Kind == Kinds.Delete || item.Kind == Kinds.Restore) return;
+            var payload = Payload(item);
+            // Failed changes count too: Apply all goes on after a failure, and the changes that need the failed one must not be applied.
+            foreach (var other in DependsOn(item, payload, includeFailed: true).OrderBy(o => o.Status == States.Failed))   // a pending retry first
+                foreach (var t in other.Targets)
+                    if (!item.Targets.Contains(t, StringComparer.OrdinalIgnoreCase) && PlcOps.FindBlockOrType(plc, t) == null && Mentions(payload, t))
+                        throw new UserError(other.Status == States.Failed
+                            ? "Not applied: this change uses '" + t + "', which the change " + other.Id + " should have created, but that one failed (" +
+                              other.Result + "). Fix it first."
+                            : "Not applied yet: this change uses '" + t + "', which the pending change " + other.Id + " (" + other.Summary + ") creates. " +
+                              "Apply that one first (or use Apply all, which goes in order).");
+        }
+
+        /// <summary>A failed change in full, as the log, the activity list and the pending change keep it: the reason, TIA Portal's own error, what to check.</summary>
+        internal static string Failure(Exception e) => WhatChanged.Say(e, FailureText(e));
+
+        static bool LogFailure(Item item, Exception e) { Log.Warn("Pending change " + item.Id + " (" + string.Join(", ", item.Targets) + ") not applied: " + Failure(e)); return false; }
+
+        /// <summary>The error, with TIA Portal's own message when it gave one (e.g. why it could not generate blocks from a source).</summary>
+        internal static string FailureText(Exception e)
+        {
+            if (FunctionRights.Explain(e) is string missingRight) return missingRight + " TIA Portal: " + e.Message.Trim();
+            if ((e as UserError)?.Details is IDictionary<string, object> details && details.TryGetValue("error", out var tia) &&
+                tia != null && !string.IsNullOrWhiteSpace(tia.ToString()))
+                return e.Message + " TIA Portal: " + tia.ToString().Trim();
+            return Offline.PlainWords.Said(e);
+        }
+
+        /// <summary>
+        /// The order to apply several changes in: each after the changes it uses (e.g. a new FB before the network calling it),
+        /// otherwise oldest first.
+        /// </summary>
+        public static List<Item> InApplyOrder(IEnumerable<Item> items)
+        {
+            var left = items.OrderBy(i => i.Time).ToList();
+            // each change's dependencies once: asked again in every round, DependsOn read every staged file each time
+            // (38 changes took 0.5 s with an empty history, and the history grows by every change ever staged)
+            var needs = new Dictionary<string, HashSet<string>>();
+            var pending = List(pendingOnly: true);
+            foreach (var i in left)
+            {
+                try { needs[i.Id] = new HashSet<string>(DependsOn(i, Payload(i), pending).Select(d => d.Id)); }
+                catch { needs[i.Id] = new HashSet<string>(); }
+            }
+            var ordered = new List<Item>();
+            while (left.Count > 0)
+            {
+                var ids = new HashSet<string>(left.Select(i => i.Id));
+                var next = left.FirstOrDefault(i => !needs[i.Id].Overlaps(ids)) ?? left[0];   // a cycle: keep the time order
+                ordered.Add(next);
+                left.Remove(next);
+            }
+            return ordered;
+        }
+
+        /// <summary>
+        /// The app's question before Apply all: at most 15 changes, each summary on one short line. With every change and its
+        /// whole summary (a network edit's runs to hundreds of characters), 38 changes made a box taller than the screen, its
+        /// OK button out of reach.
+        /// </summary>
+        public static string ApplyAllQuestion(IList<Item> items)
+        {
+            const int shown = 15, width = 110;
+            string Line(Item i)
+            {
+                var s = (i.Summary ?? string.Join(", ", i.Targets)).Replace("\r", " ").Replace("\n", " ");
+                return "• " + (s.Length > width ? s.Substring(0, width - 1) + "…" : s);
+            }
+            var lines = items.Take(items.Count > shown ? shown - 1 : shown).Select(Line).ToList();
+            if (items.Count > shown) lines.Add("… and " + (items.Count - (shown - 1)) + " more (all in the Pending changes list)");
+            return "Apply all " + items.Count + " pending changes to TIA Portal?\n\n" + string.Join("\n", lines);
+        }
+
+        /// <summary>Other pending (with <paramref name="includeFailed"/> also failed) changes this one uses (by the names they create).</summary>
+        public static List<Item> DependsOn(Item item, string payload = null, bool includeFailed = false) =>
+            DependsOn(item, payload ?? Payload(item),
+                      includeFailed ? List().Where(o => o.Status == States.Pending || o.Status == States.Failed).ToList() : List(pendingOnly: true));
+
+        static List<Item> DependsOn(Item item, string payload, IEnumerable<Item> candidates)
+        {
+            return candidates
+                .Where(o => o.Id != item.Id && string.Equals(o.Plc, item.Plc, StringComparison.OrdinalIgnoreCase) && SameProject(o, item) && o.Kind != Kinds.Delete)
+                .Where(o => o.Targets.Any(t => !item.Targets.Contains(t, StringComparer.OrdinalIgnoreCase) && Mentions(payload, t)))
+                .ToList();
+        }
+
+        static bool Mentions(string payload, string name) =>
+            !string.IsNullOrEmpty(name) && payload != null &&
+            (payload.IndexOf("\"" + name + "\"", StringComparison.OrdinalIgnoreCase) >= 0 || payload.IndexOf(">" + name + "<", StringComparison.OrdinalIgnoreCase) >= 0);
+
+        /// <summary>What a write tool answers in review mode.</summary>
+        public static Dictionary<string, object> Staged(Item item) => new Dictionary<string, object>
+        {
+            ["staged"] = true,
+            ["pending_change"] = item.Describe(),
+            ["message"] = "Review mode: nothing was changed in TIA Portal. The change waits in the TIA MCP Bridge app under 'Pending changes', " +
+                          "where the user compares it and applies it (or discards it). Tell the user it is ready for review. " +
+                          "Do not read back, compile or change these blocks again until tia_pending_changes shows it applied.",
+        };
+    }
+}

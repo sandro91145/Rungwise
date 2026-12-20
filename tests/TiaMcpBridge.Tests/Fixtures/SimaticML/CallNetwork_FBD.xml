@@ -1,0 +1,67 @@
+<SW.Blocks.CompileUnit ID="F2" CompositionName="CompileUnits">
+  <AttributeList>
+    <NetworkSource>
+      <FlgNet xmlns="http://www.siemens.com/automation/Openness/SW/NetworkSource/FlgNet/v5">
+        <Parts>
+          <Access Scope="GlobalVariable" UId="21">
+            <Symbol>
+              <Component Name="FGDB_Drive@PROTEC_PLUS" />
+              <Component Name="busy" />
+            </Symbol>
+          </Access>
+          <Call UId="22">
+            <CallInfo Name="ZZ_RunTime" BlockType="FB">
+              <Instance Scope="GlobalVariable" UId="23">
+                <Component Name="ZZ_RunTime_DB" />
+              </Instance>
+              <Parameter Name="Running" Section="Input" Type="Bool" />
+              <Parameter Name="Hours" Section="Output" Type="DInt" />
+              <Parameter Name="Minutes" Section="Output" Type="Int" />
+            </CallInfo>
+          </Call>
+        </Parts>
+        <Wires>
+          <Wire UId="27">
+            <OpenCon UId="24" />
+            <NameCon UId="22" Name="en" />
+          </Wire>
+          <Wire UId="28">
+            <IdentCon UId="21" />
+            <NameCon UId="22" Name="Running" />
+          </Wire>
+          <Wire UId="29">
+            <NameCon UId="22" Name="Hours" />
+            <OpenCon UId="25" />
+          </Wire>
+          <Wire UId="30">
+            <NameCon UId="22" Name="Minutes" />
+            <OpenCon UId="26" />
+          </Wire>
+        </Wires>
+      </FlgNet>
+    </NetworkSource>
+    <ProgrammingLanguage>FBD</ProgrammingLanguage>
+  </AttributeList>
+  <ObjectList>
+    <MultilingualText ID="F3" CompositionName="Comment">
+      <ObjectList>
+        <MultilingualTextItem ID="F4" CompositionName="Items">
+          <AttributeList>
+            <Culture>en-US</Culture>
+            <Text>Run-time counter</Text>
+          </AttributeList>
+        </MultilingualTextItem>
+      </ObjectList>
+    </MultilingualText>
+    <MultilingualText ID="F6" CompositionName="Title">
+      <ObjectList>
+        <MultilingualTextItem ID="F7" CompositionName="Items">
+          <AttributeList>
+            <Culture>en-US</Culture>
+            <Text>ZZ Run-time counter</Text>
+          </AttributeList>
+        </MultilingualTextItem>
+      </ObjectList>
+    </MultilingualText>
+  </ObjectList>
+</SW.Blocks.CompileUnit>

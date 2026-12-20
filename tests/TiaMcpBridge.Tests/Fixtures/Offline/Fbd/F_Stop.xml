@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Document>
+  <Engineering version="V20" />
+  <SW.Blocks.FB ID="0">
+    <AttributeList>
+      <Interface><Sections xmlns="http://www.siemens.com/automation/Openness/SW/Interface/v5">
+  <Section Name="Input" />
+  <Section Name="Output" />
+  <Section Name="InOut" />
+  <Section Name="Static">
+    <Member Name="Stop1" Datatype="ESTOP1" Version="1.8" />
+    <Member Name="Ack1" Datatype="ACK_GL" Version="1.2" />
+    <Member Name="Hands1" Datatype="TWO_HAND" Version="1.4" />
+  </Section>
+  <Section Name="Temp" />
+  <Section Name="Constant" />
+</Sections></Interface>
+      <MemoryLayout>Optimized</MemoryLayout>
+      <Name>F_Stop</Name>
+      <Namespace />
+      <Number>420</Number>
+      <ProgrammingLanguage>F_FBD</ProgrammingLanguage>
+    </AttributeList>
+    <ObjectList>
+      <SW.Blocks.CompileUnit ID="1" CompositionName="CompileUnits">
+        <AttributeList>
+          <NetworkSource><FlgNet xmlns="http://www.siemens.com/automation/Openness/SW/NetworkSource/FlgNet/v4">
+  <Parts>
+    <Access Scope="GlobalVariable" UId="21"><Symbol><Component Name="EStop_Channel" /></Symbol></Access>
+    <Access Scope="GlobalVariable" UId="22"><Symbol><Component Name="Ack_Needed" /></Symbol></Access>
+    <Access Scope="GlobalVariable" UId="23"><Symbol><Component Name="Ack_Button" /></Symbol></Access>
+    <Access Scope="TypedConstant" UId="24"><Constant><ConstantValue>T#0S</ConstantValue></Constant></Access>
+    <Access Scope="GlobalVariable" UId="25"><Symbol><Component Name="Drive_Release" /></Symbol></Access>
+    <Part Name="ESTOP1" Version="1.8" UId="26"><Instance Scope="LocalVariable" UId="27"><Component Name="Stop1" /></Instance></Part>
+  </Parts>
+  <Wires>
+    <Wire UId="30"><IdentCon UId="21" /><NameCon UId="26" Name="E_STOP" /></Wire>
+    <Wire UId="31"><IdentCon UId="22" /><NameCon UId="26" Name="ACK_NEC" /></Wire>
+    <Wire UId="32"><IdentCon UId="23" /><NameCon UId="26" Name="ACK" /></Wire>
+    <Wire UId="33"><IdentCon UId="24" /><NameCon UId="26" Name="TIME_DEL" /></Wire>
+    <Wire UId="34"><NameCon UId="26" Name="Q" /><IdentCon UId="25" /></Wire>
+  </Wires>
+</FlgNet></NetworkSource>
+          <ProgrammingLanguage>F_FBD</ProgrammingLanguage>
+        </AttributeList>
+        <ObjectList>
+          <MultilingualText ID="1A" CompositionName="Title"><ObjectList><MultilingualTextItem ID="1B" CompositionName="Items"><AttributeList><Culture>en-US</Culture><Text>Emergency stop</Text></AttributeList></MultilingualTextItem></ObjectList></MultilingualText>
+        </ObjectList>
+      </SW.Blocks.CompileUnit>
+      <SW.Blocks.CompileUnit ID="2" CompositionName="CompileUnits">
+        <AttributeList>
+          <NetworkSource><FlgNet xmlns="http://www.siemens.com/automation/Openness/SW/NetworkSource/FlgNet/v4">
+  <Parts>
+    <Access Scope="GlobalVariable" UId="21"><Symbol><Component Name="Global_Ack" /></Symbol></Access>
+    <Part Name="ACK_GL" Version="1.2" UId="22"><Instance Scope="LocalVariable" UId="23"><Component Name="Ack1" /></Instance></Part>
+  </Parts>
+  <Wires>
+    <Wire UId="30"><IdentCon UId="21" /><NameCon UId="22" Name="ACK_GLOB" /></Wire>
+  </Wires>
+</FlgNet></NetworkSource>
+          <ProgrammingLanguage>F_FBD</ProgrammingLanguage>
+        </AttributeList>
+        <ObjectList>
+          <MultilingualText ID="2A" CompositionName="Title"><ObjectList><MultilingualTextItem ID="2B" CompositionName="Items"><AttributeList><Culture>en-US</Culture><Text>Global acknowledgement</Text></AttributeList></MultilingualTextItem></ObjectList></MultilingualText>
+        </ObjectList>
+      </SW.Blocks.CompileUnit>
+      <SW.Blocks.CompileUnit ID="3" CompositionName="CompileUnits">
+        <AttributeList>
+          <NetworkSource><FlgNet xmlns="http://www.siemens.com/automation/Openness/SW/NetworkSource/FlgNet/v4">
+  <Parts>
+    <Access Scope="GlobalVariable" UId="21"><Symbol><Component Name="Button_Left" /></Symbol></Access>
+    <Access Scope="GlobalVariable" UId="22"><Symbol><Component Name="Button_Right" /></Symbol></Access>
+    <Access Scope="TypedConstant" UId="23"><Constant><ConstantValue>T#500MS</ConstantValue></Constant></Access>
+    <Access Scope="GlobalVariable" UId="24"><Symbol><Component Name="Press_Release" /></Symbol></Access>
+    <Part Name="TWO_HAND" Version="1.4" UId="25"><Instance Scope="LocalVariable" UId="26"><Component Name="Hands1" /></Instance></Part>
+  </Parts>
+  <Wires>
+    <Wire UId="30"><IdentCon UId="21" /><NameCon UId="25" Name="IN1" /></Wire>
+    <Wire UId="31"><IdentCon UId="22" /><NameCon UId="25" Name="IN2" /></Wire>
+    <Wire UId="32"><IdentCon UId="23" /><NameCon UId="25" Name="DISTIME" /></Wire>
+    <Wire UId="33"><NameCon UId="25" Name="Q" /><IdentCon UId="24" /></Wire>
+  </Wires>
+</FlgNet></NetworkSource>
+          <ProgrammingLanguage>F_FBD</ProgrammingLanguage>
+        </AttributeList>
+        <ObjectList>
+          <MultilingualText ID="3A" CompositionName="Title"><ObjectList><MultilingualTextItem ID="3B" CompositionName="Items"><AttributeList><Culture>en-US</Culture><Text>Two-hand control</Text></AttributeList></MultilingualTextItem></ObjectList></MultilingualText>
+        </ObjectList>
+      </SW.Blocks.CompileUnit>
+    </ObjectList>
+  </SW.Blocks.FB>
+</Document>

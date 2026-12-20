@@ -1,0 +1,2713 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+using TiaMcpBridge.Mcp;
+using TiaMcpBridge.Offline;
+using TiaMcpBridge.Tia;
+using TiaMcpBridge.Tools;
+using Xunit;
+
+namespace TiaMcpBridge.Tests
+{
+    /// <summary>
+    /// Offline mode (*Offline 1*, the owner, 2026-12-17): an export folder is read with no TIA Portal and no project, and
+    /// nothing is written into it. The export is the made-up one in Fixtures/Offline/Line_Export.
+    /// </summary>
+    public class OfflineTests : IDisposable
+    {
+        static readonly string Fixture = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Offline", "Line_Export");
+
+        readonly TiaSession session = new TiaSession();
+        readonly McpServer server;
+        readonly string workDir = Path.Combine(Path.GetTempPath(), "tia-mcp-tests", "offline-" + Guid.NewGuid().ToString("N"));
+        int nextId = 1;
+
+        public OfflineTests()
+        {
+            OfflineExports.CloseAll();
+            // read-only: the offline tools are offered there too
+            server = new McpServer(ToolCatalog.Build(session, readOnly: true), ToolCatalog.InstructionsFor(true));
+        }
+
+        public void Dispose()
+        {
+            OfflineExports.CloseAll();
+            session.Dispose();
+            try { Directory.Delete(workDir, true); } catch { }
+        }
+
+        (bool isError, string text) CallRaw(string tool, JsonObject args)
+        {
+            var request = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = nextId++, ["method"] = "tools/call", ["params"] = new JsonObject { ["name"] = tool, ["arguments"] = args } };
+            var response = Assert.IsType<JsonObject>(server.HandleLine(request.ToJsonString()));
+            Assert.Null(response["error"]);
+            return (response["result"]!["isError"]!.GetValue<bool>(), response["result"]!["content"]![0]!["text"]!.GetValue<string>());
+        }
+
+        JsonNode Call(string tool, JsonObject args)
+        {
+            var (isError, text) = CallRaw(tool, args);
+            Assert.False(isError, tool + " failed: " + text);
+            return JsonNode.Parse(text);
+        }
+
+        static JsonNode Item(JsonNode list, string name) =>
+            list["items"]!.AsArray().Single(i => i!["name"]!.GetValue<string>() == name);
+
+        string CopyFixture()
+        {
+            foreach (var file in Directory.GetFiles(Fixture, "*", SearchOption.AllDirectories))
+            {
+                var target = Path.Combine(workDir, "Line_Export", file.Substring(Fixture.Length + 1));
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(file, target);
+            }
+            return Path.Combine(workDir, "Line_Export");
+        }
+
+        [Fact]
+        public void An_export_folder_is_read_without_TIA_Portal_or_a_project()
+        {
+            var open = Call("offline_open", new JsonObject { ["folder"] = Fixture });
+            Assert.False(session.IsConnected);
+            Assert.Equal("Line_Export", open["export"]!.GetValue<string>());
+            Assert.Equal("en-US", open["language"]!.GetValue<string>());
+            Assert.Equal("V20", open["tia_portal"]!.GetValue<string>());
+            Assert.Null(open["unreadable"]);
+            var plc = open["plcs"]!.AsArray().Single()!;
+            Assert.Equal("PLC_Line_A", plc["name"]!.GetValue<string>());
+            Assert.Equal(10, plc["blocks"]!.GetValue<int>());
+            Assert.Equal(3, plc["counts_by_type"]!["FB"]!.GetValue<int>());
+            Assert.Equal(2, plc["counts_by_type"]!["FC"]!.GetValue<int>());
+            Assert.Equal(2, plc["counts_by_type"]!["InstanceDB"]!.GetValue<int>());
+            Assert.Equal(2, plc["counts_by_type"]!["GlobalDB"]!.GetValue<int>());
+            Assert.Equal(1, plc["data_types"]!.GetValue<int>());
+            Assert.Equal(1, plc["tag_tables"]!.GetValue<int>());
+            Assert.Equal(2, plc["tags"]!.GetValue<int>());
+            Assert.Equal(2, plc["library_links"]!.GetValue<int>());
+            Assert.Equal(1, plc["scl_files"]!.GetValue<int>());
+            Assert.Equal(3, plc["networks_by_language"]!["F_FBD"]!.GetValue<int>());
+            Assert.Contains("signatures", open["safety_note"]!.GetValue<string>());
+            Assert.Contains("only links", open["library_note"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void The_list_gives_folder_type_number_language_and_networks()
+        {
+            Call("offline_open", new JsonObject { ["folder"] = Fixture });
+            var list = Call("offline_list_blocks", new JsonObject());
+            Assert.Equal("PLC_Line_A", list["plc"]!.GetValue<string>());
+            Assert.Equal(14, list["count"]!.GetValue<int>());
+
+            var fb = Item(list, "Conveyor_Ctrl");
+            Assert.Equal("FB", fb["type"]!.GetValue<string>());
+            Assert.Equal(120, fb["number"]!.GetValue<int>());
+            Assert.Equal("FBD", fb["language"]!.GetValue<string>());
+            Assert.Equal("Line A/Conveyors", fb["folder"]!.GetValue<string>());
+            Assert.Equal(1, fb["networks"]!.GetValue<int>());
+            Assert.Equal("PLC_Line_A/Program blocks/Line A/Conveyors/Conveyor_Ctrl.xml", fb["source"]!.GetValue<string>());
+
+            var graph = Item(list, "Lift_Sequence");
+            Assert.Equal("GRAPH", graph["language"]!.GetValue<string>());
+            Assert.True(graph["steps"]!.GetValue<int>() > 3);
+            Assert.True(graph["transitions"]!.GetValue<int>() > 3);
+            Assert.Null(graph["networks"]);
+
+            var safety = Item(list, "F_Guard");
+            Assert.Equal("F_FBD", safety["language"]!.GetValue<string>());
+            Assert.True(safety["safety"]!.GetValue<bool>());
+            Assert.Equal("Safety", safety["folder"]!.GetValue<string>());
+
+            var scl = Item(list, "Line_Diag");
+            Assert.Equal("FC", scl["type"]!.GetValue<string>());
+            Assert.Equal("SCL", scl["language"]!.GetValue<string>());
+            Assert.True(scl["lines"]!.GetValue<int>() > 10);
+
+            Assert.Equal("Conveyor_Ctrl", Item(list, "Conveyor_Ctrl_DB")["instance_of"]!.GetValue<string>());
+            Assert.Equal("libValve_Ctrl", Item(list, "libValve_Ctrl_DB1")["instance_of"]!.GetValue<string>());
+            var link = Item(list, "libValve_Ctrl");
+            Assert.Equal("library block", link["type"]!.GetValue<string>());
+            Assert.Equal("Line A/Valves", link["folder"]!.GetValue<string>());
+            Assert.Contains("not available", link["inside"]!.GetValue<string>());
+            Assert.Equal("library type", Item(list, "libDrive_Type")["type"]!.GetValue<string>());
+            Assert.Equal("PlcStruct", Item(list, "Motor_Data")["type"]!.GetValue<string>());
+            Assert.Equal(2, Item(list, "Outputs Line A")["tags"]!.GetValue<int>());
+
+            // the filters of tia_list_blocks
+            var inLineA = Call("offline_list_blocks", new JsonObject { ["folder"] = "Line A" });
+            Assert.Equal(new[] { "Belt_Calc", "Conveyor_Ctrl", "Conveyor_Ctrl_DB", "Lift_Sequence", "libValve_Ctrl", "libValve_Ctrl_DB1" },
+                inLineA["items"]!.AsArray().Select(i => i!["name"]!.GetValue<string>()).OrderBy(n => n, StringComparer.Ordinal).ToArray());
+            Assert.Equal("Belt_Calc", Call("offline_list_blocks", new JsonObject { ["name_contains"] = "calc" })["items"]![0]!["name"]!.GetValue<string>());
+            Assert.Equal(12, Call("offline_list_blocks", new JsonObject { ["include_types"] = false })["count"]!.GetValue<int>());
+            Assert.Equal(13, Call("offline_list_blocks", new JsonObject { ["include_tag_tables"] = false })["count"]!.GetValue<int>());
+            var (isError, text) = CallRaw("offline_list_blocks", new JsonObject { ["folder"] = "Line B" });
+            Assert.True(isError);
+            Assert.Contains("No folder 'Line B'", text);
+            Assert.Contains("Line A/Conveyors", text);
+        }
+
+        [Fact]
+        public void A_block_is_read_from_the_export_as_tia_read_networks_reads_it()
+        {
+            Call("offline_open", new JsonObject { ["folder"] = Fixture });
+            JsonNode Read(string name, JsonObject more = null)
+            {
+                var args = more ?? new JsonObject();
+                args["name"] = name;
+                return Call("offline_read_networks", args);
+            }
+
+            // FBD: the interface, then an overview row per network with its calls and operands
+            var fbd = Read("Conveyor_Ctrl");
+            Assert.Equal("FBD", fbd["language"]!.GetValue<string>());
+            Assert.Equal(1, fbd["network_count"]!.GetValue<int>());
+            var members = fbd["interface"]!.AsArray().Select(m => m!.GetValue<string>()).ToList();
+            Assert.Contains("Input Start: Bool := TRUE // start", members);
+            Assert.Contains("Static callee1: \"Belt_Calc\"", members);
+            var row = fbd["networks"]![0]!;
+            Assert.Contains(row["calls"]!.AsArray(), c => c!.GetValue<string>().Contains("\"Belt_Calc\""));
+            Assert.NotEmpty(row["operands"]!.AsArray());
+            Assert.DoesNotContain("tia_edit_networks", fbd.ToJsonString());
+            var one = Read("Conveyor_Ctrl", new JsonObject { ["from"] = 1 });
+            Assert.StartsWith("<SW.Blocks.CompileUnit", one["networks"]![0]!["xml"]!.GetValue<string>());
+            Assert.Contains("only reads", one["hint"]!.GetValue<string>());
+            Assert.Null(one["interface"]);
+
+            // F_FBD: its code, and what an export does not hold
+            var safety = Read("F_Guard");
+            Assert.Equal(2, safety["networks"]!.AsArray().Count);
+            Assert.Contains("signatures", safety["safety_note"]!.GetValue<string>());
+
+            // GRAPH: the same step and transition rows as tia_read_block gives
+            var graph = Read("Lift_Sequence");
+            var expected = new System.Collections.Generic.Dictionary<string, object> { ["name"] = "Lift_Sequence" };
+            PlcOps.GraphOutline(File.ReadAllText(Path.Combine(Fixture, "PLC_Line_A", "Program blocks", "Line A", "Lift_Sequence.xml")), expected);
+            var outline = JsonNode.Parse(McpServerJson(expected))!;
+            Assert.True(graph["steps"]!.AsArray().Count > 3);
+            Assert.Equal(outline["steps"]!.ToJsonString(), graph["steps"]!.ToJsonString());
+            Assert.Equal(outline["transitions"]!.ToJsonString(), graph["transitions"]!.ToJsonString());
+            Assert.Null(graph["network_count"]);
+
+            // SCL in an .xml file: networks of code lines; an .scl file: numbered lines
+            Assert.True(Read("Belt_Calc")["networks"]![0]!["code_lines"]!.GetValue<int>() > 1);
+            var scl = Read("Line_Diag");
+            Assert.Equal("1: FUNCTION \"Line_Diag\" : Void", scl["lines"]![0]!.GetValue<string>());
+            var part = Read("Line_Diag", new JsonObject { ["from"] = 15, ["to"] = 16 });
+            Assert.Equal(2, part["lines"]!.AsArray().Count);
+            Assert.StartsWith("15: ", part["lines"]![0]!.GetValue<string>());
+            Assert.Contains("from=17", part["hint"]!.GetValue<string>());
+
+            // DBs and data types: their members
+            Assert.Contains(Read("Line_Data")["members"]!.AsArray(), m => m!.GetValue<string>() == "Static cycleCount: DInt");
+            var instance = Read("Conveyor_Ctrl_DB");
+            Assert.Equal("Conveyor_Ctrl", instance["instance_of"]!.GetValue<string>());
+            Assert.Contains(instance["members"]!.AsArray(), m => m!.GetValue<string>().StartsWith("Input Start: Bool"));
+            Assert.NotEmpty(Read("Motor_Data")["members"]!.AsArray());
+
+            // a tag table: its tags
+            var tags = Read("Outputs Line A");
+            Assert.Equal(2, tags["tag_count"]!.GetValue<int>());
+            Assert.Equal("%Q10.0", tags["tags"]![0]!["address"]!.GetValue<string>());
+            Assert.Equal("Belt 1 on", tags["tags"]![0]!["comment"]!.GetValue<string>());
+
+            // a library link: no code, but its instance DBs
+            var link = Read("libValve_Ctrl");
+            Assert.Contains("not available", link["inside"]!.GetValue<string>());
+            Assert.Equal("b81e4d02-77a3-4f5e-8c21-90d4e6a1f3b2", link["version_guid"]!.GetValue<string>());
+            Assert.Equal("libValve_Ctrl_DB1", link["instance_dbs"]![0]!.GetValue<string>());
+
+            var (isError, text) = CallRaw("offline_read_networks", new JsonObject { ["name"] = "Conveyor" });
+            Assert.True(isError);
+            Assert.Contains("Conveyor_Ctrl, Conveyor_Ctrl_DB", text);
+        }
+
+        static string McpServerJson(object value) =>
+            System.Text.Json.JsonSerializer.Serialize(value, new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+
+        [Fact]
+        public void Where_is_it_used_is_answered_from_the_export_as_tia_find_references_answers()
+        {
+            Call("offline_open", new JsonObject { ["folder"] = Fixture });
+            JsonNode Find(string operand, bool contains = false) =>
+                Call("offline_find_references", new JsonObject { ["operand"] = operand, ["contains"] = contains });
+
+            // a tag in an SCL file: the line, read
+            var tag = Find("Conveyor_Run");
+            Assert.Equal(1, tag["count"]!.GetValue<int>());
+            var use = tag["usages"]![0]!;
+            Assert.Equal("Line_Diag", use["block"]!.GetValue<string>());
+            Assert.Equal("R", use["access"]!.GetValue<string>());
+            Assert.StartsWith("line ", use["where"]!.GetValue<string>());
+            Assert.Equal("1x read", tag["summary"]!.GetValue<string>());
+
+            // a DB member: read and written
+            var member = Find("\"Line_Data\".cycleCount");
+            Assert.Contains(member["usages"]!.AsArray(), u => u!["access"]!.GetValue<string>() == "W" && u["block"]!.GetValue<string>() == "Line_Diag");
+
+            // an FB: called in an FBD network and declared as a multi-instance
+            var fb = Find("Belt_Calc");
+            Assert.Contains(fb["usages"]!.AsArray(), u => u!["block"]!.GetValue<string>() == "Conveyor_Ctrl" && u["access"]!.GetValue<string>() == "Multiinstance");
+            Assert.Contains(fb["usages"]!.AsArray(), u => u!["block"]!.GetValue<string>() == "Conveyor_Ctrl" && u["where"]!.GetValue<string>().StartsWith("network 1"));
+
+            // a GRAPH sequence's tag: the step or transition
+            var graph = Find("Level_High");
+            Assert.Contains(graph["usages"]!.AsArray(), u => u!["block"]!.GetValue<string>() == "Lift_Sequence" &&
+                                                            (u["where"]!.GetValue<string>().StartsWith("transition") || u["where"]!.GetValue<string>().StartsWith("step")));
+
+            // a library block: through its instance DB; what is inside it cannot be seen
+            var library = Find("libValve_Ctrl");
+            Assert.Contains(library["usages"]!.AsArray(), u => u!["block"]!.GetValue<string>() == "libValve_Ctrl_DB1" && u["access"]!.GetValue<string>() == "InstanceDB");
+            Assert.Contains("only a link", library["searched_block"]![0]!["library_link"]!.GetValue<string>());
+            Assert.Contains("libValve_Ctrl", library["not_visible"]!.GetValue<string>());
+            Assert.Equal("PLC_Line_A", library["index"]![0]!["plc"]!.GetValue<string>());
+            Assert.Equal(13, library["index"]![0]!["blocks_indexed"]!.GetValue<int>());   // 10 blocks, the data type, the tag table and the library FB (the library type has nothing to index)
+
+            Assert.Equal(0, Find("Nothing_Like_This")["count"]!.GetValue<int>());
+        }
+
+        static void Replace(string file, string from, string to, bool all = false)
+        {
+            var text = File.ReadAllText(file);
+            var at = text.IndexOf(from, StringComparison.Ordinal);
+            Assert.True(at >= 0, from + " not in " + file);
+            File.WriteAllText(file, all ? text.Replace(from, to) : text.Substring(0, at) + to + text.Substring(at + from.Length));
+        }
+
+        [Fact]
+        public void Safety_blocks_F_DBs_and_the_safety_OB_are_read_searched_and_compared_and_each_answer_says_the_bridge_never_changes_them()
+        {
+            // reviewer, 2026-12-17: the owner's exports are mostly FBD with an F_FBD safety program
+            var left = CopyFixture();
+            const string never = "never changes it";
+            Call("offline_open", new JsonObject { ["folder"] = left });
+            var list = Call("offline_list_blocks", new JsonObject());
+            foreach (var name in new[] { "F_Guard", "F_Guard_Data", "FOB_RTG1" })
+                Assert.True(Item(list, name)["safety"]!.GetValue<bool>(), name);
+            Assert.Contains(never, list["safety"]!.GetValue<string>());
+
+            // read: the code, and the words
+            var ob = Call("offline_read_networks", new JsonObject { ["name"] = "FOB_RTG1" });
+            Assert.Equal("OB", ob["type"]!.GetValue<string>());
+            Assert.Contains("F_Guard", ob["networks"]!.ToJsonString());
+            var db = Call("offline_read_networks", new JsonObject { ["name"] = "F_Guard_Data" });
+            Assert.Contains("limit", db.ToJsonString());
+            foreach (var answer in new[] { ob, db, Call("offline_read_networks", new JsonObject { ["name"] = "F_Guard" }) })
+            {
+                Assert.Contains(never, answer["safety"]!.GetValue<string>());
+                Assert.Contains("signatures", answer["safety_note"]!.GetValue<string>());
+            }
+
+            // where-used: the F-DB is used in the safety OB, which calls the safety block; both answers say so
+            var uses = Call("offline_find_references", new JsonObject { ["operand"] = "\"F_Guard_Data\".limit" });
+            var use = Assert.Single(uses["usages"]!.AsArray());
+            Assert.Equal("FOB_RTG1", use!["block"]!.GetValue<string>());
+            Assert.True(use["safety"]!.GetValue<bool>());
+            Assert.Contains(never, uses["safety"]!.GetValue<string>());
+            var calls = Call("offline_find_references", new JsonObject { ["operand"] = "F_Guard", ["contains"] = false });
+            Assert.Contains(calls["usages"]!.AsArray(), u => u!["block"]!.GetValue<string>() == "FOB_RTG1" && u["access"]!.GetValue<string>() == "Call");
+            Assert.Contains(never, calls["searched_block"]![0]!["safety"]!.GetValue<string>());
+            // a use outside the safety program is not marked
+            var plain = Call("offline_find_references", new JsonObject { ["operand"] = "\"Line_Data\".cycleCount" });
+            Assert.DoesNotContain(plain["usages"]!.AsArray(), u => u!["safety"] != null);
+            Assert.Null(plain["safety"]);
+
+            // compare: a changed F-DB start value and a changed safety OB are named as safety blocks
+            var right = Path.Combine(workDir, "Line_Export_Safety");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                var target = right + file.Substring(left.Length);
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(file, target);
+            }
+            var safety = Path.Combine(right, "PLC_Line_A", "Program blocks", "Safety");
+            Replace(Path.Combine(safety, "F_Guard_Data.xml"), "<StartValue>10</StartValue>", "<StartValue>12</StartValue>");
+            Replace(Path.Combine(safety, "FOB_RTG1.xml"), "<Component Name=\"limit\" />", "<Component Name=\"release\" />");
+            var all = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right });
+            Assert.Equal(2, all["changed"]!.GetValue<int>());
+            Assert.All(all["changed_objects"]!.AsArray(), c => Assert.True(c!["safety"]!.GetValue<bool>()));
+            Assert.StartsWith("2 safety blocks differ (FOB_RTG1, F_Guard_Data)", all["safety"]!.GetValue<string>());
+            Assert.StartsWith("CHANGED. 2 changed: FOB_RTG1, F_Guard_Data. Compared by content: an export holds no safety signature", all["safety_program"]!.GetValue<string>());
+            Assert.Contains(never, all["safety"]!.GetValue<string>());
+            var one = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["name"] = "F_Guard_Data" });
+            Assert.Equal("changed", one["result"]!.GetValue<string>());
+            Assert.Contains("12", one["differences"]!.ToJsonString());
+            Assert.Contains(never, one["safety"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void Tags_and_data_type_members_are_compared_one_by_one_grouped_by_table()
+        {
+            // reviewer, 2026-12-17: for two mirror PLCs the tags matter as much as the blocks
+            var left = CopyFixture();
+            var right = Path.Combine(workDir, "Line_Export_Tags");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                var target = right + file.Substring(left.Length);
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(file, target);
+            }
+            var tags = Path.Combine(right, "PLC_Line_A", "PLC tags");
+            var outputs = Path.Combine(tags, "Outputs Line A.xml");
+            var text = File.ReadAllText(outputs);
+            var conveyorRun = System.Text.RegularExpressions.Regex.Match(text, "\\s*<SW.Tags.PlcTag ID=\"1\".*?</SW.Tags.PlcTag>", System.Text.RegularExpressions.RegexOptions.Singleline).Value;
+            File.WriteAllText(outputs, text.Replace(conveyorRun, "").Replace("%Q10.1", "%Q10.2"));                                  // removed here, an address changed
+            File.WriteAllText(Path.Combine(tags, "Inputs Line A.xml"), text.Replace("Outputs Line A", "Inputs Line A")              // moved here, with a new address,
+                .Replace(System.Text.RegularExpressions.Regex.Match(text, "\\s*<SW.Tags.PlcTag ID=\"4\".*?</SW.Tags.PlcTag>", System.Text.RegularExpressions.RegexOptions.Singleline).Value,
+                         "<SW.Tags.PlcTag ID=\"4\" CompositionName=\"Tags\"><AttributeList><DataTypeName>Bool</DataTypeName><LogicalAddress>%I4.1</LogicalAddress><Name>Start_Button</Name></AttributeList></SW.Tags.PlcTag>")
+                .Replace("%Q10.0", "%I4.0"));                                                                                       // and a new tag
+            var type = Path.Combine(right, "PLC_Line_A", "PLC data types", "Motor_Data.xml");
+            Replace(type, "<Member Name=\"speed\" Datatype=\"Int\">", "<Member Name=\"speed\" Datatype=\"DInt\">");
+            Replace(type, "<StartValue>100</StartValue>", "<StartValue>120</StartValue>");
+            Replace(type, "<Member Name=\"label\" Datatype=\"String[20]\" />", "");
+
+            var all = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right });
+            Assert.Equal(3, all["tag_changes_count"]!.GetValue<int>());
+            string[] Lines(JsonNode node) => node.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+            Assert.Equal(new[] { "Conveyor_Run: moved from table 'Outputs Line A'; %Q10.0 → %I4.0", "Start_Button only on the right: Bool %I4.1" },
+                Lines(all["tag_changes"]!["Inputs Line A"]!));
+            Assert.Equal(new[] { "Lamp_Fault: %Q10.1 → %Q10.2" }, Lines(all["tag_changes"]!["Outputs Line A"]!));
+            Assert.Equal(new[] { "member cfg.label only on the left: String[20]", "member speed: Int := 100 → DInt := 120" },
+                Lines(all["data_type_changes"]!["Motor_Data"]!));
+            Assert.Contains("Inputs Line A", Lines(all["only_right_names"]!));
+
+            // nothing to say when the tags are the same
+            var copy = Path.Combine(workDir, "Line_Export_Same");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(copy + file.Substring(left.Length)));
+                File.Copy(file, copy + file.Substring(left.Length));
+            }
+            var same = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = copy });
+            Assert.Null(same["tag_changes"]);
+            Assert.Null(same["data_type_changes"]);
+        }
+
+        [Fact]
+        public void Library_versions_that_differ_are_listed_in_one_short_part_with_how_much_uses_each()
+        {
+            // reviewer, 2026-12-17: .liblink files hold no code to compare
+            var left = CopyFixture();
+            var right = Path.Combine(workDir, "Line_Export_Libraries");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(right + file.Substring(left.Length)));
+                File.Copy(file, right + file.Substring(left.Length));
+            }
+            var valves = Path.Combine(right, "PLC_Line_A", "Program blocks", "Line A", "Valves");
+            Replace(Path.Combine(valves, "libValve_Ctrl.liblink"), "b81e4d02", "4c07aaaa");                                     // a new version
+            File.WriteAllText(Path.Combine(valves, "libPump_Ctrl.liblink"), "TypeGuid: 11111111-2222-3333-4444-555555555555\nVersionGuid: 9a9a9a9a-0000-0000-0000-000000000000\n");
+            File.Delete(Path.Combine(right, "PLC_Line_A", "PLC data types", "Library", "libDrive_Type.liblink"));     // gone
+
+            var all = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right });
+            Assert.StartsWith("3 library links differ: 1 in version, 2 on one side only. ", all["library_versions_summary"]!.GetValue<string>());
+            var rows = all["library_versions"]!.AsArray();
+            Assert.Equal(new[] { "libDrive_Type", "libPump_Ctrl", "libValve_Ctrl" }, rows.Select(r => r!["name"]!.GetValue<string>()).ToArray());
+            var valve = rows[2]!;
+            Assert.Equal("b81e4d02", valve["left"]!.GetValue<string>());
+            Assert.Equal("4c07aaaa", valve["right"]!.GetValue<string>());
+            Assert.Equal(1, valve["used_by"]!.GetValue<int>());                 // its instance DB
+            Assert.Equal("not there", rows[0]!["right"]!.GetValue<string>());
+            Assert.Equal("library type", rows[0]!["type"]!.GetValue<string>());
+            Assert.Equal("not there", rows[1]!["left"]!.GetValue<string>());
+            Assert.Equal("9a9a9a9a", rows[1]!["right"]!.GetValue<string>());
+            Assert.Equal(0, rows[1]!["used_by"]!.GetValue<int>());
+
+            var copy = Path.Combine(workDir, "Line_Export_Same_Libraries");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(copy + file.Substring(left.Length)));
+                File.Copy(file, copy + file.Substring(left.Length));
+            }
+            Assert.Null(Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = copy })["library_versions"]);
+        }
+
+        [Fact]
+        public void A_big_compare_with_many_differences_stays_under_the_size_limit_with_a_summary_and_pages()
+        {
+            // reviewer, 2026-12-17: about 1,500 objects a side, many differences; a summary first, then pages with from/to
+            var db = File.ReadAllText(Path.Combine(Fixture, "PLC_Line_A", "Program blocks", "Line_Data.xml"));
+            var table = File.ReadAllText(Path.Combine(Fixture, "PLC_Line_A", "PLC tags", "Outputs Line A.xml"));
+            var tag = System.Text.RegularExpressions.Regex.Match(table, "<SW.Tags.PlcTag ID=\"4\".*?</SW.Tags.PlcTag>", System.Text.RegularExpressions.RegexOptions.Singleline).Value;
+            string Make(string side, Func<int, string> change)
+            {
+                var plc = Path.Combine(workDir, "Big_" + side, "PLC_Big");
+                for (var i = 0; i < 1500; i++)
+                {
+                    var folder = Path.Combine(plc, "Program blocks", "Area_" + (i % 15));
+                    Directory.CreateDirectory(folder);
+                    var name = "Generated_Data_Block_With_A_Long_Name_" + i;
+                    var text = change(i);
+                    if (text == "") continue;
+                    File.WriteAllText(Path.Combine(folder, name + ".xml"), db.Replace("<Name>Line_Data</Name>", "<Name>" + name + "</Name>").Replace("<Number>10</Number>", "<Number>" + (1000 + i) + "</Number>").Replace("Retain\" />", text));
+                }
+                Directory.CreateDirectory(Path.Combine(plc, "PLC tags"));
+                var tags = string.Concat(Enumerable.Range(0, 400).Select(i => tag.Replace("Lamp_Fault", "Lamp_" + i).Replace("%Q10.1", side == "Right" && i % 2 == 0 ? "%Q" + (100 + i) + ".2" : "%Q" + (100 + i) + ".1")));
+                File.WriteAllText(Path.Combine(plc, "PLC tags", "Lamps.xml"), table.Replace("Outputs Line A", "Lamps").Replace(System.Text.RegularExpressions.Regex.Match(table, "<SW.Tags.PlcTag ID=\"1\".*?</SW.Tags.PlcTag>\\s*<SW.Tags.PlcTag ID=\"4\".*?</SW.Tags.PlcTag>", System.Text.RegularExpressions.RegexOptions.Singleline).Value, tags));
+                return Path.GetDirectoryName(plc);
+            }
+            // left: 1,400 objects; right: 1,000 of them changed, 100 gone, 100 new (the last 100 numbers), 200 tags moved to another address
+            var left = Make("Left", i => i >= 1400 ? "" : "Retain\" />");
+            var right = Make("Right", i => i < 100 ? "" : i < 1100 ? "NonRetain\" />" : "Retain\" />");
+
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var answer = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right });
+            var seconds = watch.Elapsed.TotalSeconds;
+            Assert.True(answer.ToJsonString().Length <= TiaMcpBridge.Tia.PlcOps.MaxListChars + 2000, "first page: " + answer.ToJsonString().Length + " chars");
+            Assert.True(seconds < 60, seconds + " s");
+            Assert.Equal(1001, answer["changed"]!.GetValue<int>());
+            Assert.Equal(1000, answer["summary_by_type"]!["GlobalDB"]!["changed"]!.GetValue<int>());
+            Assert.Equal(300, answer["summary_by_type"]!["GlobalDB"]!["same"]!.GetValue<int>());
+            Assert.Equal(100, answer["summary_by_type"]!["GlobalDB"]!["only_left"]!.GetValue<int>());
+            Assert.Equal(100, answer["summary_by_type"]!["GlobalDB"]!["only_right"]!.GetValue<int>());
+            Assert.Equal(200, answer["tag_changes_count"]!.GetValue<int>());
+
+            // every changed object exactly once, page by page (1,000 DBs and the tag table)
+            var seen = new System.Collections.Generic.List<string>();
+            var page = answer;
+            for (var pages = 1; ; pages++)
+            {
+                Assert.True(page.ToJsonString().Length <= TiaMcpBridge.Tia.PlcOps.MaxListChars + 2000, "page " + pages);
+                seen.AddRange(page["changed_objects"]!.AsArray().Select(c => c!["name"]!.GetValue<string>()));
+                if (page["next"] == null) break;
+                Assert.True(pages < 50);
+                var from = int.Parse(page["next"]!.GetValue<string>().Split(' ')[0].Substring("from=".Length));
+                page = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["from"] = from });
+                Assert.Null(page["tag_changes"]);           // the other lists come with the first page
+                Assert.Contains("of 1001", page["page"]!.GetValue<string>());
+            }
+            Assert.Equal(1001, seen.Count);
+            Assert.Equal(1001, seen.Distinct().Count());
+
+            // a page asked for with to
+            var some = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["from"] = 11, ["to"] = 20 });
+            Assert.Equal(10, some["changed_objects"]!.AsArray().Count);
+            Assert.Equal(seen[10], some["changed_objects"]![0]!["name"]!.GetValue<string>());
+            Assert.Equal("from=21 for the next page", some["next"]!.GetValue<string>());
+            Console.WriteLine("big compare: " + seconds.ToString("0.0") + " s");
+        }
+
+        [Fact]
+        public void GRAPH_blocks_are_compared_step_by_step_and_STL_blocks_line_by_line_per_network()
+        {
+            // reviewer, 2026-12-17: not just "network changed"
+            var left = CopyFixture();
+            var stl = File.ReadAllText(Path.Combine(Fixture, "..", "Stl", "Lamp_Logic.xml"));
+            File.WriteAllText(Path.Combine(left, "PLC_Line_A", "Program blocks", "Lamp_Logic.xml"), stl);
+            var right = Path.Combine(workDir, "Line_Export_Graph");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(right + file.Substring(left.Length)));
+                File.Copy(file, right + file.Substring(left.Length));
+            }
+            var graph = Path.Combine(right, "PLC_Line_A", "Program blocks", "Line A", "Lift_Sequence.xml");
+            var text = File.ReadAllText(graph);
+            text = text.Replace("Name=\"Drain\"", "Name=\"Empty_Tank\"")                                         // a step renamed
+                       .Replace("Name=\"Stir\" MaximumStepTime=\"T#10S\"", "Name=\"Stir\" MaximumStepTime=\"T#20S\"");   // a step's time
+            var s = text.IndexOf("<Action Qualifier=\"S\">", StringComparison.Ordinal);
+            text = text.Substring(0, s) + "<Action Qualifier=\"R\">" + text.Substring(s + "<Action Qualifier=\"S\">".Length);   // an action
+            var t = text.IndexOf("<Component Name=\"Start\" />", text.IndexOf("Name=\"Start_Fill\"", StringComparison.Ordinal), StringComparison.Ordinal);
+            text = text.Substring(0, t) + "<Component Name=\"Start_Button\" />" + text.Substring(t + "<Component Name=\"Start\" />".Length);   // a condition
+            File.WriteAllText(graph, text);
+            Replace(Path.Combine(right, "PLC_Line_A", "Program blocks", "Lamp_Logic.xml"), "Lamp_Test", "Lamp_Check");
+
+            var all = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right });
+            string Summary(string name) => all["changed_objects"]!.AsArray().Single(c => c!["name"]!.GetValue<string>() == name)!["summary"]!.GetValue<string>();
+            JsonNode One(string name) => Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["name"] = name });
+            string[] Lines(string name) => One(name)["differences"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+            Assert.Equal("3 steps changed, 2 transitions changed", Summary("Lift_Sequence"));
+            Assert.Equal(new[]
+            {
+                "step 2 Fill: actions: S \"Valve_In\" → R \"Valve_In\"",
+                "step 3 Empty_Tank: name Drain → Empty_Tank",
+                "step 5 Stir: times maximum T#10S, warning T#7S → maximum T#20S, warning T#7S",
+                "transition 1 Start_Fill: condition: contact \"Start\" → \"Start_Button\"",
+                "transition 2 Start_Drain: to: 3 Drain → 3 Empty_Tank",
+            }, Lines("Lift_Sequence"));
+            Assert.Equal("1 network changed", Summary("Lamp_Logic"));
+            Assert.Equal(new[] { "network 2, line 2: O \"Lamp_Test\" → O \"Lamp_Check\"" }, Lines("Lamp_Logic"));
+        }
+
+        [Fact]
+        public void A_changed_GRAPH_condition_interlock_or_supervision_is_said_in_words()
+        {
+            // reviewer, 2026-12-18: like FBD and LAD networks, not only its tags or "drawn differently"
+            var left = Fixture;
+            var right = CopyFixture();
+            var file = Directory.GetFiles(right, "Lift_Sequence.xml", SearchOption.AllDirectories).Single();
+            var doc = System.Xml.Linq.XDocument.Parse(File.ReadAllText(file));
+            System.Xml.Linq.XElement Named(string kind, string name) => doc.Descendants().Single(e => e.Name.LocalName == kind && (string)e.Attribute("Name") == name);
+            System.Xml.Linq.XElement In(System.Xml.Linq.XElement e, string kind) => e.Descendants().First(d => d.Name.LocalName == kind);
+            System.Xml.Linq.XElement Part(System.Xml.Linq.XElement e, string name) => e.Descendants().First(d => d.Name.LocalName == "Part" && (string)d.Attribute("Name") == name);
+
+            In(Named("Transition", "Empty"), "Negated").Remove();                                                                  // the same tag
+            In(In(Named("Step", "Fill"), "Interlock"), "Component").SetAttributeValue("Name", "Lid_Locked");
+            Part(In(Named("Step", "Heat"), "Supervision"), "Contact").Add(System.Xml.Linq.XElement.Parse("<Negated xmlns=\"" + doc.Descendants().First(e => e.Name.LocalName == "FlgNet").Name.NamespaceName + "\" Name=\"operand\" />"));
+            // a second contact in series in front of the transition
+            var full = Named("Transition", "Full");
+            var ns = In(full, "Part").Name.Namespace;
+            In(full, "Parts").Add(System.Xml.Linq.XElement.Parse("<Access xmlns=\"" + ns + "\" UId=\"30\" Scope=\"GlobalVariable\"><Symbol><Component Name=\"Door_Closed\" /></Symbol></Access>"),
+                                  System.Xml.Linq.XElement.Parse("<Part xmlns=\"" + ns + "\" Name=\"Contact\" UId=\"31\" />"));
+            In(full, "Wires").Elements().Single(w => (string)w.Attribute("UId") == "26").Elements().Last().SetAttributeValue("UId", "31");
+            In(full, "Wires").Add(System.Xml.Linq.XElement.Parse("<Wire xmlns=\"" + ns + "\" UId=\"32\"><IdentCon UId=\"30\" /><NameCon UId=\"31\" Name=\"operand\" /></Wire>"),
+                                  System.Xml.Linq.XElement.Parse("<Wire xmlns=\"" + ns + "\" UId=\"33\"><NameCon UId=\"31\" Name=\"out\" /><NameCon UId=\"23\" Name=\"in\" /></Wire>"));
+            File.WriteAllText(file, doc.ToString());
+
+            var lines = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["name"] = "Lift_Sequence" })["differences"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+            Assert.Equal(new[]
+            {
+                "step 2 Fill: interlock: contact \"Tank_Lid_Closed\" → \"Lid_Locked\"",
+                "step 4 Heat: supervision: contact \"Overtemperature\": normally open → normally closed",
+                "transition 3 Full: condition: contact \"Door_Closed\" added, after contact \"Level_High\"; " +
+                    "the transition: now after contact \"Door_Closed\" (was after contact \"Level_High\")",
+                "transition 4 Empty: condition: contact \"Level_Low\": normally closed → normally open",
+            }, lines);
+        }
+
+        [Fact]
+        public void An_export_at_a_glance_names_the_object_each_finding_is_about()
+        {
+            // reviewer, 2026-12-18: the app lists offline_check what='all'; a double-click on a finding opens its block
+            var folder = CopyFixture();
+            var blocks = Path.Combine(folder, "PLC_Line_A", "Program blocks");
+            var door = File.ReadAllText(Path.Combine(Fixture, "..", "Fbd", "Door_Logic.xml"));
+            File.WriteAllText(Path.Combine(blocks, "Door_Logic.xml"), door);
+            File.WriteAllText(Path.Combine(blocks, "Door_Logic D.xml"), door.Replace("<Name>Door_Logic</Name>", "<Name>Door_Logic D</Name>").Replace("<Number>410</Number>", "<Number>413</Number>"));
+            OfflineExports.Open(folder);
+            var export = OfflineExports.FindOrOpen(folder);
+            var rows = OfflineGlance.Rows(export);
+            Assert.Equal(export.Plcs, rows.Select(r => r.Plc).Distinct());
+            Assert.All(rows, r => Assert.DoesNotContain("offline_check", r.Text));
+            var first = rows.First(r => r.Plc == "PLC_Line_A");
+            Assert.True(first.IsHead && first.Item == null && first.Text == "written in more than one place: 2", first.Text);
+            var twice = rows.First(r => r.Text.StartsWith("\"Release\": ", StringComparison.Ordinal));
+            Assert.StartsWith("\"Release\": Door_Logic D, network 1", twice.Text);                        // the first place it names
+            Assert.Equal("Door_Logic D", twice.Item.Name);
+            Assert.Contains(rows, r => r.Text.StartsWith("block Line_Diag", StringComparison.Ordinal) && r.Item?.Name == "Line_Diag");
+
+            OfflineItem Of(string finding) => OfflineGlance.ItemOf(export, "PLC_Line_A", finding);
+            Assert.Equal("Door_Logic D", Of("block Door_Logic D").Name);                              // the longer name, with a space
+            Assert.Equal("Door_Logic", Of("block Door_Logic (Line A)").Name);
+            Assert.Null(Of("block Door_Logic_2"));                                                    // not the block it starts like
+            Assert.Null(Of("tag Door_Logic"));
+            Assert.Null(Of("… and 12 more"));
+        }
+
+        [Fact]
+        public void The_apps_compare_lists_changed_safety_blocks_first()
+        {
+            OfflineCompare.Row R(string state, string type, string name, bool safety = false) => new OfflineCompare.Row { State = state, Type = type, Name = name, Safety = safety };
+            var rows = new[] { R("texts only", "FB", "A_Text", true), R("only right", "FC", "New"), R("changed", "FC", "Belt"), R("changed", "FB", "Pump"), R("only left", "FB", "F_Old", true), R("changed", "OB", "F_Guard", true) };
+            Assert.Equal(new[] { "F_Guard", "F_Old", "Pump", "Belt", "New", "A_Text" }, OfflineCompare.InOrder(rows).Select(r => r.Name));
+        }
+
+        [Theory]
+        [InlineData(3)]       // everything fits
+        [InlineData(20)]      // long conditions are shortened, the same way
+        public void A_big_GRAPH_sequence_reads_the_same_online_and_offline(int tags)
+        {
+            // a real project read both ways, 2026-12-19: the interface came first offline, so the conditions no longer fitted
+            var folder = CopyFixture();
+            var file = Path.Combine(folder, "PLC_Line_A", "Program blocks", "Line A", "Lift_Sequence.xml");
+            var members = string.Concat(Enumerable.Range(1, 150).Select(i => "<Member Name=\"Signal_" + i + "_" + new string('m', 300) + "\" Datatype=\"Bool\" />"));
+            var xml = GraphReadTests.With110Steps(File.ReadAllText(file), tags, 30);
+            xml = new System.Text.RegularExpressions.Regex("<Section Name=\"Static\">").Replace(xml, m => m.Value + members, 1);      // the block's own, not the empty one of its base
+            Assert.Contains("Signal_150_", xml);
+            File.WriteAllText(file, xml);
+            var online = new System.Collections.Generic.Dictionary<string, object> { ["name"] = "Lift_Sequence" };
+            PlcOps.GraphOutline(xml, online);
+            var expected = JsonNode.Parse(McpServerJson(online))!;
+            Call("offline_open", new JsonObject { ["folder"] = folder });
+            var read = Call("offline_read_networks", new JsonObject { ["export"] = folder, ["plc"] = "PLC_Line_A", ["name"] = "Lift_Sequence" });
+            Assert.NotNull(read["transitions"]![5]!["uses"]);
+            Assert.Equal(expected["steps"]!.ToJsonString(), read["steps"]!.ToJsonString());
+            Assert.Equal(expected["transitions"]!.ToJsonString(), read["transitions"]!.ToJsonString());
+            Assert.NotEmpty(read["interface"]!.AsArray());
+            Assert.Contains("more members are not listed", read["interface_left_out"]!.GetValue<string>());
+            if (tags > 3) Assert.Contains("the exported file (source) has them all", read["steps_note"]!.GetValue<string>());   // whole=true is online only
+        }
+
+        [Fact]
+        public void An_exported_tag_names_its_data_type_as_tia_list_tags_does()
+        {
+            Call("offline_open", new JsonObject { ["folder"] = Fixture });
+            var table = Call("offline_list_blocks", new JsonObject { ["plc"] = "PLC_Line_A" })["items"]!.AsArray().First(i => i!["tags"] != null)!["name"]!.GetValue<string>();
+            var tag = Call("offline_read_networks", new JsonObject { ["plc"] = "PLC_Line_A", ["name"] = table })["tags"]![0]!;
+            Assert.NotNull(tag["data_type"]);
+            Assert.Null(tag["type"]);
+        }
+
+        [Fact]
+        public void A_DB_read_offline_names_its_retentive_members()
+        {
+            JsonNode Retain(string name) => Call("offline_read_networks", new JsonObject { ["export"] = Fixture, ["plc"] = "PLC_Line_A", ["name"] = name })["retain"];
+            Call("offline_open", new JsonObject { ["folder"] = Fixture });
+            Assert.Contains(Retain("Line_Data")!.AsArray(), m => m!.GetValue<string>() == "Static.cycleCount");
+            Assert.Null(Retain("Motor_Data"));                                   // a data type has none of its own
+        }
+
+        [Fact]
+        public void An_export_without_library_links_says_that_it_cannot_tell_library_blocks()
+        {
+            // two real exports made block by block, 2026-12-19: 278 and 281 library instances in TIA Portal, "library_links: 0" here
+            var plain = Call("offline_open", new JsonObject { ["folder"] = Path.Combine(Fixture, "..", "Versions", "V20") })["library_note"]!.GetValue<string>();
+            Assert.Contains("does not say that it comes from a library", plain);
+            Assert.StartsWith("Library blocks and types are only links", Call("offline_open", new JsonObject { ["folder"] = Fixture })["library_note"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void An_exported_tag_table_is_shown_and_compared_by_its_tags()
+        {
+            // seen on a real export, 2026-12-19: the compare said "1 tag differs", and opening it said "no differences"
+            var table = Directory.GetFiles(Fixture, "Outputs Line A.xml", SearchOption.AllDirectories).Single();
+            var rows = OfflineCompare.TagRows(table);
+            Assert.NotEmpty(rows);
+            Assert.All(rows, r => Assert.StartsWith("%", (string)r["address"]));
+            Directory.CreateDirectory(workDir);
+            var changed = Path.Combine(workDir, "Outputs Line A.xml");
+            var address = (string)rows[0]["address"];
+            File.WriteAllText(changed, File.ReadAllText(table).Replace(">" + address + "<", ">%Q99.7<"));
+            var line = Assert.Single(TiaMcpBridge.Viewer.BlockDiff.Lines(OfflineCompare.TagText(table), OfflineCompare.TagText(changed)), l => l.kind != TiaMcpBridge.Viewer.DiffKind.Same);
+            Assert.StartsWith(rows[0]["name"] + ": " + rows[0]["data_type"] + " " + address, line.before);
+            Assert.Contains(" %Q99.7", line.after);
+            Assert.Null(OfflineCompare.TagRows(Directory.GetFiles(Fixture, "Belt_Calc.xml", SearchOption.AllDirectories).Single()));
+        }
+
+#if NETFRAMEWORK
+        [Fact]
+        public void The_side_by_side_view_of_a_text_begins_at_the_start_of_the_lines()
+        {
+            var before = string.Join("\n", Enumerable.Range(1, 200).Select(i => "Tag_" + i + ": Bool %M" + i + ".0   // " + new string('c', 160)));
+            var starts = new System.Collections.Generic.List<int>();
+            Exception failed = null;
+            var ui = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    using (var form = new System.Windows.Forms.Form { ClientSize = new System.Drawing.Size(1000, 500), ShowInTaskbar = false, StartPosition = System.Windows.Forms.FormStartPosition.Manual, Location = new System.Drawing.Point(-3000, -3000) })
+                    {
+                        var view = new App.CompareView("Tags", before, before.Replace("%M190.0", "%M999.0"), "one", "two") { Dock = System.Windows.Forms.DockStyle.Fill };
+                        form.Controls.Add(view);
+                        form.Show();
+                        for (var i = 0; i < 20; i++) { System.Windows.Forms.Application.DoEvents(); System.Threading.Thread.Sleep(20); }
+                        System.Collections.Generic.IEnumerable<System.Windows.Forms.Control> All(System.Windows.Forms.Control c) => c.Controls.Cast<System.Windows.Forms.Control>().SelectMany(x => new[] { x }.Concat(All(x)));
+                        foreach (var box in All(view).OfType<System.Windows.Forms.RichTextBox>())
+                        {
+                            foreach (var far in new[] { true, false })
+                            {
+                                if (far) { box.Select(box.GetFirstCharIndexFromLine(189) + 150, 0); box.ScrollToCaret(); continue; }      // as a long line leaves it
+                                typeof(App.CompareView).GetMethod("ScrollCodeTo", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(view, new object[] { 189 });
+                                starts.Add(box.GetPositionFromCharIndex(box.GetFirstCharIndexFromLine(189)).X);
+                            }
+                        }
+                    }
+                }
+                catch (Exception e) { failed = e; }
+            });
+            ui.SetApartmentState(System.Threading.ApartmentState.STA);
+            ui.Start();
+            ui.Join();
+            Assert.True(failed == null, failed?.ToString());
+            Assert.Equal(2, starts.Count);
+            Assert.All(starts, x => Assert.True(x >= 0, "the line starts at " + x));
+        }
+
+        [Fact]
+        public void The_side_by_side_view_gives_both_sides_the_same_width()
+        {
+            int left = 0, right = 0;
+            Exception failed = null;
+            var ui = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    using (var form = new System.Windows.Forms.Form { ClientSize = new System.Drawing.Size(1200, 700), ShowInTaskbar = false, StartPosition = System.Windows.Forms.FormStartPosition.Manual, Location = new System.Drawing.Point(-3000, -3000) })
+                    using (var page = new System.Windows.Forms.Panel { Dock = System.Windows.Forms.DockStyle.Fill })
+                    {
+                        form.Controls.Add(page);
+                        form.Show();
+                        var view = new App.CompareView("Tags", "a\nb", "a\nc", "one", "two") { Dock = System.Windows.Forms.DockStyle.Fill };
+                        page.Controls.Add(view);
+                        System.Windows.Forms.Application.DoEvents();
+                        System.Collections.Generic.IEnumerable<System.Windows.Forms.Control> All(System.Windows.Forms.Control c) => c.Controls.Cast<System.Windows.Forms.Control>().SelectMany(x => new[] { x }.Concat(All(x)));
+                        var split = All(view).OfType<System.Windows.Forms.SplitContainer>().First(x => x.Orientation == System.Windows.Forms.Orientation.Vertical);
+                        (left, right) = (split.Panel1.Width, split.Panel2.Width);
+                    }
+                }
+                catch (Exception e) { failed = e; }
+            });
+            ui.SetApartmentState(System.Threading.ApartmentState.STA);
+            ui.Start();
+            ui.Join();
+            Assert.True(failed == null, failed?.ToString());
+            Assert.True(left > 400 && Math.Abs(left - right) < 20, "left " + left + ", right " + right);
+        }
+
+        [Fact]
+        public void The_export_tree_leaves_the_wider_part_to_the_findings()
+        {
+            // seen on a real export, 2026-12-19: put into an open window, as the app does, the tree took two thirds
+            var folder = CopyFixture();
+            OfflineExports.Open(folder);
+            var export = OfflineExports.FindOrOpen(folder);
+            int tree = 0, findings = 0, wider = 0;
+            Exception failed = null;
+            var ui = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    using (var form = new System.Windows.Forms.Form { ClientSize = new System.Drawing.Size(1200, 700), ShowInTaskbar = false, StartPosition = System.Windows.Forms.FormStartPosition.Manual, Location = new System.Drawing.Point(-3000, -3000) })
+                    using (var page = new System.Windows.Forms.Panel { Dock = System.Windows.Forms.DockStyle.Fill })
+                    {
+                        form.Controls.Add(page);
+                        form.Show();
+                        var view = new App.ExportView(export, OfflineGlance.Rows(export), null, i => { }) { Dock = System.Windows.Forms.DockStyle.Fill };
+                        page.Controls.Add(view);
+                        System.Windows.Forms.Application.DoEvents();
+                        tree = view.Tree.Width;
+                        findings = view.Findings.Width;
+                        form.ClientSize = new System.Drawing.Size(1500, 700);
+                        System.Windows.Forms.Application.DoEvents();
+                        wider = view.Tree.Width;
+                    }
+                }
+                catch (Exception e) { failed = e; }
+            });
+            ui.SetApartmentState(System.Threading.ApartmentState.STA);
+            ui.Start();
+            ui.Join();
+            Assert.True(failed == null, failed?.ToString());
+            Assert.InRange(tree, 300, 380);
+            Assert.True(findings > 700, "findings " + findings);
+            Assert.Equal(tree, wider);                                   // a wider window gives the findings the room
+        }
+
+        [Fact]
+        public void The_app_shows_an_export_as_a_tree_with_its_findings_and_opens_an_object()
+        {
+            var folder = CopyFixture();
+            OfflineExports.Open(folder);
+            var export = OfflineExports.FindOrOpen(folder);
+            var rows = OfflineGlance.Rows(export);
+            Exception failed = null;
+            var ui = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    var opened = new System.Collections.Generic.List<OfflineItem>();
+                    using (var form = new System.Windows.Forms.Form { ClientSize = new System.Drawing.Size(1200, 700) })
+                    using (var view = new App.ExportView(export, rows, null, opened.Add) { Dock = System.Windows.Forms.DockStyle.Fill })
+                    {
+                        form.Controls.Add(view);
+                        form.CreateControl();
+                        Assert.Equal(export.Plcs, view.Tree.Nodes.Cast<System.Windows.Forms.TreeNode>().Select(n => n.Text));
+                        System.Collections.Generic.IEnumerable<System.Windows.Forms.TreeNode> All(System.Windows.Forms.TreeNodeCollection nodes) =>
+                            nodes.Cast<System.Windows.Forms.TreeNode>().SelectMany(n => new[] { n }.Concat(All(n.Nodes)));
+                        Assert.Equal(new[] { "Program blocks", "PLC tags", "PLC data types" }, view.Tree.Nodes[0].Nodes.Cast<System.Windows.Forms.TreeNode>().Select(n => n.Text));
+                        var nodes = All(view.Tree.Nodes).ToList();
+                        Assert.Equal(export.Items.Count, nodes.Count(n => n.Tag is OfflineItem));      // each object once
+                        var ctrl = nodes.Single(n => n.Tag is OfflineItem i && i.Plc == "PLC_Line_A" && i.Name == "Conveyor_Ctrl");
+                        Assert.Equal("Conveyors", ctrl.Parent.Text);
+                        Assert.Equal("Line A", ctrl.Parent.Parent.Text);
+                        Assert.Equal("Program blocks", ctrl.Parent.Parent.Parent.Text);
+                        Assert.Equal(rows.Count, view.Findings.Items.Count);
+                        view.OpenItem((OfflineItem)ctrl.Tag);
+                        view.OpenItem(export.Items.First(i => i.IsLibraryLink));                       // nothing to open inside a link
+                        Assert.Equal("Conveyor_Ctrl", Assert.Single(opened).Name);
+                    }
+                }
+                catch (Exception e) { failed = e; }
+            });
+            ui.SetApartmentState(System.Threading.ApartmentState.STA);
+            ui.Start();
+            ui.Join();
+            Assert.True(failed == null, failed?.ToString());
+        }
+#endif
+
+        [Fact]
+        public void A_folder_with_dated_exports_of_one_PLC_says_so_and_how_to_compare_two()
+        {
+            // reviewer, 2026-12-18: technicians keep dated exports side by side; opened together, their blocks were mixed
+            var copy = CopyFixture();
+            var parent = Path.Combine(workDir, "Exports");
+            Directory.CreateDirectory(parent);
+            void Dated(string name)
+            {
+                foreach (var file in Directory.GetFiles(copy, "*", SearchOption.AllDirectories))
+                {
+                    var to = Path.Combine(parent, name) + file.Substring(copy.Length);
+                    Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                    File.Copy(file, to);
+                }
+            }
+            Dated("Line_A_2026-12-01");
+            var one = Error("offline_open", new JsonObject { ["folder"] = parent });                   // one folder too high
+            Assert.Contains("give " + Path.Combine(parent, "Line_A_2026-12-01"), one);
+
+            Dated("Line_A_2026-12-18");
+            var several = Error("offline_open", new JsonObject { ["folder"] = parent });
+            Assert.Contains("holds 2 exports, not one (several of the same PLC: PLC_Line_A)", several);
+            Assert.Contains("Line_A_2026-12-01 (PLC_Line_A), Line_A_2026-12-18 (PLC_Line_A)", several);
+            Assert.Contains("Nothing was opened", several);
+            var older = Path.Combine(parent, "Line_A_2026-12-01");
+            var newer = Path.Combine(parent, "Line_A_2026-12-18");
+            Assert.Contains("left='" + older + "', right='" + newer + "'", several);
+
+            // what it says to do works
+            Replace(Path.Combine(newer, "PLC_Line_A", "Program blocks", "Line A", "Conveyors", "Conveyor_Ctrl_DB.xml"), "<StartValue>100</StartValue>", "<StartValue>120</StartValue>");
+            var answer = Call("offline_compare", new JsonObject { ["left"] = older, ["right"] = newer });
+            Assert.Equal(1, answer["changed"]!.GetValue<int>());
+            Assert.Equal("Conveyor_Ctrl_DB", Assert.Single(answer["changed_objects"]!.AsArray())!["name"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void A_brief_compare_of_many_changes_shows_each_kind_and_says_when_it_looks_like_two_PLCs()
+        {
+            // two real PLCs, 2026-12-18: 27 of the 30 lines came from one safety block, and no logic, timer or value was shown
+            var left = CopyFixture();
+            var right = Path.Combine(workDir, "Line_B");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(right + file.Substring(left.Length))!);
+                File.Copy(file, right + file.Substring(left.Length));
+            }
+            string Many(string value) => "FUNCTION \"Many\" : Void\r\nVERSION : 0.1\r\nBEGIN\r\n" + string.Concat(Enumerable.Range(1, 40).Select(i => "  \"Line_Data\".V" + i + " := " + value + i + ";\r\n  // keep " + i + "\r\n")) + "END_FUNCTION\r\n";
+            File.WriteAllText(Path.Combine(left, "PLC_Line_A", "Program blocks", "Many.scl"), Many("1"));
+            File.WriteAllText(Path.Combine(right, "PLC_Line_A", "Program blocks", "Many.scl"), Many("2"));
+            Replace(Path.Combine(right, "PLC_Line_A", "Program blocks", "Line A", "Conveyors", "Conveyor_Ctrl_DB.xml"), "<StartValue>100</StartValue>", "<StartValue>120</StartValue>");
+            File.WriteAllText(Path.Combine(right, "PLC_Line_A", "Program blocks", "Zz_New.scl"), "FUNCTION \"Zz_New\" : Void\r\nVERSION : 0.1\r\nBEGIN\r\nEND_FUNCTION\r\n");
+
+            JsonNode Brief() => Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["brief"] = true });
+            var brief = Brief();
+            var lines = brief["most_important_first"]!.AsArray().Select(l => l!.GetValue<string>()).ToList();
+            Assert.Equal(new[] { "logic: Many: and 37 more changes", "logic: Zz_New: only on the right (added)", "values: Conveyor_Ctrl_DB: Speed: 100 → 120" }, lines.Skip(3));
+            Assert.StartsWith("and 37 more (37 logic)", brief["and_more"]!.GetValue<string>());      // every change is told or counted, once
+            Assert.Null(brief["different_plcs"]);
+
+            foreach (var i in Enumerable.Range(0, 40))                                              // now mostly other blocks on each side
+            {
+                File.WriteAllText(Path.Combine(left, "PLC_Line_A", "Program blocks", "L_" + i + ".scl"), "FUNCTION \"L_" + i + "\" : Void\r\nVERSION : 0.1\r\nBEGIN\r\nEND_FUNCTION\r\n");
+                File.WriteAllText(Path.Combine(right, "PLC_Line_A", "Program blocks", "R_" + i + ".scl"), "FUNCTION \"R_" + i + "\" : Void\r\nVERSION : 0.1\r\nBEGIN\r\nEND_FUNCTION\r\n");
+            }
+            Call("offline_open", new JsonObject { ["folder"] = left });
+            Call("offline_open", new JsonObject { ["folder"] = right });
+            brief = Brief();
+            lines = brief["most_important_first"]!.AsArray().Select(l => l!.GetValue<string>()).ToList();
+            Assert.Equal(30, lines.Count);
+            Assert.Equal("values: Conveyor_Ctrl_DB: Speed: 100 → 120", lines.Last());                  // not pushed out by 80 added and removed blocks
+            Assert.Contains("looks like two different PLCs", brief["different_plcs"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void STL_networks_are_read_offline_as_code_lines_numbered_as_the_search_and_the_compare_count_them()
+        {
+            // real exports, 2026-12-18: 41 networks with STL came as 385 KB of SimaticML, which nothing offline can edit
+            var folder = CopyFixture();
+            File.Copy(Path.Combine(Fixture, "..", "Stl", "Lamp_Logic.xml"), Path.Combine(folder, "PLC_Line_A", "Program blocks", "Lamp_Logic.xml"));
+            Call("offline_open", new JsonObject { ["folder"] = folder });
+            var networks = Call("offline_read_networks", new JsonObject { ["name"] = "Lamp_Logic", ["from"] = 1, ["to"] = 2 })["networks"]!.AsArray();
+            string[] Lines(int i) => networks[i]!["lines"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+            Assert.Equal(new[] { "1: A \"Conveyor_Run\"", "2: AN \"Lamp_Fault\"", "3: = \"Belt_Lamp\"" }, Lines(0));
+            Assert.Equal(new[] { "1: O \"Lamp_Fault\"", "2: O \"Lamp_Test\"", "3: = \"Fault_Lamp\"" }, Lines(1));
+            Assert.All(networks, n => Assert.Null(n!["xml"]));
+            var use = Call("offline_find_references", new JsonObject { ["operand"] = "Fault_Lamp" })["usages"]!.AsArray().Single(u => u!["block"]!.GetValue<string>() == "Lamp_Logic");
+            Assert.StartsWith("network 2, line 3", use!["where"]!.GetValue<string>().ToLowerInvariant());
+            Assert.NotNull(Call("offline_read_networks", new JsonObject { ["name"] = "Conveyor_Ctrl", ["from"] = 1 })["networks"]![0]!["xml"]);   // FBD stays as it was
+        }
+
+        [Fact]
+        public void A_compare_says_first_whether_the_safety_program_changed_and_in_which_blocks()
+        {
+            // reviewer, 2026-12-18: what a technician checks first after a change
+            var left = CopyFixture();
+            var right = Path.Combine(workDir, "Line_Export_After");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(right + file.Substring(left.Length))!);
+                File.Copy(file, right + file.Substring(left.Length));
+            }
+            string Blocks(string side) => Path.Combine(side, "PLC_Line_A", "Program blocks");
+            Replace(Path.Combine(Blocks(right), "Line A", "Conveyors", "Conveyor_Ctrl_DB.xml"), "<StartValue>100</StartValue>", "<StartValue>120</StartValue>");
+            JsonNode Compare(bool brief) => Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["brief"] = brief });
+            foreach (var brief in new[] { false, true })
+            {
+                var answer = Compare(brief);
+                Assert.StartsWith("not changed: all 3 safety blocks and F-DBs hold the same code and values on both sides", answer["safety_program"]!.GetValue<string>());
+                Assert.Equal(new[] { "left", "right", "safety_program" }, answer.AsObject().Take(3).Select(p => p.Key));      // first after what was compared
+            }
+            File.Copy(Path.Combine(Fixture, "..", "Fbd", "F_Stop.xml"), Path.Combine(Blocks(right), "Safety", "F_Stop.xml"));
+            File.Delete(Path.Combine(Blocks(right), "Safety", "F_Guard_Data.xml"));
+            Call("offline_open", new JsonObject { ["folder"] = right });
+            Assert.StartsWith("CHANGED. 1 only on the right (added): F_Stop; 1 only on the left (removed): F_Guard_Data.", Compare(true)["safety_program"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void A_network_XML_read_offline_is_laid_out_as_tia_read_networks_gives_it()
+        {
+            // the same block online and offline (2026-12-17): offline kept the file's indentation, online re-indents
+            var folder = CopyFixture();
+            Call("offline_open", new JsonObject { ["folder"] = folder });
+            var file = Path.Combine(folder, "PLC_Line_A", "Program blocks", "Line A", "Conveyors", "Conveyor_Ctrl.xml");
+            var unit = System.Xml.Linq.XDocument.Parse(File.ReadAllText(file)).Descendants().First(e => e.Name.LocalName == "SW.Blocks.CompileUnit");
+            var page = Call("offline_read_networks", new JsonObject { ["name"] = "Conveyor_Ctrl", ["from"] = 1, ["to"] = 1 });
+            Assert.Equal(unit.ToString(), page["networks"]![0]!["xml"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void DB_start_values_that_differ_are_listed_by_DB_with_the_value_on_each_side()
+        {
+            // reviewer, 2026-12-17: on mirror lines the code is the same and the DB start values differ
+            var left = CopyFixture();
+            var right = Path.Combine(workDir, "Line_Export_Values");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(right + file.Substring(left.Length)));
+                File.Copy(file, right + file.Substring(left.Length));
+            }
+            var blocks = Path.Combine(right, "PLC_Line_A", "Program blocks");
+            var instance = Path.Combine(blocks, "Line A", "Conveyors", "Conveyor_Ctrl_DB.xml");
+            Replace(instance, "<StartValue>100</StartValue>", "<StartValue>120</StartValue>");                      // an instance DB parameter
+            Replace(instance, "<StartValue>50</StartValue>", "");                                                    // back to the type's default
+            Replace(Path.Combine(blocks, "Line_Data.xml"), "<Member Name=\"cycleCount\" Datatype=\"DInt\" Remanence=\"Retain\" />",
+                    "<Member Name=\"cycleCount\" Datatype=\"DInt\" Remanence=\"Retain\"><StartValue>5</StartValue></Member>");   // a global DB without values of its own
+
+            var all = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right });
+            string[] Lines(string db) => all["start_value_changes"]![db]!.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+            Assert.Equal(new[] { "LIMIT: 50 → (its type's default)", "Speed: 100 → 120" }, Lines("Conveyor_Ctrl_DB"));
+            Assert.Equal(new[] { "cycleCount: (its type's default) → 5", "the left DB has no start values of its own: every member starts with its type's default" },
+                Lines("Line_Data"));
+            Assert.Equal(2, all["start_value_changes"]!.AsObject().Count);
+        }
+
+        [Fact]
+        public void FBD_changes_are_named_in_words_the_box_the_pin_and_the_operand_before_and_after()
+        {
+            // reviewer, 2026-12-17: "the drawing changed (a contact, a negation or a connection)" left the technician to find it
+            var left = CopyFixture();
+            File.Copy(Path.Combine(Fixture, "..", "Fbd", "Door_Logic.xml"), Path.Combine(left, "PLC_Line_A", "Program blocks", "Door_Logic.xml"));
+            var right = Path.Combine(workDir, "Line_Export_Fbd");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(right + file.Substring(left.Length)));
+                File.Copy(file, right + file.Substring(left.Length));
+            }
+            var door = Path.Combine(right, "PLC_Line_A", "Program blocks", "Door_Logic.xml");
+            Replace(door, "<Component Name=\"Guard_Ok\" />", "<Component Name=\"Guard_Locked\" />");                       // an AND input
+            Replace(door, "<Part Name=\"O\" UId=\"26\">", "<Part Name=\"O\" UId=\"26\"><Negated Name=\"in2\" />");         // a negation
+            Replace(door, "<ConstantValue>T#2S</ConstantValue>", "<ConstantValue>T#3S</ConstantValue>");                   // a timer's time
+
+            var one = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["name"] = "Door_Logic" });
+            Assert.Equal(new[]
+            {
+                "network 1: AND in2: \"Guard_Ok\" → \"Guard_Locked\"",
+                "network 1: OR: negation added on in2",
+                "network 2: TON PT: T#2S → T#3S",
+            }, one["differences"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray());
+        }
+
+        [Fact]
+        public void With_code_only_comment_and_blank_line_changes_of_SCL_and_STL_are_left_out()
+        {
+            // reviewer, 2026-12-17: a technician wants to see logic changes first
+            var left = CopyFixture();
+            File.Copy(Path.Combine(Fixture, "..", "Stl", "Lamp_Logic.xml"), Path.Combine(left, "PLC_Line_A", "Program blocks", "Lamp_Logic.xml"));
+            var right = Path.Combine(workDir, "Line_Export_Comments");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(right + file.Substring(left.Length)));
+                File.Copy(file, right + file.Substring(left.Length));
+            }
+            var blocks = Path.Combine(right, "PLC_Line_A", "Program blocks");
+            var scl = Path.Combine(blocks, "Diagnostics", "Line_Diag.scl");
+            Replace(scl, "// made-up diagnostics for the offline tests", "// made-up diagnostics (* reworded *)\n\n");   // a comment and two blank lines
+            Replace(scl, "\"Lamp_Fault\" := NOT #running;", "\"Lamp_Fault\" := NOT #running; // the lamp");               // a comment after code
+            Replace(scl, ".cycleCount + 1;", ".cycleCount + 2;");                                                        // and one logic change
+            Replace(Path.Combine(blocks, "Lamp_Logic.xml"), "<StlToken Text=\"O\" /><Access Scope=\"GlobalVariable\"><Symbol><Component Name=\"Lamp_Test\" />",
+                    "<StlToken Text=\"O\" /><LineComment><Text>lamp test button</Text></LineComment><Access Scope=\"GlobalVariable\"><Symbol><Component Name=\"Lamp_Test\" />");  // STL: a comment only
+
+            JsonNode Compare(bool codeOnly, string? name = null)
+            {
+                var args = new JsonObject { ["left"] = left, ["right"] = right, ["code_only"] = codeOnly };
+                if (name != null) args["name"] = name;
+                return Call("offline_compare", args)!;
+            }
+            string[] Lines(JsonNode n) => n["differences"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+
+            Assert.Equal(new[] { "line 19 / 21: \"Lamp_Fault\" := NOT #running; → \"Lamp_Fault\" := NOT #running; // the lamp", },
+                Lines(Compare(false, "Line_Diag")).Where(l => l.Contains("Lamp_Fault")).ToArray());                  // without: every line
+            Assert.Equal(new[] { "line 17 / 19: \"Line_Data\".cycleCount := \"Line_Data\".cycleCount + 1; → \"Line_Data\".cycleCount := \"Line_Data\".cycleCount + 2;",
+                                 "comments or blank lines differ (left out: code_only)" }, Lines(Compare(true, "Line_Diag")));
+            Assert.Equal(new[] { "comments or blank lines differ: network 2" }, Lines(Compare(true, "Lamp_Logic")));
+
+            var all = Compare(true);
+            Assert.Contains("comment", all["code_only"]!.GetValue<string>());
+            Assert.Contains(all["changed_objects"]!.AsArray(), c => c!["name"]!.GetValue<string>() == "Line_Diag" && c["summary"]!.GetValue<string>() == "1 line of code differs");
+            Assert.Contains("Lamp_Logic", all["texts_only_objects"]!.AsArray().Select(t => t!.GetValue<string>()));
+            Assert.DoesNotContain(Compare(false)["changed_objects"]!.AsArray(), c => c!["name"]!.GetValue<string>() == "Line_Diag" && c["summary"]!.GetValue<string>() == "1 line of code differs");
+        }
+
+        [Fact]
+        public void Where_a_tag_is_used_on_two_lines_is_shown_side_by_side_with_the_use_one_line_misses()
+        {
+            // reviewer, 2026-12-17: "is this signal used the same way on both lines?"; a missing interlock must stand out
+            var export = CopyFixture();
+            var lineB = Path.Combine(export, "PLC_Line_B");
+            foreach (var file in Directory.GetFiles(Path.Combine(export, "PLC_Line_A"), "*", SearchOption.AllDirectories))
+            {
+                var to = lineB + file.Substring(Path.Combine(export, "PLC_Line_A").Length);
+                Directory.CreateDirectory(Path.GetDirectoryName(to));
+                File.Copy(file, to);
+            }
+            Replace(Path.Combine(lineB, "Program blocks", "Diagnostics", "Line_Diag.scl"), "IF #running AND NOT #Reset THEN", "IF #running AND NOT #Reset AND \"Conveyor_Run\" THEN");
+            Call("offline_open", new JsonObject { ["folder"] = export });
+
+            var same = Call("offline_find_references", new JsonObject { ["operand"] = "Lamp_Fault", ["plc"] = "PLC_Line_A", ["other_plc"] = "PLC_Line_B" });
+            Assert.StartsWith("used the same way on both sides: ", same["result"]!.GetValue<string>());
+            Assert.Empty(same["blocks_that_differ"]!.AsArray());
+
+            var two = Call("offline_find_references", new JsonObject { ["operand"] = "Conveyor_Run", ["other_plc"] = "PLC_Line_B" });
+            Assert.EndsWith("/PLC_Line_A", two["left"]!.GetValue<string>());       // the other PLC of the two
+            Assert.Equal("1 use differs in 1 block: 0 only on the left, 1 only on the right; 1 on both", two["result"]!.GetValue<string>());
+            var block = two["blocks_that_differ"]!.AsArray().Single()!;
+            Assert.Equal("Line_Diag", block["block"]!.GetValue<string>());
+            Assert.Equal(1, block["on_both"]!.GetValue<int>());
+            var only = block["only_right"]!.AsArray().Single()!.GetValue<string>();
+            Assert.StartsWith("line 16: \"Conveyor_Run\" R", only);
+            Assert.Null(block["only_left"]);
+
+            // the other way round, and a second export instead of a second PLC
+            var other = Path.Combine(workDir, "Line_Export_B");
+            foreach (var file in Directory.GetFiles(lineB, "*", SearchOption.AllDirectories))
+            {
+                var to = Path.Combine(other, "PLC_Line_A") + file.Substring(lineB.Length);
+                Directory.CreateDirectory(Path.GetDirectoryName(to));
+                File.Copy(file, to);
+            }
+            var exports = Call("offline_find_references", new JsonObject { ["operand"] = "Conveyor_Run", ["export"] = other, ["other_export"] = export, ["other_plc"] = "PLC_Line_A" });
+            Assert.Equal("1 use differs in 1 block: 1 only on the left, 0 only on the right; 1 on both", exports["result"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void The_apps_compare_of_two_export_folders_lists_each_object_that_differs_with_both_files()
+        {
+            // reviewer, 2026-12-17: Compare two export folders in the app; a double-click opens both files side by side
+            var left = CopyFixture();
+            var right = Path.Combine(workDir, "Line_Export_App");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(right + file.Substring(left.Length)));
+                File.Copy(file, right + file.Substring(left.Length));
+            }
+            var blocks = Path.Combine(right, "PLC_Line_A", "Program blocks");
+            Replace(Path.Combine(blocks, "Diagnostics", "Line_Diag.scl"), ".cycleCount + 1;", ".cycleCount + 2;");
+            File.Delete(Path.Combine(blocks, "Safety", "F_Guard_Data.xml"));
+            File.Copy(Path.Combine(Fixture, "..", "Fbd", "Door_Logic.xml"), Path.Combine(blocks, "Door_Logic.xml"));
+
+            var objects = new System.Collections.Generic.List<TiaMcpBridge.Offline.OfflineCompare.Row>();
+            var answer = TiaMcpBridge.Offline.OfflineCompare.Compare(left, right, null, null, null, null, objects: objects);
+            Assert.Equal((int)answer["changed"] + (int)answer["texts_only"] + (int)answer["only_left"] + (int)answer["only_right"], objects.Count);
+            var diag = Assert.Single(objects, o => o.Name == "Line_Diag");
+            Assert.Equal("changed", diag.State);
+            Assert.Equal("1 line differs", diag.Summary);
+            Assert.True(File.Exists(diag.Left!.FullPath) && File.Exists(diag.Right!.FullPath));
+            Assert.StartsWith(right, diag.Right.FullPath);
+            var gone = Assert.Single(objects, o => o.Name == "F_Guard_Data");
+            Assert.Equal("only left", gone.State);
+            Assert.True(gone.Safety);
+            Assert.Null(gone.Right);
+            Assert.Equal("only right", Assert.Single(objects, o => o.Name == "Door_Logic").State);
+        }
+
+        [Fact]
+        public void Safety_boxes_are_named_in_words_and_each_line_says_it_is_a_safety_block()
+        {
+            // reviewer, 2026-12-17: F_FBD uses its own boxes (ESTOP1, ACK_GL, TWO_HAND ...)
+            var left = CopyFixture();
+            File.Copy(Path.Combine(Fixture, "..", "Fbd", "F_Stop.xml"), Path.Combine(left, "PLC_Line_A", "Program blocks", "Safety", "F_Stop.xml"));
+            var right = Path.Combine(workDir, "Line_Export_FStop");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(right + file.Substring(left.Length)));
+                File.Copy(file, right + file.Substring(left.Length));
+            }
+            var stop = Path.Combine(right, "PLC_Line_A", "Program blocks", "Safety", "F_Stop.xml");
+            Replace(stop, "<Component Name=\"Ack_Button\" />", "<Component Name=\"Ack_Key\" />");          // ESTOP1 ACK
+            Replace(stop, "<ConstantValue>T#0S</ConstantValue>", "<ConstantValue>T#2S</ConstantValue>");  // ESTOP1 TIME_DEL
+            Replace(stop, "<Wire UId=\"34\"><NameCon UId=\"26\" Name=\"Q\" /><IdentCon UId=\"25\" /></Wire>",
+                    "<Wire UId=\"34\"><NameCon UId=\"26\" Name=\"Q\" /><IdentCon UId=\"25\" /></Wire><Wire UId=\"35\"><NameCon UId=\"26\" Name=\"Q_DELAY\" /><IdentCon UId=\"21\" /></Wire>");  // an output wired
+            Replace(stop, "<ConstantValue>T#500MS</ConstantValue>", "<ConstantValue>T#400MS</ConstantValue>"); // TWO_HAND DISTIME
+
+            var one = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["name"] = "F_Stop" });
+            Assert.Equal(new[]
+            {
+                "safety block, network 1: ESTOP1 ACK: \"Ack_Button\" → \"Ack_Key\"",
+                "safety block, network 1: ESTOP1 TIME_DEL: T#0S → T#2S",
+                "safety block, network 1: ESTOP1 Q_DELAY: not connected → \"EStop_Channel\"",
+                "safety block, network 3: TWO_HAND DISTIME: T#500MS → T#400MS",
+            }, one["differences"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray());
+            Assert.NotNull(one["safety"]);
+        }
+
+        [Fact]
+        public void The_instances_of_one_block_are_listed_with_the_start_values_that_differ_from_the_most_common()
+        {
+            // reviewer, 2026-12-17: 15 bypass instances of one library FB; the odd one out must stand out
+            var export = CopyFixture();
+            var folder = Path.Combine(export, "PLC_Line_A", "Program blocks", "Line A", "Conveyors");
+            var original = File.ReadAllText(Path.Combine(folder, "Conveyor_Ctrl_DB.xml"));
+            for (var n = 2; n <= 5; n++)
+            {
+                var text = original.Replace("<Name>Conveyor_Ctrl_DB</Name>", "<Name>Conveyor_Ctrl_DB" + n + "</Name>").Replace("<Number>121</Number>", "<Number>" + (120 + n) + "</Number>");
+                if (n == 4) text = text.Replace("<StartValue>100</StartValue>", "<StartValue>120</StartValue>").Replace("<StartValue>50</StartValue>", "");
+                if (n == 5) text = text.Replace("<StartValue>100</StartValue>", "<StartValue>90</StartValue>");
+                File.WriteAllText(Path.Combine(folder, "Conveyor_Ctrl_DB" + n + ".xml"), text);
+            }
+            Call("offline_open", new JsonObject { ["folder"] = export });
+
+            var answer = Call("offline_instances", new JsonObject { ["name"] = "Conveyor_Ctrl" });
+            Assert.Equal(5, answer["instance_dbs"]!.GetValue<int>());
+            Assert.StartsWith("2 of 5 instance DBs differ from the most common values in 2 members", answer["result"]!.GetValue<string>());
+            Assert.Equal("100 in 3 of 5", answer["most_common"]!["Speed"]!.GetValue<string>());
+            var odd = answer["instances_that_differ"]!.AsArray();
+            Assert.Equal("Conveyor_Ctrl_DB5", odd[0]!["db"]!.GetValue<string>());                  // one difference: first
+            Assert.Equal(new[] { "Speed: 90 (most: 100)" }, odd[0]!["differs"]!.AsArray().Select(d => d!.GetValue<string>()).ToArray());
+            Assert.Equal(new[] { "LIMIT: (the block's default) (most: 50)", "Speed: 120 (most: 100)" },
+                odd[1]!["differs"]!.AsArray().Select(d => d!.GetValue<string>()).ToArray());
+            Assert.Equal(3, answer["with_the_most_common_values"]!.AsArray().Count);
+
+            var none = Call("offline_instances", new JsonObject { ["name"] = "Belt_Calc" });
+            Assert.Equal(0, none["instance_dbs"]!.GetValue<int>());
+        }
+
+        [Fact]
+        public void A_box_swapped_for_another_is_one_line_with_the_same_or_a_new_element_id()
+        {
+            // a real export: "AND removed, OR added, assignment in: AND out → OR out" for one swapped box (2026-12-18)
+            var left = CopyFixture();
+            var door = Path.Combine(left, "PLC_Line_A", "Program blocks", "Door_Logic.xml");
+            File.Copy(Path.Combine(Fixture, "..", "Fbd", "Door_Logic.xml"), door);
+            string[] Compare(Func<string, string> change)
+            {
+                var right = Path.Combine(workDir, "Line_Export_Swap" + Guid.NewGuid().ToString("N").Substring(0, 6));
+                foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(right + file.Substring(left.Length)));
+                    File.Copy(file, right + file.Substring(left.Length));
+                }
+                var target = right + door.Substring(left.Length);
+                File.WriteAllText(target, change(File.ReadAllText(target)));
+                return Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["name"] = "Door_Logic" })["differences"]!
+                    .AsArray().Select(l => l!.GetValue<string>()).ToArray();
+            }
+            // the same element ID
+            Assert.Equal(new[] { "network 1: OR → AND (2nd) (inputs unchanged)" },
+                Compare(x => x.Replace("<Part Name=\"O\" UId=\"26\">", "<Part Name=\"A\" UId=\"26\">")));
+            // a new element ID, as TIA Portal may give a new box: only network 1 is touched
+            Assert.Equal(new[] { "network 1: OR → AND (2nd) (inputs unchanged)" },
+                Compare(x =>
+                {
+                    var cut = x.IndexOf("CompileUnit ID=\"2\"", StringComparison.Ordinal);
+                    return x.Substring(0, cut).Replace("<Part Name=\"O\" UId=\"26\">", "<Part Name=\"A\" UId=\"28\">").Replace("UId=\"26\" Name=", "UId=\"28\" Name=") + x.Substring(cut);
+                }));
+            // a box swapped and an input changed
+            Assert.Equal(new[] { "network 1: OR → AND (2nd)", "network 1: AND (2nd) in2: \"Manual\" → \"Manual_Key\"" },
+                Compare(x => x.Replace("<Part Name=\"O\" UId=\"26\">", "<Part Name=\"A\" UId=\"26\">").Replace("<Component Name=\"Manual\" />", "<Component Name=\"Manual_Key\" />")));
+        }
+
+        [Fact]
+        public void Operands_written_in_more_than_one_place_are_listed_with_the_places_set_reset_pairs_left_out()
+        {
+            // reviewer, 2026-12-17: an output assigned in two networks or two blocks, so the last one wins
+            var export = CopyFixture();
+            var blocks = Path.Combine(export, "PLC_Line_A", "Program blocks");
+            var door = File.ReadAllText(Path.Combine(Fixture, "..", "Fbd", "Door_Logic.xml"));
+            string Block(string name, int number, Func<string, string> change) =>
+                change(door.Replace("<Name>Door_Logic</Name>", "<Name>" + name + "</Name>").Replace("<Number>410</Number>", "<Number>" + number + "</Number>"));
+            File.WriteAllText(Path.Combine(blocks, "Door_Logic.xml"), door);                         // Release (network 1), Released_Delayed (network 2)
+            File.WriteAllText(Path.Combine(blocks, "Door_Logic_B.xml"), Block("Door_Logic_B", 411, x => x
+                .Replace("<Part Name=\"Coil\" UId=\"27\" />", "<Part Name=\"SCoil\" UId=\"27\" />")     // Release set here
+                .Replace("<Component Name=\"Released_Delayed\" />", "<Component Name=\"Latch\" />")
+                .Replace("<Part Name=\"Coil\" UId=\"26\" />", "<Part Name=\"SCoil\" UId=\"26\" />")));  // Latch set here ...
+            File.WriteAllText(Path.Combine(blocks, "Door_Logic_C.xml"), Block("Door_Logic_C", 412, x => x
+                .Replace("<Component Name=\"Release\" />", "<Component Name=\"Other_Out\" />")
+                .Replace("<Component Name=\"Released_Delayed\" />", "<Component Name=\"Latch\" />")
+                .Replace("<Part Name=\"Coil\" UId=\"26\" />", "<Part Name=\"RCoil\" UId=\"26\" />")));  // ... and reset here: a pair
+            File.WriteAllText(Path.Combine(blocks, "Door_Logic_D.xml"), Block("Door_Logic_D", 413, x => x));   // the same two coils again
+            Replace(Path.Combine(blocks, "Diagnostics", "Line_Diag.scl"), "\"Lamp_Fault\" := NOT #running;",
+                    "IF #running THEN \"Lamp_Fault\" := FALSE; ELSE \"Lamp_Fault\" := TRUE; END_IF;");     // IF/ELSE in one SCL block: one place
+            Call("offline_open", new JsonObject { ["folder"] = export });
+
+            var answer = Call("offline_check", new JsonObject { ["what"] = "written_twice" });
+            var rows = answer["written_twice"]!.AsArray();
+            string[] Places(string operand) => rows.Single(r => r!["operand"]!.GetValue<string>() == operand)!["places"]!.AsArray().Select(p => p!.GetValue<string>()).ToArray();
+            Assert.Equal(new[] { "\"Release\"", "\"Released_Delayed\"" }, rows.Select(r => r!["operand"]!.GetValue<string>()).ToArray());
+            Assert.Equal(new[] { "Door_Logic, network 1 (Coil)", "Door_Logic_B, network 1 (Set coil)", "Door_Logic_D, network 1 (Coil)" }, Places("\"Release\""));
+            Assert.StartsWith("assigned in 2 places and also set or reset", rows[0]!["note"]!.GetValue<string>());
+            Assert.Equal(new[] { "Door_Logic, network 2 (Coil)", "Door_Logic_D, network 2 (Coil)" }, Places("\"Released_Delayed\""));
+            Assert.StartsWith("2 operands are written in more than one place", answer["result"]!.GetValue<string>());
+            Assert.Contains("HMI", answer["not_counted"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void Copies_in_step_actions_and_elements_chosen_by_a_variable_are_counted_apart_not_listed()
+        {
+            // a real PLC, 2026-12-18: 44 rows, 16 of them an array element chosen by a variable ("DB".FG[#idx].x) and 7 a step
+            // action copying data ("A".x := "B".y); neither is one bit written twice
+            var export = CopyFixture();
+            var blocks = Path.Combine(export, "PLC_Line_A", "Program blocks");
+            var sequence = File.ReadAllText(Path.Combine(blocks, "Line A", "Lift_Sequence.xml"))
+                .Replace("<Token Text=\"&quot;Lamp_Ready&quot;\" />",
+                         "<Token Text=\"&quot;Line_Data&quot;.handover\" /><Token Text=\":=\" /><Token Text=\"&quot;Line_Data&quot;.incoming\" />");
+            File.WriteAllText(Path.Combine(blocks, "Line A", "Lift_Sequence.xml"), sequence);
+            File.WriteAllText(Path.Combine(blocks, "Line A", "Lift_Sequence_B.xml"),
+                sequence.Replace("<Name>Lift_Sequence</Name>", "<Name>Lift_Sequence_B</Name>").Replace("<Number>200</Number>", "<Number>201</Number>"));
+            var diag = File.ReadAllText(Path.Combine(blocks, "Diagnostics", "Line_Diag.scl")).Replace("\"Lamp_Fault\" := NOT #running;", "\"Line_Data\".fault[#Reset] := #running;");
+            File.WriteAllText(Path.Combine(blocks, "Diagnostics", "Line_Diag.scl"), diag);
+            File.WriteAllText(Path.Combine(blocks, "Diagnostics", "Line_Diag_B.scl"), diag.Replace("FUNCTION \"Line_Diag\"", "FUNCTION \"Line_Diag_B\""));
+            Call("offline_open", new JsonObject { ["folder"] = export });
+
+            var answer = Call("offline_check", new JsonObject { ["what"] = "written_twice" });
+            string[] Operands(JsonNode a) => a["written_twice"]!.AsArray().Select(r => r!["operand"]!.GetValue<string>()).ToArray();
+            Assert.DoesNotContain("\"Line_Data\".handover", Operands(answer));
+            Assert.DoesNotContain("\"Line_Data\".fault[#Reset]", Operands(answer));
+            Assert.StartsWith("1 operand is written at a place in an array that a variable chooses", answer["indexed_left_out"]!.GetValue<string>());
+            Assert.NotNull(answer["values_left_out"]);
+            var all = Call("offline_check", new JsonObject { ["what"] = "written_twice", ["include_values"] = true });
+            Assert.Contains("\"Line_Data\".handover", Operands(all));
+            Assert.Contains("\"Line_Data\".fault[#Reset]", Operands(all));
+        }
+
+        [Fact]
+        public void Timers_and_limits_are_listed_per_block_and_side_by_side_for_two_lines()
+        {
+            // reviewer, 2026-12-18: every timer preset and compared constant per block, so an odd value on a mirror line stands out
+            var left = CopyFixture();
+            var blocks = Path.Combine(left, "PLC_Line_A", "Program blocks");
+            File.Copy(Path.Combine(Fixture, "..", "Fbd", "Door_Logic.xml"), Path.Combine(blocks, "Door_Logic.xml"));      // TON PT T#2S
+            Replace(Path.Combine(blocks, "Diagnostics", "Line_Diag.scl"), "IF #running AND NOT #Reset THEN", "IF #running AND NOT #Reset AND \"Line_Data\".cycleCount < 1000 THEN");
+            var graph = Path.Combine(blocks, "Line A", "Lift_Sequence.xml");
+            var text = File.ReadAllText(graph);
+            var at = text.IndexOf("MaximumStepTime=\"T#10S\"", StringComparison.Ordinal);
+            File.WriteAllText(graph, text.Substring(0, at) + "MaximumStepTime=\"T#25S\"" + text.Substring(at + "MaximumStepTime=\"T#10S\"".Length));
+            var right = Path.Combine(workDir, "Line_Export_Mirror");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(right + file.Substring(left.Length)));
+                File.Copy(file, right + file.Substring(left.Length));
+            }
+            Replace(Path.Combine(right, "PLC_Line_A", "Program blocks", "Door_Logic.xml"), "<ConstantValue>T#2S</ConstantValue>", "<ConstantValue>T#20S</ConstantValue>");
+            Call("offline_open", new JsonObject { ["folder"] = left });
+
+            var one = Call("offline_check", new JsonObject { ["export"] = left, ["what"] = "timers_and_limits" });
+            string[] Lines(string block) => one["by_block"]![block]!.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+            Assert.Equal(new[] { "network 2: TON PT = T#2S" }, Lines("Door_Logic"));
+            Assert.Equal(new[] { "line 16: \"Line_Data\".cycleCount < 1000" }, Lines("Line_Diag"));
+            Assert.Contains(Lines("Lift_Sequence"), l => l.EndsWith(": supervision time T#25S", StringComparison.Ordinal));
+            Assert.DoesNotContain(Lines("Lift_Sequence"), l => l.Contains("T#10S") || l.Contains("T#7S"));   // TIA Portal's defaults
+
+            var two = Call("offline_check", new JsonObject { ["export"] = left, ["what"] = "timers_and_limits", ["other_export"] = right });
+            Assert.Equal(new[] { "Door_Logic, network 2: TON PT = T#2S  |  PT = T#20S" }, two["differ"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray());
+            Assert.StartsWith("1 differ, ", two["result"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void Graph_sequences_are_checked_for_steps_and_transitions_that_cannot_work()
+        {
+            // reviewer, 2026-12-18: steps no transition leads to, steps with no way out, transitions always true or always false,
+            // steps with no actions; supervision messages are not in an export and the answer says so
+            var export = CopyFixture();
+            var graph = Path.Combine(export, "PLC_Line_A", "Program blocks", "Line A", "Lift_Sequence.xml");
+            var text = File.ReadAllText(graph);
+            string Transition(int number, Func<string, string> change)
+            {
+                var at = text.IndexOf("<Transition IsMissing=\"false\" Name=", StringComparison.Ordinal);
+                while (!text.Substring(at, 120).Contains("Number=\"" + number + "\"")) at = text.IndexOf("<Transition IsMissing=\"false\" Name=", at + 1, StringComparison.Ordinal);
+                var end = text.IndexOf("</Transition>", at, StringComparison.Ordinal);
+                return text.Substring(0, at) + change(text.Substring(at, end - at)) + text.Substring(end);
+            }
+            text = Transition(1, t => System.Text.RegularExpressions.Regex.Replace(t, @"<Symbol>\s*<Component Name=""Start"" />\s*</Symbol>", "<Constant><ConstantValue>FALSE</ConstantValue></Constant>")
+                                       .Replace("Scope=\"GlobalVariable\"", "Scope=\"LiteralConstant\""));             // never true
+            text = Transition(2, t => System.Text.RegularExpressions.Regex.Replace(t, @"<NameCon UId=""22"" Name=""out"" />(\s*)<NameCon UId=""23"" Name=""in"" />",
+                                                                                 "<Powerrail />$1<NameCon UId=\"23\" Name=\"in\" />"));   // always true
+            var lastStep = text.LastIndexOf("</Step>", StringComparison.Ordinal) + "</Step>".Length;
+            text = text.Insert(lastStep, "\r\n        <Step Number=\"99\" Init=\"false\" Name=\"Orphan\" MaximumStepTime=\"T#10S\" WarningTime=\"T#7S\"><Actions /><Supervisions /><Interlocks /></Step>");
+            File.WriteAllText(graph, text);
+            Call("offline_open", new JsonObject { ["folder"] = export });
+
+            var answer = Call("offline_check", new JsonObject { ["what"] = "graph" });
+            var lines = answer["by_block"]!["Lift_Sequence"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+            Assert.Contains(lines, l => l.StartsWith("step 99 'Orphan': no transition leads to it", StringComparison.Ordinal));
+            Assert.Contains(lines, l => l.StartsWith("step 99 'Orphan': no transition after it", StringComparison.Ordinal));
+            Assert.Contains(lines, l => l.StartsWith("transition T1 'Start_Fill': a contact on a constant that is false", StringComparison.Ordinal));
+            Assert.Contains(lines, l => l.StartsWith("transition T2 'Start_Drain': the power rail is wired straight to it", StringComparison.Ordinal));
+            Assert.Contains(lines, l => l.StartsWith("steps with no actions", StringComparison.Ordinal) && l.EndsWith("99", StringComparison.Ordinal));
+            Assert.DoesNotContain(lines, l => l.StartsWith("step 1 ", StringComparison.Ordinal));                        // the initial step
+            Assert.Contains("supervision with no message", answer["not_checked"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void Why_an_output_is_off_is_traced_back_three_levels_in_words()
+        {
+            // reviewer, 2026-12-18: for one output, the networks that write it with their conditions, and where each condition is
+            // written in turn, up to 3 levels deep; never a live value
+            var export = CopyFixture();
+            var blocks = Path.Combine(export, "PLC_Line_A", "Program blocks");
+            var door = File.ReadAllText(Path.Combine(Fixture, "..", "Fbd", "Door_Logic.xml"));
+            File.Copy(Path.Combine(Fixture, "..", "Stl", "Lamp_Logic.xml"), Path.Combine(blocks, "Lamp_Logic.xml"));
+            File.WriteAllText(Path.Combine(blocks, "Door_Logic.xml"), door);
+            File.WriteAllText(Path.Combine(blocks, "Guard_Logic.xml"), door                                 // writes "Guard_Ok" from three inputs
+                .Replace("<Name>Door_Logic</Name>", "<Name>Guard_Logic</Name>").Replace("<Number>410</Number>", "<Number>414</Number>")
+                .Replace("Name=\"Guard_Ok\"", "Name=\"Light_Curtain\"").Replace("Name=\"Door_Closed\"", "Name=\"Gate_Locked\"").Replace("Name=\"Manual\"", "Name=\"Override\"")
+                .Replace("Name=\"Released_Delayed\"", "Name=\"Guard_Ok_Delayed\"").Replace("Name=\"Release\"", "Name=\"Guard_Ok\""));
+            Call("offline_open", new JsonObject { ["folder"] = export });
+
+            var answer = Call("offline_check", new JsonObject { ["what"] = "why_off", ["operand"] = "Released_Delayed" });
+            Assert.Equal(new[]
+            {
+                "Door_Logic, network 2: on when output Q of TON (PT T#2S), started by \"Release\"",
+                "  \"Release\": Door_Logic, network 1: on when (\"Door_Closed\" AND \"Guard_Ok\") OR \"Manual\"",
+                "    \"Door_Closed\": not written by the PLC program here (written by the HMI, another PLC, or online)",
+                "    \"Guard_Ok\": Guard_Logic, network 1: on when (\"Gate_Locked\" AND \"Light_Curtain\") OR \"Override\"",
+                "    \"Manual\": not written by the PLC program here (written by the HMI, another PLC, or online)",
+            }, answer["trace"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray());
+            Assert.StartsWith("\"Released_Delayed\" is written in 1 place", answer["result"]!.GetValue<string>());
+            Assert.Contains("no live values", answer["no_live_values"]!.GetValue<string>());
+
+            var scl = Call("offline_check", new JsonObject { ["what"] = "why_off", ["operand"] = "\"Lamp_Fault\"" });     // an SCL block
+            Assert.Equal("Line_Diag, line 19: \"Lamp_Fault\" := NOT #running;", scl["trace"]![0]!.GetValue<string>());
+            var stl = Call("offline_check", new JsonObject { ["what"] = "why_off", ["operand"] = "Fault_Lamp" });                // STL: the lines after the last =
+            Assert.Equal("Lamp_Logic, network 2, line 3: assigned (=) after: O \"Lamp_Fault\"; O \"Lamp_Test\"", stl["trace"]![0]!.GetValue<string>());
+            Assert.Contains("needs 'operand'", Error("offline_check", new JsonObject { ["what"] = "why_off" }));
+        }
+
+        [Fact]
+        public void A_limit_found_in_many_blocks_is_said_once_and_an_expression_is_not_a_preset()
+        {
+            // a real PLC, 2026-12-18: "#x >= UINT#65_295" in 9 blocks hid the odd values; 22 SCL presets were expressions
+            var export = CopyFixture();
+            var blocks = Path.Combine(export, "PLC_Line_A", "Program blocks");
+            var door = File.ReadAllText(Path.Combine(Fixture, "..", "Fbd", "Door_Logic.xml"));
+            for (var i = 0; i < 5; i++)
+                File.WriteAllText(Path.Combine(blocks, "Door_" + i + ".xml"), door.Replace("<Name>Door_Logic</Name>", "<Name>Door_" + i + "</Name>").Replace("<Number>410</Number>", "<Number>" + (420 + i) + "</Number>"));
+            File.WriteAllText(Path.Combine(blocks, "Door_Odd.xml"), door.Replace("<Name>Door_Logic</Name>", "<Name>Door_Odd</Name>").Replace("<Number>410</Number>", "<Number>430</Number>")
+                                                                     .Replace("<ConstantValue>T#2S</ConstantValue>", "<ConstantValue>T#20S</ConstantValue>"));
+            Replace(Path.Combine(blocks, "Diagnostics", "Line_Diag.scl"), "\"Lamp_Fault\" := NOT #running;", "\"Lamp_Fault\" := NOT #running;\r\n\t#Delay(IN := #running, PT := (DINT_TO_TIME(#Reset)));\r\n\t\"Line_Data\".cycleCount := TIME_TO_DINT(T#5S);");
+            Call("offline_open", new JsonObject { ["folder"] = export });
+
+            var answer = Call("offline_check", new JsonObject { ["what"] = "timers_and_limits" });
+            Assert.StartsWith("in 5 blocks (Door_0, Door_1, Door_2, …)", answer["in_many_blocks"]!["TON PT = T#2S"]!.GetValue<string>());
+            Assert.Equal(new[] { "network 2: TON PT = T#20S" }, answer["by_block"]!["Door_Odd"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray());
+            Assert.Null(answer["by_block"]!["Door_0"]);
+            Assert.Null(answer["by_block"]!["Line_Diag"]);                                                // no preset, no compare
+        }
+
+        [Fact]
+        public void The_call_tree_shows_which_ob_calls_which_block_with_instances()
+        {
+            // reviewer, 2026-12-18: which OB calls which FB or FC, down to the last block, with instance DBs; cycles and blocks
+            // called from more than one OB named
+            var export = CopyFixture();
+            var blocks = Path.Combine(export, "PLC_Line_A", "Program blocks");
+            string Ob(string name, string body) =>
+                "ORGANIZATION_BLOCK \"" + name + "\"\r\n{ S7_Optimized_Access := 'TRUE' }\r\nVERSION : 0.1\r\n\r\nBEGIN\r\n" + body + "\r\nEND_ORGANIZATION_BLOCK\r\n";
+            string Fc(string name, string body) =>
+                "FUNCTION \"" + name + "\" : Void\r\n{ S7_Optimized_Access := 'TRUE' }\r\nVERSION : 0.1\r\n\r\nBEGIN\r\n" + body + "\r\nEND_FUNCTION\r\n";
+            File.WriteAllText(Path.Combine(blocks, "Main.scl"), Ob("Main", "\t\"Conveyor_Ctrl_DB\"();\r\n\t\"Line_Diag\"(Reset := FALSE);\r\n\t\"Cyc_A\"();\r\n\t\"Lift_Sequence\"();"));
+            File.WriteAllText(Path.Combine(blocks, "Cyclic_100ms.scl"), Ob("Cyclic_100ms", "\t\"Line_Diag\"(Reset := TRUE);"));
+            File.WriteAllText(Path.Combine(blocks, "Cyc_A.scl"), Fc("Cyc_A", "\t\"Cyc_B\"();"));
+            File.WriteAllText(Path.Combine(blocks, "Cyc_B.scl"), Fc("Cyc_B", "\t\"Cyc_A\"();"));
+            // the safety program's main block: called by its F-runtime group, not by an OB of the export
+            File.WriteAllText(Path.Combine(blocks, "Safety", "F_Main.xml"), File.ReadAllText(Path.Combine(blocks, "Safety", "F_Guard.xml"))
+                .Replace("<Name>F_Guard</Name>", "<Name>F_Main</Name>").Replace("<Number>300</Number>", "<Number>301</Number>"));
+            // a GRAPH block calls its extension block: an attribute, not a call
+            var graph = Path.Combine(blocks, "Line A", "Lift_Sequence.xml");
+            var text = File.ReadAllText(graph);
+            var attributes = text.IndexOf("<AttributeList>", StringComparison.Ordinal) + "<AttributeList>".Length;
+            File.WriteAllText(graph, text.Insert(attributes, "<ExtensionBlockName>\"Belt_Calc\"</ExtensionBlockName>"));
+            Call("offline_open", new JsonObject { ["folder"] = export });
+
+            var answer = Call("offline_check", new JsonObject { ["what"] = "call_tree" });
+            Assert.Equal(new[]
+            {
+                "FOB_RTG1 (OB 123, safety block)",
+                "  F_Guard (FC 300, safety block)",
+                "    Belt_Calc (FB 42), instance \"Belt_Calc_DB\"",
+                "Cyclic_100ms (OB)",
+                "  Line_Diag (FC)",
+                "Main (OB)",
+                "  Conveyor_Ctrl (FB 120), instance \"Conveyor_Ctrl_DB\"",
+                "    Belt_Calc (FB 42), instance #callee1",
+                "  Line_Diag (FC)",
+                "  Cyc_A (FC)",
+                "    Cyc_B (FC)",
+                "      Cyc_A (FC)  (calls back: a cycle)",
+                "  Lift_Sequence (FB 200)",
+                "    Belt_Calc (FB 42), instance (the GRAPH extension)",
+                "F_Main (FC 301, safety block): called by the safety runtime group (not in an export)",
+                "  Belt_Calc (FB 42), instance \"Belt_Calc_DB\"",
+            }, answer["tree"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray());
+            Assert.Equal("Cyc_A → Cyc_B → Cyc_A", answer["cycles"]![0]!.GetValue<string>());
+            Assert.Equal(new[] { "Belt_Calc (FOB_RTG1, Main, safety runtime)", "Line_Diag (Cyclic_100ms, Main)" }, answer["called_from_more_than_one_ob"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray());
+            Assert.StartsWith("1 block (libValve_Ctrl)", answer["not_reached_from_an_ob"]!.GetValue<string>());
+            var page = Call("offline_check", new JsonObject { ["what"] = "call_tree", ["limit"] = 5, ["from"] = 6 });
+            Assert.Equal("Main (OB)", page["tree"]![0]!.GetValue<string>());
+            Assert.Equal("from=11 for the next lines", page["next"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void The_safety_program_is_summed_up_for_review_only()
+        {
+            // reviewer, 2026-12-18: the safety OB and main block, the F-blocks they call, the ESTOP/ACK/two-hand boxes with their
+            // tags, and where acknowledgement comes from; always "for review only"
+            var export = CopyFixture();
+            File.Copy(Path.Combine(Fixture, "..", "Fbd", "F_Stop.xml"), Path.Combine(export, "PLC_Line_A", "Program blocks", "Safety", "F_Stop.xml"));
+            var tags = Path.Combine(export, "PLC_Line_A", "PLC tags", "Outputs Line A.xml");
+            var text = File.ReadAllText(tags);
+            var first = text.IndexOf("<SW.Tags.PlcTag ", StringComparison.Ordinal);
+            var tag = text.Substring(first, text.IndexOf("</SW.Tags.PlcTag>", first, StringComparison.Ordinal) + "</SW.Tags.PlcTag>".Length - first);
+            File.WriteAllText(tags, text.Insert(first, tag.Replace(">Conveyor_Run<", ">Ack_Button<").Replace("%Q10.0", "%I20.0").Replace("ID=\"", "ID=\"9")));
+            Call("offline_open", new JsonObject { ["folder"] = export });
+
+            var answer = Call("offline_check", new JsonObject { ["what"] = "safety" });
+            string[] All(JsonNode n) => n.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+            Assert.StartsWith("For review only; the bridge never changes safety blocks.", answer["review_only"]!.GetValue<string>());
+            Assert.Equal("3 safety blocks and 1 F-DBs.", answer["result"]!.GetValue<string>());
+            Assert.StartsWith("Not in the export: an export holds no safety signature or checksum", answer["signature"]!.GetValue<string>());
+            Assert.Equal(new[] { "FOB_RTG1 (OB 123, F_FBD)", "F_Guard (FC 300, F_FBD)", "F_Stop (FB 420, F_FBD)" }, All(answer["safety_blocks"]!));
+            Assert.Equal("F_Guard_Data (DB 301, F_DB)", Assert.Single(All(answer["f_dbs"]!)));
+            Assert.Equal(new[] { "FOB_RTG1 (OB 123, safety block)", "  F_Guard (FC 300, safety block)", "    Belt_Calc (FB 42), instance \"Belt_Calc_DB\"" }, All(answer["calls"]!));
+            Assert.StartsWith("F_Stop: no OB or safety main block of the export calls it", answer["not_in_the_calls"]!.GetValue<string>());
+            Assert.Equal(new[]
+            {
+                "network 1: ESTOP1 (#Stop1): ACK = \"Ack_Button\", ACK_NEC = \"Ack_Needed\", E_STOP = \"EStop_Channel\", TIME_DEL = T#0S; Q → \"Drive_Release\"",
+                "network 2: ACK_GL (#Ack1): ACK_GLOB = \"Global_Ack\"",
+                "network 3: TWO_HAND (#Hands1): DISTIME = T#500MS, IN1 = \"Button_Left\", IN2 = \"Button_Right\"; Q → \"Press_Release\"",
+            }, All(answer["boxes"]!["F_Stop"]!));
+            Assert.Equal(new[]
+            {
+                "\"Ack_Button\" (F_Stop, network 1, ESTOP1 ACK): an input (%I20.0): a button or key in the plant",
+                "\"Global_Ack\" (F_Stop, network 2, ACK_GL ACK_GLOB): not written by the PLC program here (the HMI, another PLC, or online)",
+            }, All(answer["acknowledgement"]!));
+            Assert.Contains("signatures", answer["not_in_export"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void Every_check_in_one_short_answer_most_important_first()
+        {
+            // reviewer, 2026-12-18: written twice, never used, GRAPH, timers and limits in one answer, about 40 lines at most,
+            // with "and N more" per check and how to see all
+            var export = CopyFixture();
+            var blocks = Path.Combine(export, "PLC_Line_A", "Program blocks");
+            var door = File.ReadAllText(Path.Combine(Fixture, "..", "Fbd", "Door_Logic.xml"));
+            File.WriteAllText(Path.Combine(blocks, "Door_Logic.xml"), door);
+            File.WriteAllText(Path.Combine(blocks, "Door_Logic_D.xml"), door.Replace("<Name>Door_Logic</Name>", "<Name>Door_Logic_D</Name>").Replace("<Number>410</Number>", "<Number>413</Number>"));
+            for (var i = 0; i < 12; i++)                                                                  // 12 FCs nothing calls
+                File.WriteAllText(Path.Combine(blocks, "Spare_" + i + ".scl"), "FUNCTION \"Spare_" + i + "\" : Void\r\nVERSION : 0.1\r\nBEGIN\r\nEND_FUNCTION\r\n");
+            Call("offline_open", new JsonObject { ["folder"] = export });
+
+            var answer = Call("offline_check", new JsonObject { ["what"] = "all" });
+            var lines = answer["most_important_first"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+            Assert.True(lines.Length <= 40, lines.Length + " lines");
+            Assert.Equal("written in more than one place: 2", lines[0]);
+            Assert.StartsWith("  \"Release\": Door_Logic, network 1 (Coil); Door_Logic_D, network 1 (Coil)", lines[1]);
+            var graph = Array.FindIndex(lines, l => l.StartsWith("GRAPH sequences: ", StringComparison.Ordinal));
+            var never = Array.FindIndex(lines, l => l.StartsWith("never used by the PLC program: ", StringComparison.Ordinal));
+            var limits = Array.FindIndex(lines, l => l.StartsWith("timers and limits: ", StringComparison.Ordinal));
+            Assert.True(0 < graph && graph < never && never < limits, string.Join(" | ", lines));
+            Assert.Contains("  … and ", lines[never + 9]);                                                // 8 shown, then the rest counted
+            Assert.EndsWith("more: offline_check what='never_used'", lines[never + 9]);
+            Assert.Equal("offline_check with what='never_used' lists all of each.", answer["see_all"]!.GetValue<string>());
+
+            // the same as a table to paste (reviewer, 2026-12-18)
+            foreach (var f in Directory.GetFiles(export, "*", SearchOption.AllDirectories)) File.SetLastWriteTime(f, new DateTime(2026, 12, 17, 12, 0, 0));
+            var text = Call("offline_check", new JsonObject { ["what"] = "all", ["format"] = "markdown" })["markdown"]!.GetValue<string>();
+            Assert.StartsWith("## Check of " + Path.GetFileName(export) + "/PLC_Line_A\n\nExported files dated 2026-12-17.\n\n| Check | Finding |\n|---|---|\n| **Written in more than one place** | 2 |\n" +
+                              "| | \"Release\": Door_Logic, network 1 (Coil); Door_Logic_D, network 1 (Coil)", text);
+            Assert.DoesNotContain("offline_check", text);                                              // for a reader without the tools
+            Assert.DoesNotContain(workDir, text);
+            var table = text.Split('\n').Where(l => l.StartsWith("|", StringComparison.Ordinal)).ToList();
+            Assert.Equal(lines.Length + 2, table.Count);
+            Assert.All(table, l => Assert.Equal(3, l.Replace("\\|", "").Count(c => c == '|')));
+            Assert.Contains("what='all'", Error("offline_check", new JsonObject { ["what"] = "graph", ["format"] = "markdown" }));
+            Assert.Contains("brief=true", Error("offline_compare", new JsonObject { ["left"] = export, ["right"] = Fixture, ["format"] = "markdown" }));
+            Assert.Contains("'markdown'", Error("offline_check", new JsonObject { ["what"] = "all", ["format"] = "html" }));
+        }
+
+        [Fact]
+        public void Bits_of_one_word_a_reset_first_and_or_into_itself_are_not_written_twice()
+        {
+            // reviewer, 2026-12-18, false alarms on a real export: 33 STL writes of single bits of one DWord ("DB".IFC.6) were
+            // taken as one operand; a bit cleared at the start (CLR, = x) and then set elsewhere, three FCs each ORing their
+            // fault into one bit (A x, O #f, = x), and a FILL over an array next to its elements' own writes
+            var export = CopyFixture();
+            var blocks = Path.Combine(export, "PLC_Line_A", "Program blocks");
+            var stl = File.ReadAllText(Path.Combine(Fixture, "..", "Stl", "Lamp_Logic.xml"));
+            string Statement(string token, params string[] parts) => "<StlStatement><StlToken Text=\"" + token + "\" />" + (parts.Length == 0 ? "" :
+                "<Access Scope=\"GlobalVariable\"><Symbol>" + string.Concat(parts.Select(p => "<Component Name=\"" + p + "\" />")) + "</Symbol></Access>") + "</StlStatement>";
+            string Block(string name, int number, string first, string second)
+            {
+                var text = stl.Replace("<Name>Lamp_Logic</Name>", "<Name>" + name + "</Name>");
+                text = System.Text.RegularExpressions.Regex.Replace(text, "<Number>\\d+</Number>", "<Number>" + number + "</Number>");
+                var lists = System.Text.RegularExpressions.Regex.Matches(text, "(?<=<StatementList[^>]*>)(.*?)(?=\\s*</StatementList>)", System.Text.RegularExpressions.RegexOptions.Singleline);
+                return text.Substring(0, lists[0].Index) + first + text.Substring(lists[0].Index + lists[0].Length, lists[1].Index - lists[0].Index - lists[0].Length) + second + text.Substring(lists[1].Index + lists[1].Length);
+            }
+            File.WriteAllText(Path.Combine(blocks, "Lamp_Logic.xml"), stl);                       // = Belt_Lamp (nw 1), = Fault_Lamp (nw 2)
+            File.WriteAllText(Path.Combine(blocks, "Lamp_Bits.xml"), Block("Lamp_Bits", 301,
+                Statement("A", "Conveyor_Run") + Statement("Assign", "Line_Data", "flags", "3"),
+                Statement("O", "Belt_Lamp") + Statement("O", "Lamp_Test") + Statement("Assign", "Belt_Lamp")));
+            File.WriteAllText(Path.Combine(blocks, "Lamp_Bits_B.xml"), Block("Lamp_Bits_B", 302,
+                Statement("A", "Lamp_Test") + Statement("Assign", "Line_Data", "flags", "4"),
+                Statement("CLR") + Statement("Assign", "Fault_Lamp")));
+            var door = File.ReadAllText(Path.Combine(Fixture, "..", "Fbd", "Door_Logic.xml"));
+            File.WriteAllText(Path.Combine(blocks, "Door_Logic.xml"), door);
+            File.WriteAllText(Path.Combine(blocks, "Door_Fill.xml"), door.Replace("<Name>Door_Logic</Name>", "<Name>Door_Fill</Name>").Replace("<Number>410</Number>", "<Number>414</Number>")
+                .Replace("<Part Name=\"TON\" Version=\"1.0\"", "<Part Name=\"FILL_BLK\" Version=\"1.0\"")
+                .Replace("<Wire UId=\"32\"><NameCon UId=\"24\" Name=\"Q\" /><NameCon UId=\"26\" Name=\"in\" /></Wire>", "<Wire UId=\"32\"><NameCon UId=\"24\" Name=\"OUT\" /><IdentCon UId=\"23\" /></Wire>")
+                .Replace("<Wire UId=\"33\"><IdentCon UId=\"23\" /><NameCon UId=\"26\" Name=\"operand\" /></Wire>", ""));
+            Call("offline_open", new JsonObject { ["folder"] = export });
+
+            var answer = Call("offline_check", new JsonObject { ["what"] = "written_twice" });
+            var operands = answer["written_twice"]!.AsArray().Select(r => r!["operand"]!.GetValue<string>()).ToArray();
+            Assert.DoesNotContain(operands, o => o.StartsWith("\"Line_Data\".flags", StringComparison.Ordinal));   // .3 and .4 are two bits
+            Assert.DoesNotContain("\"Belt_Lamp\"", operands);
+            Assert.DoesNotContain("\"Fault_Lamp\"", operands);
+            Assert.DoesNotContain("\"Released_Delayed\"", operands);
+            Assert.Contains("\"Release\"", operands);                                                // a real one is still listed
+            Assert.StartsWith("1 operand is written in several places that each keep its old value", answer["collected_left_out"]!.GetValue<string>());
+            Assert.StartsWith("1 operand is written in one place and also given a constant elsewhere", answer["cleared_left_out"]!.GetValue<string>());
+            Assert.StartsWith("1 operand is written in one place and also by a block fill or move", answer["area_writes_left_out"]!.GetValue<string>());
+            var bits = Call("offline_find_references", new JsonObject { ["operand"] = "\"Line_Data\".flags.3" });
+            Assert.Contains("Lamp_Bits", bits.ToJsonString());
+            Assert.DoesNotContain("Lamp_Bits_B", bits.ToJsonString());
+        }
+
+        [Fact]
+        public void Why_off_says_where_to_look_next_instead_of_open()
+        {
+            // reviewer, 2026-12-18, 20 real outputs traced: 24 of 56 lines said "(open)" (an FB called with EN open, an SR box's
+            // pins s and r1), and members of structured input tags, instance DBs and the CPU's system memory read "not written"
+            var export = CopyFixture();
+            var blocks = Path.Combine(export, "PLC_Line_A", "Program blocks");
+            string Unit(int id, string parts, string wires) =>
+                "<SW.Blocks.CompileUnit ID=\"" + id + "\" CompositionName=\"CompileUnits\"><AttributeList><NetworkSource><FlgNet xmlns=\"http://www.siemens.com/automation/Openness/SW/NetworkSource/FlgNet/v4\">" +
+                "<Parts>" + parts + "</Parts><Wires>" + wires + "</Wires></FlgNet></NetworkSource><ProgrammingLanguage>FBD</ProgrammingLanguage></AttributeList></SW.Blocks.CompileUnit>";
+            string Global(int uid, params string[] parts) => "<Access Scope=\"GlobalVariable\" UId=\"" + uid + "\"><Symbol>" + string.Concat(parts.Select(p => "<Component Name=\"" + p + "\" />")) + "</Symbol></Access>";
+            var call = Unit(1,
+                Global(21, "Robot_In", "ready") + "<Access Scope=\"LiteralConstant\" UId=\"22\"><Constant><ConstantType>Bool</ConstantType><ConstantValue>TRUE</ConstantValue></Constant></Access>" + Global(23, "Belt_On") +
+                "<Call UId=\"24\"><CallInfo Name=\"Conveyor_Ctrl\" BlockType=\"FB\"><Instance Scope=\"GlobalVariable\" UId=\"25\"><Component Name=\"Conveyor_Ctrl_DB\" /></Instance>" +
+                "<Parameter Name=\"Start\" Section=\"Input\" Type=\"Bool\" /><Parameter Name=\"Reset\" Section=\"Input\" Type=\"Bool\" /><Parameter Name=\"Running\" Section=\"Output\" Type=\"Bool\" /></CallInfo></Call>",
+                "<Wire UId=\"30\"><NameCon UId=\"24\" Name=\"en\" /></Wire><Wire UId=\"31\"><IdentCon UId=\"21\" /><NameCon UId=\"24\" Name=\"Start\" /></Wire>" +
+                "<Wire UId=\"32\"><IdentCon UId=\"22\" /><NameCon UId=\"24\" Name=\"Reset\" /></Wire><Wire UId=\"33\"><NameCon UId=\"24\" Name=\"Running\" /><IdentCon UId=\"23\" /></Wire>");
+            var latch = Unit(2,
+                Global(21, "Always_On") + Global(22, "Conveyor_Ctrl_DB", "t") + Global(23, "Latch") + "<Part Name=\"Sr\" UId=\"24\" />",
+                "<Wire UId=\"30\"><IdentCon UId=\"21\" /><NameCon UId=\"24\" Name=\"s\" /></Wire><Wire UId=\"31\"><IdentCon UId=\"22\" /><NameCon UId=\"24\" Name=\"r1\" /></Wire>" +
+                "<Wire UId=\"32\"><IdentCon UId=\"23\" /><NameCon UId=\"24\" Name=\"operand\" /></Wire>");
+            File.WriteAllText(Path.Combine(blocks, "Robot_Logic.xml"), "<?xml version=\"1.0\" encoding=\"utf-8\"?><Document><Engineering version=\"V20\" /><SW.Blocks.FC ID=\"0\"><AttributeList>" +
+                "<Name>Robot_Logic</Name><Number>415</Number><ProgrammingLanguage>FBD</ProgrammingLanguage></AttributeList><ObjectList>" + call + latch + "</ObjectList></SW.Blocks.FC></Document>");
+            string Tag(int id, string name, string type, string address) => "<SW.Tags.PlcTag ID=\"" + id + "\" CompositionName=\"Tags\"><AttributeList><DataTypeName>" + type +
+                "</DataTypeName><LogicalAddress>" + address + "</LogicalAddress><Name>" + name + "</Name></AttributeList></SW.Tags.PlcTag>";
+            File.WriteAllText(Path.Combine(export, "PLC_Line_A", "PLC tags", "Robot tags.xml"), "<?xml version=\"1.0\" encoding=\"utf-8\"?><Document><Engineering version=\"V20\" />" +
+                "<SW.Tags.PlcTagTable ID=\"0\"><AttributeList><Name>Robot tags</Name></AttributeList><ObjectList>" +
+                Tag(1, "Robot_In", "&quot;Motor_Data&quot;", "%I200.0") + Tag(2, "Always_On", "Bool", "%M2.2") + "</ObjectList></SW.Tags.PlcTagTable></Document>");
+            Call("offline_open", new JsonObject { ["folder"] = export });
+
+            string[] Trace(string operand) => Call("offline_check", new JsonObject { ["what"] = "why_off", ["operand"] = operand })["trace"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+            Assert.Equal(new[]
+            {
+                "Robot_Logic, network 1: is output Running of \"Conveyor_Ctrl\" (instance \"Conveyor_Ctrl_DB\"); its inputs: Start = \"Robot_In\".ready, Reset = TRUE",
+                "  \"Robot_In\".ready: an input: part of the input tag \"Robot_In\" (from %I200.0): it comes from the plant or a device on the field bus",
+            }, Trace("Belt_On"));
+            Assert.Equal(new[]
+            {
+                "Robot_Logic, network 2: set when \"Always_On\"; reset when \"Conveyor_Ctrl_DB\".t (reset wins)",
+                "  \"Always_On\": a memory bit (%M2.2) no block writes: the CPU's system or clock memory if it is set so in the CPU's properties (not in an export), else the HMI or online",
+                "  \"Conveyor_Ctrl_DB\".t: a value inside \"Conveyor_Ctrl_DB\", the instance DB of \"Conveyor_Ctrl\": set inside that FB, called in Robot_Logic, network 1; offline_read_networks name='Conveyor_Ctrl' shows where",
+            }, Trace("Latch"));
+        }
+
+        [Fact]
+        public void Timers_and_limits_are_read_once_per_opened_export()
+        {
+            // reviewer, 2026-12-18: 3 to 4 s on every call on a real PLC, 7 to 9 s on one twice that size, and what='all' asks it
+            // each time; read once per offline_open, as the cross-reference is, and anew after offline_open
+            var export = CopyFixture();
+            var file = Path.Combine(export, "PLC_Line_A", "Program blocks", "Door_Logic.xml");
+            File.WriteAllText(file, File.ReadAllText(Path.Combine(Fixture, "..", "Fbd", "Door_Logic.xml")));
+            Call("offline_open", new JsonObject { ["folder"] = export });
+            string Presets() => Call("offline_check", new JsonObject { ["what"] = "timers_and_limits" }).ToJsonString();
+            Assert.Contains("T#2S", Presets());
+
+            File.WriteAllText(file, File.ReadAllText(file).Replace("T#2S", "T#5S"));
+            Assert.Contains("T#2S", Presets());                                                     // the export as opened
+            Call("offline_open", new JsonObject { ["folder"] = export });
+            Assert.Contains("T#5S", Presets());
+            Assert.DoesNotContain("T#2S", Presets());
+        }
+
+        [Fact]
+        public void Exports_from_TIA_Portal_V20_and_V21_read_alike_and_compare_without_version_noise()
+        {
+            // reviewer, 2026-12-17: plants keep projects in several versions. The same made-up blocks, written into empty
+            // projects and exported by TIA Portal V20 and V21 on the VM (2026-12-18); V21 adds UIds and other details
+            foreach (var version in new[] { "V20", "V21" })
+            {
+                var folder = Path.Combine(Fixture, "..", "Versions", version);
+                var open = Call("offline_open", new JsonObject { ["folder"] = folder });
+                Assert.Contains(version, open.ToJsonString());
+                Assert.Empty(open["unreadable"]?.AsArray() ?? new JsonArray());
+                var list = Call("offline_list_blocks", new JsonObject { ["export"] = version });
+                foreach (var name in new[] { "ZZ_Calls", "ZZ_Conveyor", "ZZ_Conveyor_DB", "ZZ_Line_Data", "ZZ_Scale", "ZZ_Motor_Data", "Door_Logic", "Lamp_Logic", "ZZ_Run_Graph" })
+                    Assert.NotNull(Item(list, name));
+                // 2026-12-19: an FBD, an STL and a GRAPH block too (V21 writes GRAPH as format v6, V20 as v5)
+                Assert.Contains("Door_Logic", Call("offline_find_references", new JsonObject { ["export"] = version, ["operand"] = "Released_Delayed" }).ToJsonString());
+                Assert.Contains("Lamp_Logic", Call("offline_find_references", new JsonObject { ["export"] = version, ["operand"] = "Lamp_Test" }).ToJsonString());
+                Assert.Contains("ZZ_Run_Graph", Call("offline_find_references", new JsonObject { ["export"] = version, ["operand"] = "Valve_In" }).ToJsonString());
+                var scale = Call("offline_read_networks", new JsonObject { ["export"] = version, ["name"] = "ZZ_Scale" });
+                Assert.Equal("SCL", scale["networks"]![0]!["language"]!.GetValue<string>());
+                Assert.Equal(5, scale["networks"]![0]!["code_lines"]!.GetValue<int>());
+                var uses = Call("offline_find_references", new JsonObject { ["export"] = version, ["operand"] = "\"ZZ_Line_Data\".Count" }).ToJsonString();
+                Assert.Contains("ZZ_Conveyor", uses);
+                Assert.Contains("\"W\"", uses);
+                var calls = Call("offline_check", new JsonObject { ["export"] = version, ["what"] = "call_tree" }).ToJsonString();
+                Assert.Contains("ZZ_Conveyor", calls);
+            }
+            var compare = Call("offline_compare", new JsonObject { ["left"] = "V20", ["right"] = "V21" });
+            Assert.Equal(0, compare["changed"]!.GetValue<int>());
+            Assert.Equal(0, compare["only_left"]?.GetValue<int>() ?? 0);
+            Assert.Equal(0, compare["only_right"]?.GetValue<int>() ?? 0);
+
+            // a real change is still one: the V21 export with 0.1 made 0.2
+            var changedCopy = Path.Combine(workDir, "V21_changed");
+            foreach (var file in Directory.GetFiles(Path.Combine(Fixture, "..", "Versions", "V21"), "*", SearchOption.AllDirectories))
+            {
+                var target = Path.Combine(changedCopy, file.Substring(Path.Combine(Fixture, "..", "Versions", "V21").Length + 1));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.WriteAllText(target, File.ReadAllText(file).Replace(">0.1</ConstantValue>", ">0.2</ConstantValue>"));
+            }
+            var real = Call("offline_compare", new JsonObject { ["left"] = "V20", ["right"] = changedCopy });
+            Assert.Equal(1, real["changed"]!.GetValue<int>());
+            Assert.Equal("ZZ_Scale", real["changed_objects"]![0]!["name"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void An_export_opened_again_after_a_change_on_disk_is_read_again_by_every_tool()
+        {
+            // reviewer, 2026-12-18 (memory over a long day): no answer from an old cache once the export is opened again;
+            // until then, the export as it was opened. A second writer of "ZZ_Line_Data".Count added on disk.
+            var source = Path.Combine(Fixture, "..", "Versions", "V21");
+            var export = Path.Combine(workDir, "Line_V21");
+            foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+            {
+                var target = Path.Combine(export, file.Substring(source.Length + 1));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(file, target);
+            }
+            string Uses() => Call("offline_find_references", new JsonObject { ["operand"] = "\"ZZ_Line_Data\".Count" }).ToJsonString();
+            string Check(string what) => Call("offline_check", new JsonObject { ["what"] = what }).ToJsonString();
+            Call("offline_open", new JsonObject { ["folder"] = export });
+            Assert.DoesNotContain("ZZ_Conveyor_B", Uses());
+            Assert.DoesNotContain("ZZ_Conveyor_B", Check("never_used"));
+            Assert.DoesNotContain("ZZ_Conveyor_B", Check("written_twice"));
+            Assert.DoesNotContain("ZZ_Conveyor_B", Check("all"));
+
+            var blocks = Path.Combine(export, "PLC_1", "Program blocks", "ZZ_Versions");
+            File.WriteAllText(Path.Combine(blocks, "ZZ_Conveyor_B.xml"), File.ReadAllText(Path.Combine(blocks, "ZZ_Conveyor.xml"))
+                .Replace("<Name>ZZ_Conveyor</Name>", "<Name>ZZ_Conveyor_B</Name>").Replace("<Number>3</Number>", "<Number>30</Number>"));
+            Assert.DoesNotContain("ZZ_Conveyor_B", Uses());                                         // the export as opened
+            Assert.DoesNotContain("ZZ_Conveyor_B", Check("written_twice"));
+
+            for (var i = 0; i < 20; i++) Call("offline_open", new JsonObject { ["folder"] = export });   // opened again and again: still one export
+            Assert.Contains("ZZ_Conveyor_B", Uses());
+            Assert.Contains("ZZ_Conveyor_B", Check("never_used"));
+            Assert.Contains("ZZ_Conveyor_B", Check("written_twice"));
+            Assert.Contains("ZZ_Conveyor_B", Check("all"));
+            Assert.Contains("ZZ_Conveyor_B", Call("offline_list_blocks", new JsonObject()).ToJsonString());
+        }
+
+        [Fact]
+        public void Offline_answers_that_name_a_tag_give_its_address_and_comment_once()
+        {
+            // reviewer, 2026-12-18: technicians read tag comments; once per tag, not on every line
+            Call("offline_open", new JsonObject { ["folder"] = Fixture });
+            var uses = Call("offline_find_references", new JsonObject { ["operand"] = "Conveyor_Run" });
+            Assert.Equal("%Q10.0 // Belt 1 on", uses["tag_notes"]!["Conveyor_Run"]!.GetValue<string>());
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(uses.ToJsonString(), "Belt 1 on"));
+
+            var never = Call("offline_check", new JsonObject { ["what"] = "never_used" }).ToJsonString();
+            var whyOff = Call("offline_check", new JsonObject { ["what"] = "why_off", ["operand"] = "\"Conveyor_Run\"" });
+            Assert.StartsWith("%Q10.0", whyOff["tag_notes"]!["Conveyor_Run"]!.GetValue<string>());
+            foreach (var answer in new[] { never, whyOff.ToJsonString() })
+                Assert.DoesNotContain("\"tag_notes\":{}", answer);
+
+            // never_used lists "Name (%Q10.7), table": the comment comes once, under tag_notes
+            var copy = CopyFixture();
+            var table = Path.Combine(copy, "PLC_Line_A", "PLC tags", "Outputs Line A.xml");
+            var doc = System.Xml.Linq.XDocument.Load(table);
+            var first = doc.Descendants().First(e => e.Name.LocalName == "SW.Tags.PlcTag");
+            var spare = new System.Xml.Linq.XElement(first);
+            foreach (var e in spare.DescendantsAndSelf().Where(e => e.Attribute("ID") != null)) e.SetAttributeValue("ID", "F" + e.Attribute("ID")!.Value);
+            spare.Descendants().First(e => e.Name.LocalName == "Name").Value = "Spare_Lamp";
+            spare.Descendants().First(e => e.Name.LocalName == "LogicalAddress").Value = "%Q10.7";
+            spare.Descendants().First(e => e.Name.LocalName == "Text").Value = "spare lamp, cabinet door";
+            first.AddAfterSelf(spare);
+            doc.Save(table);
+            Call("offline_open", new JsonObject { ["folder"] = copy });
+            var unused = Call("offline_check", new JsonObject { ["export"] = copy, ["what"] = "never_used", ["plc"] = "PLC_Line_A" });
+            Assert.Contains("Spare_Lamp", unused["never_used"]!["tags"]!.ToJsonString());
+            Assert.Equal("%Q10.7 // spare lamp, cabinet door", unused["tag_notes"]!["Spare_Lamp"]!.GetValue<string>());
+
+            // a block search that names no tag adds nothing
+            var block = Call("offline_find_references", new JsonObject { ["export"] = copy, ["operand"] = "Line_Diag" });
+            Assert.True(block["tag_notes"] == null || block["tag_notes"]!.AsObject().Count > 0);
+        }
+
+        [Fact]
+        public void Online_and_offline_side_by_side_each_answer_says_where_it_comes_from()
+        {
+            // reviewer, 2026-12-18: a project open in TIA Portal and an export opened offline in the same bridge; a name in
+            // both (Conveyor_Run) is never mixed up. The online side is a stand-in tia_find_references with its own answer.
+            var tools = ToolCatalog.Build(new TiaSession(), readOnly: false)
+                .Where(t => t.Name.StartsWith("offline_", StringComparison.Ordinal) || t.Name == "tia_status").ToList();
+            tools.Add(new Tool { Name = "tia_find_references", Title = "uses", Description = "uses", InputSchema = new Schema().Build(),
+                                 Handler = a => new System.Collections.Generic.Dictionary<string, object> { ["operand"] = "Conveyor_Run", ["usages"] = new[] { "Main_Online network 4" } } });
+            var server = new McpServer(tools, "test");
+            JsonNode Ask(string tool, JsonObject args)
+            {
+                var request = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call", ["params"] = new JsonObject { ["name"] = tool, ["arguments"] = args } };
+                var response = Assert.IsType<JsonObject>(server.HandleLine(request.ToJsonString()));
+                Assert.False(response["result"]!["isError"]!.GetValue<bool>(), response.ToJsonString());
+                return JsonNode.Parse(response["result"]!["content"]![0]!["text"]!.GetValue<string>())!;
+            }
+
+            // before any export is open, online answers stay as they were
+            Assert.Null(Ask("tia_find_references", new JsonObject())["answer_from"]);
+            Assert.Null(Ask("tia_status", new JsonObject())["offline_exports"]);
+
+            Ask("offline_open", new JsonObject { ["folder"] = Fixture });
+            var online = Ask("tia_find_references", new JsonObject { ["operand"] = "Conveyor_Run" });
+            var offline = Ask("offline_find_references", new JsonObject { ["operand"] = "Conveyor_Run" });
+            Assert.StartsWith("online: the project open in TIA Portal", online["answer_from"]!.GetValue<string>());
+            Assert.StartsWith("offline: the export folder Line_Export", offline["answer_from"]!.GetValue<string>());
+            Assert.Contains("Main_Online", online.ToJsonString());
+            Assert.DoesNotContain("Main_Online", offline.ToJsonString());
+            Assert.DoesNotContain("Line_Diag", online.ToJsonString());
+            Assert.Contains("Line_Diag", offline.ToJsonString());
+            foreach (var call in new[] { ("offline_list_blocks", new JsonObject()), ("offline_check", new JsonObject { ["what"] = "never_used" }),
+                                         ("offline_read_networks", new JsonObject { ["name"] = "Line_Diag" }) })
+                Assert.StartsWith("offline: ", Ask(call.Item1, call.Item2)["answer_from"]!.GetValue<string>());
+
+            var status = Ask("tia_status", new JsonObject());
+            Assert.Equal("Line_Export", status["offline_exports"]![0]!["export"]!.GetValue<string>());
+            Assert.Contains("PLC_Line_A", status["offline_exports"]![0]!["plcs"]!.ToJsonString());
+            Assert.Contains("tia_ tools read the project open in TIA Portal", status["offline_note"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void The_review_walkthrough_in_DAILY_USE_works_end_to_end_over_JSON_RPC_in_read_only_mode()
+        {
+            // reviewer, 2026-12-18: the six steps of "Reviewing an export, step by step", as Claude Desktop sends them (initialize,
+            // tools/list, tools/call) to the read-only server: every step offered, every answer under the size limit, in order
+            var initialize = Assert.IsType<JsonObject>(server.HandleLine("{\"jsonrpc\":\"2.0\",\"id\":900,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"walkthrough\",\"version\":\"1\"}}}"));
+            Assert.NotNull(initialize["result"]);
+            Assert.Null(server.HandleLine("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"));
+            var listed = Assert.IsType<JsonObject>(server.HandleLine("{\"jsonrpc\":\"2.0\",\"id\":901,\"method\":\"tools/list\"}"))["result"]!["tools"]!.AsArray()
+                .Select(t => t!["name"]!.GetValue<string>()).ToList();
+
+            var previous = CopyFixture();
+            var export = Path.Combine(workDir, "Line_Export_new");
+            foreach (var file in Directory.GetFiles(previous, "*", SearchOption.AllDirectories))
+                foreach (var plc in new[] { "PLC_Line_A", "PLC_Line_B" })
+                {
+                    var to = Path.Combine(export, plc + file.Substring(Path.Combine(previous, "PLC_Line_A").Length));
+                    Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                    File.Copy(file, to);
+                }
+            foreach (var plc in new[] { "PLC_Line_A", "PLC_Line_B" })
+                Replace(Path.Combine(export, plc, "Program blocks", "Diagnostics", "Line_Diag.scl"), "IF #running AND NOT #Reset THEN",
+                        plc == "PLC_Line_A" ? "IF #running AND NOT #Reset AND NOT \"Lamp_Fault\" THEN" : "IF #running AND NOT #Reset AND \"Conveyor_Run\" THEN");
+
+            var steps = new (string step, string tool, JsonObject args)[]
+            {
+                ("1 open", "offline_open", new JsonObject { ["folder"] = export }),
+                ("2 every check", "offline_check", new JsonObject { ["plc"] = "PLC_Line_A", ["what"] = "all" }),
+                ("3 written twice", "offline_check", new JsonObject { ["plc"] = "PLC_Line_A", ["what"] = "written_twice" }),
+                ("3 why off", "offline_check", new JsonObject { ["plc"] = "PLC_Line_A", ["what"] = "why_off", ["operand"] = "\"Conveyor_Run\"" }),
+                ("4 compare briefly", "offline_compare", new JsonObject { ["left"] = previous, ["right"] = export, ["left_plc"] = "PLC_Line_A", ["right_plc"] = "PLC_Line_A", ["brief"] = true }),
+                ("4 one block", "offline_compare", new JsonObject { ["left"] = previous, ["right"] = export, ["left_plc"] = "PLC_Line_A", ["right_plc"] = "PLC_Line_A", ["name"] = "Line_Diag" }),
+                ("5 safety", "offline_check", new JsonObject { ["export"] = export, ["plc"] = "PLC_Line_A", ["what"] = "safety" }),
+                ("6 limits on both lines", "offline_check", new JsonObject { ["export"] = export, ["plc"] = "PLC_Line_A", ["what"] = "timers_and_limits", ["other_plc"] = "PLC_Line_B" }),
+                ("6 where used on both lines", "offline_find_references", new JsonObject { ["export"] = export, ["plc"] = "PLC_Line_A", ["operand"] = "Conveyor_Run", ["other_plc"] = "PLC_Line_B" }),
+            };
+            var answers = new System.Collections.Generic.Dictionary<string, string>();
+            foreach (var (step, tool, args) in steps)
+            {
+                Assert.True(listed.Contains(tool), step + ": " + tool + " is not offered in read-only mode");
+                if (step.StartsWith("1") || step.StartsWith("4 compare")) { }
+                else if (!args.ContainsKey("export")) args["export"] = export;
+                var (isError, text) = CallRaw(tool, args);
+                Assert.False(isError, step + " failed: " + text);
+                Assert.True(text.Length <= PlcOps.MaxListChars, step + ": " + text.Length + " characters");
+                answers[step] = text;
+            }
+            Assert.Contains("PLC_Line_B", answers["1 open"]);
+            Assert.True(answers["2 every check"].Split('\n').Length <= 45, "what=all: " + answers["2 every check"].Split('\n').Length + " lines");
+            Assert.Contains("Conveyor_Run", answers["3 why off"]);
+            Assert.Contains("Line_Diag", answers["4 compare briefly"]);
+            Assert.True(answers["4 compare briefly"].Split('\n').Length <= 30, "brief compare: " + answers["4 compare briefly"].Split('\n').Length + " lines");
+            Assert.Contains("Lamp_Fault", answers["4 one block"]);
+            Assert.Contains(OfflineSafety.ReviewOnly.Substring(0, 30), answers["5 safety"]);
+            Assert.Contains("Line_Diag", answers["6 where used on both lines"]);
+        }
+
+        [Fact]
+        public void PLC_constants_show_their_value_in_limits_and_array_sizes_and_a_changed_value_is_listed()
+        {
+            // reviewer, 2026-12-18: MAX_SPEED in a compare or a preset, and an array sized by a constant, show the value
+            var export = CopyFixture();
+            var table = Path.Combine(export, "PLC_Line_A", "PLC tags", "Outputs Line A.xml");
+            void SetConstants(string path, int speed)
+            {
+                var doc = System.Xml.Linq.XDocument.Load(path);
+                doc.Descendants().Where(e => e.Name.LocalName == "SW.Tags.PlcUserConstant").ToList().ForEach(e => e.Remove());
+                var list = doc.Root!.Descendants().First(e => e.Name.LocalName == "ObjectList");
+                var id = 900;
+                foreach (var (name, type, value) in new[] { ("MAX_SPEED", "Int", speed.ToString()), ("MAX_LEN", "Int", "10"), ("T_START", "Time", "T#3S") })
+                    list.Add(new System.Xml.Linq.XElement("SW.Tags.PlcUserConstant", new System.Xml.Linq.XAttribute("ID", (id++).ToString()), new System.Xml.Linq.XAttribute("CompositionName", "UserConstants"),
+                        new System.Xml.Linq.XElement("AttributeList", new System.Xml.Linq.XElement("DataTypeName", type), new System.Xml.Linq.XElement("Name", name), new System.Xml.Linq.XElement("Value", value))));
+                doc.Save(path);
+            }
+            SetConstants(table, 1500);
+            var scl = Path.Combine(export, "PLC_Line_A", "Program blocks", "Diagnostics", "Line_Diag.scl");
+            Replace(scl, "      running : Bool;", "      running : Bool;\r\n      speeds : Array[1..\"MAX_LEN\"] of Int;\r\n      startDelay : TON_TIME;");
+            Replace(scl, "\"Lamp_Fault\" := NOT #running;", "\"Lamp_Fault\" := NOT #running OR #speeds[1] > \"MAX_SPEED\" OR \"Line_Data\".cycleCount = \"Conveyor_Run\";\r\n\t#startDelay(IN := #running, PT := \"T_START\");");
+            Call("offline_open", new JsonObject { ["folder"] = export });
+
+            var limits = Call("offline_check", new JsonObject { ["what"] = "timers_and_limits" }).ToJsonString().Replace("\\u003E", ">").Replace("\\u0022", "\"").Replace("\\\"", "\"");
+            Assert.Contains("> \"MAX_SPEED\" (=1500)", limits);
+            Assert.Contains("PT = \"T_START\" (=T#3S)", limits);
+            Assert.DoesNotContain("\"Conveyor_Run\" (=", limits);                                   // a tag, not a constant
+            var read = Call("offline_read_networks", new JsonObject { ["name"] = "Line_Diag" }).ToJsonString().Replace("\\u003E", ">").Replace("\\u0022", "\"").Replace("\\\"", "\"");
+            Assert.Contains("Array[1..\"MAX_LEN\" (=10)] of Int", read);
+
+            var newer = Path.Combine(workDir, "Line_Export_newer");
+            foreach (var file in Directory.GetFiles(export, "*", SearchOption.AllDirectories))
+            {
+                var to = Path.Combine(newer, file.Substring(export.Length + 1));
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                File.Copy(file, to);
+            }
+            SetConstants(Path.Combine(newer, "PLC_Line_A", "PLC tags", "Outputs Line A.xml"), 1800);
+            var compare = Call("offline_compare", new JsonObject { ["left"] = export, ["right"] = newer }).ToJsonString().Replace("\\u2192", "→");
+            Assert.Contains("MAX_SPEED", compare);
+            Assert.Contains("value 1500 → 1800", compare);
+        }
+
+        [Fact]
+        public void Mirror_lines_whose_names_differ_by_a_prefix_pair_up_with_rename_and_show_only_real_changes()
+        {
+            // reviewer, 2026-12-18: two lines differ only by a prefix; rename='Line_D=LineB_D' pairs them, objects and operands
+            var left = CopyFixture();
+            var right = Path.Combine(workDir, "Line_B_Export");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                var to = Path.Combine(right, file.Substring(left.Length + 1).Replace("Line_D", "LineB_D"));
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                File.WriteAllBytes(to, System.Text.Encoding.UTF8.GetBytes(File.ReadAllText(file).Replace("Line_D", "LineB_D")));
+            }
+            Replace(Path.Combine(right, "PLC_Line_A", "Program blocks", "Diagnostics", "LineB_Diag.scl"), "cycleCount + 1;", "cycleCount + 2;");
+
+            var plain = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right });
+            Assert.True(plain["only_left"]!.GetValue<int>() >= 2, plain.ToJsonString());               // Line_Diag, Line_Data unpaired
+            Assert.True(plain["changed"]!.GetValue<int>() >= 2, plain.ToJsonString());                 // and their callers differ by the name
+
+            var mapped = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["rename"] = "Line_D=LineB_D" });
+            Assert.Equal(0, mapped["only_left"]!.GetValue<int>());
+            Assert.Equal(0, mapped["only_right"]!.GetValue<int>());
+            Assert.Equal(1, mapped["changed"]!.GetValue<int>());
+            Assert.Equal("Line_Diag", mapped["changed_objects"]![0]!["name"]!.GetValue<string>());
+            Assert.Contains("'Line_D' as 'LineB_D'", mapped["rename"]!.GetValue<string>());
+
+            var one = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["rename"] = "Line_D=LineB_D", ["name"] = "LineB_Diag" }).ToJsonString().Replace("\\u002B", "+").Replace("\\u2192", "\u2192");
+            Assert.Contains("+ 1", one);
+            Assert.Contains("+ 2", one);
+
+            // the same files read without the map afterwards: nothing kept from the renamed reads
+            Assert.Equal(plain["changed"]!.GetValue<int>(), Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right })["changed"]!.GetValue<int>());
+            Assert.True(CallRaw("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["rename"] = "Line_D" }).isError);
+        }
+
+        [Fact]
+        public void An_export_deep_in_a_long_path_with_names_in_other_alphabets_reads_through_every_tool()
+        {
+            // reviewer, 2026-12-18: plant exports sit deep in shared folders and use umlauts, accents and other alphabets
+            var deep = workDir;
+#if NETFRAMEWORK
+            // the net48 test host cannot reach such paths in its own process; The_bridge_program_reads_an_export_whose_path_is_longer_than_260_characters
+            // runs the program itself for that
+            while (deep.Length < 120) deep = Path.Combine(deep, "Anlage_Förderung_Подача_" + deep.Length);
+#else
+            while (deep.Length < 280) deep = Path.Combine(deep, "Anlage_Förderung_Подача_" + deep.Length);
+#endif
+            var source = CopyFixture();
+            var export = Path.Combine(deep, "Línea_Ü");
+            string Names(string s) => s.Replace("Line_Diag", "Diagnose_Förderband").Replace("Conveyor_Run", "Válvula_Abierta").Replace("Lamp_Fault", "Подача_Ошибка");
+            foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+            {
+                var to = Path.Combine(export, Names(file.Substring(source.Length + 1)).Replace("Diagnostics", "Diagnóstico"));
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                var bytes = File.ReadAllBytes(file);
+                var bom = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+                var text = Names(System.Text.Encoding.UTF8.GetString(bytes, bom ? 3 : 0, bytes.Length - (bom ? 3 : 0)));
+                File.WriteAllBytes(to, (bom ? new byte[] { 0xEF, 0xBB, 0xBF } : new byte[0]).Concat(System.Text.Encoding.UTF8.GetBytes(text)).ToArray());
+            }
+#if !NETFRAMEWORK
+            Assert.True(Path.Combine(export, "PLC_Line_A", "Program blocks", "Diagnóstico", "Diagnose_Förderband.scl").Length > 260);
+#endif
+
+            string Raw(string tool, JsonObject args) { var (isError, text) = CallRaw(tool, args); Assert.False(isError, tool + ": " + text); Assert.DoesNotContain("\\u0", text); return text; }
+            var open = Call("offline_open", new JsonObject { ["folder"] = export });
+            Assert.Empty(open["unreadable"]?.AsArray() ?? new JsonArray());
+            var list = Call("offline_list_blocks", new JsonObject());
+            Assert.Equal("Diagnóstico", Item(list, "Diagnose_Förderband")["folder"]!.GetValue<string>());
+            Assert.Contains("\\\"Válvula_Abierta\\\"", Raw("offline_read_networks", new JsonObject { ["name"] = "Diagnose_Förderband", ["from"] = 1 }));
+            Assert.Contains("Diagnose_Förderband", Raw("offline_find_references", new JsonObject { ["operand"] = "Подача_Ошибка" }));
+            Assert.Contains("\"Válvula_Abierta\": \"%Q10.0 // Belt 1 on\"", Raw("offline_find_references", new JsonObject { ["operand"] = "Válvula_Abierta" }));
+            foreach (var what in new[] { "written_twice", "never_used", "timers_and_limits", "graph", "call_tree", "safety", "all" })
+                Raw("offline_check", new JsonObject { ["what"] = what });
+            Assert.Contains("Подача_Ошибка", Raw("offline_check", new JsonObject { ["what"] = "why_off", ["operand"] = "\"Подача_Ошибка\"" }));
+            Assert.NotNull(Call("offline_instances", new JsonObject { ["name"] = "Conveyor_Ctrl" }));
+
+            var compare = Call("offline_compare", new JsonObject { ["left"] = source, ["right"] = export, ["rename"] = "Line_Diag=Diagnose_Förderband; Conveyor_Run=Válvula_Abierta; Lamp_Fault=Подача_Ошибка", ["match"] = "name" });
+            Assert.Equal(0, compare["only_left"]!.GetValue<int>());
+            Assert.Equal(0, compare["changed"]!.GetValue<int>());
+
+            // the app's compare uses the same code: rows name the objects as written
+            var rows = new System.Collections.Generic.List<OfflineCompare.Row>();
+            OfflineCompare.Compare(source, export, null, null, null, "name", objects: rows);
+            Assert.Contains(rows, r => r.Name == "Diagnose_Förderband" && r.State == "only right");
+        }
+
+        [Fact]
+        public void The_bridge_program_reads_an_export_whose_path_is_longer_than_260_characters()
+        {
+            // Windows only: it copies with robocopy and runs the Windows program (reviewer, 2026-12-18)
+            if (!System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows)) return;
+            // reviewer, 2026-12-18: the program Claude Desktop starts (net48 on the plant PC, Windows' long paths off by default)
+            // reads an export deep in a shared folder. The folder is made by robocopy, which handles long paths itself.
+            var deep = Path.Combine(workDir, "Anlage_Förderung");
+            while (deep.Length < 300) deep += "\\Ebene_Подача_" + deep.Length;
+            var export = deep + "\\Línea_Ü";
+            var copy = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("robocopy", "\"" + Fixture + "\" \"" + export + "\" /E /NFL /NDL /NJH /NJS /NP")
+                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
+            copy.StandardOutput.ReadToEnd();
+            Assert.True(copy.WaitForExit(60000) && copy.ExitCode < 8, "robocopy exit " + copy.ExitCode);
+
+            var exe = Path.Combine(AppContext.BaseDirectory, "TiaMcpBridge.exe");
+            var start = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                                                                       StandardOutputEncoding = new System.Text.UTF8Encoding(false) };
+            start.EnvironmentVariables["TIA_MCP_READ_ONLY"] = "1";
+            using (var bridge = System.Diagnostics.Process.Start(start)!)
+            {
+                bridge.ErrorDataReceived += (s, e) => { };
+                bridge.BeginErrorReadLine();
+                var input = new StreamWriter(bridge.StandardInput.BaseStream, new System.Text.UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
+                var id = 0;
+                JsonNode Send(string method, JsonObject parameters)
+                {
+                    var request = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = ++id, ["method"] = method, ["params"] = parameters };
+                    input.WriteLine(request.ToJsonString());
+                    while (true)
+                    {
+                        var read = bridge.StandardOutput.ReadLineAsync();
+                        Assert.True(read.Wait(60000), method + ": no answer in 60 s");
+                        Assert.NotNull(read.Result);
+                        var answer = JsonNode.Parse(read.Result)!;
+                        if (answer["id"]?.GetValue<int>() == id) return answer;
+                    }
+                }
+                string Tool(string name, JsonObject args)
+                {
+                    var result = Send("tools/call", new JsonObject { ["name"] = name, ["arguments"] = args })["result"]!;
+                    var text = result["content"]![0]!["text"]!.GetValue<string>();
+                    Assert.False(result["isError"]!.GetValue<bool>(), name + ": " + text);
+                    return text;
+                }
+                try
+                {
+                    Send("initialize", new JsonObject { ["protocolVersion"] = "2025-06-18", ["capabilities"] = new JsonObject(), ["clientInfo"] = new JsonObject { ["name"] = "long-path", ["version"] = "1" } });
+                    input.WriteLine("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}");
+                    Assert.Contains("Línea_Ü", Tool("offline_open", new JsonObject { ["folder"] = export }));
+                    Assert.Contains("Line_Diag", Tool("offline_list_blocks", new JsonObject()));
+                    Assert.Contains("Conveyor_Run", Tool("offline_read_networks", new JsonObject { ["name"] = "Line_Diag", ["from"] = 1 }));
+                    Assert.Contains("Line_Diag", Tool("offline_find_references", new JsonObject { ["operand"] = "Conveyor_Run" }));
+                    Tool("offline_check", new JsonObject { ["what"] = "all" });
+                    Assert.Contains("\"changed\": 0", Tool("offline_compare", new JsonObject { ["left"] = Fixture, ["right"] = export }));
+                }
+                finally
+                {
+                    bridge.StandardInput.Close();
+                    if (!bridge.WaitForExit(10000)) bridge.Kill();
+                }
+            }
+            // the deep folder: rd with the \\?\ prefix (Directory.Delete in Dispose cannot reach it on net48)
+            using (var rd = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd", "/c rd /s /q \"\\\\?\\" + Path.Combine(workDir, "Anlage_Förderung") + "\"") { UseShellExecute = false, CreateNoWindow = true })!)
+                rd.WaitForExit(30000);
+        }
+
+        [Fact]
+        public void What_the_program_never_uses_is_listed_by_kind_and_counted()
+        {
+            // reviewer, 2026-12-17: tags no block uses, blocks nothing calls, DBs nothing reads, data types nothing uses
+            var export = CopyFixture();
+            var plc = Path.Combine(export, "PLC_Line_A");
+            var tags = Path.Combine(plc, "PLC tags", "Outputs Line A.xml");
+            var text = File.ReadAllText(tags);
+            var first = text.IndexOf("<SW.Tags.PlcTag ", StringComparison.Ordinal);
+            var tag = text.Substring(first, text.IndexOf("</SW.Tags.PlcTag>", first, StringComparison.Ordinal) + "</SW.Tags.PlcTag>".Length - first);
+            File.WriteAllText(tags, text.Insert(first, tag.Replace(">Conveyor_Run<", ">Spare_Out<").Replace("%Q10.0", "%Q99.0").Replace("ID=\"", "ID=\"9")));
+            File.WriteAllText(Path.Combine(plc, "Program blocks", "Spare_Calc.scl"),
+                File.ReadAllText(Path.Combine(plc, "Program blocks", "Diagnostics", "Line_Diag.scl")).Replace("FUNCTION \"Line_Diag\"", "FUNCTION \"Spare_Calc\""));
+            File.WriteAllText(Path.Combine(plc, "Program blocks", "Spare_Data.xml"),
+                File.ReadAllText(Path.Combine(plc, "Program blocks", "Line_Data.xml")).Replace("<Name>Line_Data</Name>", "<Name>Spare_Data</Name>").Replace("<Number>", "<Number>9"));
+            Call("offline_open", new JsonObject { ["folder"] = export });
+
+            var answer = Call("offline_check", new JsonObject { ["what"] = "never_used" });
+            string[] Names(string group) => answer["never_used"]![group] is JsonArray a ? a.Select(n => n!.GetValue<string>()).ToArray() : new string[0];
+            Assert.Contains("Spare_Out (%Q99.0), Outputs Line A", Names("tags"));
+            Assert.DoesNotContain(Names("tags"), t => t.StartsWith("Conveyor_Run", StringComparison.Ordinal) || t.StartsWith("Lamp_Fault", StringComparison.Ordinal));
+            Assert.Contains("Spare_Calc", Names("blocks"));
+            Assert.DoesNotContain(Names("blocks"), b => b.StartsWith("Belt_Calc", StringComparison.Ordinal));     // called by Conveyor_Ctrl
+            Assert.Contains("Spare_Data", Names("dbs"));
+            Assert.DoesNotContain(Names("dbs"), d => d.StartsWith("Line_Data", StringComparison.Ordinal));         // read and written by Line_Diag
+            Assert.StartsWith("1 of 3", answer["counts"]!["tags"]!.GetValue<string>());
+            Assert.Contains("HMI", answer["not_in_export"]!.GetValue<string>());
+            Assert.Equal(new[] { "libDrive_Type (Library)", "Motor_Data" }, Names("data_types"));                  // declared nowhere in the fixture
+        }
+
+        [Fact]
+        public void A_brief_compare_lists_what_changed_most_important_first()
+        {
+            // reviewer, 2026-12-17: a short summary for the shift, safety first and comments last, at most about 30 lines
+            var left = CopyFixture();
+            var blocks = "PLC_Line_A/Program blocks/";
+            File.Copy(Path.Combine(Fixture, "..", "Fbd", "Door_Logic.xml"), Path.Combine(left, blocks, "Door_Logic.xml"));
+            File.Copy(Path.Combine(Fixture, "..", "Fbd", "F_Stop.xml"), Path.Combine(left, blocks, "Safety", "F_Stop.xml"));
+            var right = Path.Combine(workDir, "Line_Export_Brief");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(right + file.Substring(left.Length)));
+                File.Copy(file, right + file.Substring(left.Length));
+            }
+            string R(string relative) => Path.Combine(right, blocks, relative);
+            Replace(R("Diagnostics/Line_Diag.scl"), "// made-up diagnostics for the offline tests", "// made-up diagnostics, reworded");   // a comment
+            Replace(R("Door_Logic.xml"), "<ConstantValue>T#2S</ConstantValue>", "<ConstantValue>T#3S</ConstantValue>");             // a timer
+            Replace(R("Line A/Conveyors/Conveyor_Ctrl_DB.xml"), "<StartValue>100</StartValue>", "<StartValue>120</StartValue>");   // a start value
+            Replace(R("Door_Logic.xml"), "<Component Name=\"Guard_Ok\" />", "<Component Name=\"Guard_Locked\" />");                 // an interlock
+            Replace(R("Safety/F_Stop.xml"), "<Component Name=\"Ack_Button\" />", "<Component Name=\"Ack_Key\" />");                 // safety
+
+            var brief = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["brief"] = true });
+            var lines = brief["most_important_first"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+            Assert.Equal(new[]
+            {
+                "safety: F_Stop: safety block, network 1: ESTOP1 ACK: \"Ack_Button\" → \"Ack_Key\"",
+                "logic: Door_Logic: network 1: AND in2: \"Guard_Ok\" → \"Guard_Locked\"",
+                "values: Door_Logic: network 2: TON PT: T#2S → T#3S",
+                "values: Conveyor_Ctrl_DB: Speed: 100 → 120",
+                "comments: Line_Diag: comments or blank lines differ",
+            }, lines);
+            Assert.StartsWith("4 changed, 0 only comments or titles", brief["result"]!.GetValue<string>());
+            Assert.NotNull(brief["safety"]);
+            Assert.Null(brief["changed_objects"]);                                                    // short: no full lists
+
+            // the same as a table to paste (reviewer, 2026-12-18), dated by each side's own files, also when both have one name
+            var twin = Path.Combine(workDir, "Older", "Line_Export");
+            Directory.CreateDirectory(Path.GetDirectoryName(twin)!);
+            Directory.Move(right, twin);
+            foreach (var f in Directory.GetFiles(left, "*", SearchOption.AllDirectories)) File.SetLastWriteTime(f, new DateTime(2026, 11, 2, 12, 0, 0));
+            foreach (var f in Directory.GetFiles(twin, "*", SearchOption.AllDirectories)) File.SetLastWriteTime(f, new DateTime(2026, 12, 17, 12, 0, 0));
+            var report = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = twin, ["left_plc"] = "PLC_Line_A", ["right_plc"] = "PLC_Line_A", ["brief"] = true, ["format"] = "markdown" });
+            var text = report["markdown"]!.GetValue<string>();
+            Assert.StartsWith("## Line_Export/PLC_Line_A → Line_Export/PLC_Line_A\n\nExported files dated 2026-11-02 → 2026-12-17.\nSafety program: CHANGED. 1 changed: F_Stop. ", text);
+            Assert.Contains("\n4 changed, 0 only comments or titles", text);
+            Assert.Contains("\n| Kind | Object | Change |\n|---|---|---|\n| safety | F_Stop | safety block, network 1: ESTOP1 ACK: \"Ack_Button\" → \"Ack_Key\" |\n", text);
+            Assert.Contains("\n| values | Conveyor_Ctrl_DB | Speed: 100 → 120 |\n", text);
+            Assert.DoesNotContain(workDir, text);                                                      // no folder path of this PC
+            Assert.Null(report["most_important_first"]);                                              // not the same thing twice
+        }
+
+        [Fact]
+        public void An_export_named_with_forward_slashes_is_found_as_opened()
+        {
+            // 2026-12-18: offline_compare with right='C:/…/export' opened it, then answered "No open export 'C:/…/export'"
+            var export = CopyFixture();
+            var slashes = export.Replace('\\', '/') + "/";
+            Call("offline_open", new JsonObject { ["folder"] = slashes });
+            Assert.Equal(14, Call("offline_list_blocks", new JsonObject { ["export"] = slashes, ["limit"] = 1000 })["count"]!.GetValue<int>());
+        }
+
+        [Fact]
+        public void What_an_export_does_not_hold_is_skipped_and_named_once()
+        {
+            // reviewer, 2026-12-17: HMI, watch tables and hardware are skipped cleanly and named under "not read", not as unreadable
+            var export = CopyFixture();
+            const string head = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Document>\r\n  <Engineering version=\"V20\" />\r\n";
+            Directory.CreateDirectory(Path.Combine(export, "HMI_Panel", "Screens"));
+            File.WriteAllText(Path.Combine(export, "HMI_Panel", "Screens", "Main.xml"), head + "  <Hmi.Screen.Screen ID=\"0\"><AttributeList><Name>Main</Name></AttributeList></Hmi.Screen.Screen>\r\n</Document>");
+            Directory.CreateDirectory(Path.Combine(export, "PLC_Line_A", "Watch and force tables"));
+            File.WriteAllText(Path.Combine(export, "PLC_Line_A", "Watch and force tables", "Watch_1.xml"), head + "  <SW.WatchAndForceTables.PlcWatchTable ID=\"0\"><AttributeList><Name>Watch_1</Name></AttributeList></SW.WatchAndForceTables.PlcWatchTable>\r\n</Document>");
+            File.WriteAllText(Path.Combine(export, "PLC_Line_A", "Line_A.aml"), "<CAEXFile />");
+
+            var opened = Call("offline_open", new JsonObject { ["folder"] = export });
+            Assert.Single(opened["plcs"]!.AsArray());                                                   // the HMI folder is not a PLC
+            Assert.Null(opened["unreadable"]);
+            var notRead = opened["not_read"]!.AsObject();
+            Assert.Equal(1, notRead["HMI objects (screens, HMI tags, text lists …)"]!.GetValue<int>());
+            Assert.Equal(1, notRead["watch and force tables"]!.GetValue<int>());
+            Assert.Equal(1, notRead["hardware configuration (AutomationML .aml files)"]!.GetValue<int>());
+            Assert.Equal("HMI_Panel", notRead["folders that are not a PLC"]!.GetValue<string>());
+            Assert.Contains("HMI screens", opened["not_in_export"]!.GetValue<string>());
+            Assert.Contains("HMI", Call("offline_find_references", new JsonObject { ["operand"] = "Conveyor_Run" })["not_in_export"]!.GetValue<string>());
+
+            var hmiOnly = Path.Combine(workDir, "Hmi_Only");
+            Directory.CreateDirectory(Path.Combine(hmiOnly, "HMI_Panel"));
+            File.Copy(Path.Combine(export, "HMI_Panel", "Screens", "Main.xml"), Path.Combine(hmiOnly, "HMI_Panel", "Main.xml"));
+            Assert.Contains("holds no PLC program, only 1 HMI objects", Error("offline_open", new JsonObject { ["folder"] = hmiOnly }));
+        }
+
+        [Fact]
+        public void Two_exports_are_compared_object_by_object_and_one_block_in_detail()
+        {
+            var left = CopyFixture();
+            var right = Path.Combine(workDir, "Line_Export_New");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                var target = right + file.Substring(left.Length);
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(file, target);
+            }
+            var blocks = Path.Combine(right, "PLC_Line_A", "Program blocks");
+            Replace(Path.Combine(blocks, "Line A", "Conveyors", "Conveyor_Ctrl.xml"), "<StartValue>100</StartValue>", "<StartValue>120</StartValue>");   // interface
+            Replace(Path.Combine(blocks, "Diagnostics", "Line_Diag.scl"), ".cycleCount + 1;", ".cycleCount + 2;");                                       // SCL line 17
+            Replace(Path.Combine(blocks, "Line A", "Valves", "libValve_Ctrl.liblink"), "b81e4d02", "4c07aaaa");                                           // library version
+            Replace(Path.Combine(blocks, "Line A", "Lift_Sequence.xml"), "2026-12-14T15:37:42.7054434Z", "2026-12-17T09:00:00.0000000Z");               // only exported again
+            Replace(Path.Combine(blocks, "Safety", "F_Guard.xml"), "<Text />", "<Text>Translated</Text>");                                                // a comment only
+            Replace(Path.Combine(right, "PLC_Line_A", "PLC tags", "Outputs Line A.xml"), "%Q10.1", "%Q10.2");                                             // a tag
+            File.Delete(Path.Combine(blocks, "Line A", "Conveyors", "Belt_Calc.xml"));
+            File.WriteAllText(Path.Combine(blocks, "Diagnostics", "New_Diag.scl"), "FUNCTION \"New_Diag\" : Void\nBEGIN\nEND_FUNCTION\n");
+
+            System.Collections.Generic.Dictionary<string, string> Snapshot() => Directory.GetFiles(workDir, "*", SearchOption.AllDirectories)
+                .ToDictionary(f => f, f => File.GetLastWriteTimeUtc(f).Ticks + ":" + new FileInfo(f).Length);
+            var before = Snapshot();
+            var all = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right });
+            Assert.Equal(8, all["same"]!.GetValue<int>());
+            Assert.Equal(4, all["changed"]!.GetValue<int>());
+            Assert.Equal(1, all["texts_only"]!.GetValue<int>());
+            Assert.Equal("F_Guard", all["texts_only_objects"]![0]!.GetValue<string>());
+            Assert.Equal("Belt_Calc", all["only_left_names"]![0]!.GetValue<string>());
+            Assert.Equal("New_Diag", all["only_right_names"]![0]!.GetValue<string>());
+            string Summary(string name) => all["changed_objects"]!.AsArray().Single(c => c!["name"]!.GetValue<string>() == name)!["summary"]!.GetValue<string>();
+            Assert.Equal("interface: 1 change", Summary("Conveyor_Ctrl"));
+            Assert.Equal("1 line differs", Summary("Line_Diag"));
+            Assert.Equal("library version differs (b81e… / 4c07…)", Summary("libValve_Ctrl"));
+            Assert.Equal("1 tag differs", Summary("Outputs Line A"));
+
+            JsonNode One(string name) => Call("offline_compare", new JsonObject { ["left"] = "Line_Export", ["right"] = "Line_Export_New", ["name"] = name });
+            Assert.Contains(One("Conveyor_Ctrl")["differences"]!.AsArray(), d => d!.GetValue<string>().StartsWith("interface Input Speed") && d.GetValue<string>().Contains("120"));
+            Assert.Equal("line 17: \"Line_Data\".cycleCount := \"Line_Data\".cycleCount + 1; → \"Line_Data\".cycleCount := \"Line_Data\".cycleCount + 2;",
+                One("Line_Diag")["differences"]![0]!.GetValue<string>());
+            Assert.Equal("tag Lamp_Fault: %Q10.1 → %Q10.2", One("Outputs Line A")["differences"]![0]!.GetValue<string>());
+            Assert.Equal("only comments or titles differ", One("F_Guard")["result"]!.GetValue<string>());
+            Assert.Equal("the same", One("Lift_Sequence")["result"]!.GetValue<string>());
+            Assert.Equal("only on the left", One("Belt_Calc")["result"]!.GetValue<string>());
+
+            // nothing was written into either folder
+            Assert.Equal(before, Snapshot());
+        }
+
+        [Fact]
+        public void An_export_network_change_is_named_in_the_words_of_the_compare()
+        {
+            var left = CopyFixture();
+            var right = Path.Combine(workDir, "Changed");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                var target = right + file.Substring(left.Length);
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(file, target);
+            }
+            // in network 1 an operand changes: #Speed is read where it was #Value
+            var fb = Path.Combine(right, "PLC_Line_A", "Program blocks", "Line A", "Conveyors", "Conveyor_Ctrl.xml");
+            Replace(fb, "<Component Name=\"Speed\" />", "<Component Name=\"lastSpeed\" />");
+            var one = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["name"] = "Conveyor_Ctrl" });
+            Assert.Equal("changed", one["result"]!.GetValue<string>());
+            Assert.Contains(one["differences"]!.AsArray(), d => d!.GetValue<string>().StartsWith("network 1: ") && d.GetValue<string>().Contains("lastSpeed"));
+        }
+
+        [Fact]
+        public void Odd_folders_links_open_files_half_written_files_and_folders_that_are_no_export()
+        {
+            // reviewer, 2026-12-17
+            // Windows only: a junction needs cmd.exe mklink, and a FileShare.None lock is not enforced elsewhere
+            if (!System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows)) return;
+            var folder = CopyFixture();
+            var blocks = Path.Combine(folder, "PLC_Line_A", "Program blocks");
+            var link = Path.Combine(blocks, "Loop");
+            var linked = false;
+            try
+            {
+                // a junction back up to the export folder: following it would never end
+                using (var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c mklink /J \"" + link + "\" \"" + folder + "\"")
+                       { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true }))
+                    mklink!.WaitForExit(10000);
+                linked = Directory.Exists(link);
+
+                var lockedPath = Path.Combine(blocks, "Locked_Data.xml");
+                File.WriteAllText(lockedPath, File.ReadAllText(Path.Combine(blocks, "Line_Data.xml")).Replace("<Name>Line_Data</Name>", "<Name>Locked_Data</Name>"));
+                var conveyor = File.ReadAllText(Path.Combine(blocks, "Line A", "Conveyors", "Conveyor_Ctrl.xml"));
+                File.WriteAllText(Path.Combine(blocks, "Half_Written.xml"), conveyor.Substring(0, conveyor.Length / 2));
+                // another program writing a file (it lets others read), and one holding a file for itself alone
+                using (new FileStream(Path.Combine(blocks, "Line_Data.xml"), FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
+                using (new FileStream(lockedPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    var open = Call("offline_open", new JsonObject { ["folder"] = folder });
+                    Assert.Equal(10, open["plcs"]![0]!["blocks"]!.GetValue<int>());   // Line_Data is read although it is open for writing
+                    var unreadable = open["unreadable"]!.AsArray().ToDictionary(u => u!["file"]!.GetValue<string>(), u => u!["reason"]!.GetValue<string>());
+                    Assert.StartsWith("could not be opened", unreadable["PLC_Line_A/Program blocks/Locked_Data.xml"]);
+                    Assert.StartsWith("the file is cut or damaged (line ", unreadable["PLC_Line_A/Program blocks/Half_Written.xml"]);
+                    if (linked) Assert.Contains("not followed", unreadable["PLC_Line_A/Program blocks/Loop/"]);
+                    Assert.Equal(linked ? 3 : 2, unreadable.Count);
+                    Assert.Equal("Static cycleCount: DInt", Call("offline_read_networks", new JsonObject { ["name"] = "Line_Data" })["members"]![0]!.GetValue<string>());
+                }
+            }
+            finally { if (linked) Directory.Delete(link); }
+
+            // a folder of other XML files is said to be no export, instead of an empty list
+            var other = Path.Combine(workDir, "Other", "Settings");
+            Directory.CreateDirectory(other);
+            File.WriteAllText(Path.Combine(other, "settings.xml"), "<settings><colour>blue</colour></settings>");
+            var (isError, text) = CallRaw("offline_open", new JsonObject { ["folder"] = Path.Combine(workDir, "Other") });
+            Assert.True(isError);
+            Assert.Contains("is not a TIA Portal export folder", text);
+
+            // an export with only one of the three areas
+            var tagsOnly = Path.Combine(workDir, "Tags_Only", "PLC_1", "PLC tags");
+            Directory.CreateDirectory(tagsOnly);
+            File.Copy(Path.Combine(Fixture, "PLC_Line_A", "PLC tags", "Outputs Line A.xml"), Path.Combine(tagsOnly, "Outputs Line A.xml"));
+            var tags = Call("offline_open", new JsonObject { ["folder"] = Path.Combine(workDir, "Tags_Only") })["plcs"]![0]!;
+            Assert.Equal(0, tags["blocks"]!.GetValue<int>());
+            Assert.Equal(1, tags["tag_tables"]!.GetValue<int>());
+
+            // a network path, where this machine shares its drive (skipped where it does not)
+            var unc = @"\\localhost\" + Fixture.Substring(0, 1) + "$" + Fixture.Substring(2);
+            bool reachable;
+            try { reachable = Directory.Exists(unc); } catch { reachable = false; }
+            if (reachable) Assert.Equal(10, Call("offline_open", new JsonObject { ["folder"] = unc })["plcs"]![0]!["blocks"]!.GetValue<int>());
+        }
+
+        [Fact]
+        public void Two_mirror_PLCs_with_the_same_blocks_are_never_mixed_up()
+        {
+            // reviewer, 2026-12-17: mirror lines, the same block names in two PLC folders, one block differs
+            var folder = CopyFixture();
+            var a = Path.Combine(folder, "PLC_Line_A");
+            var b = Path.Combine(folder, "PLC_Line_B");
+            foreach (var file in Directory.GetFiles(a, "*", SearchOption.AllDirectories))
+            {
+                var target = b + file.Substring(a.Length);
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(file, target);
+            }
+            Replace(Path.Combine(b, "Program blocks", "Diagnostics", "Line_Diag.scl"), ".cycleCount + 1;", ".cycleCount + 2;");
+            Call("offline_open", new JsonObject { ["folder"] = folder });
+
+            // without plc the tools that read one PLC ask which
+            foreach (var (tool, args) in new[] { ("offline_list_blocks", new JsonObject()), ("offline_read_networks", new JsonObject { ["name"] = "Line_Diag" }) })
+            {
+                var (isError, text) = CallRaw(tool, args);
+                Assert.True(isError, tool);
+                Assert.Contains("PLC_Line_A, PLC_Line_B", text);
+            }
+            string Line17(string plc) => Call("offline_read_networks", new JsonObject { ["name"] = "Line_Diag", ["plc"] = plc, ["from"] = 17, ["to"] = 17 })["lines"]![0]!.GetValue<string>();
+            Assert.EndsWith("+ 1;", Line17("PLC_Line_A"));
+            Assert.EndsWith("+ 2;", Line17("PLC_Line_B"));
+            Assert.Equal("PLC_Line_B/Program blocks/Diagnostics/Line_Diag.scl",
+                Call("offline_list_blocks", new JsonObject { ["plc"] = "PLC_Line_B", ["name_contains"] = "Line_Diag" })["items"]![0]!["source"]!.GetValue<string>());
+
+            // where-used: every use names its PLC; one PLC asked, only its uses
+            var both = Call("offline_find_references", new JsonObject { ["operand"] = "Conveyor_Run", ["contains"] = false });
+            Assert.Equal(2, both["count"]!.GetValue<int>());
+            Assert.Equal(new[] { "PLC_Line_A", "PLC_Line_B" }, both["usages"]!.AsArray().Select(u => u!["plc"]!.GetValue<string>()).OrderBy(p => p, StringComparer.Ordinal).ToArray());
+            Assert.Equal(2, both["index"]!.AsArray().Count);
+            var onlyB = Call("offline_find_references", new JsonObject { ["operand"] = "Conveyor_Run", ["plc"] = "PLC_Line_B", ["contains"] = false });
+            Assert.Equal("PLC_Line_B", onlyB["usages"]!.AsArray().Single()!["plc"]!.GetValue<string>());
+
+            // the two PLCs of one export compared: only the block that differs
+            var compare = Call("offline_compare", new JsonObject());
+            Assert.Equal("Line_Export/PLC_Line_A", compare["left"]!.GetValue<string>());
+            Assert.Equal("Line_Export/PLC_Line_B", compare["right"]!.GetValue<string>());
+            Assert.Equal(13, compare["same"]!.GetValue<int>());
+            Assert.Equal("Line_Diag", compare["changed_objects"]!.AsArray().Single()!["name"]!.GetValue<string>());
+            Assert.EndsWith("+ 2;", Call("offline_compare", new JsonObject { ["name"] = "Line_Diag" })["differences"]![0]!.GetValue<string>());
+            var reversed = Call("offline_compare", new JsonObject { ["left_plc"] = "PLC_Line_B", ["right_plc"] = "PLC_Line_A", ["name"] = "Line_Diag" });
+            Assert.EndsWith("+ 1;", reversed["differences"]![0]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void A_limit_asked_for_is_given_in_full_as_tia_list_blocks_does()
+        {
+            // a real export (2026-12-17): limit=5000 gave 155 of 1,556 items, while tia_list_blocks gives all it is asked for
+            var folder = CopyFixture();
+            var blocks = Path.Combine(folder, "PLC_Line_A", "Program blocks", "Many");
+            Directory.CreateDirectory(blocks);
+            var db = File.ReadAllText(Path.Combine(Fixture, "PLC_Line_A", "Program blocks", "Line_Data.xml"));
+            for (var i = 0; i < 900; i++)
+                File.WriteAllText(Path.Combine(blocks, "Data_" + i + ".xml"), db.Replace("<Name>Line_Data</Name>", "<Name>Data_With_A_Long_Name_" + i + "</Name>"));
+            Call("offline_open", new JsonObject { ["folder"] = folder });
+            var shortList = Call("offline_list_blocks", new JsonObject());
+            Assert.True(shortList["truncated"]!.GetValue<bool>());
+            Assert.Contains("limit=914", shortList["left_out"]!.GetValue<string>());
+            Assert.Equal(914, Call("offline_list_blocks", new JsonObject { ["limit"] = 5000 })["items"]!.AsArray().Count);
+        }
+
+        [Fact]
+        public void A_file_it_cannot_read_is_named_and_the_rest_still_works_and_nothing_is_written()
+        {
+            var folder = CopyFixture();
+            var blocks = Path.Combine(folder, "PLC_Line_A", "Program blocks");
+            File.WriteAllText(Path.Combine(blocks, "Broken.xml"), "<Document><SW.Blocks.FB ID=\"0\"><AttributeList>");
+            File.WriteAllText(Path.Combine(blocks, "Empty_Link.liblink"), "nothing here\r\n");
+            File.WriteAllText(Path.Combine(blocks, "notes.txt"), "not exported by TIA Portal");
+            var before = Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
+                .ToDictionary(f => f, f => File.GetLastWriteTimeUtc(f).Ticks + ":" + new FileInfo(f).Length);
+
+            var open = Call("offline_open", new JsonObject { ["folder"] = folder });
+            Assert.Equal(2, open["unreadable_count"]!.GetValue<int>());
+            var unreadable = open["unreadable"]!.AsArray();
+            Assert.Contains(unreadable, u => u!["file"]!.GetValue<string>() == "PLC_Line_A/Program blocks/Broken.xml" && u["reason"]!.GetValue<string>().StartsWith("the file is cut or damaged (line "));
+            Assert.Contains(unreadable, u => u!["file"]!.GetValue<string>() == "PLC_Line_A/Program blocks/Empty_Link.liblink" && u["reason"]!.GetValue<string>().Contains("TypeGuid"));
+            Assert.Equal(1, open["other_files"]![".txt"]!.GetValue<int>());
+            Assert.Equal(10, open["plcs"]![0]!["blocks"]!.GetValue<int>());
+            Assert.Equal(14, Call("offline_list_blocks", new JsonObject())["count"]!.GetValue<int>());
+
+            var after = Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
+                .ToDictionary(f => f, f => File.GetLastWriteTimeUtc(f).Ticks + ":" + new FileInfo(f).Length);
+            Assert.Equal(before, after);
+        }
+
+        [Fact]
+        public void Two_PLCs_and_two_exports_are_told_apart()
+        {
+            var folder = CopyFixture();
+            var second = Path.Combine(folder, "PLC_Line_B");
+            foreach (var file in Directory.GetFiles(Path.Combine(folder, "PLC_Line_A"), "*", SearchOption.AllDirectories))
+            {
+                var target = second + file.Substring(Path.Combine(folder, "PLC_Line_A").Length);
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(file, target);
+            }
+            File.Delete(Path.Combine(second, "Program blocks", "Line_Data.xml"));
+
+            var open = Call("offline_open", new JsonObject { ["folder"] = folder });
+            Assert.Equal(new[] { "PLC_Line_A", "PLC_Line_B" }, open["plcs"]!.AsArray().Select(p => p!["name"]!.GetValue<string>()).ToArray());
+            var (isError, text) = CallRaw("offline_list_blocks", new JsonObject());
+            Assert.True(isError);
+            Assert.Contains("PLC_Line_A, PLC_Line_B", text);
+            Assert.Equal(13, Call("offline_list_blocks", new JsonObject { ["plc"] = "plc_line_b" })["count"]!.GetValue<int>());
+
+            // a second export: then 'export' names which one
+            Call("offline_open", new JsonObject { ["folder"] = Path.Combine(Fixture, "PLC_Line_A") });
+            (isError, text) = CallRaw("offline_list_blocks", new JsonObject { ["plc"] = "PLC_Line_A" });
+            Assert.True(isError);
+            Assert.Contains("Several export folders are open", text);
+            Assert.Equal(14, Call("offline_list_blocks", new JsonObject { ["export"] = "PLC_Line_A" })["count"]!.GetValue<int>());
+            Assert.Equal(14, Call("offline_list_blocks", new JsonObject { ["export"] = folder, ["plc"] = "PLC_Line_A" })["count"]!.GetValue<int>());
+        }
+
+        [Fact]
+        public void The_offline_code_never_uses_TIA_Portal_or_Openness()
+        {
+            // the owner, 2026-12-17: the offline tools work with no TIA Portal installed; nothing in them may load the Openness DLL
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "build.ps1"))) dir = dir.Parent;
+            Assert.NotNull(dir);
+            var files = Directory.GetFiles(Path.Combine(dir!.FullName, "src", "TiaMcpBridge", "Offline"), "*.cs");
+            Assert.NotEmpty(files);
+            foreach (var file in files)
+                foreach (var word in new[] { "Late.", "OpennessRuntime", "TiaSession", "Siemens.Engineering" })
+                    Assert.False(File.ReadAllText(file).Contains(word), Path.GetFileName(file) + " uses " + word);
+        }
+
+        /// <summary>
+        /// Every refusal, unreadable reason and format error the offline tools can give, by its words (reviewer, 2026-12-17:
+        /// "every message read by a technician"). Each says what was found and what to do. A new or changed one fails here:
+        /// read it as a technician would, then add it to the list.
+        /// </summary>
+        [Fact]
+        public void Every_offline_message_is_listed_so_a_new_one_is_read_before_it_ships()
+        {
+            var known = new[]
+            {
+                " holds more than … files: that is not one export folder. Give the fold",
+                " is a file. Give the folder TIA Portal exported into (the one with the",
+                "from=… is past the end: the call tree has … lines.",
+                "what='why_off' needs 'operand': the output or memory bit to trace, e.g",
+                "other_plc names the same PLC (…): name a second PLC of the export, or ",
+                " holds no PLC program, only …, … …: offline mode reads the PLC program",
+                " is not a TIA Portal export folder: none of its … .xml, .scl or .libli",
+                "'folder' is missing: the folder TIA Portal exported the PLC into.",
+                "'match' must be 'folder' (the default: same folder and name) or 'name'",
+                "'format' must be 'json' (the default) or 'markdown' (a short report to",
+                "'name' is missing: the block, data type, tag table or library link to ",
+                "'name' must name a function block (or a library block) whose instance ",
+                "'operand' is missing: the tag, DB member, #local, %address or block to",
+                "'rename' pairs a part of the left side's names with the right side's: ",
+                "'to' must not be smaller than 'from'.",
+                "'what' must be 'written_twice' (an output or memory written in more th",
+                "'…' is not a folder path: give the full path of the export folder, e.g",
+                "'…name…' has only … lines.",
+                "'…name…' has only … tags.",
+                "/",
+                "/…a link to another folder (junction or symbolic link): not followed, ",
+                "Name the first PLC with plc (…, …).",
+                "Name the second PLC with other_plc (…, …), or a second export with oth",
+                "No '…' in … of the export ….… Its file could not be read: ….…… Close: ",
+                "No '…' on either side (…left…, …right…).",
+                "No PLC '…' in the export …. Its PLCs: …, ….",
+                "No export folder is open: call offline_open with the folder TIA Portal",
+                "No exported PLC in …: expected a folder per PLC with 'Program blocks',",
+                "No folder '…' in ….…folders",
+                "No open export '…'. Open: …, …; offline_open opens another.",
+                "Several export folders are open: name one with 'export' (…, …).",
+                "The export … holds … PLCs: name one with 'plc' (…, …).",
+                "The file … could not be read (…): if another program is writing it, wa",
+                "The folder … does not exist (or this user cannot see it): check the pa",
+                "To compare two PLCs of the export … name them with left_plc and right_",
+                "a library link without 'TypeGuid:' or 'VersionGuid:'",
+                "could not be opened (…): if TIA Portal or another program is still wri",
+                "from=… is past the end: … objects changed.",
+                "left_plc and right_plc are the same PLC (…): there is nothing to compa",
+                "no FUNCTION, FUNCTION_BLOCK, ORGANIZATION_BLOCK, DATA_BLOCK or TYPE in",
+                "no TIA Portal object in it (not a file TIA Portal exported)",
+                "plc and other_plc are the same PLC (…): name two different PLCs, or a ",
+            };
+            var source = Directory.GetFiles(Path.Combine(RepositoryRoot(), "src", "TiaMcpBridge", "Offline"), "*.cs").OrderBy(f => f, StringComparer.Ordinal)
+                                  .Select(File.ReadAllText).Aggregate("", (a, b) => a + b);
+            // the text pieces of each call, read up to its own closing bracket (a ");" inside a message ended an earlier regex early)
+            System.Collections.Generic.List<string> Pieces(int at)
+            {
+                var pieces = new System.Collections.Generic.List<string>();
+                var depth = 0;
+                for (var i = at; i < source.Length; i++)
+                {
+                    var c = source[i];
+                    if (c == '"')
+                    {
+                        var text = new System.Text.StringBuilder();
+                        for (i++; i < source.Length && source[i] != '"'; i++)
+                        {
+                            if (source[i] == '\\' && i + 1 < source.Length) { i++; text.Append(source[i] == 'n' ? '\n' : source[i]); }
+                            else text.Append(source[i]);
+                        }
+                        pieces.Add(text.ToString());
+                    }
+                    else if (c == '\'') i += source[i + 1] == '\\' ? 3 : 2;              // a char literal: '"', '\\'
+                    else if (c == '(') depth++;
+                    else if (c == ')' && --depth == 0) break;
+                }
+                return pieces;
+            }
+            var found = System.Text.RegularExpressions.Regex.Matches(source, @"(?:new UserError|new FormatException|Unreadable\.Add)\(").Cast<System.Text.RegularExpressions.Match>()
+                .Select(m => Pieces(m.Index + m.Length - 1)).Where(l => l.Count > 0)
+                .Select(l => string.Join("…", l)).Select(s => s.Length > 70 ? s.Substring(0, 70) : s)
+                .Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();
+            var added = found.Except(known).ToList();
+            Assert.True(added.Count == 0, "New offline messages; read each as a technician would (what was found, what to do), then list it:\n" + string.Join("\n", added));
+            Assert.Empty(known.Except(found));
+        }
+
+        [Fact]
+        public void A_project_or_a_project_archive_given_instead_of_an_export_says_what_it_is_and_what_to_do()
+        {
+            var project = Path.Combine(workDir, "Line_Project");
+            Directory.CreateDirectory(Path.Combine(project, "System"));
+            File.WriteAllText(Path.Combine(project, "Line_Project.ap20"), "");
+            var text = Error("offline_open", new JsonObject { ["folder"] = project });
+            Assert.Contains("Line_Project.ap20 is a TIA Portal project, not an export: open it in TIA Portal, then export the PLC with TIA Portal's Version Control Interface", text);
+            Assert.Contains("never opens a project", text);
+
+            var archive = Path.Combine(workDir, "Archives");
+            Directory.CreateDirectory(archive);
+            File.WriteAllText(Path.Combine(archive, "Line_2026.zap21"), "");
+            Assert.Contains("is a TIA Portal project archive, not an export: retrieve it in TIA Portal (Project > Retrieve)", Error("offline_open", new JsonObject { ["folder"] = archive }));
+            Assert.Contains("project archive", Error("offline_open", new JsonObject { ["folder"] = Path.Combine(archive, "Line_2026.zap21") }));
+        }
+
+        [Fact]
+        public void Texts_for_a_technician_hold_no_developer_words()
+        {
+            // reviewer, 2026-12-18: read by someone at the machine; names of files (".xml") and TIA Portal's own names stay
+            var words = new System.Text.RegularExpressions.Regex(@"(?<![\w.'])(XML|SimaticML|pars(e|ed|er|ing)|exceptions?|DTO|null|index(ed|es)?|serializ\w*|JSON|regex|enum|namespace|schema|stack trace)(?![\w'])",
+                                                                 System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            Assert.Matches(words, "not valid XML");
+            Assert.DoesNotMatch(words, "none of its 3 .xml files");
+            var src = Path.Combine(RepositoryRoot(), "src", "TiaMcpBridge");
+            var files = Directory.GetFiles(Path.Combine(src, "Offline"), "*.cs")
+                                 .Concat(new[] { "ChangeTracking.cs", "ExportView.cs" }.Select(f => Path.Combine(src, "App", f)))
+                                 .Concat(new[] { "BlockDiff.cs", "FbdChanges.cs" }.Select(f => Path.Combine(src, "Viewer", f))).ToList();
+            var found = new System.Collections.Generic.List<string>();
+            foreach (var file in files)
+                foreach (var line in File.ReadAllLines(file).Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal) && !l.Contains("Log.")))
+                    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(line, "\"((?:[^\"\\\\]|\\\\.)*)\""))
+                        if (m.Groups[1].Value.Contains(" ") && words.IsMatch(m.Groups[1].Value)) found.Add(Path.GetFileName(file) + ": " + m.Groups[1].Value);
+            Assert.True(found.Count == 0, "Say it in a technician's words:\n" + string.Join("\n", found));
+            // the program's own error text is not shown either: PlainWords.Why says it (NotProgramException carries our own words)
+            var raw = files.Where(f => Path.GetFileName(f) != "PlainWords.cs").SelectMany(f => File.ReadAllLines(f).Where(l => l.Contains("e.Message") && !l.Contains("Log.") && !l.Contains("export.NotRead[e.Message]")).Select(l => Path.GetFileName(f) + ": " + l.Trim())).ToList();
+            Assert.True(raw.Count == 0, "Use PlainWords.Why(e):\n" + string.Join("\n", raw));
+
+            Assert.Equal("the file is cut or damaged (line 1)", PlainWords.Why(Assert.ThrowsAny<System.Xml.XmlException>(() => System.Xml.Linq.XDocument.Parse("<a><b></a>"))));
+            Assert.DoesNotContain("Object reference", PlainWords.Why(new NullReferenceException("Object reference not set to an instance of an object.")));
+            Assert.Equal("it is no longer there", PlainWords.Why(new AggregateException(new FileNotFoundException("x"))));
+        }
+
+        [Fact]
+        public void Online_and_app_texts_hold_no_developer_words_a_technician_would_stumble_over()
+        {
+            // reviewer, 2026-12-18: the same check as offline, for the online tools' refusals and notes and the app
+            var words = new System.Text.RegularExpressions.Regex(@"(?<![\w.'])(XML|SimaticML|pars(e|ed|er|ing)|exceptions?|DTO|null|index(ed|es)?|serializ\w*|JSON|regex|enum|namespace|schema|stack trace)(?![\w'])",
+                                                                 System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            // what may stay: the documented "cross-reference index", an array's index, and answers to whoever sent or asked for XML (Claude)
+            var fine = new System.Text.RegularExpressions.Regex(@"[Cc]ross-reference index|name\[index\]|: an index that is|: the index |whole=true|format='xml'|\(format xml\)|for replace / insert\) xml|^The xml |" +
+                                                                @"is not valid XML: |^The XML is not valid: |Check the XML\.|<Number> in the XML|<Namespace />|characters \(xml\)|too big for one answer as XML|^Parse error: |^index of ");
+            var src = Path.Combine(RepositoryRoot(), "src", "TiaMcpBridge");
+            var files = new[] { "Tia", "App", "Mcp", "Tools", "Viewer", "Setup" }.SelectMany(d => Directory.GetFiles(Path.Combine(src, d), "*.cs", SearchOption.AllDirectories))
+                        .Where(f => Path.GetFileName(f) != "ToolCatalog.cs").ToList();                     // the tools' descriptions are for Claude
+            var found = new System.Collections.Generic.List<string>();
+            foreach (var file in files)
+                foreach (var line in File.ReadAllLines(file).Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal) && !l.Contains("Log.")))
+                    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(line, "\"((?:[^\"\\\\]|\\\\.)*)\""))
+                        if (m.Groups[1].Value.Contains(" ") && words.IsMatch(m.Groups[1].Value) && !fine.IsMatch(m.Groups[1].Value.Trim().Length == 0 ? "" : m.Groups[1].Value))
+                            found.Add(Path.GetFileName(file) + ": " + m.Groups[1].Value);
+            Assert.True(found.Count == 0, "Say it in a technician's words:\n" + string.Join("\n", found));
+            // the app shows no raw program error: PlainWords.Said keeps TIA Portal's own text and the bridge's refusals
+            var raw = files.Where(f => f.Contains(Path.DirectorySeparatorChar + "App" + Path.DirectorySeparatorChar) || Path.GetFileName(f) == "BlockView.cs" || Path.GetFileName(f) == "DashboardForm.cs")
+                           .SelectMany(f => File.ReadAllLines(f).Where(l => l.Contains("e.Message") && !l.Contains("Log.") && !l.Contains("UserError")).Select(l => Path.GetFileName(f) + ": " + l.Trim())).ToList();
+            // the online tools and the setup: a caught error of any kind goes through the same rule
+            raw.AddRange(files.SelectMany(f => File.ReadAllLines(f).Where(l => l.Contains("catch (Exception") && l.Contains("e.Message") && !l.Contains("Log.") && !l.Contains("e.Message.IndexOf"))
+                                                           .Select(l => Path.GetFileName(f) + ": " + l.Trim())));
+            Assert.True(raw.Count == 0, "Use PlainWords.Said(e):\n" + string.Join("\n", raw));
+        }
+
+        [Fact]
+        public void An_error_of_the_bridge_itself_is_said_plainly_and_TIA_Portals_own_text_stays()
+        {
+            Tool Failing(string name, bool writes, Func<Exception> e) =>
+                new Tool { Name = name, Title = name, Description = name, InputSchema = new Schema().Build(), Writes = writes, Handler = a => throw e() };
+            var server = new McpServer(new System.Collections.Generic.List<Tool>
+            {
+                Failing("tia_list_tags", false, () => new NullReferenceException("Object reference not set to an instance of an object.")),
+                Failing("tia_write_tags", true, () => new InvalidCastException("Unable to cast object of type 'A' to type 'B'.")),
+                Failing("tia_compile", false, () => new InvalidOperationException("The PLC is being edited by another user.")),
+            }, "test");
+            string Said(string tool) => Assert.IsType<JsonObject>(server.HandleLine(new JsonObject
+            {
+                ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call", ["params"] = new JsonObject { ["name"] = tool, ["arguments"] = new JsonObject() },
+            }.ToJsonString()))["result"]!["content"]![0]!["text"]!.GetValue<string>();
+            Assert.Contains("The bridge made an error of its own (the details are in the bridge", Said("tia_list_tags"));
+            Assert.DoesNotContain("Object reference", Said("tia_list_tags"));
+            Assert.Contains("Nothing was changed.", Said("tia_write_tags"));
+            Assert.DoesNotContain("Unable to cast", Said("tia_write_tags"));
+            Assert.Contains("The PLC is being edited by another user.", Said("tia_compile"));
+        }
+
+        [Fact]
+        public void An_SCL_call_keeps_the_name_of_the_block_it_calls_and_is_found_as_a_use()
+        {
+            // found on real V20 and V21 exports, 2026-12-19: SCL keeps the called name in Instance, and it was lost
+            string Code(string xml) => TiaMcpBridge.Viewer.SimaticMl.SourceText(System.Xml.Linq.XElement.Parse(xml));
+            const string Arguments = "<Token Text=\"(\" /><Token Text=\")\" />";
+            Assert.Equal("\"Scale\"()", Code("<Access Scope=\"Call\"><CallInfo BlockType=\"FC\"><Instance Scope=\"GlobalVariable\"><Component Name=\"Scale\" /></Instance>" + Arguments + "</CallInfo></Access>"));
+            Assert.Equal("#Pump()", Code("<Access Scope=\"Call\"><CallInfo Name=\"Pump_FB\" BlockType=\"FB\"><Instance Scope=\"LocalVariable\"><Component Name=\"Pump\" /></Instance>" + Arguments + "</CallInfo></Access>"));
+            Assert.Equal("\"Pump_DB\"()", Code("<Access Scope=\"Call\"><CallInfo Name=\"Pump_FB\" BlockType=\"FB\"><Instance Scope=\"GlobalVariable\"><Component Name=\"Pump_DB\" /></Instance>" + Arguments + "</CallInfo></Access>"));
+            Assert.Equal("ABS()", Code("<Access Scope=\"Call\"><Instruction Name=\"ABS\">" + Arguments + "</Instruction></Access>"));
+
+            foreach (var version in new[] { "V20", "V21" })
+            {
+                var folder = Path.Combine(Fixture, "..", "Versions", version);
+                Call("offline_open", new JsonObject { ["folder"] = folder });
+                Assert.Contains(Call("offline_read_networks", new JsonObject { ["export"] = version, ["name"] = "ZZ_Conveyor", ["from"] = 1, ["to"] = 1 })["networks"]![0]!["lines"]!.AsArray(), l => l!.GetValue<string>().Contains("\"ZZ_Scale\"(Raw := #Raw_Speed)"));
+                var uses = Call("offline_find_references", new JsonObject { ["export"] = version, ["operand"] = "ZZ_Scale" })["usages"]!.AsArray();
+                Assert.Contains(uses, u => u!["block"]!.GetValue<string>() == "ZZ_Conveyor" && u["access"]!.GetValue<string>() == "Call");
+            }
+        }
+
+        [Fact]
+        public void A_V20_and_a_V21_export_differ_only_where_the_block_does()
+        {
+            // the number differs and one time is changed: the layout (V20 breaks the long call, drops indentation) is no difference
+            var versions = Path.Combine(Fixture, "..", "Versions");
+            var copy = Path.Combine(workDir, "V21_number");
+            foreach (var file in Directory.GetFiles(Path.Combine(versions, "V21"), "*", SearchOption.AllDirectories))
+            {
+                var target = Path.Combine(copy, file.Substring(Path.Combine(versions, "V21").Length + 1));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                var text = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(file), "<Number>\\d+</Number>", "<Number>77</Number>");
+                File.WriteAllText(target, text);
+            }
+            JsonArray Differences(string name) => Call("offline_compare", new JsonObject { ["left"] = Path.Combine(versions, "V20"), ["right"] = copy, ["name"] = name })["differences"]!.AsArray();
+            foreach (var name in new[] { "ZZ_Scale", "ZZ_Conveyor" })
+                Assert.StartsWith("Number: ", Assert.Single(Differences(name))!.GetValue<string>());
+            var all = Call("offline_compare", new JsonObject { ["left"] = Path.Combine(versions, "V20"), ["right"] = copy });
+            Assert.DoesNotContain("network changed", all.ToJsonString());
+
+            var conveyor = Directory.GetFiles(copy, "ZZ_Conveyor.xml", SearchOption.AllDirectories).Single();
+            File.WriteAllText(conveyor, File.ReadAllText(conveyor).Replace("T#2S", "T#3S"));
+            var lines = Differences("ZZ_Conveyor").Select(l => l!.GetValue<string>()).ToList();
+            Assert.Equal(2, lines.Count);
+            Assert.StartsWith("network 1, line 2", lines[0]);
+            Assert.Contains("T#2S", lines[0]);
+            Assert.Contains("T#3S", lines[0]);
+        }
+
+        [Theory]
+        [InlineData("IF #a THEN\n   #b := 1;\nEND_IF;", "IF #a THEN #b:=1; END_IF;", true)]
+        [InlineData("#b := 'a  b';", "#b := 'a b';", false)]
+        [InlineData("\"My Tag\" := 1;", "\"MyTag\" := 1;", false)]
+        [InlineData("// off\n#b := 1;", "// off #b := 1;", false)]
+        public void Layout_is_no_difference_but_text_and_comments_are(string left, string right, bool same) =>
+            Assert.Equal(same, TiaMcpBridge.Viewer.BlockDiff.Squeeze(left) == TiaMcpBridge.Viewer.BlockDiff.Squeeze(right));
+
+        string Error(string tool, JsonObject args)
+        {
+            var (isError, text) = CallRaw(tool, args);
+            Assert.True(isError, tool + " did not refuse: " + text);
+            return text;
+        }
+
+        static string RepositoryRoot()
+        {
+            for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+                if (File.Exists(Path.Combine(dir.FullName, "build.ps1"))) return dir.FullName;
+            throw new DirectoryNotFoundException("the repository above " + AppContext.BaseDirectory);
+        }
+
+        [Fact]
+        public void Without_an_export_the_offline_tools_say_what_to_do()
+        {
+            var (isError, text) = CallRaw("offline_list_blocks", new JsonObject());
+            Assert.True(isError);
+            Assert.Contains("call offline_open", text);
+            (isError, text) = CallRaw("offline_open", new JsonObject { ["folder"] = Path.Combine(workDir, "missing") });
+            Assert.True(isError);
+            Assert.Contains("does not exist", text);
+            Directory.CreateDirectory(Path.Combine(workDir, "empty", "sub"));
+            (isError, text) = CallRaw("offline_open", new JsonObject { ["folder"] = Path.Combine(workDir, "empty") });
+            Assert.True(isError);
+            Assert.Contains("No exported PLC", text);
+            (isError, text) = CallRaw("offline_open", new JsonObject { ["folder"] = Path.Combine(Fixture, ".vci", "workspace.vci.config") });
+            Assert.True(isError);
+            Assert.Contains("is a file", text);
+            Assert.False(session.IsConnected);
+        }
+    }
+}

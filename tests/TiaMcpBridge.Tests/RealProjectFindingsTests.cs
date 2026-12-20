@@ -1,0 +1,897 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+using TiaMcpBridge.Mcp;
+using TiaMcpBridge.Tia;
+using TiaMcpBridge.Tools;
+using Xunit;
+
+namespace TiaMcpBridge.Tests
+{
+    /// <summary>Findings of the full test run on the real project (Line1).</summary>
+    public class RealProjectFindingsTests : IDisposable
+    {
+        readonly string workDir;
+        readonly TiaSession session = new TiaSession();
+        readonly McpServer server;
+        readonly Action<string, string> originalLaunch = TiaSession.LaunchPortal;
+
+        public RealProjectFindingsTests()
+        {
+            OpennessRuntime.ConfiguredDll = Path.Combine(AppContext.BaseDirectory, "Siemens.Engineering.dll");
+            Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "ResetSimulation");
+            workDir = Path.Combine(Path.GetTempPath(), "tia-mcp-tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(workDir);
+            Backups.Root = Path.Combine(workDir, "backups");
+            ActivityJournal.FilePath = Path.Combine(workDir, "activity.jsonl");
+            ChangeLog.FilePath = Path.Combine(workDir, "changes.jsonl");
+            Staging.Root = Path.Combine(workDir, "staging");
+            Staging.Forced = false;
+            TiaSession.PollInterval = TimeSpan.FromMilliseconds(20);
+            TiaSession.LaunchPortal = (exe, file) => Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "SimulateUserStart", file);
+            server = new McpServer(ToolCatalog.Build(session, readOnly: false), ToolCatalog.Instructions);
+        }
+
+        public void Dispose()
+        {
+            TiaSession.LaunchPortal = originalLaunch;
+            TiaSession.PollInterval = TimeSpan.FromSeconds(2);
+            Staging.Forced = null;
+            Staging.Root = TestIsolation.StagingRoot;
+            ChangeLog.FilePath = null;
+            session.Dispose();
+            try { Directory.Delete(workDir, true); } catch { }
+        }
+
+        (bool error, string text) CallRaw(string tool, JsonObject args)
+        {
+            var request = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call", ["params"] = new JsonObject { ["name"] = tool, ["arguments"] = args } };
+            var result = server.HandleLine(request.ToJsonString())!["result"]!;
+            return (result["isError"]!.GetValue<bool>(), result["content"]![0]!["text"]!.GetValue<string>());
+        }
+
+        JsonNode Call(string tool, JsonObject args = null)
+        {
+            var (error, text) = CallRaw(tool, args ?? new JsonObject());
+            Assert.False(error, tool + ": " + text);
+            return text.TrimStart().StartsWith("{") ? JsonNode.Parse(text) : JsonValue.Create(text);
+        }
+
+        void ProjectWithPlc()
+        {
+            Call("tia_connect", new JsonObject { ["mode"] = "start", ["with_ui"] = false });
+            Call("tia_create_project", new JsonObject { ["directory"] = workDir, ["name"] = "Line1" });
+            Call("tia_add_device", new JsonObject { ["type_identifier"] = "OrderNumber:6ES7 516-3AN02-0AB0/V2.9", ["name"] = "PLC_1" });
+        }
+
+        [Fact]
+        public void A_closed_TIA_Portal_is_released_and_a_new_one_started()
+        {
+            var file = Path.Combine(workDir, "Line1.ap20");
+            File.WriteAllText(file, "<Data Type=\"Project\" Name=\"Line1\" />");   // a project file's first line: the bridge looks before starting TIA Portal
+            session.OpenProject(file, upgrade: false);                          // TIA Portal started by the bridge
+            Assert.True(session.IsConnected);
+            Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "ResetSimulation");   // the user closes TIA Portal
+            Assert.False(session.IsConnected);                                  // the dead connection is noticed
+            var project = session.OpenProject(file, upgrade: false);           // and opening starts a new one
+            Assert.Equal("Line1", Late.Str(project, "Name"));
+        }
+
+        [Fact]
+        public void TIA_Portal_closed_and_opened_again_answers_from_the_new_one()
+        {
+            // reviewer, 2026-12-14: the bridge keeps more between calls (remembered type folders, the cross-reference cache);
+            // after TIA Portal is closed and opened again with the same project, nothing may come from the old one
+            var file = Path.Combine(workDir, "Line1.ap20");
+            File.WriteAllText(file, "<Data Type=\"Project\" Name=\"Line1\" />");
+            void Build(string typeFolder, string fc)
+            {
+                session.OpenProject(file, upgrade: false);
+                Call("tia_add_device", new JsonObject { ["type_identifier"] = "OrderNumber:6ES7 516-3AN02-0AB0/V2.9", ["name"] = "PLC_1" });
+                Call("tia_write_source", new JsonObject { ["folder"] = typeFolder, ["source"] = "TYPE \"ZZ_T\"\nVERSION : 0.1\n   STRUCT\n      a : Int;\n   END_STRUCT;\nEND_TYPE\n" });
+                Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"" + fc + "\" : Void\nVERSION : 0.1\n   VAR_TEMP\n      t : \"ZZ_T\";\n   END_VAR\nBEGIN\n   #t.a := 1;\nEND_FUNCTION\n" });
+                Call("tia_write_tags", new JsonObject { ["table"] = "ZZ_Io", ["tags"] = new JsonArray(new JsonObject { ["name"] = "ZZ_In", ["data_type"] = "\"ZZ_T\"", ["address"] = "%I10.0" }) });
+            }
+
+            Build("ZZ_A", "ZZ_Old_Fc");
+            Assert.Contains("ZZ_In", Call("tia_list_tags", new JsonObject { ["table"] = "ZZ_Io" })!.ToJsonString());
+            Assert.Contains("ZZ_Old_Fc", Call("tia_find_references", new JsonObject { ["operand"] = "ZZ_T" })!.ToJsonString());   // the index is built
+            Assert.Equal("ZZ_A", PlcOps.FindType(session.ResolvePlc(null), "ZZ_T").Folder);                                      // and the folder remembered
+
+            Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "ResetSimulation");               // the user closes TIA Portal
+            var (closed, why) = CallRaw("tia_list_tags", new JsonObject());
+            Assert.True(closed);                                                                                             // said clearly, not a dead object's error
+            Assert.Contains("The TIA Portal this bridge was attached to", why);
+            Assert.DoesNotContain("\"exception\"", why);
+
+            Build("ZZ_B", "ZZ_New_Fc");                                                                                      // opened again: the same file, changed meanwhile
+            var tags = Call("tia_list_tags", new JsonObject { ["table"] = "ZZ_Io" })!.ToJsonString();
+            Assert.Contains("ZZ_In", tags);
+            Assert.Equal("ZZ_B", PlcOps.FindType(session.ResolvePlc(null), "ZZ_T").Folder);
+            var export = Call("tia_export_xml", new JsonObject { ["name"] = "ZZ_New_Fc" })!.ToJsonString();
+            Assert.Contains("ZZ_New_Fc", export);
+            var (gone, goneWhy) = CallRaw("tia_export_xml", new JsonObject { ["name"] = "ZZ_Old_Fc" });
+            Assert.True(gone, goneWhy);                                                                                      // not served from the old TIA Portal
+            var uses = Call("tia_find_references", new JsonObject { ["operand"] = "ZZ_T" })!.ToJsonString();
+            Assert.Contains("ZZ_New_Fc", uses);
+            Assert.DoesNotContain("ZZ_Old_Fc", uses);                                                                        // the cached index is brought up to date
+            Staging.Forced = true;
+            try
+            {
+                var staged = Call("tia_delete_block", new JsonObject { ["name"] = "ZZ_T" })!.ToJsonString();                 // the delete check's known uses
+                Assert.Contains("ZZ_New_Fc", staged);
+                Assert.DoesNotContain("ZZ_Old_Fc", staged);
+            }
+            finally { Staging.Forced = false; }
+        }
+
+        [Fact]
+        public void An_unanswered_Openness_access_window_is_named_while_waiting_and_after_the_timeout()
+        {
+            // a TIA Portal is running; the bridge attaches to it, and TIA Portal asks the user first
+            Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "SimulateRunningInstance", 5644);
+            var processType = OpennessRuntime.RequireType("Siemens.Engineering.TiaPortalProcess");
+            processType.GetProperty("AccessNotAllowed")!.SetValue(null, true);
+            try
+            {
+                var (error, text) = CallRaw("tia_connect", new JsonObject());
+                Assert.True(error);
+                Assert.Contains("'Openness access' window", text);
+                Assert.Contains("click Yes to allow it, or No or the window's X to refuse. After Yes, call tia_connect again", text);
+                Assert.Contains("After Yes, call tia_connect again", text);
+                Assert.Contains("Security error. The operation has timed out.", text);       // Openness' own words are kept
+            }
+            finally { processType.GetProperty("AccessNotAllowed")!.SetValue(null, false); }
+
+            // while it waits, tia_status names the window (seen on V20: "Openness access (0033:000666)", behind other windows)
+            Assert.Null(OpennessPrompt.Hint());
+            var before = OpennessPrompt.OpenWindows;
+            OpennessPrompt.OpenWindows = () => new List<(int, string)> { (5644, "Openness access (0033:000666)") };
+            try
+            {
+                var hint = OpennessPrompt.Hint();
+                Assert.Contains("process 5644", hint);
+                Assert.Contains("'Openness access (0033:000666)' window", hint);
+                Assert.Contains("click Yes to allow it, or No or the window's X to refuse.", hint);
+            }
+            finally { OpennessPrompt.OpenWindows = before; }
+        }
+
+        [Fact]
+        public void TIA_Portals_own_background_helper_is_not_listed_as_a_second_TIA_Portal()
+        {
+            // as seen on V20: 5644 is the TIA Portal with the project, 9872 its SearchReplaceBackgroundProcess, 7000 another TIA Portal
+            var parents = new Dictionary<int, int?> { [5644] = 4188, [9872] = 5644, [7000] = 4188, [7100] = null };
+            var before = OpennessLocator.ParentProcessId;
+            OpennessLocator.ParentProcessId = id => parents[id];
+            try
+            {
+                Assert.Equal(new[] { 5644, 7000, 7100 }, OpennessLocator.WithoutHelpers(new[] { 5644, 9872, 7000, 7100 }));
+                // a helper whose TIA Portal is gone is no longer recognised as one, and is listed rather than hidden
+                Assert.Equal(new[] { 9872 }, OpennessLocator.WithoutHelpers(new[] { 9872 }));
+            }
+            finally { OpennessLocator.ParentProcessId = before; }
+
+            // the real lookup works: this test process has a parent (Windows only: it asks ntdll)
+            if (Environment.OSVersion.Platform == PlatformID.Win32NT) Assert.NotNull(OpennessLocator.ParentProcessId(System.Diagnostics.Process.GetCurrentProcess().Id));
+        }
+
+        [Fact]
+        public void A_TIA_Portal_whose_old_parent_id_was_reused_by_a_helper_is_still_listed()
+        {
+            // seen in the VM: V20 (2824, 00:54) had as parent the id 4260 of a process long gone; at 01:50 V21's helper
+            // (child of V21, 5328) got that id, and V20 vanished from tia_status as if it were a helper
+            var parents = new Dictionary<int, int?> { [2824] = 4260, [5328] = 4360, [4260] = 5328 };
+            var started = new Dictionary<int, DateTime?> { [2824] = new DateTime(2026, 12, 6, 0, 54, 41), [5328] = new DateTime(2026, 12, 6, 1, 38, 31), [4260] = new DateTime(2026, 12, 6, 1, 50, 1) };
+            var (beforeParent, beforeStart) = (OpennessLocator.ParentProcessId, OpennessLocator.StartTime);
+            OpennessLocator.ParentProcessId = id => parents[id];
+            OpennessLocator.StartTime = id => started[id];
+            try
+            {
+                Assert.Equal(new[] { 2824, 5328 }, OpennessLocator.WithoutHelpers(new[] { 2824, 5328, 4260 }));
+                OpennessLocator.StartTime = id => null;                                    // start times unreadable: as before
+                Assert.Equal(new[] { 5328 }, OpennessLocator.WithoutHelpers(new[] { 2824, 5328, 4260 }));
+            }
+            finally { OpennessLocator.ParentProcessId = beforeParent; OpennessLocator.StartTime = beforeStart; }
+        }
+
+        [Fact]
+        public void A_member_named_like_a_keyword_is_named_in_the_generation_error()
+        {
+            // TIA Portal V20's own text for DBs with the members counter, title and value (value is accepted)
+            const string error = "An error occurred during code generation. External source files mcp_20261204_112850 Generating block \"ZZ_Kw_counter\"... " +
+                "Generating block \"ZZ_Kw_title\"...  Generating block \"ZZ_Kw_value\"... Block was successfully compiled.   " +
+                "10 Errors, 0 Warning: Import of 'mcp_20261204_112850' completed with errors.   The block generation has been stopped.    " +
+                "Row 000013: Syntax error: The specified value \"counter\" is invalid.   Row 000040: Syntax error at letter '':'' after ''title ''.   " +
+                "Row 000041: Block ZZ_Kw_title could not be created.";
+            const string source = "DATA_BLOCK \"ZZ_Kw_counter\"\nVERSION : 0.1\n   VAR\n      counter : DInt := 5;\n   END_VAR\nBEGIN\nEND_DATA_BLOCK\n" +
+                                  "DATA_BLOCK \"ZZ_Kw_title\"\nVERSION : 0.1\n   VAR\n      title { S7_SetPoint := 'True'} : String[20];\n   END_VAR\nBEGIN\nEND_DATA_BLOCK\n" +
+                                  "DATA_BLOCK \"ZZ_Kw_value\"\nVERSION : 0.1\n   VAR\n      value : Int;\n   END_VAR\nBEGIN\nEND_DATA_BLOCK\n";
+
+            var hint = PlcOps.KeywordMemberHint(source, error);
+            Assert.NotNull(hint);
+            Assert.Contains("'counter', 'title'", hint);
+            Assert.DoesNotContain("'value'", hint);
+            Assert.Contains("\"counter\" : DInt;", hint);       // its own type, as TIA Portal writes it
+
+            // a rejected word that is not a member name (e.g. a misspelt keyword in the code) gets no such hint
+            Assert.Null(PlcOps.KeywordMemberHint("FUNCTION \"F\" : Void\nBEGIN\n   IFF #a THEN\nEND_FUNCTION\n", "Row 000003: The specified value \"IFF\" is invalid."));
+        }
+
+        [Fact]
+        public void A_TIA_Portal_that_dies_while_starting_is_reported_at_once()
+        {
+            // seen on V20: TIA Portal killed while it loaded the project; tia_open_project waited on ("Starting TIA Portal ...")
+            var file = Path.Combine(workDir, "Line1.ap20");
+            File.WriteAllText(file, "<Data Type=\"Project\" Name=\"Line1\" />");   // a project file's first line: the bridge looks before starting TIA Portal
+            var calls = 0;
+            TiaSession.LaunchPortal = (exe, f) => { };                          // started, but never reaches Openness ...
+            TiaSession.PortalWindowsProcesses = () => ++calls switch { 1 => new int[0], 2 => new[] { 4711 }, _ => new int[0] };   // ... and dies
+            try
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var error = Assert.Throws<UserError>(() => session.OpenProject(file, upgrade: false));
+                Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "waited " + watch.Elapsed);
+                Assert.Contains("4711", error.Message);
+                Assert.Contains("closed while it was starting", error.Message);
+            }
+            finally { TiaSession.PortalWindowsProcesses = () => Array.Empty<int>(); }
+        }
+
+        [Fact]
+        public void After_TIA_Portal_went_away_the_next_answer_says_so()
+        {
+            var file = Path.Combine(workDir, "Line1.ap20");
+            File.WriteAllText(file, "<Data Type=\"Project\" Name=\"Line1\" />");   // a project file's first line: the bridge looks before starting TIA Portal
+            session.OpenProject(file, upgrade: false);
+            Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "ResetSimulation");   // killed
+            var (error, text) = CallRaw("tia_list_blocks", new JsonObject());
+            Assert.True(error);
+            Assert.Contains("has closed", text);
+            Assert.Contains("not saved", text);
+            Assert.Contains("tia_open_project", text);
+            Assert.Contains("has closed", Call("tia_status")!["connection"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void Block_list_counts_by_type_and_language()
+        {
+            ProjectWithPlc();
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION_BLOCK \"A\"\nBEGIN\nEND_FUNCTION_BLOCK\nFUNCTION_BLOCK \"B\"\nBEGIN\nEND_FUNCTION_BLOCK\n", ["compile"] = false });
+            var list = Call("tia_list_blocks", new JsonObject { ["limit"] = 1 })!;
+            Assert.Equal(2, list["counts_by_type"]!["FB"]!["total"]!.GetValue<int>());   // counted even when the list is cut
+        }
+
+        [Fact]
+        public void Write_source_puts_a_new_block_into_a_folder_with_a_number_and_compiles_only_it()
+        {
+            ProjectWithPlc();
+            var result = Call("tia_write_source", new JsonObject
+            {
+                ["source"] = "FUNCTION \"ZZ_WS_Test\" : Void\nVERSION : 0.1\nBEGIN\nEND_FUNCTION\n",
+                ["folder"] = "ZZ_Claude_Test",
+                ["number"] = 9100,
+            })!;
+            var found = PlcOps.FindBlockOrType(session.ResolvePlc(null), "ZZ_WS_Test");
+            Assert.Equal("ZZ_Claude_Test", found.Folder);
+            Assert.Equal("ZZ_Claude_Test", result["moved_to"]!["folder"]!.GetValue<string>());     // the name, not an empty list
+            Assert.Equal(9100, Late.TryGet(found.Item, "Number"));
+            Assert.Equal("block ZZ_WS_Test", result["compile"]!["scope"]!.GetValue<string>());   // only the new block, not the whole PLC
+            Assert.Single(PlcOps.AllBlocks(session.ResolvePlc(null)), b => Late.Str(b.item, "Name") == "ZZ_WS_Test");
+        }
+
+        [Fact]
+        public void Write_source_can_still_compile_the_whole_plc()
+        {
+            ProjectWithPlc();
+            var result = Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"ZZ_X\" : Void\nBEGIN\nEND_FUNCTION\n", ["compile_all"] = true })!;
+            Assert.Equal("software", result["compile"]!["scope"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void Tag_table_and_empty_folder_can_be_deleted()
+        {
+            ProjectWithPlc();
+            Call("tia_write_tags", new JsonObject { ["table"] = "ZZ_Test", ["tags"] = new JsonArray(new JsonObject { ["name"] = "ZZ_Flag", ["data_type"] = "Bool", ["address"] = "%M999.0" }) });
+            var xml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "SimaticML", "AlarmsContainer.xml"));
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = xml, ["folder"] = "ZZ_Claude_Test" });
+
+            var (error, text) = CallRaw("tia_delete_folder", new JsonObject { ["folder"] = "ZZ_Claude_Test" });
+            Assert.True(error);                                                  // not empty yet
+            Assert.Contains("AlarmsContainer", text);
+            Call("tia_delete_block", new JsonObject { ["name"] = "AlarmsContainer" });
+            Call("tia_delete_folder", new JsonObject { ["folder"] = "ZZ_Claude_Test" });
+
+            var deleted = Call("tia_delete_tag_table", new JsonObject { ["table"] = "ZZ_Test" })!;
+            Assert.NotNull(deleted["backup"]);
+            var tables = Call("tia_list_tags", new JsonObject())!.ToJsonString();
+            Assert.DoesNotContain("ZZ_Test", tables);
+            Assert.Contains(ChangeLog.Read(new[] { ChangeLog.FilePath }, DateTime.MinValue), c => c.Block == "ZZ_Test" && c.Kind == "deleted");
+        }
+
+        [Fact]
+        public void Deletes_of_tag_tables_and_folders_wait_in_review_mode()
+        {
+            ProjectWithPlc();
+            Call("tia_write_tags", new JsonObject { ["table"] = "ZZ_Test", ["tags"] = new JsonArray(new JsonObject { ["name"] = "ZZ_Flag", ["data_type"] = "Bool", ["address"] = "%M999.0" }) });
+            Staging.Forced = true;
+            Call("tia_delete_tag_table", new JsonObject { ["table"] = "ZZ_Test" });
+            Assert.Contains("ZZ_Test", Call("tia_list_tags", new JsonObject())!.ToJsonString());
+            Staging.Apply(session, Staging.List(pendingOnly: true).Single());
+            Assert.DoesNotContain("ZZ_Test", Call("tia_list_tags", new JsonObject())!.ToJsonString());
+        }
+
+        [Fact]
+        public void Claude_can_discard_its_own_proposal()
+        {
+            ProjectWithPlc();
+            Staging.Forced = true;
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION_BLOCK \"ZZ_A\"\nBEGIN\nEND_FUNCTION_BLOCK\n" });
+            var id = Staging.List(pendingOnly: true).Single().Id;
+            Call("tia_discard_pending_change", new JsonObject { ["id"] = id });
+            Assert.Equal(Staging.States.Discarded, Staging.Find(id).Status);
+        }
+
+        // ------------------------------------------------------------- v0.12.2 test run: broken blocks, folders, stale flags
+
+        const string Broken = "FUNCTION_BLOCK \"ZZ_Big_Test\"\n// MAKE_INCONSISTENT\nVERSION : 0.1\nBEGIN\n   \"UNDEFINED_VAR\" := TRUE;\nEND_FUNCTION_BLOCK\n";
+        const string Fixed = "FUNCTION_BLOCK \"ZZ_Big_Test\"\n// MAKE_INCONSISTENT\nVERSION : 0.1\nBEGIN\nEND_FUNCTION_BLOCK\n";
+
+        [Fact]
+        public void A_new_block_that_does_not_compile_is_generated_into_its_folder()
+        {
+            // before 2026-12-07 a new block was generated into the root and then moved, which TIA Portal does only for a block
+            // that compiles: a broken one stayed in the root. Generated into the folder, it is there at once (V20: GenProbe)
+            ProjectWithPlc();
+            var plc = session.ResolvePlc(null);
+            var first = Call("tia_write_source", new JsonObject { ["source"] = Broken, ["folder"] = "ZZ_Claude_Test" })!;
+            Assert.Null(first["move_warning"]);
+            Assert.True(first["compile"]!["errors"]!.GetValue<int>() > 0);
+            Assert.Equal("ZZ_Claude_Test", PlcOps.FindBlockOrType(plc, "ZZ_Big_Test").Folder);
+            var listed = Call("tia_list_blocks", new JsonObject { ["folder"] = "ZZ_Claude_Test" })!;
+            Assert.Equal(1, listed["folders"]![0]!["blocks"]!.GetValue<int>());
+            Assert.True(CallRaw("tia_list_blocks", new JsonObject { ["folder"] = "ZZ_Does_Not_Exist" }).error);
+
+            // written again without errors: it stays there
+            var second = Call("tia_write_source", new JsonObject { ["source"] = Fixed, ["folder"] = "ZZ_Claude_Test" })!;
+            Assert.Null(second["move_warning"]);
+            Assert.Equal("ZZ_Claude_Test", PlcOps.FindBlockOrType(plc, "ZZ_Big_Test").Folder);
+            Assert.Single(PlcOps.AllBlocks(plc), b => Late.Str(b.item, "Name") == "ZZ_Big_Test");
+        }
+
+        [Fact]
+        public void A_source_write_names_its_generate_and_move_steps_in_the_log()
+        {
+            // 2026-12-07, F-CPU copy: a source write of three new blocks took 26 s, 17.7 s of it logged as "import: safety"
+            // although the safety checks took under 5 s: generating the blocks and exporting each new one to move it into
+            // its folder (a compile first) had no step of their own (an earlier measurement read them as slow safety checks)
+            ProjectWithPlc();
+            var plc = session.ResolvePlc(null);
+            PlcOps.WriteSource(session, plc, Fixed, null, null, keepSource: false, compile: false);   // in the root
+            Phases.Start("tia_write_source");
+            try
+            {
+                // an existing block asked into a folder is still moved (new ones are generated there, see the next test)
+                PlcOps.WriteSource(session, plc, Fixed, null, null, keepSource: false, compile: false, folder: "ZZ_Claude_Test");
+                var line = Phases.Line();
+                Assert.Matches(@"generate from source \d+ ms, .*move: export \d+ ms, move: delete \d+ ms, import: safety \d+ ms", line);
+            }
+            finally { Phases.Finish(); }
+            Assert.Equal("ZZ_Claude_Test", PlcOps.FindBlockOrType(plc, "ZZ_Big_Test").Folder);
+        }
+
+        [Fact]
+        public void New_blocks_are_generated_straight_into_their_folder()
+        {
+            // tools/GenProbe on the F-CPU copy (V20, 2026-12-07): generating takes 0.5-1.5 s, but moving each new block into
+            // the folder (export, which compiles it first; delete; import) made a write of three new blocks take 26 s. V20
+            // and V21 generate new blocks straight into a block folder; existing ones stay where they are
+            ProjectWithPlc();
+            var plc = session.ResolvePlc(null);
+            const string source = "FUNCTION \"ZZ_Gen_Fc\" : Void\nVERSION : 0.1\nBEGIN\nEND_FUNCTION\n\n" +
+                                  "DATA_BLOCK \"ZZ_Gen_Db\"\nVERSION : 0.1\n   VAR\n      Count : Int;\n   END_VAR\nBEGIN\nEND_DATA_BLOCK\n";
+            JsonNode r;
+            Phases.Start("tia_write_source");
+            try
+            {
+                r = System.Text.Json.JsonSerializer.SerializeToNode(PlcOps.WriteSource(session, plc, source, null, null, keepSource: false, compile: true, folder: "ZZ_Claude_Test/Gen"))!;
+                // no move left, and the compile has its own step (17.7 s on the F-CPU copy, logged as "rest" before)
+                Assert.Matches(@"folder \d+ ms, generate from source \d+ ms, compile \d+ ms", Phases.Line());
+                Assert.DoesNotContain("move:", Phases.Line());
+            }
+            finally { Phases.Finish(); }
+            Assert.Equal("blocks:Gen", Siemens.Engineering.SW.ExternalSources.PlcExternalSource.LastCall);
+            Assert.Equal("ZZ_Claude_Test/Gen", r["moved_to"]!["folder"]!.GetValue<string>());   // the answer still says where they are
+            Assert.Equal("ZZ_Claude_Test/Gen", r["folder_created_or_found"]!.GetValue<string>());
+            Assert.Null(r["move_warning"]);
+            Assert.Equal("ZZ_Claude_Test/Gen", PlcOps.FindBlockOrType(plc, "ZZ_Gen_Fc").Folder);
+            Assert.Equal("ZZ_Claude_Test/Gen", PlcOps.FindBlockOrType(plc, "ZZ_Gen_Db").Folder);
+
+            // no folder asked for: generated as before, into the root
+            Call("tia_write_source", new JsonObject { ["source"] = Fixed });
+            Assert.Equal("plain", Siemens.Engineering.SW.ExternalSources.PlcExternalSource.LastCall);
+            Assert.Equal("", PlcOps.FindBlockOrType(plc, "ZZ_Big_Test").Folder ?? "");
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void One_source_with_a_replaced_block_a_new_block_and_a_type_lands_as_described(bool review)
+        {
+            // F-CPU copy in V20, 2026-12-08, written directly and through review mode and Apply: the replaced block was moved
+            // from its folder into the one asked for and kept its number, the new block and the new type landed there too
+            ProjectWithPlc();
+            var plc = session.ResolvePlc(null);
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"ZZ_Gf_Existing\" : Void\nVERSION : 0.1\nBEGIN\nEND_FUNCTION\n", ["folder"] = "ZZ_GfA" });
+            var number = Late.Get(PlcOps.FindBlockOrType(plc, "ZZ_Gf_Existing").Item, "Number");
+
+            const string source = "TYPE \"ZZ_Gf_Udt\"\nVERSION : 0.1\n   STRUCT\n      A : Int;\n   END_STRUCT;\nEND_TYPE\n\n" +
+                                  "FUNCTION \"ZZ_Gf_Existing\" : Void\nVERSION : 0.1\n   VAR_TEMP\n      t : \"ZZ_Gf_Udt\";\n   END_VAR\nBEGIN\n   #t.A := 1;\nEND_FUNCTION\n\n" +
+                                  "FUNCTION \"ZZ_Gf_New\" : Void\nVERSION : 0.1\nBEGIN\nEND_FUNCTION\n";
+            if (review) Staging.Forced = true;
+            Call("tia_write_source", new JsonObject { ["source"] = source, ["folder"] = "ZZ_GfB" });
+            if (review)
+            {
+                Assert.Equal("ZZ_GfA", PlcOps.FindBlockOrType(plc, "ZZ_Gf_Existing").Folder);           // nothing changed before Apply
+                Staging.Apply(session, Staging.List(pendingOnly: true).Single());
+            }
+
+            var existing = PlcOps.FindBlockOrType(plc, "ZZ_Gf_Existing");
+            Assert.Equal("ZZ_GfB", existing.Folder);
+            Assert.Equal(number, Late.Get(existing.Item, "Number"));
+            Assert.Equal("ZZ_GfB", PlcOps.FindBlockOrType(plc, "ZZ_Gf_New").Folder);
+            var type = PlcOps.FindBlockOrType(plc, "ZZ_Gf_Udt");
+            Assert.True(type.IsType);
+            Assert.Equal("ZZ_GfB", type.Folder);
+        }
+
+        [Fact]
+        public void A_failed_source_write_leaves_no_new_folder()
+        {
+            // the folder is created before generating (174f71f); when generating fails, a folder this call made is removed again
+            // while it is empty, and the answer does not name it (reviewer, 2026-12-07)
+            ProjectWithPlc();
+            var plc = session.ResolvePlc(null);
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"ZZ_Keep_Fc\" : Void\nVERSION : 0.1\nBEGIN\nEND_FUNCTION\n", ["folder"] = "ZZ_Keep" });
+            string TypeFolders() => string.Join(",", Late.Items(Late.Get(Late.Get(plc.Software, "TypeGroup"), "Groups")).Select(g => Late.Str(g, "Name")));
+
+            // a new nested folder under a new one, and a new one under a folder that exists: only what this call made goes
+            foreach (var folder in new[] { "ZZ_Fail/Sub", "ZZ_Keep/New" })
+            {
+                var (error, text) = CallRaw("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"ZZ_Fail_Fc\" : Void\nSYNTAX ERROR\nEND_FUNCTION\n", ["folder"] = folder });
+                Assert.True(error, text);
+                Assert.Contains("could not generate", text);
+                Assert.DoesNotContain("folder_created_or_found", text);
+            }
+            Assert.Equal("ZZ_Keep", FolderNames(plc));
+            var keep = Late.Items(Late.Get(Late.Get(plc.Software, "BlockGroup"), "Groups")).Single();
+            Assert.Empty(Late.Items(Late.Get(keep, "Groups")));
+            Assert.Equal("ZZ_Keep", PlcOps.FindBlockOrType(plc, "ZZ_Keep_Fc").Folder);
+
+            // a source of only a new type goes to the data types' folder: that one is removed too
+            var (typeError, _) = CallRaw("tia_write_source", new JsonObject { ["source"] = "TYPE \"ZZ_Fail_Udt\"\nSYNTAX ERROR\nEND_TYPE\n", ["folder"] = "ZZ_FailTypes" });
+            Assert.True(typeError);
+            Assert.Equal("", TypeFolders());
+
+            // a write that works keeps its new folder, as before
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"ZZ_Ok_Fc\" : Void\nVERSION : 0.1\nBEGIN\nEND_FUNCTION\n", ["folder"] = "ZZ_Ok/Sub" });
+            Assert.Equal("ZZ_Ok/Sub", PlcOps.FindBlockOrType(plc, "ZZ_Ok_Fc").Folder);
+        }
+
+        string FolderNames(PlcRef plc) =>
+            string.Join(",", Late.Items(Late.Get(Late.Get(plc.Software, "BlockGroup"), "Groups")).Select(g => Late.Str(g, "Name")));
+
+        [Fact]
+        public void A_block_that_compiled_is_not_reported_as_inconsistent()
+        {
+            ProjectWithPlc();
+            var result = Call("tia_write_source", new JsonObject { ["source"] = Fixed })!;       // generated inconsistent, then compiled fine
+            Assert.Equal(0, result["compile"]!["errors"]!.GetValue<int>());
+            Assert.Null(result["blocks"]![0]!["consistent"]);
+        }
+
+        [Fact]
+        public void A_broken_block_is_deleted_with_its_source_as_the_backup_and_can_be_restored()
+        {
+            ProjectWithPlc();
+            var plc = session.ResolvePlc(null);
+            Call("tia_write_source", new JsonObject { ["source"] = Broken });
+            Assert.False((bool)Late.TryGet(PlcOps.FindBlockOrType(plc, "ZZ_Big_Test").Item, "IsConsistent"));
+
+            var deleted = Call("tia_delete_block", new JsonObject { ["name"] = "ZZ_Big_Test" })!;
+            Assert.True(deleted["deleted"]!.GetValue<bool>());
+            Assert.Equal("scl source", deleted["backup"]!["format"]!.GetValue<string>());
+            Assert.Null(PlcOps.FindBlockOrType(plc, "ZZ_Big_Test"));
+            Assert.Contains("UNDEFINED_VAR", File.ReadAllText(deleted["backup"]!["file"]!.GetValue<string>()));
+
+            Call("tia_restore_backup", new JsonObject { ["id"] = deleted["backup"]!["id"]!.GetValue<string>() });
+            Assert.NotNull(PlcOps.FindBlockOrType(plc, "ZZ_Big_Test"));
+        }
+
+
+        [Fact]
+        public void A_written_data_type_is_compiled_with_the_blocks_and_on_its_own()
+        {
+            // seen on V20 (2026-12-09): UDT + FC in one source, only the FC was compiled and the UDT stayed "consistent: false"
+            // (red in the app) until a compile of the whole PLC; a source with only a type compiled the whole PLC, 137 s on
+            // the F-CPU copy. Compiled on its own, the type took 10 s there and was consistent.
+            ProjectWithPlc();
+            var compiled = new List<string>();
+            Siemens.Engineering.FakeHooks.TypeCompiled = compiled.Add;
+            try
+            {
+                var answer = Call("tia_write_source", new JsonObject { ["source"] =
+                    "TYPE \"ZZ_UDT_M\"\nVERSION : 0.1\n   STRUCT\n      Running : Bool;\n   END_STRUCT;\nEND_TYPE\n\n" +
+                    "FUNCTION_BLOCK \"ZZ_UseM\"\nVERSION : 0.1\n   VAR_IN_OUT\n      M : \"ZZ_UDT_M\";\n   END_VAR\nBEGIN\nEND_FUNCTION_BLOCK\n" })!;
+                Assert.Equal(new[] { "ZZ_UDT_M" }, compiled);
+                Assert.Equal("blocks ZZ_UDT_M, ZZ_UseM", answer["compile"]!["scope"]!.GetValue<string>());   // the type first
+                Assert.Null(answer["types_note"]);
+                var udt = Call("tia_list_blocks", new JsonObject { ["name_contains"] = "ZZ_UDT_M" })!["items"]![0]!;
+                Assert.Null(udt["consistent"]);                                                               // consistent
+
+                var alone = Call("tia_write_source", new JsonObject { ["source"] =                           // a type alone: just the type
+                    "TYPE \"ZZ_UDT_N\"\nVERSION : 0.1\n   STRUCT\n      Speed : Real;\n   END_STRUCT;\nEND_TYPE\n" })!;
+                Assert.Equal("block ZZ_UDT_N", alone["compile"]!["scope"]!.GetValue<string>());
+                Assert.Null(alone["types_note"]);
+            }
+            finally { Siemens.Engineering.FakeHooks.TypeCompiled = null; }
+        }
+
+        [Fact]
+        public void Access_refused_with_No_or_the_windows_X_is_named_and_says_how_to_be_asked_again()
+        {
+            // V20, 2026-12-10: the window closed with its X refused at once with "This process is not permitted to connect to
+            // TIA-Portal"; the answer said "nobody answered it in time"
+            Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "SimulateRunningInstance", 5644);
+            var processType = OpennessRuntime.RequireType("Siemens.Engineering.TiaPortalProcess");
+            processType.GetProperty("AccessRefused")!.SetValue(null, true);
+            try
+            {
+                var (error, text) = CallRaw("tia_connect", new JsonObject());
+                Assert.True(error);
+                Assert.Contains("TIA Portal (process 5644) refused access: someone answered its 'Openness access' window with No or closed it", text);
+                Assert.Contains("not permitted to connect to TIA-Portal", text);                    // Openness' own words, on one line
+                Assert.Contains("Nothing was changed in TIA Portal", text);
+                Assert.Contains("restart the bridge", text);
+                Assert.Contains("/mcp", text);
+                Assert.DoesNotContain("nobody answered", text);
+
+                var status = Call("tia_status")!;                                                   // still said, also without a window
+                Assert.Contains("refused access", status["action_needed"]!.GetValue<string>());
+            }
+            finally { processType.GetProperty("AccessRefused")!.SetValue(null, false); }
+
+            Call("tia_connect", new JsonObject());                                                   // allowed later: over
+            Assert.Null(OpennessPrompt.LastRefusal);
+            Assert.Null(Call("tia_status")!["action_needed"]);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(null)]    // Windows could not tell: Openness' own words decide
+        [InlineData(true)]    // even when the group check says yes (added, but not logged off and on yet)
+        public void A_user_outside_the_Openness_group_is_told_so_not_that_someone_clicked_No(bool? inGroup)
+        {
+            // V20 and V21's Opns.Mapper resources: a user outside the group gets its own text, not "not permitted to connect"
+            Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "SimulateRunningInstance", 5644);
+            var processType = OpennessRuntime.RequireType("Siemens.Engineering.TiaPortalProcess");
+            processType.GetProperty("AttachSecurityError")!.SetValue(null,
+                "Security error.\r\n\r\nOwner 'VM\\operator' of this process is not member of the windows group 'Siemens TIA Openness'. Please contact your administrator.");
+            var before = OpennessPrompt.InOpennessGroup;
+            OpennessPrompt.InOpennessGroup = () => inGroup;
+            try
+            {
+                var (error, text) = CallRaw("tia_connect", new JsonObject());
+                Assert.True(error);
+                Assert.Contains("refused access (Openness:", text);
+                Assert.Contains(OpennessPrompt.NotInGroup, text);
+                Assert.DoesNotContain("No or closed it", text);
+                Assert.DoesNotContain("nobody answered", text);
+                Assert.Null(OpennessPrompt.LastRefusal);
+            }
+            finally
+            {
+                processType.GetProperty("AttachSecurityError")!.SetValue(null, null);
+                OpennessPrompt.InOpennessGroup = before;
+            }
+        }
+
+        [Fact]
+        public void A_data_type_that_fails_to_compile_is_named_and_the_blocks_are_still_compiled()
+        {
+            // reviewer, 2026-12-10: types are compiled first; one that fails must not hide the blocks after it or look clean
+            ProjectWithPlc();
+            Siemens.Engineering.FakeHooks.TypeCompileError = name => name == "ZZ_UDT_M" ? "Element \"Running\": data type not valid." : null;
+            var compiledBlocks = new List<string>();
+            try
+            {
+                var answer = Call("tia_write_source", new JsonObject { ["source"] =
+                    "TYPE \"ZZ_UDT_M\"\nVERSION : 0.1\n   STRUCT\n      Running : Bool;\n   END_STRUCT;\nEND_TYPE\n\n" +
+                    "FUNCTION_BLOCK \"ZZ_UseM\"\nVERSION : 0.1\n   VAR_IN_OUT\n      M : \"ZZ_UDT_M\";\n   END_VAR\nBEGIN\nEND_FUNCTION_BLOCK\n" })!;
+                var compile = answer["compile"]!;
+                Assert.Equal("blocks ZZ_UDT_M, ZZ_UseM", compile["scope"]!.GetValue<string>());   // the FB after it was compiled too
+                Assert.Equal("Error", compile["state"]!.GetValue<string>());
+                Assert.Equal(1, compile["errors"]!.GetValue<int>());
+                var text = compile["messages"]!.ToJsonString();
+                Assert.Contains("ZZ_UDT_M", text);
+                Assert.Contains("data type not valid", text);
+                var fb = Call("tia_list_blocks", new JsonObject { ["name_contains"] = "ZZ_UseM" })!["items"]![0]!;
+                Assert.Null(fb["consistent"]);                                                        // the FB compiled (consistent)
+                var udt = Call("tia_list_blocks", new JsonObject { ["name_contains"] = "ZZ_UDT_M" })!["items"]![0]!;
+                Assert.False(udt["consistent"]!.GetValue<bool>());                                    // still shown as not compiled
+            }
+            finally { Siemens.Engineering.FakeHooks.TypeCompileError = null; }
+        }
+
+        [Fact]
+        public void A_data_type_without_a_compiler_of_its_own_is_explained()
+        {
+            // a TIA Portal that offers no compiler for a data type: it is marked consistent by the next compile of the whole PLC
+            ProjectWithPlc();
+            Siemens.Engineering.FakeHooks.TypesCompileAlone = false;
+            try
+            {
+                var answer = Call("tia_write_source", new JsonObject { ["source"] =
+                    "TYPE \"ZZ_UDT_M\"\nVERSION : 0.1\n   STRUCT\n      Running : Bool;\n   END_STRUCT;\nEND_TYPE\n\n" +
+                    "FUNCTION_BLOCK \"ZZ_UseM\"\nVERSION : 0.1\n   VAR_IN_OUT\n      M : \"ZZ_UDT_M\";\n   END_VAR\nBEGIN\nEND_FUNCTION_BLOCK\n" })!;
+                Assert.Contains("ZZ_UDT_M is marked consistent only by a compile of the whole PLC", answer["types_note"]!.GetValue<string>());
+
+                Call("tia_compile", new JsonObject());
+                var udt = Call("tia_list_blocks", new JsonObject { ["name_contains"] = "ZZ_UDT_M" })!["items"]![0]!;
+                Assert.Null(udt["consistent"]);                                                               // consistent now
+            }
+            finally { Siemens.Engineering.FakeHooks.TypesCompileAlone = true; }
+        }
+
+        [Fact]
+        public void A_general_warning_repeated_by_each_compiled_block_is_listed_once()
+        {
+            // seen on V20: two blocks from one source gave "warnings: 2", both "Inputs or outputs are used that do not exist"
+            ProjectWithPlc();
+            var answer = Call("tia_write_source", new JsonObject { ["source"] =
+                "FUNCTION \"ZZ_W1\" : Void\nVERSION : 0.1\nBEGIN\n// GENERAL_WARNING\nEND_FUNCTION\n\n" +
+                "FUNCTION \"ZZ_W2\" : Void\nVERSION : 0.1\nBEGIN\n// GENERAL_WARNING\nEND_FUNCTION\n" })!;
+            var compile = answer["compile"]!;
+            Assert.Equal(1, compile["warnings"]!.GetValue<int>());
+            Assert.Single(compile["messages"]!.AsArray());
+        }
+
+        [Fact]
+        public void Changing_a_data_type_says_what_happens_to_its_users()
+        {
+            // seen on V20: removing a UDT member silently dropped the start value a global DB had set for it
+            ProjectWithPlc();
+            const string udt = "TYPE \"ZZ_UDT_C\"\nVERSION : 0.1\n   STRUCT\n      Count : Int;\n   END_STRUCT;\nEND_TYPE\n";
+            var first = Call("tia_write_source", new JsonObject { ["source"] = udt })!;
+            Assert.Null(first["type_change_note"]);                                                        // new: nothing to say
+            var again = Call("tia_write_source", new JsonObject { ["source"] = udt.Replace("Count : Int;", "Count : DInt;") })!;
+            Assert.Contains("Start values that DBs set for members that no longer exist", again["type_change_note"]!.GetValue<string>());
+        }
+
+        /// <summary>Every form of address the 950 tags of the test projects have on V20 (2026-12-14): the stricter check refuses none of them.</summary>
+        [Theory]
+        [InlineData("Bool", "%Q700.4")]
+        [InlineData("Bool", "%I701.1")]
+        [InlineData("Bool", "%M100.7")]
+        [InlineData("\"iUDT_PO_ROBOT_FAILSAFE_BASIC\"", "%Q10000.0")]
+        [InlineData("\"UDT_Motor\"", "%I1000.0")]
+        [InlineData("\"ZZ_Udt_Chg\"", "%MB600")]
+        [InlineData("Byte", "%IB1000")]
+        [InlineData("Byte", "%QB702")]
+        [InlineData("Byte", "%MB2")]
+        [InlineData("Char", "%MB528")]
+        [InlineData("Word", "%IW4004")]
+        [InlineData("Word", "%MW504")]
+        [InlineData("Int", "%QW6571")]
+        [InlineData("Int", "%MW502")]
+        [InlineData("S5Time", "%MW530")]
+        [InlineData("DWord", "%QD20")]
+        [InlineData("DInt", "%MD506")]
+        [InlineData("Real", "%MD510")]
+        [InlineData("Time", "%MD514")]
+        [InlineData("LReal", "%M520.0")]
+        public void Addresses_found_in_real_projects_are_accepted(string type, string address) => Assert.Null(PlcOps.TagAddressProblem(type, address));
+
+        [Fact]
+        public void Tags_that_TIA_Portal_would_reject_at_the_first_use_are_not_written()
+        {
+            // seen on V20: Openness stores an Int at %M541.3, a Bool without address and an LReal at %MB520; a block that uses
+            // them gets "The entered address does not match the data type". A name from another table failed with
+            // "An attempt was made to create an object that already exists".
+            ProjectWithPlc();
+            JsonObject Tag(string name, string type, string address = null) =>
+                new JsonObject { ["name"] = name, ["data_type"] = type, ["address"] = address };
+            string Refused(string table, params JsonObject[] tags)
+            {
+                var (error, text) = CallRaw("tia_write_tags", new JsonObject { ["table"] = table, ["tags"] = new JsonArray(tags) });
+                Assert.True(error, text);
+                Assert.StartsWith("Nothing was written", text);
+                return text;
+            }
+            Call("tia_write_tags", new JsonObject { ["table"] = "IO", ["tags"] = new JsonArray(Tag("Start", "Bool", "%I0.0")) });
+
+            Assert.Contains("use %MW541", Refused("Mine", Tag("Bad", "Int", "%M541.3")));
+            Assert.Contains("a bit address like %M10.0", Refused("Mine", Tag("Bad", "Bool", "%MW10")));
+            Assert.Contains("needs an address", Refused("Mine", Tag("Bad", "Bool")));
+            Assert.Contains("use %M520.0", Refused("Mine", Tag("Bad", "LReal", "%MB520")));
+            Refused("Mine", Tag("Bad", "LReal", "%ML520"));
+            Assert.Contains("use %ID4", Refused("Mine", Tag("Bad", "Real", "%IW4")));
+            Assert.Contains("already exists in tag table 'IO'", Refused("Mine", Tag("Start", "Bool", "%M1.0")));
+            Assert.Contains("use %MD8", Refused("IO", Tag("Start", "DInt", "%M8.0")));                         // a change, too
+            // seen on V20 (table ZZ_Tag_Types): stored, then refused where used
+            Assert.Contains("not a data type for PLC tags", Refused("Mine", Tag("Bad", "String", "%MB2000")));    // "Invalid data type"
+            Refused("Mine", Tag("Bad", "WString", "%MB2300"));
+            Refused("Mine", Tag("Bad", "DTL", "%MW2980"));
+            Refused("Mine", Tag("Bad", "Date_And_Time", "%MB2920"));
+            Assert.Contains("without :P (%IW64)", Refused("Mine", Tag("Bad", "Word", "%IW64:P")));
+            Assert.Contains("like %M2940.0", Refused("Mine", Tag("Bad", "Bool", "%MX2940.0")));
+            Assert.Contains("like %T5", Refused("Mine", Tag("Bad", "Timer", "%MW2990")));
+            Assert.Contains("like %C5", Refused("Mine", Tag("Bad", "Counter", "%T5")));
+            Assert.Contains("is a timer address", Refused("Mine", Tag("Bad", "Word", "%T6")));
+            Assert.Contains("beyond any CPU's address range", Refused("Mine", Tag("Bad", "Word", "%MW70000")));
+            // seen on V20 (2026-12-14): stored as well, then "The entered address does not match the data type Bool." where used
+            Assert.Contains("abc is not an address for a PLC tag", Refused("Mine", Tag("Bad", "Bool", "abc")));
+            Refused("Mine", Tag("Bad", "Bool", "%Z1.0"));
+            Refused("Mine", Tag("Bad", "\"UDT_Motor\"", "abc"));
+            Assert.Contains("a DB's members are used by name", Refused("Mine", Tag("Bad", "Bool", "%DB1.DBX0.0")));
+            Assert.Contains("from 0 to 7", Refused("Mine", Tag("Bad", "Bool", "%M501.8")));
+            Refused("Mine", Tag("Bad", "Bool", "%M501.10"));
+            var all = Refused("Mine", Tag("Fine", "Int", "%MW2"), Tag("Bad", "Int", "%MB3"));                 // all or nothing
+            Assert.DoesNotContain("'Fine'", all);
+            Assert.Null(Call("tia_list_tags", new JsonObject())!["tables"]!.AsArray().FirstOrDefault(t => t!["name"]!.GetValue<string>() == "Mine"));
+
+            // what TIA Portal accepts: overlapping addresses, PLC data types, a comment only, the same name in its own table
+            var ok = Call("tia_write_tags", new JsonObject { ["table"] = "Mine", ["tags"] = new JsonArray(
+                Tag("W", "Word", "%MW10"), Tag("Overlap", "Word", "%MW11"), Tag("Motor", "\"UDT_Motor\"", "%M20.0"),
+                Tag("Lreal", "LReal", "%M30.0"), Tag("T5", "Timer", "%T5"), Tag("C5", "Counter", "%C5"),
+                Tag("German", "Bool", "%E2950.0"), Tag("Out", "Bool", "%A2950.1")) })!;   // all compiled on V20
+            Assert.All(ok["tags"]!.AsArray(), t => Assert.Equal("created", t!["status"]!.GetValue<string>()));
+            Call("tia_write_tags", new JsonObject { ["table"] = "IO", ["tags"] = new JsonArray(new JsonObject { ["name"] = "Start", ["comment"] = "Start button" }) });
+
+            // a tag table imported as XML: the same checks (TIA Portal imported an Int at %M602.1 as is)
+            var (error, text) = CallRaw("tia_import_xml", new JsonObject { ["kind"] = "tagtable", ["xml"] =
+                "<Document><SW.Tags.PlcTagTable ID=\"0\"><AttributeList><Name>Imported</Name></AttributeList><ObjectList>" +
+                "<SW.Tags.PlcTag ID=\"1\"><AttributeList><DataTypeName>Int</DataTypeName><LogicalAddress>%M602.1</LogicalAddress><Name>Bad</Name></AttributeList></SW.Tags.PlcTag>" +
+                "</ObjectList></SW.Tags.PlcTagTable></Document>" });
+            Assert.True(error, text);
+            Assert.Contains("use %MW602", text);
+        }
+        [Fact]
+        public void A_block_without_any_backup_is_only_deleted_when_allowed()
+        {
+            ProjectWithPlc();
+            var plc = session.ResolvePlc(null);
+            var xml = "<Document><SW.Blocks.FC><AttributeList><Name>NoExport_Lad</Name><Number>7</Number><ProgrammingLanguage>LAD</ProgrammingLanguage></AttributeList></SW.Blocks.FC></Document>";
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = xml });
+            TestIsolation.ChangedByHand(PlcOps.FindBlockOrType(plc, "NoExport_Lad").Item);                         // so the bridge has no copy of it either
+
+            var (error, text) = CallRaw("tia_delete_block", new JsonObject { ["name"] = "NoExport_Lad" });
+            Assert.True(error);
+            Assert.Contains("allow_without_backup", text);
+            Assert.NotNull(PlcOps.FindBlockOrType(plc, "NoExport_Lad"));                         // nothing deleted
+
+            var deleted = Call("tia_delete_block", new JsonObject { ["name"] = "NoExport_Lad", ["allow_without_backup"] = true })!;
+            Assert.Contains("without a backup", deleted["backup"]!.GetValue<string>());
+            Assert.Null(PlcOps.FindBlockOrType(plc, "NoExport_Lad"));
+        }
+
+        [Fact]
+        public void Replacing_a_broken_block_backs_it_up_as_source()
+        {
+            ProjectWithPlc();
+            Call("tia_write_source", new JsonObject { ["source"] = Broken });
+            var second = Call("tia_write_source", new JsonObject { ["source"] = Fixed })!;
+            Assert.Null(second["backup_warnings"]);
+            Assert.Equal("scl source", second["backups"]![0]!["format"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void A_restored_broken_block_goes_back_into_its_folder()
+        {
+            ProjectWithPlc();
+            Call("tia_write_source", new JsonObject { ["source"] = Fixed, ["folder"] = "ZZ_Claude_Test" });
+            Call("tia_write_source", new JsonObject { ["source"] = Broken });                                 // broken, stays in the folder
+            var deleted = Call("tia_delete_block", new JsonObject { ["name"] = "ZZ_Big_Test" })!;
+            var restored = Call("tia_restore_backup", new JsonObject { ["id"] = deleted["backup"]!["id"]!.GetValue<string>() })!;
+            Assert.Equal("ZZ_Claude_Test", restored["restored_to"]!.GetValue<string>());                    // generated into it (V20/V21)
+            Assert.Null(restored["folder_note"]);
+
+            // an Openness that cannot generate into a folder: restored into the root, and the answer says why
+            Siemens.Engineering.SW.ExternalSources.PlcExternalSource.FolderIgnored = true;
+            try
+            {
+                deleted = Call("tia_delete_block", new JsonObject { ["name"] = "ZZ_Big_Test" })!;
+                restored = Call("tia_restore_backup", new JsonObject { ["id"] = deleted["backup"]!["id"]!.GetValue<string>() })!;
+                Assert.Contains("only moves blocks that compile", restored["folder_note"]!.GetValue<string>());
+            }
+            finally { Siemens.Engineering.SW.ExternalSources.PlcExternalSource.FolderIgnored = false; }
+        }
+
+        [Fact]
+        public void Folder_lists_follow_the_filters()
+        {
+            ProjectWithPlc();
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"ZZ_In_Folder\" : Void\nBEGIN\nEND_FUNCTION\n", ["folder"] = "ZZ_Claude_Test" });
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"Other\" : Void\nBEGIN\nEND_FUNCTION\n", ["folder"] = "Machine" });
+            var byName = Call("tia_list_blocks", new JsonObject { ["name_contains"] = "ZZ_" })!;
+            Assert.Single(byName["folders"]!.AsArray());
+            Assert.Equal("ZZ_Claude_Test", byName["folders"]![0]!["folder"]!.GetValue<string>());
+            var byFolder = Call("tia_list_blocks", new JsonObject { ["folder"] = "ZZ_Claude_Test" })!;
+            Assert.Null(byFolder["type_folders"]);
+            Assert.Single(byFolder["folders"]!.AsArray());
+            var all = Call("tia_list_blocks", new JsonObject())!;
+            Assert.Equal(2, all["folders"]!.AsArray().Count);
+        }
+
+        [Fact]
+        public void A_restore_says_where_the_block_went()
+        {
+            ProjectWithPlc();
+            Call("tia_write_source", new JsonObject { ["source"] = Broken });
+            var deleted = Call("tia_delete_block", new JsonObject { ["name"] = "ZZ_Big_Test" })!;
+            var restored = Call("tia_restore_backup", new JsonObject { ["id"] = deleted["backup"]!["id"]!.GetValue<string>() })!;
+            Assert.Equal("root", restored["restored_to"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void A_restored_broken_block_goes_back_to_its_folder_once_it_compiles()
+        {
+            // an Openness that cannot generate into a folder (V20 and V21 can: see the test above)
+            ProjectWithPlc();
+            var plc = session.ResolvePlc(null);
+            Call("tia_write_source", new JsonObject { ["source"] = Fixed, ["folder"] = "ZZ_Claude_Test" });
+            Call("tia_write_source", new JsonObject { ["source"] = Broken });
+            var deleted = Call("tia_delete_block", new JsonObject { ["name"] = "ZZ_Big_Test" })!;
+            Siemens.Engineering.SW.ExternalSources.PlcExternalSource.FolderIgnored = true;
+            JsonNode restored;
+            try { restored = Call("tia_restore_backup", new JsonObject { ["id"] = deleted["backup"]!["id"]!.GetValue<string>() })!; }
+            finally { Siemens.Engineering.SW.ExternalSources.PlcExternalSource.FolderIgnored = false; }
+            Assert.Equal("root", restored["restored_to"]!.GetValue<string>());
+            Assert.Equal("ZZ_Claude_Test", restored["original_folder"]!.GetValue<string>());
+
+            var fixedAgain = Call("tia_write_source", new JsonObject { ["source"] = Fixed })!;               // no 'folder'
+            Assert.NotNull(fixedAgain["moved_back"]);
+            Assert.Equal("ZZ_Claude_Test", fixedAgain["moved_to"]!["folder"]!.GetValue<string>());
+            Assert.Equal("ZZ_Claude_Test", PlcOps.FindBlockOrType(plc, "ZZ_Big_Test").Folder);
+
+            Call("tia_write_source", new JsonObject { ["source"] = Fixed.Replace("BEGIN", "BEGIN\n// v3") });   // remembered only once
+            Assert.Equal("ZZ_Claude_Test", PlcOps.FindBlockOrType(plc, "ZZ_Big_Test").Folder);
+        }
+
+        [Fact]
+        public void An_xml_restore_is_compiled_and_folders_can_be_left_out()
+        {
+            ProjectWithPlc();
+            Call("tia_write_source", new JsonObject { ["source"] = Fixed, ["folder"] = "ZZ_Claude_Test" });
+            var deleted = Call("tia_delete_block", new JsonObject { ["name"] = "ZZ_Big_Test" })!;
+            Assert.Equal("xml", deleted["backup"]!["format"]!.GetValue<string>());
+            var restored = Call("tia_restore_backup", new JsonObject { ["id"] = deleted["backup"]!["id"]!.GetValue<string>() })!;
+            Assert.Equal(0, restored["compile"]!["errors"]!.GetValue<int>());
+            Assert.Null(restored["block"]!["consistent"]);
+            Assert.Equal("ZZ_Claude_Test", restored["restored_to"]!.GetValue<string>());
+
+            var quick = Call("tia_list_blocks", new JsonObject { ["include_folders"] = false })!.AsObject();
+            Assert.False(quick.ContainsKey("folders"));                                             // left out, not null
+            Assert.False(quick.ContainsKey("type_folders"));
+        }
+
+        [Fact]
+        public void A_block_that_compiles_after_generating_still_goes_into_its_folder()
+        {
+            // seen on V20: an FC using a DB from the same source could not be moved before the compile (no export of an
+            // uncompiled block), stayed in the root with a move_warning, and then compiled without errors
+            ProjectWithPlc();
+            var r = Call("tia_write_source", new JsonObject
+            {
+                ["folder"] = "Multi",
+                ["source"] = "DATA_BLOCK \"Multi_Data\"\nVERSION : 0.1\n   VAR\n      x : Int;\n   END_VAR\nBEGIN\nEND_DATA_BLOCK\n\n" +
+                             "FUNCTION \"Multi_Fc\" : Void\nVERSION : 0.1\nBEGIN\n   // MAKE_INCONSISTENT FAILS_ALONE_ONCE\n   \"Multi_Data\".x := 1;\nEND_FUNCTION\n",
+            })!;
+            Assert.Null(r["move_warning"]);
+            Assert.Contains("Multi_Fc", r["moved_to"]!["blocks"]!.AsArray().Select(b => b!.GetValue<string>()));
+            Assert.Equal("Multi", r["blocks"]!.AsArray().Single(b => b!["name"]!.GetValue<string>() == "Multi_Fc")!["folder"]!.GetValue<string>());
+        }
+    }
+}

@@ -1,0 +1,308 @@
+# Changes since 0.14.2
+
+The next release, after 0.14.2: about a hundred fixes from a week of unattended testing on real TIA Portal V20 and V21
+projects, among them a 1000-device project with a safety program. One new part, offline mode: reading a folder TIA
+Portal exported, without TIA Portal. The README's *What's new* table lists the older versions.
+
+## What you will notice
+
+**TIA Portal V21.** The bridge finds and loads V21's Openness API, so V20 and V21 can be installed side by side. The
+project file decides which version opens it. If the wrong version is running or chosen, the answer says how to
+switch. *Every TIA Portal version* in the README explains switching, and why an upgraded project cannot go back.
+Opening a project with `upgrade=true` answers with the upgraded copy's path (`upgraded_from` names the original, which
+stays as it was).
+
+**Offline mode.** `offline_open` reads a folder that TIA Portal exported for source control (VCI export),
+with no TIA Portal, project or connection, and never writes into it: its PLCs, language, TIA Portal version, counts, and
+the files it could not read. `offline_list_blocks` lists its blocks, data types, tag tables and library links with
+folder, type, number, language and networks. `offline_read_networks` reads one of them as `tia_read_networks` does
+(interface, network overview, then networks by number; GRAPH steps and transitions; SCL lines; DB and data type
+members; tags; what a library link can tell). `offline_find_references` answers "where is it used" as
+`tia_find_references` does; library blocks are found through their callers and instance DBs. `offline_compare` compares
+two exports, or two PLCs of one: same, changed (with a one-line summary each), only comments or titles, only on one side;
+with `name`, one object's differences in the words of the app's compare. All five are offered in read-only mode too.
+Links to other folders (junctions) are not followed, files another program has open are still read, and a folder
+that holds no export says so. In the app, a file opened with *Open XML* has *Compare with another file…*: the
+same block from two exports side by side. Safety blocks, F-DBs and the safety OB are read and compared like the rest;
+every answer about one, and every use found inside one, says it is a safety block the bridge never changes. A compare lists the
+tags added, removed, moved to another table or changed (`%I4.0 → %I5.0`), grouped by table, and the members changed in
+each data type. Library links whose version differs are listed together, with how many objects use each. A
+big compare gives counts per type first and the changed objects 200 at a time (`from`, `to`), each answer under the
+size limit. Two GRAPH blocks are compared step by step and transition by transition, two STL blocks line
+by line in each network. Read on a real project both ways, every block gives the same networks online and offline. DB start values that differ are listed by DB, with the value on each side. A changed FBD network is named in
+words (the box, the pin, the operand before and after), offline and in the answer of an online edit. `code_only=true` compares SCL and STL code without its comments and blank lines. `offline_find_references` with `other_plc` or `other_export` shows two lines side by side, so a use one line misses stands out. In the app, *Compare two export folders* lists what differs between two exports; a double-click shows one object side by side. Safety boxes (ESTOP1, ACK_GL, TWO_HAND …) are named in words too, and each line about a safety block says so. `offline_instances` lists every instance DB of one block with the start values that differ from the most common ones. Every offline refusal says what was found and what to do; a project folder or archive given instead of an export says so. A box swapped for another (AND for OR) is one line, also when TIA Portal gives it a new element ID. `offline_check what=written_twice` lists outputs, memory and global data written in more than one place (on a real PLC 44 to check). `what=never_used` lists the tags, blocks, DBs and data types the PLC program does not use. `offline_compare brief=true` sums up two versions for the shift in at most 30 lines, safety first and comments last. An export named with forward slashes (`C:/Exports/Line_A`) is found once opened. HMI screens, watch tables and hardware files in an export folder are skipped and named under `not_read`, not listed as unreadable. `written_twice` no longer lists step-action copies (`"A".x := "B".y`) or array elements chosen by a variable (`FG[#idx]`): they are counted, and `include_values=true` lists them. `offline_check what=timers_and_limits` lists every timer preset and limit per block (a line found in 5 or more blocks once, with its count), and with `other_plc` or `other_export` shows two lines side by side. `what=graph` checks GRAPH sequences for steps that never become active or never end and transitions that are always true or false. `what=why_off` traces an output back through the networks that write it, 3 levels deep, in words. `what=call_tree` shows which OB calls which block, with instance DBs, cycles and blocks called from more than one OB. `what=safety` sums up the safety program for review: what it calls, its ESTOP, ACK and muting boxes and where acknowledgement comes from. `what=all` runs every check and answers in about 40 lines, most important first. `written_twice` tells single bits of one word apart (`"DB".flags.3`, `.4`) and no longer lists a bit cleared at the start of the cycle and set elsewhere, a bit several blocks OR their fault into, or an array cleared by FILL next to its own writes: on a real PLC 13 rows left, all worth a look. `why_off` no longer stops at "(open)": an FB output names its instance and the tags on its inputs, an SR box reads "set when …; reset when …", and a condition no block writes says whether it is an input, a value inside an FB, the CPU's system memory or a DB not in the export. `timers_and_limits` reads an export once, so later calls and `what=all` answer in under a second. Each offline tool's description says first what it answers and when another tool fits better. The README, `docs/OFFLINE-MODE.md` and the release notes name every offline tool and every `offline_check` kind, and a test keeps them so. Answers that name PLC tags (where used, `written_twice`, `never_used`, `why_off`) add each tag's address and comment once, under `tag_notes`. With a project open in TIA Portal and an export open offline, every answer says which one it comes from (`answer_from`) and `tia_status` lists the open export folders. The six steps of *Reviewing an export* in `docs/DAILY-USE.md` are run end to end by a test, in read-only mode. PLC constants compared with or used as a timer preset are limits too, shown with their value (`"MAX_SPEED" (=1500)`), also in array sizes. `offline_compare rename='L1_=L2_'` pairs mirror lines whose names differ only by a prefix, so only real differences show. An export whose path is longer than 260 characters is read (it was "does not exist" before), and names in other alphabets are shown as written. A changed LAD network is named by its contacts and coils, offline and in an online edit's answer: `contact "Reset" → "Start"`, `normally open → normally closed`, `contact "Door_Closed" added, after contact "Reset"`, `parallel branch added: joins …`. A changed GRAPH transition, interlock or supervision is said in words in an offline compare (`transition 4 Empty: condition: contact "Level_Low": normally closed → normally open`), not only by its tags or as "drawn differently". The app's compare view lists the changes in words above the two drawings (the lines Claude gets); selecting a line shows its network, step or transition. `offline_check what='all'` and `offline_compare brief=true` take `format=markdown`: a short table to paste into a ticket or an email, with the export's name and the date of its files. The app opens an export folder (the folder button next to *Open XML*): its PLCs, folders and blocks as a tree, and what `offline_check what='all'` found next to it; a double-click on either opens the block. Offline answers and the app's compare say why a file cannot be read in plain words ("the file is cut or damaged (line 12)"), not with the program's own error text. `offline_open` on a folder with several dated exports names them and says how to compare two; before, each was read as a PLC and their blocks were mixed. A brief compare with many changes shows at most three lines per object and every kind of change, and says when the two exports look like two different PLCs. STL networks in exported files show every instruction with its STL mnemonic (FP, FN, NOT, INVI, RND+, TAR1 …), and an edge memory or a TAR1 target counts as written; offline, SCL and STL networks are read as numbered code lines. A compare says first whether the safety program changed and in which blocks (by content: an export holds no safety signature), and the safety check lists every F-block and F-DB. The app's compare of two exports shows the safety line too, and DAILY-USE.md has a step-by-step guide for a technician without TIA Portal. An SCL block's calls are found offline (the name of the called FC or instance was lost, so the FC could be listed as never used). Exports from TIA Portal V20 and V21 compare without differences that come only from the version. Errors and notes of the online tools and the app are in a technician's words, and an error of the bridge itself says so. In the app, an export's findings and both sides of a compare have room to be read, a changed tag table opens with its tags side by side, and changed safety blocks come first in the list. The log and the activity list no longer name who logged on to a protected project, and the guide says what to send when something goes wrong and what to leave out. A search online marks uses inside safety blocks, as it did offline; offline, a big GRAPH sequence keeps its conditions, a DB names its retentive members, and a tag has data_type. 500 offline calls of every kind in one bridge keep its memory flat, and an export opened again after a change on disk is read again by every tool (a test). Exports from TIA Portal V20 and V21 read alike, and comparing a V20 export with a V21 export of the same blocks no longer reports their different SCL layout (indentation, line breaks, element numbers) as changes. How to make the export and what each tool answers: `docs/OFFLINE-MODE.md`.
+
+**Refusals that say what to do next.** A tool's likely wrong input gets a clear refusal that names the next step, for
+example:
+- A project archive (`.zap*`): retrieve it in TIA Portal first. A file that is not a project file is named as such,
+  and TIA Portal is not started for it.
+- A project that needs device descriptions (GSD files) that are not installed: which ones are missing.
+- A missing right in a protected project: which right, and what to do.
+- TIA Portal is running in another version than the bridge uses: which one, and how to switch. Before, it said to start TIA Portal.
+- Read-only mode: every place where it can be switched off, also when setup switched it on.
+- A dialog that TIA Portal is waiting on: `tia_status` names it, and so does a call that waits on it. Before, only the
+  *Openness access* window was named.
+
+The README lists each `allow_*` parameter that lets Claude go past a refusal, on which tools, and when it applies.
+
+**Reading big, safety and library blocks.**
+- The overview of a big block names the blocks each network calls.
+- A big fail-safe block (F_FBD, F_LAD, F_STL) is read network by network like any other. Before, the whole block came in
+  one answer (700 KB in one project).
+- The answer says plainly when a block belongs to the safety program or comes from a library, and no longer offers to
+  change it. A search for the uses of such a block says so too, and names the F-OB that calls the main safety block.
+- The blocks TIA Portal makes itself for the safety program (F-OB, information DB) are named as such when they cannot be read.
+- Asking for more networks than fit in one answer says how to read on.
+- A big GRAPH sequence shows each step's actions, what its interlock and supervision use, and which transitions and steps
+  follow, through branches and jumps. Before, only the names of the steps and transitions.
+- The overview of a block with very many networks comes in pages that fit one answer, and says how to get the next one.
+- Reading networks (from/to) gives only as many as fit one answer, and says where to go on: three networks of a long STL block came back as 104 KB.
+- Claude's answer to a network edit says what changed, in the words of the app's compare ("network 8: 020 → 021"), at most 10 lines.
+- An I/O tag that is an array with bounds from a PLC constant (`Array[0.."MAX_X"]`) is measured with the constant's value.
+  Before, its size was unknown, and so it was refused whenever fail-safe I/O followed it.
+- "Where is it used" on something used very often counts all uses by block (`used_in`), also when the list itself is cut, and
+  says when names only contain the searched text ("Main" found `maint_switch`).
+- A tag of an array type with more than one dimension of Bool, just in front of fail-safe I/O, could reach into it and was
+  still accepted: TIA Portal starts every row on a new byte, the bridge counted the bits as one run. Tags whose data type
+  holds an array of Structs are no longer refused when they end before the fail-safe I/O.
+- The first "where is it used" in a project counts the objects it has read while you wait.
+- Reading an instance DB says which FB it belongs to, whether that FB comes from a library, and whether the DB sets start
+  values of its own.
+
+**Deleting something that is still used.** The answer, and in review mode the pending change, lists the known uses
+of the block or tag table. They come from the cross-reference index if it has been built; if not, the answer says
+the uses were not checked. Blocks changed since the index was built are read again first, so a call added a minute
+before the delete is named too.
+
+**Uninstall says what it leaves.** Besides the backups and settings, it now names the saved project logons, the
+Claude Desktop extension (which is Claude Desktop's to remove) and TIA Portal's own *Openness access* answers. A new
+install finds the backups, logons and settings again. *Install / Update* says when a bridge of the previous version is
+still running, so restart Claude Desktop, reconnect Claude Code sessions with `/mcp` and close the app. A bridge that was updated while it ran
+no longer connects to TIA Portal: before each attach it compares its program file with the one it was started from,
+and every call that would attach says to restart instead (`tia_status` answers, with `updated_while_running`, and the
+app's header says so too). Before, TIA Portal asked for *Openness access* for the old program.
+
+**Without administrator rights.** Installing needs none; joining `Siemens TIA Openness` is the one step that does. If
+Windows refuses the setup's *Fix*, it now says whom to ask and gives the command instead of failing with an error. A
+user outside that group is told so when TIA Portal refuses access, instead of being sent to look for the *Openness
+access* window. The bridge reads that from TIA Portal's own message, so it also says so right after the user was added
+but has not logged off and on yet. The README lists what needs an administrator.
+
+**Nothing is replaced without a backup.** `tia_import_xml`, `tia_write_source` and `tia_restore_backup` refuse to
+replace a block no backup can be made of (XML export, source and the bridge's last import all fail), as
+`tia_delete_block` already did. With the user's explicit agreement, `allow_without_backup=true` replaces it anyway. In
+review mode the refusal comes when the change is staged, not at *Apply*. The README's *Safety* section lists the three
+safety parameters (`allow_language_change`, `allow_without_backup`, `allow_other_project`), and each one's description
+now says Claude may use it only after the user agreed; a test keeps the README's tool list and that table in step with
+the tools.
+
+**A write that does not answer.** A write still running after 40 s says that the project may be partly changed until it
+ends (the backups in `tia_list_backups` show what it was). After 5 minutes `tia_status` says the call looks stuck, the
+last step it reached, and to look in TIA Portal for a window waiting for an answer.
+
+**Safety checks.** Every write tool was tested against every kind of safety object, with and without review mode.
+- The checks now refuse whenever they cannot tell. A fail-safe module counts as fail-safe whatever its F-parameter
+  values. On V21, if a type the check needs is missing, every change it would check is refused.
+- On an F-CPU without fail-safe modules, changes to `%I`/`%Q` tags are refused and `%M` tags are allowed.
+- A tag of a PLC data type or an array is measured: arrays from their bounds, data types from their members (nested
+  ones too), as laid out in standard memory. Before, it counted as one byte, so a data type at `%I4008.0` reaching
+  fail-safe I/O at `%I4010` was not seen. A tag whose size cannot be worked out is refused if fail-safe I/O follows it
+  in the same area; `tia_list_tags` marks it `safety_io_possible`.
+
+**Tag tables are backed up.** Before `tia_write_tags` changes an existing tag, the table is backed up, the same way a
+deleted table already was. The answer names the backup, and `tia_restore_backup` brings the table back. A write cut
+off halfway still shows in the app's *Changes by Claude*, with the backup.
+
+**Protected projects with no TIA Portal running.** `tia_open_project` uses a saved logon if there is one. Otherwise
+TIA Portal starts with the project and shows its own *Log on* window. The bridge waits for it for up to 20 minutes
+and says that a logon is needed. Cancelling the logon ends the wait at once.
+
+**Cross-references** (`tia_find_references` and the app's panel):
+- They now list declarations: a data type or FB used in an interface, a DB or another type, multi-instances,
+  instance DBs and Array DBs, and tags. A data type used only in a DB no longer shows 0 uses.
+- They find operands in GRAPH step actions, and read STL networks inside LAD/FBD blocks as STL.
+- The results match TIA Portal's own cross-reference list for the objects compared.
+- The index is kept in memory and saved only when it changed. Objects that cannot be read are grouped by reason
+  instead of being listed one by one, and are not retried on every search.
+
+**Speed.** On the 1000-device F-CPU test project:
+
+| | Before | Now |
+|---|---|---|
+| Tag list with I/O addresses | 39 s | 21.6 s |
+| Block list | 18.9 s | 5.1 s |
+| First write in a new session | 10–14 s | 8.2 s |
+| Writing only a PLC data type | 137 s (the whole PLC was compiled) | 34 s (only the type) |
+
+A tag list again in the same session takes about 0.4 s on that project, although it now also measures data types
+next to fail-safe I/O. Listing backups and restoring one stay fast with thousands of backups. *Apply all* was tested with 39 pending changes.
+
+**Answers stay readable.** Long answers are cut at about 50 KB (XML at 60 KB) and say how to ask for the rest. This applies to
+`tia_list_blocks`, `tia_list_tags`, `tia_find_references`, `tia_list_backups`, `tia_pending_changes` and
+`tia_export_xml`.
+
+**Review mode.**
+- The app and Claude can both apply pending changes: they share one list, and only one apply runs at a time.
+- An apply cut off by a closed or crashed bridge or app shows as *failed: interrupted* with what to check, instead
+  of staying *pending* as if nothing had happened. It can be applied again or discarded.
+
+**Install and update.**
+- Installing over a running bridge works: the files in use are renamed and the new ones copied. The running bridge keeps
+  the old version until it restarts.
+- Going back to an older version keeps your data usable (README, *Install*).
+- `--check` and `tia_status` report Openness types the bridge cannot find (`api_names`).
+- TIA Portal's *Openness access* window: the README says what its answers are. Answer it, *Yes* or *No*; its X refuses too.
+- A program allowed there by mistake: the README's *A program allowed by mistake* shows how to list the programs TIA
+  Portal allows and remove one. A copied, renamed or rebuilt program is asked about again; TIA Portal never allows
+  it by itself.
+- Updating from 0.14.2 keeps pending changes, backups, remembered folders, the change log, saved logons and the
+  activity list; there is nothing to do by hand. The cross-reference index is built once more.
+
+**The app.** Pointing at a cut-off text in a list of the app or the dashboard shows all of it. When Setup names another TIA Portal version than the one running, *Connect* says to
+change it there. The dashboard shows how much space the backups take. STL networks inside LAD/FBD blocks are shown as real
+STL, with labels, comments and CALL parameters.
+
+**Logs.** `bridge.log` starts a new file at 5 MB and keeps one old file (`bridge.log.1`). Several bridges writing at
+once (Claude Desktop starts more than one) no longer lose lines in the log, entries in the activity list or the change log behind the app's
+*Changes by Claude* marks, or the folder a restored block goes back to. A write's timing
+line names its compile step.
+
+**Fixes.**
+- A PLC data type written with `tia_write_source` is compiled too, so it no longer shows as not compiled (red in
+  the app) until the next compile of the whole PLC.
+- TIA Portal's *Openness access* window: the bridge's answers, `tia_status`, the app and setup now say how to answer it:
+  *Yes* allows, *No* or the window's X refuses. Before, they only said to click *Yes*.
+- After *No* or the X in TIA Portal's *Openness access* window, the bridge, `tia_status` and the app say that access was
+  refused there, that nothing was changed, and how to be asked again (restart the bridge, then click *Yes*). Before,
+  they said nobody had answered in time.
+- The first call on a project with much hardware says it is finding the PLCs (`tia_status` shows it, with "device N
+  of M") instead of nothing for several seconds.
+- With TIA Portals of two versions running, `tia_status` lists both (the other one marked not attachable) and says
+  why the version in use was chosen; in read-only mode a project of the older version is refused without suggesting
+  `upgrade=true`.
+- A temporary `~<name>.<id>.tmp` file left by a bridge killed while saving a shared file (the remembered folders, the
+  cross-reference cache, settings) is removed by the next save of that file, and a save that fails no longer leaves a
+  half-written one. The uninstall message also names the activity list and the folders remembered for restored blocks.
+- Read-only and review mode both on: read-only wins and is said once. `tia_status` adds `review_mode_effect`, the
+  app's *Review* button reads *Read-only* (and its pending list no longer offers *Apply*), and the instructions Claude
+  gets from a read-only bridge start with READ-ONLY. Before, the app showed *Review: on* and Claude was given the
+  write workflow.
+  In the app, *Apply* and *Apply all* then say read-only once instead of once per change, and the review banner of a
+  pending change has no *Apply to TIA Portal* button.
+- Every refusal says whether anything was changed and what to do next: also an update in progress, a bridge updated
+  while it ran, a pending change or backup from another project, and TIA Portal's access window not answered or the
+  user outside the Openness group.
+- Read-only: a direct call to a tool read-only leaves out (`tia_write_source`, …) now says the bridge is read-only and why,
+  instead of only "Unknown tool".
+- Read-only (the extension's setting or `--read-only`) also holds for the app and the dashboard opened by that bridge:
+  they no longer apply pending changes or restore backups. Before, the app could still apply what was staged earlier.
+- A bridge whose program file is being replaced by an install at that moment refuses to connect and says to try again
+  in a moment. Before, it connected, so TIA Portal could ask for Openness access for the half-installed program.
+- `tia_status` lists a TIA Portal whose starter's process id Windows had given to another program. Before, it went
+  missing from the list.
+- The first tag list on a project with much hardware says when it is checking which I/O is fail-safe, with the device it
+  is at; before, nothing showed for 10 to 20 s.
+- `tia_add_call` checks the parameters and the network number before it makes the instance DB. A wrong one used to leave an
+  instance DB that nothing calls.
+- A refused change no longer says "TIA Portal may have changed part of it" when the bridge only had TIA Portal compile a block to
+  read it. It says which block was compiled.
+- More is checked before TIA Portal changes anything. `tia_write_source` refuses a `number` that cannot be given (taken, or not
+  exactly one new block) before it generates; before, the blocks were there already. `tia_write_tags` refuses a value that is no
+  text before it makes the table. An import TIA Portal refuses leaves no new, empty folder behind.
+- `tia_import_xml` and `tia_restore_backup` back up the tag table they replace, and refuse when that is not possible; they replaced it
+  without a backup. A waiting import says "replaces the existing one", and the table stays in its folder.
+- Restoring a tag table's backup puts it back as it was, also with an address no block can use.
+- When TIA Portal had to compile a block so that a refused call could read it, the answer says that this can have updated the calls
+  in the block, unless its change time shows it did not.
+- A tag TIA Portal refused is no longer counted as written. A tag change's result in *Pending changes* and
+  *Activity* names the table and any refused tag; it said only "1 backup".
+- Restores in a project with several PLCs go to the backup's PLC.
+
+## What used to work and is now refused or different
+
+- `tia_write_tags` refuses tags TIA Portal stores but rejects where they are used. These are String, WString, DTL and
+  Date_And_Time tags, `:P` addresses, `%MX…`, a timer or counter address with the wrong type, byte addresses above
+  65535, bit numbers above 7, and anything that is not an input, output, bit memory, timer or counter address (such as
+  `%DB1.DBX0.0`). Declare String and DTL values in a DB instead.
+- `tia_write_tags` refuses the whole call when a tag has no name, or a new tag has no `data_type` or no address (also
+  one of a PLC data type). Before, review mode staged such a tag, and directly it was an error row while the other
+  tags were written.
+- Names over 128 characters (tags, interface members, folders) are refused before anything is written. TIA Portal used
+  to take them and fail later.
+- Changing, restoring or deleting an instance of a library type is refused, and so is deleting a folder that holds
+  one. Edit the type in the project library and release a version. Copying and reading stay allowed.
+- In read-only mode, opening a project with `upgrade=true` and closing a project with `save` (saving or discarding its
+  changes) are refused.
+- A number or true/false argument that is neither (for example `wait_seconds="abc"`) is refused by every tool; before,
+  it counted as not given. `tia_connect` with an unknown `mode` is refused instead of attaching.
+- An object argument given as a list, a number or other text is refused, naming the expected form, and so is a list
+  argument (`tags`, `edits`) given as an object or a value, or a tag in `tags` that is no object (it was staged as it
+  was). Before, `tia_create_block` with `interface` as a list created the block with no interface and said nothing.
+- A tool call whose arguments are a list or a plain value, or a request whose `params` is not an object, gets one
+  clear error saying nothing was changed. Before, a list of arguments was taken as no arguments.
+- A project with no PLC is said plainly: the listing tools (`tia_list_plcs`, `tia_list_blocks`, `tia_list_tags`,
+  `tia_compile`, `tia_find_references`) answer a count of 0 with a note, and `tia_list_backups` lists the project's
+  backups. Before, most of them failed and `tia_find_references` answered "0 uses".
+- Every refusal or failure of a tool that changes the project now says whether it changed anything: "Nothing was
+  changed." when TIA Portal was asked to change nothing and nothing was staged, "'X' was not changed" when the bridge
+  looked after the failure, otherwise which blocks to check. The app's *Apply* and *Apply all* and the dashboard's
+  *Restore* say it in the same words. The log, the activity list and the pending change keep that text together with
+  TIA Portal's own error; before, the log and the activity list held only the error. The README's *When a change fails*
+  says what to do for each answer.
+- `tia_write_tags`: when TIA Portal refuses a tag the checks let through, the answer says which tags were written,
+  which not and why. When none was written the call fails (it answered as a success, and a pending change counted as
+  applied), and the table gets no change mark. A comment that was set before the error counts as a change.
+- A source or an XML from which TIA Portal makes nothing, without giving an error, is now a failure instead of a
+  success; when only some blocks of a source are missing, the answer and the applied change name them.
+- A pending change whose file is gone is listed as broken ("discard it") and refused by *Apply*, without waiting:
+  reading it waits only while its file is being written.
+- `tia_add_call` refuses to call a block as a multi-instance of itself.
+- Titles and comments that `tia_create_block` and `tia_add_call` write go into the editing language only, as TIA
+  Portal itself does. Before, the same text went into every project language, so it looked translated when it was not.
+- `tia_list_blocks` checks whether blocks are consistent for the first 100 rows only. A longer list says so: filter
+  with `folder` or `name_contains`, or run `tia_compile`.
+- `tia_find_references` counts declarations too, so its numbers are higher than before.
+- New backups appear for tag tables (see above).
+- When TIA Portal does not answer a safety check (a block's language, an F-runtime group's block names, a folder's
+  blocks, a library type, an F module's parameters or addresses), the write is refused and the answer says what
+  could not be read. Before, an unanswered read counted as "not a safety block" or "no fail-safe I/O" and the write
+  went ahead; a folder holding a fail-safe block could be deleted that way.
+- Replacing a know-how protected block is refused by `tia_import_xml` and `tia_restore_backup` too (`tia_write_source`
+  already refused it): TIA Portal does not export its code, so it could never be brought back.
+- Read-only and review mode (`TIA_MCP_READ_ONLY`, `TIA_MCP_REVIEW`, set by the Claude Desktop extension) are off only
+  when empty or `0`, `false`, `no`, `off`. Any other value, including one nobody filled in, switches them on; before,
+  only a few spellings switched them on and anything else left them off.
+- New blocks written with `folder` are generated straight into it, also when they do not compile: before, each was
+  generated into the root and moved (export, delete, import), which took most of a 26 s write of three blocks on a
+  big F-CPU project, and a block with errors stayed in the root. A restored block that does not compile goes back into
+  its folder too. Data types next to new blocks are still moved, as before. When generating fails, a folder the write
+  created is removed again while it is empty.
+- `tia_status` says whether the bridge is read-only and in review mode, and why (an extension setting, `--read-only`, the
+  app's switch, or a value nobody filled in, which it also lists as a problem); the app's *Review* button explains it too.
+- Pending changes, backups, the change log, the app's *Changes by Claude* marks and the known uses before a delete go
+  by the project file, not only by its name. A copy of a project (same name, another folder) no longer lists or marks
+  the other copy's pending changes, backups and changes. Applying a pending change in another project than the one it
+  was made for is refused, and restoring one of the other copy's backups needs `allow_other_project`; both refusals
+  name the files. Entries from before this version have no file recorded and still go by the name. Different spellings of one
+  file count as that file: an 8.3 short name (`C:\PROGRA~1\...`), a mapped network drive or a SUBST drive and the
+  path it points to. A logon saved under an older spelling is still found.
+
+## Known limits
+
+- Tested on TIA Portal V20 and V21. Not tested: V17–V19 and multiuser projects. Projects with several PLCs and library
+  types are tested only against the bridge's simulation of TIA Portal.
+- The first cross-reference search in a project builds its index: about a minute on a large project. After an update,
+  or after switching between bridge versions, it is built once more.
+- Deleting a block or tag table that is still used is not refused, only reported, and only if the index was built
+  before. Ask Claude to call `tia_find_references` first when unsure.
+- Tag addresses beyond the CPU's own memory (for example `%M20000.0` on a CPU with less) are not refused; TIA Portal
+  reports them where the tag is used.
+- On an F-CPU without fail-safe modules, every `%I`/`%Q` tag change is refused, because the bridge cannot yet tell
+  "none" from "one it does not recognise".
+- A folder with `/` or `\` in its name cannot be named in any tool.
+- A project archive (`.zap*`) is not opened; retrieve it in TIA Portal first.
+- GRAPH blocks are read (steps, transitions, actions) but their steps, transitions and actions are not changed.
+- A block with unsaved changes open in TIA Portal's editor has not been tested yet.
+- Backups and finished pending changes (about 50 KB each) are never deleted automatically. The README says how to delete
+  old ones by hand.
+- In a new session, the first write to a project with very large hardware spends about 8 s finding the PLCs.

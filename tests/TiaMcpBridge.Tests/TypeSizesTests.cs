@@ -1,0 +1,119 @@
+using System;
+using System.IO;
+using System.Linq;
+using TiaMcpBridge.Tia;
+using Xunit;
+
+namespace TiaMcpBridge.Tests
+{
+    /// <summary>The size of a tag of a PLC data type or an array, for the fail-safe I/O check (reviewer, 2026-12-07).</summary>
+    public class TypeSizesTests
+    {
+        static string Member(string name, string type) => "<Member Name=\"" + name + "\" Datatype=\"" + type.Replace("\"", "&quot;") + "\" />";
+
+        static string Type(string members) =>
+            "<Document><SW.Types.PlcStruct ID=\"0\"><AttributeList><Interface><Sections xmlns=\"http://www.siemens.com/automation/Openness/SW/Interface/v5\">" +
+            "<Section Name=\"None\">" + members + "</Section></Sections></Interface></AttributeList></SW.Types.PlcStruct></Document>";
+
+        static TypeSizes Sizes(params (string name, string xml)[] types) =>
+            new TypeSizes(n => Array.Find(types, t => t.name == n).xml);
+
+        [Fact]
+        public void A_real_V20_data_type_is_laid_out_as_in_standard_memory()
+        {
+            // speed Int (2) + running Bool (bit, padded to the word) = 4; limits 2 x Real = 8; cfg: ramp Time 4 + label String[20] 22 = 26
+            var motor = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "SimaticML", "V20_ZZ_Udt_Motor.xml"));
+            Assert.Equal(38, Sizes(("ZZ_Udt_Motor", motor)).Bytes("\"ZZ_Udt_Motor\""));
+        }
+
+        [Theory]
+        // TIA Portal V20's own lengths (reviewer, 2026-12-07: a size smaller than TIA Portal's lets a tag reach fail-safe I/O
+        // unseen): a non-optimized DB holding one member of the type, read beyond its end by an SCL block; the compile says
+        // "Access to DB '349' exceeds the length of the data block (2)". A DB's length is even (a Byte alone: 2)
+        [InlineData("\"ZZ_Sz_ByteBools\"", 2)]                 // Byte, then two Bools
+        [InlineData("Array[0..8] of Bool", 2)]
+        [InlineData("Array[0..1, 0..9] of Bool", 4)]
+        [InlineData("Array[0..2, 0..1] of Bool", 4)]           // measured the same way on 2026-12-14: each row starts on a byte
+        [InlineData("Array[0..1, 0..1, 0..2] of Bool", 4)]
+        [InlineData("Array[0..2, 0..8] of Bool", 6)]
+        [InlineData("Array[0..2, 0..2] of Byte", 10)]
+        [InlineData("Array[0..3, 0..2] of Char", 12)]
+        [InlineData("Array[0..2, 0..1] of Int", 12)]
+        [InlineData("\"ZZ_Sz_Drives\"", 192)]                   // Array[1..24] of Struct: DWord, Word, 16 Bools
+        [InlineData("\"ZZ_Sz_Bytes\"", 6)]                      // Array[0..2] of Struct: Byte
+        [InlineData("\"ZZ_Sz_BoolInt\"", 12)]                   // Array[0..2] of Struct: Bool, Int
+        [InlineData("\"ZZ_Sz_Grid\"", 24)]                      // Array[0..1, 0..2] of Struct: 3 Bytes
+        [InlineData("String[10]", 12)]
+        [InlineData("Array[0..2] of String[5]", 24)]           // each element on a word: 3 x 8
+        [InlineData("DTL", 12)]
+        [InlineData("\"ZZ_Sz_Inner\"", 6)]                      // Byte, Int, Bool
+        [InlineData("\"ZZ_Sz_Outer\"", 10)]                     // Bool, "ZZ_Sz_Inner", Byte
+        public void Sizes_are_what_TIA_Portal_V20_counts(string type, int bytes)
+        {
+            string Structs(string dims, string members) => Type("<Member Name=\"M\" Datatype=\"Array[" + dims + "] of Struct\">" + members + "</Member>");
+            var sizes = Sizes(
+                ("ZZ_Sz_Drives", Structs("1..24", Member("p", "DWord") + Member("e", "Word") + string.Concat(Enumerable.Range(1, 16).Select(i => Member("b" + i, "Bool"))))),
+                ("ZZ_Sz_Bytes", Structs("0..2", Member("b", "Byte"))),
+                ("ZZ_Sz_BoolInt", Structs("0..2", Member("x", "Bool") + Member("i", "Int"))),
+                ("ZZ_Sz_Grid", Structs("0..1, 0..2", Member("b1", "Byte") + Member("b2", "Byte") + Member("b3", "Byte"))),
+                ("ZZ_Sz_ByteBools", Type(Member("B", "Byte") + Member("X1", "Bool") + Member("X2", "Bool"))),
+                ("ZZ_Sz_Inner", Type(Member("B", "Byte") + Member("I", "Int") + Member("X", "Bool"))),
+                ("ZZ_Sz_Outer", Type(Member("X", "Bool") + Member("In", "\"ZZ_Sz_Inner\"") + Member("B", "Byte"))));
+            Assert.Equal(bytes, sizes.Bytes(type));
+        }
+
+        [Theory]
+        [InlineData("Array[0..15] of Bool", 2)]
+        [InlineData("Array[0..16] of Bool", 4)]           // 17 bits: rounded to a whole word
+        [InlineData("Array[0..2] of Byte", 4)]
+        [InlineData("Array[1..3, 0..1] of Int", 12)]
+        [InlineData("Array[-1..1] of Real", 12)]
+        [InlineData("Array[0..1] of \"Pair\"", 8)]
+        [InlineData("\"Pair\"", 4)]
+        [InlineData("\"Nested\"", 8)]                      // Bool (padded to the word: 2), Pair (4), a Byte (1): 7, rounded to 8
+        [InlineData("Array[0..#MAX] of Int", -1)]          // a local constant: not known for a tag
+        [InlineData("\"Missing\"", -1)]
+        [InlineData("\"Broken\"", -1)]                     // a member of an unknown type
+        [InlineData("\"Empty\"", -1)]                      // no members read: not an empty type
+        [InlineData("\"Self\"", -1)]                       // contains itself
+        [InlineData("Variant", -1)]
+        public void Arrays_and_data_types_are_measured_and_unknown_ones_are_not_guessed(string type, int bytes)
+        {
+            var sizes = Sizes(
+                ("Pair", Type(Member("a", "Int") + Member("b", "Bool"))),
+                ("Nested", Type(Member("on", "Bool") + Member("pair", "\"Pair\"") + Member("code", "Byte"))),
+                ("Broken", Type(Member("a", "Int") + Member("b", "Unknown_Thing"))),
+                ("Empty", Type("")),
+                ("Self", Type(Member("me", "\"Self\""))));
+            Assert.Equal(bytes, sizes.Bytes(type));
+        }
+
+        [Theory]
+        // reviewer, 2026-12-14: bounds from the PLC's user constants. Measured on V20 (2026-12-17) as above, with the user
+        // constants ZZ_MAX_A = 7 and ZZ_MAX_B = 16#3 in a tag table: "exceeds the length of the data block (2)" and "(18)"
+        [InlineData("Array[0..\"ZZ_MAX_A\"] of Bool", 2)]
+        [InlineData("Array[1..\"ZZ_MAX_B\", 0..2] of Int", 18)]
+        [InlineData("Array[\"ZZ_LOW\"..\"ZZ_MAX_A\"] of Byte", 10)]      // -2..7: 10 bytes
+        [InlineData("Array[0..\"ZZ_TYPED\"] of Int", 6)]                 // Int#2
+        [InlineData("Array[0..\"zz_max_a\"] of Byte", 8)]                // names are not case sensitive in TIA Portal
+        [InlineData("Array[0..\"ZZ_MISSING\"] of Byte", -1)]             // not found: not known, so refused in front of fail-safe I/O
+        [InlineData("Array[0..\"ZZ_REAL\"] of Byte", -1)]                // not a whole number
+        [InlineData("\"WithConstant\"", 4)]                               // a member of a data type: Array[0.."ZZ_MAX_B"] of Byte
+        public void Array_bounds_from_user_constants_are_looked_up(string type, int bytes)
+        {
+            var reads = 0;
+            var sizes = new TypeSizes(n => n == "WithConstant" ? Type(Member("a", "Array[0..\"ZZ_MAX_B\"] of Byte")) : null, () =>
+            {
+                reads++;
+                return new System.Collections.Generic.Dictionary<string, string>
+                {
+                    ["ZZ_MAX_A"] = "7", ["ZZ_MAX_B"] = "16#3", ["ZZ_LOW"] = "-2", ["ZZ_TYPED"] = "Int#2", ["ZZ_REAL"] = "2.5",
+                };
+            });
+            Assert.Equal(bytes, sizes.Bytes(type));
+            Assert.Equal(bytes, sizes.Bytes(type));
+            Assert.True(reads <= 1);                                       // the constants are read once
+        }
+    }
+}
+

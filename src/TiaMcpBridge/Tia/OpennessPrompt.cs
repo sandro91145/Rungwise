@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace TiaMcpBridge.Tia
+{
+    /// <summary>
+    /// TIA Portal asks the user before a new program (or a rebuilt one) may use Openness: a window "Openness access
+    /// (0033:000666)" of the TIA Portal process. Until someone answers it, Attach waits. What was seen: on V20 the wait ended
+    /// with "Security error. The operation has timed out." (EngineeringSecurityException) after 1222 s on 2026-12-04, and the
+    /// same way in a test run on 2026-12-07; on 2026-12-09 and 2026-12-10 it had not ended after 15 minutes on V20, and on
+    /// 2026-12-10 not after 60 minutes on V21; no entry was written, and the window stayed open after the program stopped. Answered No or closed with its X, Attach fails at once with "This process is not permitted
+    /// to connect to TIA-Portal." (V20, 2026-12-10). The window is often behind other windows.
+    /// </summary>
+    internal static class OpennessPrompt
+    {
+        /// <summary>Visible windows of TIA Portal processes whose title starts with "Openness access". Tests replace it.</summary>
+        public static Func<List<(int pid, string title)>> OpenWindows { get; set; } = FindWindows;
+
+        /// <summary>
+        /// How to answer TIA Portal's Openness access window (reviewer, 2026-12-10). What TIA Portal does with a window nobody
+        /// answers is not seen yet: the one V20 entry thought to come from that was the owner's click.
+        /// </summary>
+        internal const string HowToAnswer =
+            "click Yes to allow it, or No or the window's X to refuse";
+
+        /// <summary>What to tell the user while such a window is open, or null.</summary>
+        public static string Hint()
+        {
+            List<(int pid, string title)> open;
+            try { open = OpenWindows(); }
+            catch { return null; }
+            if (open == null || open.Count == 0) return null;
+            var access = open.Where(w => IsAccessWindow(w.title)).ToList();
+            if (access.Count > 0)
+                return "TIA Portal (process " + string.Join(", ", access.Select(w => w.pid).Distinct()) + ") shows its '" + access[0].title +
+                       "' window: it asks whether a program may use TIA Portal (TiaMcpBridge, or another copy of it such as the Claude " +
+                       "Desktop extension), and until someone answers, TIA Portal does not answer any program. Ask the user to bring the " +
+                       "TIA Portal window to the front (the window may be behind others) and " + HowToAnswer + ".";
+            // V20, 2026-12-07: started with a protected project, TIA Portal asks for the log on itself (a modal 'Log on' window)
+            var logon = open.Where(w => string.Equals(w.title, "Log on", StringComparison.OrdinalIgnoreCase)).ToList();
+            if (logon.Count > 0)
+                return "TIA Portal (process " + string.Join(", ", logon.Select(w => w.pid).Distinct()) + ") shows its 'Log on' window: the project is " +
+                       "protected. Ask the user to enter user name and password in that window (never in the chat; the window may be behind " +
+                       "others). Until then TIA Portal does not open the project.";
+            return "TIA Portal (process " + string.Join(", ", open.Select(w => w.pid).Distinct()) + ") shows the window '" +
+                   string.Join("', '", open.Select(w => w.title).Distinct()) + "' and waits for an answer: while it is open, TIA Portal " +
+                   "may not answer the bridge. Ask the user to answer it in TIA Portal (the window may be behind others).";
+        }
+
+        /// <summary>
+        /// TIA Portal's message window instead of an opened project, e.g. 'Open project (4600:000103)' ("The project is protected.
+        /// You are not authorized to open the project in write mode."), seen on V20 (2026-12-07) after its own Log on was
+        /// cancelled; it opens nothing then. Null if none of these processes shows one.
+        /// </summary>
+        public static string OpenProjectMessage(ICollection<int> pids)
+        {
+            try
+            {
+                return OpenWindows()?.Where(w => (pids == null || pids.Count == 0 || pids.Contains(w.pid)) &&
+                                                 (w.title ?? "").StartsWith("Open project (", StringComparison.OrdinalIgnoreCase))
+                                     .Select(w => w.title).FirstOrDefault();
+            }
+            catch { return null; }
+        }
+
+        /// <summary>
+        /// Whether TIA Portal's main window is disabled: it is busy (V20: disabled while 'Opening project...' runs and while a
+        /// dialog is open, enabled again when it is idle). Tests replace it.
+        /// </summary>
+        public static Func<int, bool> MainWindowDisabled { get; set; } = pid =>
+        {
+            try
+            {
+                var window = Process.GetProcessById(pid).MainWindowHandle;
+                return window != IntPtr.Zero && !IsWindowEnabled(window);
+            }
+            catch { return false; }
+        };
+
+        static bool IsAccessWindow(string title) => title.StartsWith("Openness access", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// A visible TIA Portal window that waits for an answer: the 'Openness access' window, or a titled window whose owner is
+        /// disabled (a modal dialog). Progress windows are not: on V20 (2026-12-06; a whole-PLC compile, switching projects,
+        /// starting TIA Portal with a project) 'InvisibleProgressHelperForm' and 'Opening project...' are owned by a hidden
+        /// helper window that stays enabled, while TIA Portal's main window is disabled.
+        /// </summary>
+        /// <param name="ownerEnabled">null: the window has no owner.</param>
+        internal static bool WaitsForAnswer(string title, bool? ownerEnabled, bool enabled) =>
+            IsAccessWindow(title ?? "") || ownerEnabled == false && enabled && (title ?? "").Trim().Length > 0;
+
+        /// <summary>When a call takes long and no such window is seen: what may still be holding it.</summary>
+        public const string MaybeDialog = "If it stays busy for minutes, a window in TIA Portal waiting for an answer may be holding it; " +
+                                          "tia_status names such a window when it sees one.";
+
+        /// <summary>Openness' error when nobody allowed access in time.</summary>
+        public static bool IsTimeout(Exception e) =>
+            e != null && (e.GetType().Name == "EngineeringSecurityException" || IsRefused(e) || IsNotInGroup(e) ||
+                          e.Message.IndexOf("Security error", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                          e.Message.IndexOf("timed out", StringComparison.OrdinalIgnoreCase) >= 0);
+
+        /// <summary>For a user who is not in the Openness group: adding needs an administrator (reviewer, 2026-12-07).</summary>
+        public const string NotInGroup = "The Windows user is not in the 'Siemens TIA Openness' group, which TIA Portal requires. Adding it needs " +
+            "administrator rights: the bridge setup's 'Fix' button asks Windows for an administrator's password; without one, ask your " +
+            "administrator to add the user (Computer Management > Local Users and Groups > Groups). Then log off from Windows and on again.";
+
+        /// <summary>Whether the Windows user is in the Openness group; null when it cannot be told. Tests replace it: the answer
+        /// depends on the machine (GitHub's Windows runner is in no such group, the VM's user is).</summary>
+        internal static Func<bool?> InOpennessGroup = InOpennessGroupOfWindowsUser;
+
+        static bool? InOpennessGroupOfWindowsUser()
+        {
+            if (!OpennessLocator.IsWindows) return null;
+            try { return new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole("Siemens TIA Openness"); }
+            catch { return null; }
+        }
+
+        public static UserError TimeoutError(int? processId, Exception e)
+        {
+            if (IsNotInGroup(e)) return TimeoutError(processId, e, false);   // Openness says so itself: no need to ask Windows
+            if (!IsRefused(e)) return TimeoutError(processId, e, InOpennessGroup());
+            LastRefusal = RefusedText(processId, e);
+            return new UserError(LastRefusal);
+        }
+
+        /// <summary>
+        /// Someone answered TIA Portal's Openness access window with No or closed it with its X: Openness then refuses at once with
+        /// "This process is not permitted to connect to TIA-Portal" (V20, 2026-12-10). Not "nobody answered in time".
+        /// </summary>
+        public static bool IsRefused(Exception e) =>
+            e != null && e.Message.IndexOf("not permitted to connect", StringComparison.OrdinalIgnoreCase) >= 0;
+
+        /// <summary>
+        /// Openness' own words for a Windows user outside the group, V20 and V21 (their Opns.Mapper resources, 2026-12-10): "Owner
+        /// '{0}' of this process is not member of the windows group '{1}'", or the group missing: "Can't resolve windows group".
+        /// A different text from a refusal in the access window, so the two are not mixed up.
+        /// </summary>
+        public static bool IsNotInGroup(Exception e) =>
+            e != null && (e.Message.IndexOf("not member of the windows group", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                          e.Message.IndexOf("resolve windows group", StringComparison.OrdinalIgnoreCase) >= 0);
+
+        /// <summary>The last refusal, for tia_status and the app until an attach succeeds; null when there was none.</summary>
+        public static string LastRefusal { get; set; }
+
+        internal static string RefusedText(int? processId, Exception e) =>
+            "TIA Portal" + (processId.HasValue ? " (process " + processId + ")" : "") + " refused access: someone answered its 'Openness access' " +
+            "window with No or closed it (Openness: " + Regex.Replace(e.Message, @"\s+", " ").Trim() + "). Nothing was changed in TIA Portal. To be asked " +
+            "again, restart the bridge (restart Claude Desktop: right-click its tray icon > Quit, then start it again; type /mcp in Claude Code; " +
+            "or close and reopen the TIA MCP Bridge app), connect again, and click Yes in TIA Portal's window.";
+
+        /// <summary>
+        /// Openness refuses a user outside the group with the same security exception as an unanswered prompt: then the group is
+        /// named, not a window nobody will find.
+        /// </summary>
+        internal static UserError TimeoutError(int? processId, Exception e, bool? inOpennessGroup) =>
+            inOpennessGroup == false
+            ? new UserError("TIA Portal" + (processId.HasValue ? " (process " + processId + ")" : "") + " refused access (Openness: " + e.Message.Trim() + "). " + "Nothing was changed in TIA Portal. " + NotInGroup)
+            : new UserError("TIA Portal" + (processId.HasValue ? " (process " + processId + ")" : "") + " did not allow access: its 'Openness access' window " +
+                          "asks whether TiaMcpBridge may work with TIA Portal, and nobody answered it in time (Openness: " + e.Message.Trim() + "). " + "Nothing was changed in TIA Portal. " +
+                          "Ask the user to look for that window in TIA Portal (it may be behind other windows): " + HowToAnswer + ". After Yes, call tia_connect again. " +
+                          "After the bridge is rebuilt or updated, TIA Portal asks again.");
+
+        [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc callback, IntPtr param);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int max);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+        [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
+        [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint command);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+        delegate bool EnumProc(IntPtr window, IntPtr param);
+        const uint GW_OWNER = 4;
+
+        /// <summary>
+        /// The 'Openness access' window, and any other dialog TIA Portal waits on: seen on V20 (2026-12-06), the access window
+        /// is a visible window owned by TIA Portal's main window, and the main window is disabled while it is open, as with
+        /// every modal dialog (licence, safety password, "project was changed", upgrade questions).
+        /// </summary>
+        static List<(int pid, string title)> FindWindows()
+        {
+            var result = new List<(int, string)>();
+            HashSet<int> portals;
+            try { portals = new HashSet<int>(Process.GetProcessesByName("Siemens.Automation.Portal").Select(p => p.Id)); }
+            catch { return result; }
+            if (portals.Count == 0) return result;
+            EnumWindows((window, _) =>
+            {
+                GetWindowThreadProcessId(window, out var pid);
+                if (portals.Contains((int)pid) && IsWindowVisible(window))
+                {
+                    var text = new StringBuilder(256);
+                    GetWindowText(window, text, text.Capacity);
+                    var title = text.ToString();
+                    var owner = GetWindow(window, GW_OWNER);
+                    bool? ownerEnabled = owner == IntPtr.Zero ? (bool?)null : IsWindowEnabled(owner);
+                    if (WaitsForAnswer(title, ownerEnabled, IsWindowEnabled(window))) result.Add(((int)pid, title.Trim()));
+                }
+                return true;
+            }, IntPtr.Zero);
+            return result;
+        }
+    }
+}

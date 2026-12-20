@@ -1,0 +1,150 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+
+namespace TiaMcpBridge.Offline
+{
+    /// <summary>
+    /// Technicians read tag comments (reviewer, 2026-12-18): where an offline answer names a PLC tag, its address and comment
+    /// from the tag table are added once per tag, in a short "tag_notes" section, instead of next to every line.
+    /// </summary>
+    internal static class OfflineTagNotes
+    {
+        const int MaxTags = 40, MaxComment = 80;
+
+        sealed class Tag { public string Address, Comment; }
+
+        static readonly ConditionalWeakTable<OfflineExport, Dictionary<string, Dictionary<string, Tag>>> Cache =
+            new ConditionalWeakTable<OfflineExport, Dictionary<string, Dictionary<string, Tag>>>();
+
+        /// <summary>The tags of one PLC with address and comment (the export's language first), read once per opened export.</summary>
+        static Dictionary<string, Tag> TagsOf(OfflineExport export, string plc)
+        {
+            var perPlc = Cache.GetValue(export, _ => new Dictionary<string, Dictionary<string, Tag>>(StringComparer.OrdinalIgnoreCase));
+            lock (perPlc)
+            {
+                if (perPlc.TryGetValue(plc, out var known)) return known;
+                var result = new Dictionary<string, Tag>(StringComparer.OrdinalIgnoreCase);
+                foreach (var table in export.Items.Where(i => i.Plc == plc && i.IsTagTable && !i.IsLibraryLink))
+                {
+                    try
+                    {
+                        foreach (var t in OfflineExport.LoadXml(table.FullPath).Descendants().Where(e => e.Name.LocalName == "SW.Tags.PlcTag"))
+                        {
+                            var list = t.Elements().FirstOrDefault(x => x.Name.LocalName == "AttributeList");
+                            var name = list?.Elements().FirstOrDefault(x => x.Name.LocalName == "Name")?.Value;
+                            if (string.IsNullOrEmpty(name)) continue;
+                            var items = t.Descendants().Where(e => e.Name.LocalName == "MultilingualTextItem")
+                                .Select(i => new
+                                {
+                                    Culture = i.Descendants().FirstOrDefault(x => x.Name.LocalName == "Culture")?.Value,
+                                    Text = i.Descendants().FirstOrDefault(x => x.Name.LocalName == "Text")?.Value,
+                                })
+                                .Where(i => !string.IsNullOrWhiteSpace(i.Text)).ToList();
+                            var comment = (items.FirstOrDefault(i => string.Equals(i.Culture, export.Language, StringComparison.OrdinalIgnoreCase)) ?? items.FirstOrDefault())?.Text;
+                            result[name] = new Tag
+                            {
+                                Address = list.Elements().FirstOrDefault(x => x.Name.LocalName == "LogicalAddress")?.Value?.Replace(" ", ""),
+                                Comment = comment == null ? null : Regex.Replace(comment.Trim(), @"\s+", " "),
+                            };
+                        }
+                    }
+                    catch (Exception e) when (!(e is OutOfMemoryException)) { }
+                }
+                perPlc[plc] = result;
+                return result;
+            }
+        }
+
+        static readonly ConditionalWeakTable<OfflineExport, Dictionary<string, Dictionary<string, string>>> ConstantCache =
+            new ConditionalWeakTable<OfflineExport, Dictionary<string, Dictionary<string, string>>>();
+
+        /// <summary>The PLC's user constants (MAX_SPEED = 1500) from its tag tables, read once per opened export (reviewer, 2026-12-18).</summary>
+        internal static Dictionary<string, string> ConstantsOf(OfflineExport export, string plc)
+        {
+            var perPlc = ConstantCache.GetValue(export, _ => new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase));
+            lock (perPlc)
+            {
+                if (perPlc.TryGetValue(plc ?? "", out var known)) return known;
+                var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var table in export.Items.Where(i => i.Plc == plc && i.IsTagTable && !i.IsLibraryLink && (i.Constants ?? 0) > 0))
+                {
+                    try
+                    {
+                        foreach (var c in OfflineExport.LoadXml(table.FullPath).Descendants().Where(e => e.Name.LocalName == "SW.Tags.PlcUserConstant"))
+                        {
+                            var list = c.Elements().FirstOrDefault(x => x.Name.LocalName == "AttributeList");
+                            var name = list?.Elements().FirstOrDefault(x => x.Name.LocalName == "Name")?.Value;
+                            var value = list?.Elements().FirstOrDefault(x => x.Name.LocalName == "Value")?.Value?.Trim();
+                            if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(value)) result[name] = value;
+                        }
+                    }
+                    catch (Exception e) when (!(e is OutOfMemoryException)) { }
+                }
+                perPlc[plc ?? ""] = result;
+                return result;
+            }
+        }
+
+        static readonly Regex ConstantToken = new Regex(@"""(?<q>[^""\r\n]{1,128})""|(?<![\w#%."".])(?<n>[A-Za-z_]\w*)(?![\w""#(])", RegexOptions.Compiled);
+
+        /// <summary>"x &gt; "MAX_SPEED"" → "x &gt; "MAX_SPEED" (=1500)": each user constant named in a text gets its value once.</summary>
+        internal static string WithValues(string text, Dictionary<string, string> constants)
+        {
+            if (string.IsNullOrEmpty(text) || constants == null || constants.Count == 0) return text;
+            var done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            return ConstantToken.Replace(text, m =>
+            {
+                var name = m.Groups["q"].Success ? m.Groups["q"].Value : m.Groups["n"].Value;
+                return constants.TryGetValue(name, out var value) && done.Add(name) && !text.Contains(m.Value + " (=") ? m.Value + " (=" + value + ")" : m.Value;
+            });
+        }
+
+        static readonly Regex Lead = new Regex(@"^([^,(""\r\n]{1,128}?) ?(?:\(|,)", RegexOptions.Compiled);
+        static readonly Regex Quoted = new Regex(@"""([^""\r\n]{1,128})""", RegexOptions.Compiled);
+
+        /// <summary>
+        /// Adds "tag_notes" to an answer: every PLC tag it names ("Tag", "Tag".x, or a value that is exactly a tag's name), in the
+        /// order first named, with "%Q10.0 // comment". Nothing is added when the answer names no tag.
+        /// </summary>
+        public static Dictionary<string, object> Add(Dictionary<string, object> answer, OfflineExport export, string plc)
+        {
+            if (answer == null || export == null || string.IsNullOrEmpty(plc)) return answer;
+            var tags = TagsOf(export, plc);
+            if (tags.Count == 0) return answer;
+            var named = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            void Note(string name)
+            {
+                if (name != null && tags.ContainsKey(name) && seen.Add(name)) named.Add(name);
+            }
+            void Walk(object value, int depth)
+            {
+                if (depth > 12 || value == null) return;
+                if (value is string s)
+                {
+                    Note(s.Trim());
+                    var lead = Lead.Match(s);                         // never_used: "Name (%I1.0), Table"
+                    if (lead.Success) Note(lead.Groups[1].Value);
+                    foreach (Match m in Quoted.Matches(s)) Note(m.Groups[1].Value);
+                }
+                else if (value is IDictionary dict) foreach (DictionaryEntry e in dict) { if (!"tag_notes".Equals(e.Key)) Walk(e.Value, depth + 1); }
+                else if (value is IEnumerable list) foreach (var item in list) Walk(item, depth + 1);
+            }
+            Walk(answer, 0);
+            if (named.Count == 0) return answer;
+            answer["tag_notes"] = named.Take(MaxTags).ToDictionary(n => n, n => (object)Describe(tags[n]), StringComparer.Ordinal);
+            if (named.Count > MaxTags) answer["tag_notes_more"] = "Address and comment of the first " + MaxTags + " of " + named.Count + " tags named.";
+            return answer;
+        }
+
+        static string Describe(Tag t)
+        {
+            var comment = t.Comment == null ? null : t.Comment.Length > MaxComment ? t.Comment.Substring(0, MaxComment - 1) + "…" : t.Comment;
+            return ((t.Address ?? "no address") + (comment == null ? "" : " // " + comment)).Trim();
+        }
+    }
+}

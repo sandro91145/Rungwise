@@ -1,0 +1,773 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+using TiaMcpBridge.Mcp;
+using TiaMcpBridge.Tia;
+using TiaMcpBridge.Tools;
+using Xunit;
+
+namespace TiaMcpBridge.Tests
+{
+    /// <summary>
+    /// The bridge never changes the safety program: F blocks and the blocks an F-runtime group names are refused by every
+    /// write tool, in the code (not only as an instruction to Claude). Reading them stays allowed.
+    /// </summary>
+    public class SafetyTests : IDisposable
+    {
+        readonly string workDir;
+        readonly TiaSession session = new TiaSession();
+        readonly McpServer server;
+
+        static string Block(string kind, string name, int number, string language = "LAD") =>
+            "<Document><SW.Blocks." + kind + " ID=\"0\"><AttributeList><Name>" + name + "</Name><Number>" + number + "</Number>" +
+            "<ProgrammingLanguage>" + language + "</ProgrammingLanguage></AttributeList></SW.Blocks." + kind + "></Document>";
+
+        public SafetyTests()
+        {
+            OpennessRuntime.ConfiguredDll = Path.Combine(AppContext.BaseDirectory, "Siemens.Engineering.dll");
+            Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "ResetSimulation");
+            workDir = Path.Combine(Path.GetTempPath(), "tia-mcp-tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(workDir);
+            Backups.Root = Path.Combine(workDir, "backups");
+            ActivityJournal.FilePath = Path.Combine(workDir, "activity.jsonl");
+            ChangeLog.FilePath = Path.Combine(workDir, "changes.jsonl");
+            Staging.Root = Path.Combine(workDir, "staging");
+            server = new McpServer(ToolCatalog.Build(session, readOnly: false), ToolCatalog.Instructions);
+            Call("tia_connect", new JsonObject { ["mode"] = "start", ["with_ui"] = false });
+            Call("tia_create_project", new JsonObject { ["directory"] = workDir, ["name"] = "Line1" });
+            Call("tia_add_device", new JsonObject { ["type_identifier"] = "OrderNumber:6ES7 516-3AN02-0AB0/V2.9", ["name"] = "PLC_1" });
+            Staging.Forced = false;
+        }
+
+        public void Dispose()
+        {
+            Staging.Forced = null;
+            Staging.Root = TestIsolation.StagingRoot;
+            ChangeLog.FilePath = null;
+            session.Dispose();
+            try { Directory.Delete(workDir, true); } catch { }
+        }
+
+        JsonNode Call(string tool, JsonObject args)
+        {
+            var (error, text) = CallRaw(tool, args);
+            Assert.False(error, tool + " failed: " + text);
+            return text.TrimStart().StartsWith("{") ? JsonNode.Parse(text) : JsonValue.Create(text);
+        }
+
+        (bool error, string text) CallRaw(string tool, JsonObject args)
+        {
+            var request = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call", ["params"] = new JsonObject { ["name"] = tool, ["arguments"] = args } };
+            var result = server.HandleLine(request.ToJsonString())!["result"]!;
+            return (result["isError"]!.GetValue<bool>(), result["content"]![0]!["text"]!.GetValue<string>());
+        }
+
+        string Refused(string tool, JsonObject args, string why = "safety program")
+        {
+            var (error, text) = CallRaw(tool, args);
+            Assert.True(error, tool + " was not refused: " + text);
+            Assert.Contains(why, text);
+            return text;
+        }
+
+        string RefusedType(string tool, JsonObject args) => Refused(tool, args, "library type");
+
+        PlcRef Plc => session.ResolvePlc(null);
+
+        object Item(string name) => PlcOps.FindBlockOrType(Plc, name)!.Item;
+
+        /// <summary>
+        /// Like the real test copy: a fail-safe FB in a folder 'Safety', and the F-runtime group's F-OB FOB_RTG1 (a standard
+        /// OB that TIA Portal generates and protects). The fake is put into that state behind the bridge's back.
+        /// </summary>
+        string SafetyProgram()
+        {
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["folder"] = "Safety", ["xml"] = Block("FB", "F_Logic", 100) });
+            var replaced = Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FB", "F_Logic", 100) })!;   // a backup to restore
+            var language = Item("F_Logic").GetType().GetProperty("ProgrammingLanguage")!;
+            language.SetValue(Item("F_Logic"), Enum.Parse(language.PropertyType, "F_LAD"));
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["folder"] = "Safety", ["xml"] = Block("OB", "FOB_RTG1", 123, "SCL") });
+            Late.Call(Plc.Software, "AddSafetyRuntimeGroup", "FOB_RTG1", "Main_Safety_RTG1", "Main_Safety_RTG1_DB", "RTG1SysInfo");
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FC", "Standard_Fc", 5) });
+            return replaced["backup"]!["id"]!.GetValue<string>();
+        }
+
+        [Fact]
+        public void Every_write_tool_refuses_safety_blocks_and_reading_stays_allowed()
+        {
+            var backup = SafetyProgram();
+
+            var replace = Refused("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FB", "F_Logic", 100) });
+            Assert.Contains("'F_Logic' is a fail-safe block (F_LAD)", replace);
+            Assert.Contains("F-OB of 'F-runtime group 1'",
+                Refused("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("OB", "FOB_RTG1", 123, "LAD") }));
+            Assert.DoesNotContain("Reading it stays possible", Refused("tia_delete_block", new JsonObject { ["name"] = "FOB_RTG1" }));   // TIA Portal protects it
+            Assert.Contains("Reading it stays possible", replace);
+            Assert.Contains("written in F_FBD",
+                Refused("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FC", "F_New", 300, "F_FBD") }));   // a new F block
+            Assert.Null(PlcOps.FindBlockOrType(Plc, "F_New"));
+            // on V20 the info DB is a system block, not among the program blocks: its name is refused all the same
+            Assert.Contains("information DB",
+                Refused("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("GlobalDB", "RTG1SysInfo", 301, "DB") }));
+
+            Refused("tia_write_source", new JsonObject { ["source"] = "ORGANIZATION_BLOCK \"FOB_RTG1\"\nBEGIN\nEND_ORGANIZATION_BLOCK\n" });
+            Refused("tia_edit_networks", new JsonObject { ["name"] = "F_Logic", ["edits"] = new JsonArray(new JsonObject { ["action"] = "delete", ["network"] = 1 }) });
+            Refused("tia_add_call", new JsonObject { ["block"] = "F_Logic", ["call"] = "Standard_Fc" });
+            Refused("tia_copy_block", new JsonObject { ["source"] = "F_Logic", ["new_name"] = "F_Logic_Copy" });
+            Assert.Contains("never deletes", Refused("tia_delete_block", new JsonObject { ["name"] = "FOB_RTG1" }));
+            Assert.Contains("folder 'Safety' holds 'F_Logic'", Refused("tia_delete_folder", new JsonObject { ["folder"] = "Safety" }));
+            Refused("tia_restore_backup", new JsonObject { ["id"] = backup });
+
+            Assert.Equal("F_LAD", Late.Str(Item("F_Logic"), "ProgrammingLanguage"));                       // untouched
+            Assert.NotNull(PlcOps.FindBlockOrType(Plc, "FOB_RTG1"));
+            Assert.Null(PlcOps.FindBlockOrType(Plc, "F_Logic_Copy"));
+            Call("tia_read_block", new JsonObject { ["name"] = "F_Logic" });                                   // reading is fine
+            Call("tia_delete_block", new JsonObject { ["name"] = "Standard_Fc" });                            // standard blocks as before
+        }
+
+        void SetLanguage(string block, string language)
+        {
+            var p = Item(block).GetType().GetProperty("ProgrammingLanguage")!;
+            p.SetValue(Item(block), Enum.Parse(p.PropertyType, language));
+        }
+
+        static string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "SimaticML", name));
+
+        [Fact]
+        public void Reading_a_safety_block_says_so_plainly_and_never_offers_to_change_it()
+        {
+            // reviewer, 2026-12-14; seen on V20: only the language "F_FBD" told it, and the hint offered tia_edit_networks
+            SafetyProgram();
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Fixture("AlarmsContainer.xml") });        // blocks with networks
+            SetLanguage("AlarmsContainer", "F_FBD");
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Fixture("V20_ZZ_FbdFb_Test.xml") });
+            foreach (var tool in new[] { "tia_read_block", "tia_export_xml", "tia_read_networks" })
+            {
+                var args = new JsonObject { ["name"] = "AlarmsContainer" };
+                if (tool == "tia_export_xml") args["kind"] = "block";
+                var answer = Call(tool, args)!;
+                Assert.StartsWith("a fail-safe block of the safety program. The bridge only reads it and never changes it", answer["safety"]!.GetValue<string>());
+                Assert.DoesNotContain("tia_edit_networks", answer.ToJsonString());
+                args["name"] = "ZZ_FbdFb_Test";
+                Assert.Null(Call(tool, (JsonObject)JsonNode.Parse(args.ToJsonString())!)!["safety"]);
+            }
+            // a block only its F-runtime group names; and the main safety block names its caller, which nobody can read
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FC", "Other_Fc", 6) });
+            Late.Call(Plc.Software, "AddSafetyRuntimeGroup", "FOB_RTG1", "Other_Fc", "Other_DB", "RTG1SysInfo");
+            Assert.Contains("the main safety block of 'F-runtime group 1', called by its F-OB 'FOB_RTG1'", Call("tia_read_block", new JsonObject { ["name"] = "Other_Fc" })!["safety"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void A_big_safety_block_is_left_out_like_any_other_big_block()
+        {
+            // seen on V20: an F_FBD block of 110 networks came back as 699 KB in one answer; the limit knew only LAD, FBD, STL and GRAPH
+            foreach (var language in new[] { "F_FBD", "F_LAD", "F_STL", "F_FBD_LIB", "FBD" })
+            {
+                var big = new Dictionary<string, object> { ["name"] = "Big", ["language"] = language, ["format"] = "xml", ["content"] = new string('x', PlcOps.MaxReadXmlChars + 1) };
+                if (language != "FBD") big["safety"] = "a fail-safe block";
+                var answer = PlcOps.Capped(big, whole: false);
+                Assert.False(answer.ContainsKey("content"), language);
+                var text = (string)answer["content_left_out"];
+                Assert.Contains("tia_read_networks with name='Big'", text);
+                Assert.Equal(language == "FBD", text.Contains("tia_edit_networks"));
+            }
+        }
+
+        [Fact]
+        public void The_blocks_TIA_Portal_makes_for_the_safety_program_are_named_as_such()
+        {
+            // seen on V20: "someone with the password has to remove the protection" for the F-OB, and "No block named" for the
+            // information DB that Main uses
+            SafetyProgram();
+            Late.Set(Item("FOB_RTG1"), "IsKnowHowProtected", true);
+            foreach (var tool in new[] { "tia_read_block", "tia_read_networks" })
+                Assert.Contains("is the F-OB of 'F-runtime group 1'. TIA Portal makes or protects this block itself",
+                                Refused(tool, new JsonObject { ["name"] = "FOB_RTG1" }));
+            Assert.Contains("is the F-runtime group information DB of 'F-runtime group 1'", Refused("tia_read_block", new JsonObject { ["name"] = "RTG1SysInfo" }));
+            Late.Set(Item("Standard_Fc"), "IsKnowHowProtected", true);                                           // a person protected this one
+            Assert.Contains("someone with the password", Refused("tia_read_block", new JsonObject { ["name"] = "Standard_Fc" }, "know-how protected"));
+        }
+
+        [Fact]
+        public void Uses_inside_a_safety_block_are_marked()
+        {
+            // a real project read both ways, 2026-12-19: only the offline answer said that a use is in a safety block
+            SafetyProgram();
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Fixture("V20_ZZ_FbdFb_Test.xml") });
+            JsonNode Find() => Call("tia_find_references", new JsonObject { ["operand"] = "ZZ_" });
+            System.Collections.Generic.List<JsonNode> Rows(JsonNode a) => a["usages"]!.AsArray().Where(u => u!["block"]!.GetValue<string>() == "ZZ_FbdFb_Test").ToList();
+            var before = Find();
+            Assert.NotEmpty(Rows(before));
+            Assert.Null(before["safety"]);
+            var language = Item("ZZ_FbdFb_Test").GetType().GetProperty("ProgrammingLanguage")!;
+            language.SetValue(Item("ZZ_FbdFb_Test"), Enum.Parse(language.PropertyType, "F_FBD"));
+            var after = Find();
+            Assert.All(Rows(after), r => Assert.True(r["safety"]!.GetValue<bool>()));
+            Assert.Contains("in safety blocks (marked safety)", after["safety"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void The_overview_names_the_blocks_a_network_calls()
+        {
+            // reviewer, 2026-12-14 (the biggest FBD block, read as a technician would): a network that only calls a block showed no operands and nothing else
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Fixture("V20_ZZ_FbdFb_Test.xml") });
+            var rows = Call("tia_read_networks", new JsonObject { ["name"] = "ZZ_FbdFb_Test" })!["networks"]!.AsArray();
+            var calls = rows.Where(r => r!["calls"] != null).SelectMany(r => r!["calls"]!.AsArray()).Select(c => c!.GetValue<string>()).ToList();
+            Assert.NotEmpty(calls);
+            Assert.All(calls, c => Assert.Matches("^F[BC] \"[^\"]+\"( with .+)?$", c));
+        }
+
+        [Fact]
+        public void A_long_overview_comes_in_pages_that_leave_nothing_out()
+        {
+            // V20, a second real project (2026-12-14): the overview of a robot's call block was 94 KB in one answer
+            var xml = Fixture("AlarmsContainer.xml");   // 3 networks
+            var unit = NetworkEdit.Units(System.Xml.Linq.XDocument.Parse(xml))[0];
+            foreach (var text in unit.Descendants().Where(e => e.Name.LocalName == "Text")) text.Value = new string('T', 500);   // long titles
+            var edits = Enumerable.Range(0, 140).Select(_ => new NetworkEdit.Edit { Action = "insert_after", Network = 3, Xml = unit.ToString() }).ToArray();
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = NetworkEdit.Merge(xml, edits, out _, out _) });
+            var seen = new List<int>();
+            for (var from = 1; from <= 143; from = seen.Last() + 1)
+            {
+                var page = Call("tia_read_networks", new JsonObject { ["name"] = "AlarmsContainer", ["overview"] = true, ["from"] = from })!;
+                Assert.True(page.ToJsonString().Length < PlcOps.MaxListChars, "page of " + page.ToJsonString().Length);
+                var numbers = page["networks"]!.AsArray().Select(n => n!["network"]!.GetValue<int>()).ToList();
+                Assert.Equal(numbers.Last() < 143, page["hint"]!.GetValue<string>().Contains("from=" + (numbers.Last() + 1) + " shows the next ones"));
+                seen.AddRange(numbers);
+            }
+            Assert.Equal(Enumerable.Range(1, 143), seen);
+            Assert.True(Call("tia_read_networks", new JsonObject { ["name"] = "AlarmsContainer" })!["to"]!.GetValue<int>() < 143);
+        }
+
+        [Fact]
+        public void Networks_too_long_for_one_answer_come_one_part_at_a_time()
+        {
+            // V20, a real STL block (2026-12-17): networks 1–3 came back as 104 KB, STL in SimaticML takes about 300 characters a line
+            var xml = Fixture("AlarmsContainer.xml");   // 3 networks
+            var unit = NetworkEdit.Units(System.Xml.Linq.XDocument.Parse(xml))[0];
+            foreach (var text in unit.Descendants().Where(e => e.Name.LocalName == "Text")) text.Value = new string('T', 4000);
+            var edits = Enumerable.Range(0, 4).Select(_ => new NetworkEdit.Edit { Action = "insert_after", Network = 3, Xml = unit.ToString() }).ToArray();
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = NetworkEdit.Merge(xml, edits, out _, out _) });
+            var seen = new List<int>();
+            for (var from = 1; from <= 7; from = seen.Last() + 1)
+            {
+                var part = Call("tia_read_networks", new JsonObject { ["name"] = "AlarmsContainer", ["from"] = from, ["to"] = 7 })!;
+                Assert.True(part.ToJsonString().Length < PlcOps.MaxListChars + 1000, "part of " + part.ToJsonString().Length);
+                var numbers = part["networks"]!.AsArray().Select(n => n!["network"]!.GetValue<int>()).ToList();
+                Assert.Equal(numbers.Last(), part["to"]!.GetValue<int>());
+                if (numbers.Last() < 7) Assert.StartsWith("Networks " + (numbers.Last() + 1) + "–7 are not in this answer (too long for one answer): go on with from=" + (numbers.Last() + 1) + ". ", part["hint"]!.GetValue<string>());
+                seen.AddRange(numbers);
+            }
+            Assert.Equal(Enumerable.Range(1, 7), seen);
+            Assert.True(seen.Count > 2);
+        }
+
+        [Fact]
+        public void An_edit_says_what_changed_in_the_words_of_the_compare()
+        {
+            // reviewer, 2026-12-17: the answer said "network 8 replaced"; the app's compare showed network 8 and 020 → 021
+            var xml = Fixture("AlarmsContainer.xml");
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = xml });
+            var network2 = NetworkEdit.Units(System.Xml.Linq.XDocument.Parse(xml))[1].ToString();
+            var changed = network2.Replace("<Component Name=\"Reset\" />", "<Component Name=\"Acknowledge\" />")    // the operand of a contact
+                                  .Replace("<ConstantValue>0</ConstantValue>", "<ConstantValue>3</ConstantValue>"); // a constant
+            Assert.NotEqual(network2, changed);
+            JsonNode Edit() => Call("tia_edit_networks", new JsonObject { ["name"] = "AlarmsContainer", ["edits"] = new JsonArray(
+                new JsonObject { ["action"] = "replace", ["network"] = 2, ["xml"] = changed }) })!;
+            // each change in words: the box, the pin, the operand before and after (reviewer, 2026-12-17: "FBD changes in plain words")
+            var lines = Edit()["changes"]!.AsArray().Select(l => l!.GetValue<string>()).ToList();
+            Assert.All(lines, l => Assert.StartsWith("network 2: ", l));
+            Assert.Contains(lines, l => l.Contains("contact ") && l.Contains("Reset → ") && l.Contains("Acknowledge"));   // LAD in its own words (2026-12-18)
+            Assert.Contains(lines, l => l.EndsWith("#Edge[0] → #Edge[3]", StringComparison.Ordinal));   // the constant was an array index
+            Assert.Equal(2, lines.Count);
+            Assert.DoesNotContain(lines, l => l.Contains("EmergencyStop →") || l.Contains("→ \"InputValues_DB\".InputsDigital.EmergencyStop"));   // what stayed is not listed (the edge contact is named by it)
+
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = xml });
+            Staging.Forced = true;                                            // review mode: the answer says what was staged
+            try
+            {
+                var staged = Edit();
+                Assert.True(staged["staged"]!.GetValue<bool>());
+                Assert.Equal(lines, staged["changes"]!.AsArray().Select(l => l!.GetValue<string>()).ToList());
+            }
+            finally { Staging.Forced = null; }
+        }
+
+        [Fact]
+        public void Many_changed_networks_are_named_up_to_ten()
+        {
+            var xml = Fixture("AlarmsContainer.xml");
+            var unit = NetworkEdit.Units(System.Xml.Linq.XDocument.Parse(xml))[1].ToString();
+            var before = NetworkEdit.Merge(xml, Enumerable.Range(0, 14).Select(_ => new NetworkEdit.Edit { Action = "insert_after", Network = 3, Xml = unit }).ToArray(), out _, out _);
+            var other = unit.Replace("<ConstantValue>0</ConstantValue>", "<ConstantValue>5</ConstantValue>");
+            var after = NetworkEdit.Merge(before, Enumerable.Range(4, 14).Select(n => new NetworkEdit.Edit { Action = "replace", Network = n, Xml = other }).ToArray(), out _, out _);
+            var lines = NetworkEdit.Changes(before, after)!;
+            Assert.Equal(NetworkEdit.MaxChangeLines + 1, lines.Count);
+            Assert.Equal("and 4 more: open the compare in the app", lines.Last());
+            Assert.Null(NetworkEdit.Changes(before, "<not xml"));            // not comparable: the answer names the network as before
+        }
+
+        [Fact]
+        public void A_range_cut_to_ten_networks_says_how_to_go_on()
+        {
+            var xml = Fixture("AlarmsContainer.xml");   // 3 networks
+            var copy = NetworkEdit.Units(System.Xml.Linq.XDocument.Parse(xml))[0].ToString();
+            var edits = Enumerable.Range(0, 20).Select(_ => new NetworkEdit.Edit { Action = "insert_after", Network = 3, Xml = copy }).ToArray();
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = NetworkEdit.Merge(xml, edits, out _, out _) });
+            var cut = Call("tia_read_networks", new JsonObject { ["name"] = "AlarmsContainer", ["from"] = 1, ["to"] = 120 })!;
+            Assert.Equal(10, cut["networks"]!.AsArray().Count);
+            Assert.StartsWith("Networks 11–23 are not in this answer (at most 10 at a time): go on with from=11. ", cut["hint"]!.GetValue<string>());
+            var rest = Call("tia_read_networks", new JsonObject { ["name"] = "AlarmsContainer", ["from"] = 21, ["to"] = 23 })!;
+            Assert.DoesNotContain("not in this answer", rest["hint"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void Reads_and_references_say_that_a_block_comes_from_a_library()
+        {
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Fixture("AlarmsContainer.xml") });
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FC", "Own_Fc", 7) });
+            Late.Call(Plc.Software, "MakeTypeInstance", "AlarmsContainer", "Alarms", "1.2.0");
+            var overview = Call("tia_read_networks", new JsonObject { ["name"] = "AlarmsContainer" })!;
+            Assert.StartsWith("type 'Alarms' V1.2.0", overview["library_type"]!.GetValue<string>());
+            Assert.DoesNotContain("tia_edit_networks", overview["hint"]!.GetValue<string>());                    // it would be refused
+            Assert.Contains("only read: see 'library_type'", Call("tia_read_networks", new JsonObject { ["name"] = "AlarmsContainer", ["from"] = 1 })!["hint"]!.GetValue<string>());
+            var about = Call("tia_find_references", new JsonObject { ["operand"] = "\"AlarmsContainer\"" })!["searched_block"]![0]!;
+            Assert.Equal("AlarmsContainer", about["name"]!.GetValue<string>());
+            Assert.StartsWith("type 'Alarms' V1.2.0", about["library_type"]!.GetValue<string>());
+            Assert.Null(Call("tia_find_references", new JsonObject { ["operand"] = "Own_Fc" })!["searched_block"]);
+        }
+
+        [Fact]
+        public void An_instance_DB_says_which_FB_it_belongs_to_whether_that_is_a_library_type_and_where_its_start_values_are()
+        {
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FB", "Valve", 40) });
+            Call("tia_write_source", new JsonObject { ["source"] = "DATA_BLOCK \"Valve_1\"\nVERSION : 0.1\n\"Valve\"\nBEGIN\nEND_DATA_BLOCK\n" });
+            Call("tia_write_source", new JsonObject { ["source"] = "DATA_BLOCK \"Valve_2\"\nVERSION : 0.1\n\"Valve\"\nBEGIN\n   Delay := T#5s;\nEND_DATA_BLOCK\n" });
+            JsonNode Read(string name) => Call("tia_read_block", new JsonObject { ["name"] = name })!;
+            Assert.Equal("FB \"Valve\"", Read("Valve_1")["instance_of"]!.GetValue<string>());
+            Assert.StartsWith("none is set in this DB", Read("Valve_1")["start_values"]!.GetValue<string>());
+            Assert.StartsWith("1 set in this DB", Read("Valve_2")["start_values"]!.GetValue<string>());
+            Assert.Null(Read("Valve")["instance_of"]);
+            Late.Call(Plc.Software, "MakeTypeInstance", "Valve", "LIB_VALVE", "1.0.2");
+            Assert.StartsWith("FB \"Valve\" (type 'LIB_VALVE' V1.0.2", Read("Valve_1")["instance_of"]!.GetValue<string>());
+            var about = Call("tia_find_references", new JsonObject { ["operand"] = "\"Valve_1\"" })!["searched_block"]![0]!;
+            Assert.StartsWith("FB \"Valve\" (type 'LIB_VALVE' V1.0.2", about["instance_of"]!.GetValue<string>());
+            foreach (var member in new[] { "\"Valve_1\".Delay", "Valve_1.Delay" })                               // a member: the same, named once
+            {
+                var of = Call("tia_find_references", new JsonObject { ["operand"] = member })!["searched_block"]!.AsArray();
+                Assert.Equal("Valve_1", Assert.Single(of)!["name"]!.GetValue<string>());
+                Assert.Equal(about["instance_of"]!.GetValue<string>(), of[0]!["instance_of"]!.GetValue<string>());
+            }
+        }
+
+        [Fact]
+        public void Every_write_tool_refuses_library_type_instances()
+        {
+            // TIA Portal keeps a type instance write-protected (it changes through its type), so Openness would fail half-way
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["folder"] = "Typed", ["xml"] = Block("FB", "Valve", 40) });
+            var replaced = Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FB", "Valve", 40) })!;  // a backup to restore
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FC", "Helper", 41) });
+            Call("tia_write_source", new JsonObject { ["source"] = "TYPE \"UDT_Valve\"\nVERSION : 0.1\nSTRUCT\n   Open : Bool;\nEND_STRUCT;\nEND_TYPE\n" });
+            Late.Call(Plc.Software, "MakeTypeInstance", "Valve", "Valve", "1.0.2");
+            Late.Call(Plc.Software, "MakeTypeInstance", "UDT_Valve", "UDT_Valve", "2.1.0");
+
+            Assert.Contains("instance of the library type 'Valve' V1.0.2",
+                RefusedType("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FB", "Valve", 40) }));
+            RefusedType("tia_write_source", new JsonObject { ["source"] = "FUNCTION_BLOCK \"Valve\"\nBEGIN\nEND_FUNCTION_BLOCK\n" });
+            Assert.Contains("type 'UDT_Valve' V2.1.0",
+                RefusedType("tia_write_source", new JsonObject { ["source"] = "TYPE \"UDT_Valve\"\nVERSION : 0.1\nSTRUCT\n   Close : Bool;\nEND_STRUCT;\nEND_TYPE\n" }));
+            RefusedType("tia_edit_networks", new JsonObject { ["name"] = "Valve", ["edits"] = new JsonArray(new JsonObject { ["action"] = "delete", ["network"] = 1 }) });
+            RefusedType("tia_add_call", new JsonObject { ["block"] = "Valve", ["call"] = "Helper" });
+            Assert.Contains("never deletes", RefusedType("tia_delete_block", new JsonObject { ["name"] = "Valve" }));
+            Assert.Contains("never deletes", RefusedType("tia_delete_block", new JsonObject { ["name"] = "UDT_Valve" }));
+            Assert.Contains("folder 'Typed' holds 'Valve'", RefusedType("tia_delete_folder", new JsonObject { ["folder"] = "Typed" }));
+            RefusedType("tia_restore_backup", new JsonObject { ["id"] = replaced["backup"]!["id"]!.GetValue<string>() });
+            Assert.NotNull(PlcOps.FindBlockOrType(Plc, "Valve"));
+            Assert.NotNull(PlcOps.FindBlockOrType(Plc, "UDT_Valve"));
+
+            var listed = Call("tia_list_blocks", new JsonObject { ["name_contains"] = "Valve" })!["items"]!.AsArray();
+            Assert.All(listed, i => Assert.Contains("library", i!["library_type"]!.GetValue<string>() + " library"));
+            Assert.Contains("V1.0.2", listed.Single(i => i!["name"]!.GetValue<string>() == "Valve")!["library_type"]!.GetValue<string>());
+            Assert.Null(Call("tia_list_blocks", new JsonObject { ["name_contains"] = "Helper" })!["items"]![0]!["library_type"]);
+            Call("tia_read_block", new JsonObject { ["name"] = "Valve" });                                     // reading is fine
+            Call("tia_copy_block", new JsonObject { ["source"] = "Valve", ["new_name"] = "Valve_Copy" });      // so is a copy
+            Call("tia_delete_block", new JsonObject { ["name"] = "Helper" });                                 // other blocks as before
+        }
+
+        static JsonObject Tag(string name, string type, string address, string comment = null)
+        {
+            var o = new JsonObject { ["name"] = name, ["data_type"] = type, ["address"] = address };
+            if (comment != null) o["comment"] = comment;
+            return o;
+        }
+
+        /// <summary>
+        /// Like the test copy's door guard boxes: standard inputs at %I4000, the fail-safe part of the box at %I4010/%Q4010
+        /// (6 bytes each, F tags typed with a PLC data type), an error word at %IW4004.
+        /// </summary>
+        void FailsafeIo()
+        {
+            Call("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(
+                Tag("010DEV001_PI", "\"iUDT_PI_STU\"", "%I4000.0"),
+                Tag("010DEV001-Errorword", "Word", "%IW4004"),
+                Tag("010DEV001_PI_F", "\"iUDT_PI_F_STU\"", "%I4010.0"),
+                Tag("010DEV001_PO_F", "\"iUDT_PO_F_STU\"", "%Q4010.0")) });
+            Call("tia_write_tags", new JsonObject { ["table"] = "Other", ["tags"] = new JsonArray(Tag("Lamp", "Bool", "%Q10.0")) });
+            Late.Call(Late.Get(session.Project, "Devices"), "CreateFailsafeStation", "ET200SP_F", Plc.DeviceItem, 4010, 48, 4010, 48);
+            TiaMcpBridge.Tia.Safety.ForgetIo(session.Project);                                               // as tia_add_device does
+        }
+
+        [Fact]
+        public void An_f_module_whose_attributes_cannot_be_read_directly_is_still_found()
+        {
+            // the F-parameters are read directly now (3x faster on V20); any other error than "not supported" is not an answer,
+            // so the attribute list decides: a fail-safe module is never taken for a standard one because TIA Portal was busy
+            FailsafeIo();
+            var station = Late.Items(Late.Get(session.Project, "Devices")).Single(d => Late.Str(d, "Name") == "ET200SP_F");
+            foreach (var item in Late.Items(Late.Get(station, "DeviceItems"))) Late.Set(item, "AttributesBusy", true);
+            TiaMcpBridge.Tia.Safety.ForgetIo(session.Project);
+
+            var doorBox = Call("tia_list_tags", new JsonObject { ["table"] = "Door_Box" })!["tables"]![0]!["tags"]!.AsArray();
+            Assert.Equal(new[] { "010DEV001_PI_F", "010DEV001_PO_F" },
+                         doorBox.Where(t => t!["safety_io"] != null).Select(t => t!["name"]!.GetValue<string>()).ToList());
+            Assert.Contains("fail-safe I/O %I4010…4015", Refused("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(
+                Tag("New_F_Bit", "Bool", "%I4012.3")) }));
+        }
+
+        [Fact]
+        public void An_f_module_whose_f_parameter_has_no_value_is_still_found()
+        {
+            // the attribute exists, so the module is fail-safe whatever its value: the check fails closed
+            FailsafeIo();
+            var station = Late.Items(Late.Get(session.Project, "Devices")).Single(d => Late.Str(d, "Name") == "ET200SP_F");
+            var module = Late.Items(Late.Get(station, "DeviceItems")).Single(i => Late.Str(i, "Name") == "F-DI_1");
+            var attributes = (System.Collections.Generic.Dictionary<string, object>)module.GetType()
+                .GetField("Attributes", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)!
+                .GetValue(module)!;
+            attributes["Failsafe_FDestinationAddress"] = null!;
+            TiaMcpBridge.Tia.Safety.ForgetIo(session.Project);
+
+            Assert.Contains("fail-safe I/O %I4010…4015", Refused("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(
+                Tag("New_F_Bit", "Bool", "%I4012.3")) }));
+        }
+
+        [Fact]
+        public void Tags_on_fail_safe_io_are_marked_and_never_changed()
+        {
+            FailsafeIo();
+            DataType("iUDT_PI_STU", "<Member Name=\"bits\" Datatype=\"Array[0..31] of Bool\" />");   // 4 bytes, as in the real copy
+
+            var doorBox = Call("tia_list_tags", new JsonObject { ["table"] = "Door_Box" })!["tables"]![0]!["tags"]!.AsArray();
+            var marked = doorBox.Where(t => t!["safety_io"] != null).Select(t => t!["name"]!.GetValue<string>()).ToList();
+            Assert.Equal(new[] { "010DEV001_PI_F", "010DEV001_PO_F" }, marked);
+            Assert.Contains("ET200SP_F/F-DI_1", doorBox.Single(t => t!["name"]!.GetValue<string>() == "010DEV001_PI_F")!["safety_io"]!.GetValue<string>());
+
+            string RefusedTags(params JsonObject[] tags) => Refused("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(tags) });
+            Assert.Contains("fail-safe I/O %I4010…4015", RefusedTags(Tag("New_F_Bit", "Bool", "%I4012.3")));
+            RefusedTags(Tag("New_F_Out", "Bool", "%Q4015.7"));
+            RefusedTags(Tag("New_F_German", "Bool", "%E4011.0"));                                              // German mnemonic
+            RefusedTags(Tag("New_DWord", "DWord", "%ID4008"));                                               // 4008..4011 overlaps
+            RefusedTags(Tag("010DEV001_PI_F", "", "", "new comment"));                                       // an F tag, even its comment
+            RefusedTags(Tag("010DEV001-Errorword", "Word", "%IW4010"));                                       // moved onto F-I/O
+            Refused("tia_delete_tag_table", new JsonObject { ["table"] = "Door_Box" });
+            Refused("tia_import_xml", new JsonObject { ["kind"] = "tagtable", ["xml"] =
+                "<Document><SW.Tags.PlcTagTable ID=\"0\"><AttributeList><Name>Mine</Name></AttributeList><ObjectList><SW.Tags.PlcTag ID=\"1\">" +
+                "<AttributeList><DataTypeName>Bool</DataTypeName><LogicalAddress>%I4013.0</LogicalAddress><Name>Sneaky</Name></AttributeList>" +
+                "</SW.Tags.PlcTag></ObjectList></SW.Tags.PlcTagTable></Document>" });
+
+            // standard I/O next to it as before
+            Call("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(
+                Tag("New_Word", "Word", "%IW4008"), Tag("010DEV001_PI", "", "", "changed comment"), Tag("After", "Bool", "%I4016.0")) });
+            Call("tia_delete_tag_table", new JsonObject { ["table"] = "Other" });
+
+            Staging.Forced = true;                                                                           // review mode: refused before it waits
+            RefusedTags(Tag("New_F_Bit", "Bool", "%I4012.3"));
+            Refused("tia_delete_tag_table", new JsonObject { ["table"] = "Door_Box" });
+            Assert.Empty(Staging.List(pendingOnly: true));
+        }
+
+
+        [Fact]
+        public void Without_known_fail_safe_io_a_safety_plc_refuses_io_tags()
+        {
+            // seen on V20: the tag guard found no F-I/O and so allowed everything (failed open). Here the safety program
+            // exists but no F module is found: %I/%Q tags are refused, other tags and reading stay possible
+            SafetyProgram();
+            var text = Refused("tia_write_tags", new JsonObject { ["table"] = "IO", ["tags"] = new JsonArray(Tag("Start", "Bool", "%I0.0")) });
+            Assert.Contains("fail-safe I/O could not be checked", text);
+            Refused("tia_write_tags", new JsonObject { ["table"] = "IO", ["tags"] = new JsonArray(Tag("Lamp", "Bool", "%QW20")) });
+            Call("tia_write_tags", new JsonObject { ["table"] = "IO", ["tags"] = new JsonArray(Tag("Marker", "Bool", "%M10.0")) });
+            var list = Call("tia_list_tags", new JsonObject { ["table"] = "IO" })!;
+            Assert.Null(list["safety_io_note"]);                                                             // no I/O tag listed
+
+            // a PLC without a safety program: I/O tags as before
+            Call("tia_close_project", new JsonObject { ["save"] = false });
+            Call("tia_create_project", new JsonObject { ["directory"] = workDir, ["name"] = "Line2" });
+            Call("tia_add_device", new JsonObject { ["type_identifier"] = "OrderNumber:6ES7 516-3AN02-0AB0/V2.9", ["name"] = "PLC_1" });
+            Call("tia_write_tags", new JsonObject { ["table"] = "IO", ["tags"] = new JsonArray(Tag("Start", "Bool", "%I0.0")) });
+            Assert.Null(Call("tia_list_tags", new JsonObject { ["table"] = "IO" })!["safety_io_note"]);
+        }
+
+        [Fact]
+        public void Reading_a_tag_table_with_io_says_when_the_fail_safe_io_is_unknown()
+        {
+            Call("tia_write_tags", new JsonObject { ["table"] = "IO", ["tags"] = new JsonArray(Tag("Start", "Bool", "%I0.0")) });
+            SafetyProgram();                                                                                 // made a safety PLC afterwards
+            var list = Call("tia_list_tags", new JsonObject { ["table"] = "IO" })!;
+            Assert.Contains("Changes to %I/%Q tags are refused", list["safety_io_note"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void When_the_f_runtime_groups_cannot_be_read_a_safety_plc_refuses_block_changes()
+        {
+            // fails closed: with F blocks present the bridge cannot tell the F-OB or the pre-/post-processing apart
+            SafetyProgram();
+            Late.Set(Plc.Software, "SafetyUnreadable", true);
+            var text = Refused("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("OB", "FOB_RTG1", 123, "SCL") });
+            Assert.Contains("could not be read", text);
+            Refused("tia_delete_block", new JsonObject { ["name"] = "Standard_Fc" });
+            Assert.NotNull(Call("tia_read_block", new JsonObject { ["name"] = "FOB_RTG1" }));                  // reading stays possible
+        }
+
+        [Fact]
+        public void Without_the_safety_part_of_the_api_a_safety_plc_refuses_block_changes()
+        {
+            // V21 split Openness: if Siemens.Engineering.Safety.dll were not loaded, GetService would give null, which must not
+            // read as "no safety program"
+            SafetyProgram();
+            OpennessRuntime.Hidden = n => n == OpennessNames.SafetyAdministration;
+            try
+            {
+                var text = Refused("tia_delete_block", new JsonObject { ["name"] = "Standard_Fc" });
+                Assert.Contains("that shows the safety program is missing", text);
+                Assert.NotNull(Call("tia_read_block", new JsonObject { ["name"] = "Standard_Fc" }));            // reading stays possible
+            }
+            finally { OpennessRuntime.Hidden = null; }
+        }
+
+        [Fact]
+        public void An_unreadable_safety_administration_without_f_blocks_changes_nothing()
+        {
+            Late.Set(Plc.Software, "SafetyUnreadable", true);
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FC", "Standard_Fc", 5) });
+            Call("tia_write_tags", new JsonObject { ["table"] = "IO", ["tags"] = new JsonArray(Tag("Start", "Bool", "%I0.0")) });
+        }
+        // ------------------------------------------------------------- every guard fails closed (reviewer, 2026-12-07)
+        // A read that fails must never count as "not a safety block" or "no fail-safe I/O": each case below was allowed before.
+
+        void Busy(object item, string flag) => Late.Set(item, flag, true);
+
+        [Fact]
+        public void A_block_whose_language_cannot_be_read_is_not_changed()
+        {
+            SafetyProgram();
+            Busy(Item("Standard_Fc"), "LanguageBusy");
+            var text = Refused("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FC", "Standard_Fc", 5) }, "could not check whether 'Standard_Fc'");
+            Assert.Contains("TIA Portal is busy", text);
+            Refused("tia_delete_block", new JsonObject { ["name"] = "Standard_Fc" }, "could not check");
+            Assert.NotNull(PlcOps.FindBlockOrType(Plc, "Standard_Fc"));
+        }
+
+        [Fact]
+        public void When_the_block_names_of_the_f_runtime_groups_cannot_be_read_the_f_ob_is_not_changed()
+        {
+            SafetyProgram();
+            Late.Call(Plc.Software, "RuntimeGroupNamesBusy");
+            var text = Refused("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("OB", "FOB_RTG1", 123, "SCL") }, "could not be read");
+            Assert.Contains("TIA Portal did not name the F-OB of 'F-runtime group 1'", text);
+            Assert.DoesNotContain("FOBName", text);
+            Refused("tia_delete_block", new JsonObject { ["name"] = "FOB_RTG1" }, "could not be read");
+            Assert.NotNull(Call("tia_read_block", new JsonObject { ["name"] = "FOB_RTG1" }));                 // reading stays possible
+        }
+
+        [Fact]
+        public void A_folder_whose_blocks_cannot_be_listed_is_not_deleted()
+        {
+            SafetyProgram();
+            var safety = Late.Items(Late.Get(Late.Get(Plc.Software, "BlockGroup"), "Groups")).Single(g => Late.Str(g, "Name") == "Safety");
+            Busy(safety, "BlocksBusy");
+            Refused("tia_delete_folder", new JsonObject { ["folder"] = "Safety" }, "Nothing was deleted");
+            Late.Set(safety, "BlocksBusy", false);
+            Assert.NotNull(PlcOps.FindBlockOrType(Plc, "F_Logic"));
+        }
+
+        [Fact]
+        public void A_block_whose_library_type_cannot_be_read_is_not_changed()
+        {
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FC", "Standard_Fc", 5) });
+            Busy(Item("Standard_Fc"), "LibraryInfoBusy");
+            var text = Refused("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FC", "Standard_Fc", 5) }, "could not check whether 'Standard_Fc' is an instance of a library type");
+            Assert.Contains("TIA Portal is busy", text);
+            Refused("tia_delete_block", new JsonObject { ["name"] = "Standard_Fc" }, "library type");
+            Assert.Contains("Standard_Fc", Call("tia_list_blocks", new JsonObject())!.ToJsonString());            // listing stays possible
+        }
+
+        /// <summary>Two fail-safe stations: the first at %I/%Q4010, the second at %I/%Q5010.</summary>
+        object TwoFailsafeStations()
+        {
+            FailsafeIo();
+            SafetyProgram();
+            Late.Call(Late.Get(session.Project, "Devices"), "CreateFailsafeStation", "ET200SP_F2", Plc.DeviceItem, 5010, 48, 5010, 48);
+            TiaMcpBridge.Tia.Safety.ForgetIo(session.Project);
+            return Late.Items(Late.Get(session.Project, "Devices")).Single(d => Late.Str(d, "Name") == "ET200SP_F");
+        }
+
+        [Fact]
+        public void An_f_module_that_answers_neither_way_makes_io_tags_refused()
+        {
+            var station = TwoFailsafeStations();
+            foreach (var item in Late.Items(Late.Get(station, "DeviceItems"))) { Busy(item, "AttributesBusy"); Busy(item, "AttributeInfosBusy"); }
+            TiaMcpBridge.Tia.Safety.ForgetIo(session.Project);
+            var text = Refused("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(Tag("New_F_Bit", "Bool", "%I4012.3")) },
+                               "fail-safe I/O could not be checked (reading the hardware failed)");
+            Assert.DoesNotContain("New_F_Bit", Call("tia_list_tags", new JsonObject { ["table"] = "Door_Box" })!.ToJsonString());
+        }
+
+        [Fact]
+        public void An_f_module_whose_addresses_cannot_be_read_makes_io_tags_refused()
+        {
+            var station = TwoFailsafeStations();
+            foreach (var item in Late.Items(Late.Get(station, "DeviceItems"))) Busy(item, "AddressesBusy");
+            TiaMcpBridge.Tia.Safety.ForgetIo(session.Project);
+            Refused("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(Tag("New_F_Bit", "Bool", "%I4012.3")) },
+                    "fail-safe I/O could not be checked (reading the hardware failed)");
+        }
+
+        [Fact]
+        public void A_know_how_protected_block_is_never_replaced_and_deleted_only_when_the_user_agrees()
+        {
+            // probed 2026-12-07: tia_import_xml replaced a protected block ("not backed up"), its code lost for good
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FC", "Kh_Fc", 7, "SCL") });
+            var backup = Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FC", "Kh_Fc", 7, "SCL") })!["backup"]!["id"]!.GetValue<string>();
+            Late.Set(Item("Kh_Fc"), "IsKnowHowProtected", true);
+            var number = Late.Get(Item("Kh_Fc"), "Number");
+
+            Refused("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FC", "Kh_Fc", 7, "SCL") }, "is know-how protected");
+            Refused("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"Kh_Fc\" : Void\nBEGIN\nEND_FUNCTION\n" }, "know-how protected");
+            Refused("tia_restore_backup", new JsonObject { ["id"] = backup }, "is know-how protected");
+            Refused("tia_copy_block", new JsonObject { ["source"] = "Kh_Fc", ["new_name"] = "Kh_Copy" }, "know-how protected");
+            Refused("tia_edit_networks", new JsonObject { ["name"] = "Kh_Fc", ["edits"] = new JsonArray(new JsonObject { ["action"] = "delete", ["network"] = 1 }) }, "know-how protected");
+            Refused("tia_delete_block", new JsonObject { ["name"] = "Kh_Fc" }, "could not be backed up first");            // asks first
+            Staging.Forced = true;
+            Refused("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FC", "Kh_Fc", 7, "SCL") }, "is know-how protected");   // not staged
+            Assert.Empty(Staging.List(pendingOnly: true));
+            Staging.Forced = false;
+            Assert.True((bool)Late.Get(Item("Kh_Fc"), "IsKnowHowProtected"));                                 // still the protected one
+            Assert.Equal(number, Late.Get(Item("Kh_Fc"), "Number"));
+
+            // an unanswered "is it protected?" refuses as well
+            Late.Set(Item("Kh_Fc"), "IsKnowHowProtected", false);
+            Busy(Item("Kh_Fc"), "KnowHowBusy");
+            Refused("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FC", "Kh_Fc", 7, "SCL") }, "is know-how protected could not be read");
+            Late.Set(Item("Kh_Fc"), "KnowHowBusy", false);
+
+            Late.Set(Item("Kh_Fc"), "IsKnowHowProtected", true);
+            Call("tia_delete_block", new JsonObject { ["name"] = "Kh_Fc", ["allow_without_backup"] = true });  // only when the user agreed
+            Assert.Null(PlcOps.FindBlockOrType(Plc, "Kh_Fc"));
+        }
+
+        [Fact]
+        public void A_block_no_backup_can_be_made_of_is_replaced_only_when_the_user_agreed()
+        {
+            // reviewer, 2026-12-07 (answer A): import, write_source and restore replaced such a block with a warning; delete asked
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FC", "NoExport_Fc", 9, "SCL") });
+            var backup = Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FC", "NoExport_Fc", 9, "SCL") })!["backup"]!["id"]!.GetValue<string>();
+            void NoBackupPossible() => TestIsolation.ChangedByHand(Item("NoExport_Fc"));   // no export, no source, the bridge's copy outdated
+            var scl = "FUNCTION \"NoExport_Fc\" : Void\nBEGIN\nEND_FUNCTION\n";
+            var calls = new (string tool, JsonObject args)[]
+            {
+                ("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("FC", "NoExport_Fc", 9, "SCL") }),
+                ("tia_restore_backup", new JsonObject { ["id"] = backup }),
+                ("tia_write_source", new JsonObject { ["source"] = scl }),
+            };
+
+            Staging.Forced = true;                                                               // review mode: refused before it waits
+            foreach (var (tool, args) in calls)
+            {
+                NoBackupPossible();
+                var text = Refused(tool, (JsonObject)args.DeepClone(), "could not be backed up first");
+                Assert.Contains("call " + tool + " again with allow_without_backup=true", text);
+            }
+            Assert.Empty(Staging.List(pendingOnly: true));
+            Staging.Forced = false;
+
+            foreach (var (tool, args) in calls)
+            {
+                NoBackupPossible();
+                var number = Late.Get(Item("NoExport_Fc"), "ModifiedDate");
+                Refused(tool, (JsonObject)args.DeepClone(), "Nothing was changed: 'NoExport_Fc' could not be backed up first");
+                Assert.Equal(number, Late.Get(Item("NoExport_Fc"), "ModifiedDate"));               // untouched
+                var allowed = (JsonObject)args.DeepClone();
+                allowed["allow_without_backup"] = true;
+                Assert.Contains("as the user allowed", Call(tool, allowed)!.ToJsonString());
+            }
+        }
+
+        void DataType(string name, string membersXml)
+        {
+            Call("tia_write_source", new JsonObject { ["source"] = "TYPE \"" + name + "\"\nVERSION : 0.1\n   STRUCT\n      x : Int;\n   END_STRUCT;\nEND_TYPE\n" });
+            Late.Set(Item(name), "MembersXml", membersXml);
+        }
+
+        [Fact]
+        public void Io_tags_of_a_data_type_or_an_array_are_measured_against_the_fail_safe_io()
+        {
+            // reviewer, 2026-12-07: a tag of a PLC data type or an array counted as one byte. The door guard layout of the real copy:
+            // the standard part iUDT_PI_STU at %I4000.0 (4 bytes), the error word at %IW4004, the F part from %I4010
+            FailsafeIo();
+            SafetyProgram();
+            DataType("iUDT_PI_STU", "<Member Name=\"bits\" Datatype=\"Array[0..31] of Bool\" />");
+            DataType("ZZ_Long_STU", "<Member Name=\"words\" Datatype=\"Array[0..5] of Int\" />");      // 12 bytes
+
+            Call("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(           // stops short: as before
+                Tag("010DEV001_PI", "\"iUDT_PI_STU\"", "%I4000.0", "standard part of the box")) });
+            Assert.Contains("fail-safe I/O %I4010…4015", Refused("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(
+                Tag("ZZ_Long", "\"ZZ_Long_STU\"", "%I4000.0")) }));                                           // %I4000..4011: reaches it
+            Refused("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(
+                Tag("ZZ_Bytes", "Array[0..9] of Byte", "%I4005.0")) }, "fail-safe I/O %I4010");                // %I4005..4014
+            Call("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(
+                Tag("ZZ_Bytes_Short", "Array[0..1] of Byte", "%I4006.0")) });                                 // %I4006..4007
+
+            // a size that cannot be worked out: refused in front of fail-safe I/O, allowed behind all of it
+            var text = Refused("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(
+                Tag("ZZ_Unknown", "\"ZZ_Missing\"", "%I4000.0")) }, "could not be worked out");
+            Assert.Contains("may reach the fail-safe I/O %I4010…4015", text);
+            Call("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(Tag("ZZ_Unknown_After", "\"ZZ_Missing\"", "%I4100.0")) });
+
+            var listed = Call("tia_list_tags", new JsonObject { ["table"] = "Door_Box" })!["tables"]![0]!["tags"]!.AsArray();
+            Assert.Equal(new[] { "010DEV001_PI_F", "010DEV001_PO_F" },
+                         listed.Where(t => t!["safety_io"] != null).Select(t => t!["name"]!.GetValue<string>()).ToList());
+            Assert.DoesNotContain(listed, t => t!["safety_io_possible"] != null);
+        }
+
+        [Fact]
+        public void Array_bounds_from_a_user_constant_are_measured_against_the_fail_safe_io()
+        {
+            // reviewer, 2026-12-14: Array[0.."MAX_X"] counted as unknown, so it was refused in front of fail-safe I/O however short
+            FailsafeIo();
+            SafetyProgram();
+            var table = PlcOps.AllTagTables(Plc).First(t => Late.Str(t.item, "Name") == "Door_Box").item;
+            Late.Call(Late.Get(table, "UserConstants"), "Create", "ZZ_LAST", "Int", "9");
+            Call("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(
+                Tag("ZZ_Ten", "Array[0..\"ZZ_LAST\"] of Byte", "%I4000.0")) });                                 // %I4000..4009: short of it
+            Refused("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(
+                Tag("ZZ_Ten_Later", "Array[0..\"ZZ_LAST\"] of Byte", "%I4001.0")) }, "fail-safe I/O %I4010");    // %I4001..4010
+            Refused("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(
+                Tag("ZZ_No_Constant", "Array[0..\"ZZ_NONE\"] of Byte", "%I4000.0")) }, "could not be worked out");
+            var listed = Call("tia_list_tags", new JsonObject { ["table"] = "Door_Box" })!["tables"]![0]!["tags"]!.AsArray();
+            Assert.Null(listed.Single(t => t!["name"]!.GetValue<string>() == "ZZ_Ten")!["safety_io_possible"]);
+        }
+
+        [Fact]
+        public void In_review_mode_a_safety_change_is_refused_before_it_waits()
+        {
+            SafetyProgram();
+            Staging.Forced = true;
+            Refused("tia_delete_block", new JsonObject { ["name"] = "F_Logic" });
+            Refused("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = Block("OB", "FOB_RTG1", 123, "LAD") });
+            Assert.Empty(Staging.List(pendingOnly: true));                                                    // nothing for the user to apply by mistake
+        }
+    }
+}

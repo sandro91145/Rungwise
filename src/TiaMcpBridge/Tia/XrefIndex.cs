@@ -1,0 +1,523 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using TiaMcpBridge.Setup;
+using TiaMcpBridge.Viewer;
+
+namespace TiaMcpBridge.Tia
+{
+    /// <summary>
+    /// Cross-reference index: every operand usage in the OBs, FBs and FCs of a PLC, and every declaration that names a PLC data
+    /// type or FB (interfaces, global DBs, instance DBs, data types, tag tables). Blocks are read once
+    /// (LAD/FBD via XML export, SCL/STL via generated source) and cached on disk per project and PLC;
+    /// later searches only re-read blocks whose ModifiedDate changed.
+    /// </summary>
+    internal static class XrefIndex
+    {
+        static string root;
+
+        public static string Root
+        {
+            get => root ?? Path.Combine(SetupPaths.DataDir, "xref");
+            set => root = value;
+        }
+
+        internal sealed class BlockEntry
+        {
+            public string Name { get; set; }
+            public string BlockType { get; set; }
+            public string Folder { get; set; }
+            public string Modified { get; set; }
+            public string Error { get; set; }
+            /// <summary>When reading it failed (Error): it is tried again after RetryFailedAfter, or when it changes.</summary>
+            public DateTime? Tried { get; set; }
+            public List<Usage> Usages { get; set; } = new List<Usage>();
+        }
+
+        internal sealed class PlcIndex
+        {
+            /// <summary>What the usages contain; a cache of another format is read again (2: operands in array indexes).</summary>
+            public int Format { get; set; }
+            public string Project { get; set; }
+            /// <summary>The project file it was built from: copies of a project (or its upgrade) with the same name share the file name.</summary>
+            public string ProjectPath { get; set; }
+            public string Plc { get; set; }
+            public DateTime Updated { get; set; }
+            public Dictionary<string, BlockEntry> Blocks { get; set; } = new Dictionary<string, BlockEntry>(StringComparer.Ordinal);
+        }
+
+        internal sealed class Result
+        {
+            public PlcIndex Index;
+            public int Read;          // blocks (re)read now
+            public int FromCache;
+            public List<string> Failed = new List<string>();
+            public Dictionary<string, object> BlockItems = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);   // TIA Portal's blocks by name
+            public IEnumerable<Usage> Usages => Index.Blocks.Values.SelectMany(b => b.Usages);
+        }
+
+        const int CurrentFormat = 7;   // 3: pointers of STL indirect addresses are reads; 4: STL networks of LAD/FBD blocks as real STL; 5: quoted SCL locals, names starting with any letter; 6: declarations (DBs, data types, tag tables too); 7: GRAPH actions exported as text
+
+        static string FilePath(string project, string plc) => Path.Combine(Root, Safe(project), Safe(plc) + ".json");
+
+        static string Safe(string name)
+        {
+            var invalid = Path.GetInvalidFileNameChars();
+            return new string((name ?? "x").Select(c => invalid.Contains(c) || c == '/' || c == '\\' ? '_' : c).ToArray());
+        }
+
+        /// <summary>How often a long read says how far it is (tests set it lower).</summary>
+        internal static TimeSpan ProgressEvery = TimeSpan.FromSeconds(3);
+
+        /// <summary>Brings the index of one PLC up to date and returns it.</summary>
+        public static Result Update(TiaSession session, PlcRef plc, Action<string> progress = null)
+        {
+            var project = Backups.ProjectName(session);
+            var path = FilePath(project, plc.Label);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var old = Load(path);
+            if (old != null && old.Format != CurrentFormat) old = null;
+            var loaded = clock.Elapsed;
+
+            // what a call waits for, in the progress text of an answer that goes on in the background and of tia_status
+            // (reviewer, 2026-12-08: a delete waited 37 s here in a new bridge, without saying why); the app passes its own
+            var progressBefore = JobProgress.Current;
+            var what = old == null ? "Building the cross-reference index" : "Bringing the cross-reference index up to date";
+            void Say(string text) { if (progress != null) progress(text); else JobProgress.Set(text); }
+            Say(what + ": listing the blocks, data types and tag tables of " + plc.Label);
+
+            var result = new Result { Index = new PlcIndex { Project = project, ProjectPath = plc.ProjectPath, Plc = plc.Label, Updated = DateTime.Now, Format = CurrentFormat } };
+            // code blocks (their code and interface), DBs, PLC data types and tag tables (declarations naming a type or FB)
+            var items = PlcOps.AllBlocks(plc).Select(x => (x.item, x.folder, kind: x.item.GetType().Name))
+                .Concat(PlcOps.AllTypes(plc).Select(x => (x.item, x.folder, kind: "PlcType")))
+                .Concat(PlcOps.AllTagTables(plc).Select(x => (x.item, x.folder, kind: "PlcTagTable")))
+                .Where(x => !x.kind.EndsWith("DB", StringComparison.Ordinal) || x.kind == "GlobalDB" || x.kind == "InstanceDB" || x.kind == "ArrayDB")
+                .ToList();
+            Say(what + ": " + items.Count + " objects, comparing them with the last time");
+            var toRead = new List<(object item, string folder, string type, string name, string key, string modified)>();
+            foreach (var (item, folder, type) in items)
+            {
+                var name = Late.Str(item, "Name");
+                if (type != "PlcTagTable" && type != "PlcType") result.BlockItems[name] = item;
+                var key = type == "PlcTagTable" ? "tag table " + name : name;   // blocks and data types share one namespace, tag tables not
+                var modified = Late.TryGet(item, type == "PlcTagTable" ? "ModifiedTimeStamp" : "ModifiedDate") is DateTime dt ? dt.ToString("o") : null;
+
+                // a failure is tried again only after a while: on V21 without a STEP 7 licence 561 sources failed, and
+                // trying them all again made every search take 5 minutes; an unchanged know-how protected block fails anyway
+                if (modified != null && old != null && old.Blocks.TryGetValue(key, out var cached) && cached.Modified == modified &&
+                    (cached.Error == null || cached.Tried > DateTime.Now - RetryFailedAfter))
+                {
+                    result.Index.Blocks[key] = cached;
+                    result.FromCache++;
+                    if (cached.Error != null) result.Failed.Add(name + ": " + cached.Error);
+                    continue;
+                }
+                toRead.Add((item, folder, type, name, key, modified));
+            }
+
+            // data types and global DBs: one generated source per batch instead of one per object (296 calls on the test
+            // copy made the first index twice as slow); whatever a batch leaves out is generated on its own below
+            var listed = clock.Elapsed;
+            // it said "reading 934 of 934 objects" at the start and nothing more for 48 s on V20: as if it was nearly done
+            string Reading(int n) => what + ": reading " + n + " of " + toRead.Count + (toRead.Count < items.Count ? " new or changed objects" : " objects") +
+                                     (old == null && items.Count > 300 ? " (about a minute for 1000 objects; only the first search reads them all)" : "");
+            if (toRead.Count > 0) Say(Reading(1));
+            var said = clock.Elapsed;
+            progress?.Invoke("Reading PLC data types and global DBs");
+            var sources = BatchSources(plc, toRead.Where(r => r.type == "PlcType").Select(r => r.item).ToList(), "udt")
+                .Concat(BatchSources(plc, toRead.Where(r => r.type == "GlobalDB" || r.type == "ArrayDB").Select(r => r.item).ToList(), "db"))
+                .GroupBy(s => s.Key, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Value, StringComparer.OrdinalIgnoreCase);
+            var batched = clock.Elapsed - listed;
+
+            var perKind = new Dictionary<string, (int count, TimeSpan time)>();
+            var done = 0;
+            foreach (var (item, folder, type, name, key, modified) in toRead)
+            {
+                done++;
+                var started = clock.Elapsed;
+                progress?.Invoke("Reading " + name + " (" + done + "/" + toRead.Count + ")");
+                if (progress == null && started - said >= ProgressEvery) { said = started; Say(Reading(done)); }
+                var entry = new BlockEntry { Name = name, BlockType = type, Folder = folder, Modified = modified };
+                try
+                {
+                    entry.Usages = (type == "PlcType" || type == "GlobalDB" || type == "ArrayDB") && sources.TryGetValue(name, out var source)
+                                       ? CrossReference.FromDeclarationSource(source, name, type)
+                                 : type == "PlcType" ? ReadDeclarations(plc, item, name, type, "udt")
+                                 : type == "GlobalDB" || type == "ArrayDB" ? ReadDeclarations(plc, item, name, type, "db")
+                                 : type == "InstanceDB" ? InstanceOf(item, name)
+                                 : type == "PlcTagTable" ? TagDeclarations(item, name)
+                                 : ReadBlock(plc, item, name, type);
+                }
+                catch (Exception e)
+                {
+                    entry.Error = Offline.PlainWords.Said(e);
+                    entry.Tried = DateTime.Now;
+                    result.Failed.Add(name + ": " + Offline.PlainWords.Said(e));
+                }
+                result.Index.Blocks[key] = entry;
+                result.Read++;
+                var kind = type == "PlcType" || type == "GlobalDB" || type == "ArrayDB" || type == "InstanceDB" || type == "PlcTagTable" ? type : "code block";
+                perKind.TryGetValue(kind, out var sum);
+                perKind[kind] = (sum.count + 1, sum.time + (clock.Elapsed - started));
+            }
+            NameDeclarations(result.Index);
+            // written only when something changed: the file of a big project is ~17 MB
+            var changed = old == null || result.Read > 0 || old.Blocks.Count != result.Index.Blocks.Count || old.ProjectPath != result.Index.ProjectPath;
+            var beforeSave = clock.Elapsed;
+            if (changed) Save(path, result.Index);
+            else result.Index = old;
+            Log.Info(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Cross-reference index of {0}: {1:0.0} s, cache loaded {2:0.0} s, listing {3} objects {4:0.0} s, sources in batches {5:0.0} s, {6}, {7}",
+                plc.Label, clock.Elapsed.TotalSeconds, loaded.TotalSeconds, items.Count, (listed - loaded).TotalSeconds, batched.TotalSeconds,
+                perKind.Count == 0 ? "nothing read" : string.Join(", ", perKind.Select(k => string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} x{1} {2:0.0} s", k.Key, k.Value.count, k.Value.time.TotalSeconds))),
+                changed ? string.Format(System.Globalization.CultureInfo.InvariantCulture, "saved {0:0.0} s", (clock.Elapsed - beforeSave).TotalSeconds) : "not saved (unchanged)"));
+            if (progress == null) JobProgress.Restore(progressBefore);   // the call goes on with something else
+            return result;
+        }
+
+        // the last index of each cache file, while the file is unchanged: a search does not parse 17 MB of JSON again
+        static readonly Dictionary<string, (DateTime written, long length, PlcIndex index)> Loaded =
+            new Dictionary<string, (DateTime, long, PlcIndex)>(StringComparer.OrdinalIgnoreCase);
+
+        internal static PlcIndex Load(string path)
+        {
+            try
+            {
+                var file = new FileInfo(path);
+                if (!file.Exists) return null;
+                lock (Loaded)
+                    if (Loaded.TryGetValue(path, out var kept) && kept.written == file.LastWriteTimeUtc && kept.length == file.Length) return kept.index;
+                PlcIndex index;
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) index = JsonSerializer.Deserialize<PlcIndex>(stream);
+                lock (Loaded) Loaded[path] = (file.LastWriteTimeUtc, file.Length, index);
+                return index;
+            }
+            catch (Exception e) { Log.Warn("Ignoring a damaged cross-reference cache " + path + ": " + e.Message); return null; }
+        }
+
+        internal static void Save(string path, PlcIndex index)
+        {
+            try
+            {
+                // two bridges saving at once shared one ".tmp" and left the file deleted in between: each its own temp
+                // file, renamed over in one step (only a cache: a damaged one is built again, but that takes a minute)
+                SharedFile.WriteWhole(path, JsonSerializer.Serialize(index));
+                var file = new FileInfo(path);
+                lock (Loaded) Loaded[path] = (file.LastWriteTimeUtc, file.Length, index);
+            }
+            catch (Exception e) { Log.Warn("Could not save the cross-reference cache: " + e.Message); }
+        }
+
+        static List<Usage> ReadBlock(PlcRef plc, object item, string name, string type)
+        {
+            if (Late.TryGet(item, "IsKnowHowProtected") is bool khp && khp) throw new UserError("know-how protected");
+            var language = Late.Str(item, "ProgrammingLanguage") ?? "";
+            if (language == "SCL" || language == "STL" || language == "F_STL")
+            {
+                var stl = language != "SCL";
+                var source = PlcOps.GenerateSource(plc, item, stl ? "awl" : "scl");
+                var code = stl ? CrossReference.FromStl(source, name, type) : CrossReference.FromSource(source, name, type);
+                return CrossReference.WithIndexOperands(code).Concat(CrossReference.FromDeclarationSource(source, name, type)).ToList();
+            }
+            var block = SimaticMl.Parse(PlcOps.ExportXml(item, withDefaults: false));
+            var usages = CrossReference.FromBlock(block);
+            foreach (var u in usages) { u.Block = name; u.BlockType = type; }
+            return CrossReference.WithIndexOperands(usages).Concat(CrossReference.FromInterface(block.Interface, name, type)).ToList();
+        }
+
+        const int SourceBatch = 50;
+        static readonly System.Text.RegularExpressions.Regex SourceUnit = new System.Text.RegularExpressions.Regex(
+            "^\\s*(?:TYPE|DATA_BLOCK)\\s+\"([^\"]+)\"", System.Text.RegularExpressions.RegexOptions.Multiline);
+
+        /// <summary>
+        /// Generated sources of many data types or DBs, by name, in batches of SourceBatch. Know-how protected ones are left
+        /// out (they cannot be generated and would fail the batch); a batch that fails is left out as a whole.
+        /// </summary>
+        static Dictionary<string, string> BatchSources(PlcRef plc, List<object> items, string extension)
+        {
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var open = items.Where(i => !(Late.TryGet(i, "IsKnowHowProtected") is bool khp && khp)).ToList();
+            for (var start = 0; start < open.Count; start += SourceBatch)
+            {
+                string text;
+                try { text = PlcOps.GenerateSource(plc, open.Skip(start).Take(SourceBatch).ToList(), extension); }
+                catch (Exception e) { Log.Info("Generating " + extension + " sources in one batch failed, one by one instead: " + e.Message); continue; }
+                var units = SourceUnit.Matches(text);
+                for (var u = 0; u < units.Count; u++)
+                {
+                    var end = u + 1 < units.Count ? units[u + 1].Index : text.Length;
+                    result[units[u].Groups[1].Value] = text.Substring(units[u].Index, end - units[u].Index);
+                }
+            }
+            return result;
+        }
+
+        /// <summary>A global DB's or PLC data type's members whose data type names a PLC data type or FB.</summary>
+        static List<Usage> ReadDeclarations(PlcRef plc, object item, string name, string type, string extension)
+        {
+            if (Late.TryGet(item, "IsKnowHowProtected") is bool khp && khp) throw new UserError("know-how protected");
+            return CrossReference.FromDeclarationSource(PlcOps.GenerateSource(plc, item, extension), name, type);
+        }
+
+        /// <summary>The FB of an instance DB, or the PLC data type a DB is derived from (TIA Portal makes both InstanceDBs).</summary>
+        static List<Usage> InstanceOf(object item, string name)
+        {
+            var of = Late.TryGet(item, "InstanceOfName") as string;
+            if (string.IsNullOrEmpty(of)) return new List<Usage>();
+            return new List<Usage> { new Usage { Operand = "\"" + of + "\"", Access = "InstanceDB", Block = name, BlockType = "InstanceDB", Context = of } };
+        }
+
+        /// <summary>Tags whose data type is a PLC data type.</summary>
+        static List<Usage> TagDeclarations(object table, string tableName)
+        {
+            var result = new List<Usage>();
+            foreach (var tag in Late.Items(Late.TryGet(table, "Tags")))
+            {
+                var type = Late.TryGet(tag, "DataTypeName") as string;
+                if (string.IsNullOrEmpty(type) || type.IndexOf('"') < 0) continue;
+                result.AddRange(CrossReference.FromTag(Late.Str(tag, "Name"), type, tableName));
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Access as in TIA Portal's own list, once all FBs are known: a declaration naming an FB is a "Multiinstance", an
+        /// InstanceDB of an FB an "InstanceDB", and of a PLC data type a "Declaration" (a DB derived from the type).
+        /// </summary>
+        internal static void NameDeclarations(PlcIndex index)
+        {
+            var fbs = new HashSet<string>(index.Blocks.Values.Where(b => b.BlockType == "FB").Select(b => b.Name), StringComparer.OrdinalIgnoreCase);
+            foreach (var u in index.Blocks.Values.SelectMany(b => b.Usages))
+            {
+                if (u.Access != "Declaration" && u.Access != "Multiinstance" && u.Access != "InstanceDB") continue;
+                var fb = fbs.Contains((u.Operand ?? "").Trim('"'));
+                if (u.BlockType == "InstanceDB")
+                {
+                    u.Access = fb ? "InstanceDB" : "Declaration";
+                    u.Place = fb ? "instance DB" : "DB derived from the data type";
+                }
+                else if (u.BlockType == "ArrayDB") u.Access = "InstanceDB";   // as TIA Portal V20 lists an Array DB of a data type
+                else u.Access = fb ? "Multiinstance" : "Declaration";
+            }
+        }
+
+        /// <summary>
+        /// When the operand is the name of a block or data type: whether it comes from a library and whether it is a safety block
+        /// (reviewer, 2026-12-14). The main safety block had "0 uses": its only caller, the F-OB, cannot be read.
+        /// </summary>
+        static Dictionary<string, object> About(PlcRef plc, string query)
+        {
+            var text = query.Trim();
+            if (text.StartsWith("#", StringComparison.Ordinal) || text.StartsWith("%", StringComparison.Ordinal)) return null;
+            // of a member ("DB".x) the DB is meant: a fault bit of a library FB's instance DB did not say whose it is (2026-12-14)
+            var end = text.StartsWith("\"", StringComparison.Ordinal) ? text.IndexOf('"', 1) : -1;
+            var name = end > 0 ? text.Substring(1, end - 1) : text.Trim('"');
+            if (name.Length == 0) return null;
+            var found = PlcOps.FindBlockOrType(plc, name);
+            if (found == null && end < 0 && name.IndexOf('.') > 0) found = PlcOps.FindBlockOrType(plc, name.Substring(0, name.IndexOf('.')));
+            if (found == null) return null;
+            var type = Safety.LibraryTypeOf(found.Item);
+            var safety = found.IsType ? null : Safety.ReadNote(plc, found.Item);
+            var instanceOf = PlcOps.InstanceOf(plc, found);
+            if (type == null && safety == null && instanceOf == null) return null;
+            var about = new Dictionary<string, object> { ["name"] = Late.Str(found.Item, "Name"), ["plc"] = plc.Label };
+            if (type != null) about["library_type"] = type + PlcOps.OnlyThroughType;
+            if (instanceOf != null) about["instance_of"] = instanceOf;
+            if (safety != null) about["safety"] = safety;
+            return about;
+        }
+
+        /// <summary>The tia_find_references tool: usages of an operand in one or all PLCs.</summary>
+        /// <param name="limit">Uses asked for; without it at most 200, and only as many as keep the answer under PlcOps.MaxListChars.</param>
+        public static object Find(TiaSession session, string plcName, string query, bool contains, int? limit)
+        {
+            if (string.IsNullOrWhiteSpace(query)) throw new UserError("'operand' must not be empty.");
+            var plcs = string.IsNullOrWhiteSpace(plcName) ? session.Plcs : new List<PlcRef> { session.ResolvePlc(plcName) };
+            var items = new Dictionary<string, (PlcRef plc, Dictionary<string, object> blocks)>();
+            var answer = Answer(query, contains, limit, plcs.Select(plc =>
+            {
+                var r = Update(session, plc);
+                items[plc.Label] = (plc, r.BlockItems);
+                return new SearchPart
+                {
+                    Plc = plc.Label, Usages = r.Usages, About = About(plc, query),
+                    Index = new Dictionary<string, object>
+                    {
+                        ["plc"] = plc.Label,
+                        ["blocks_indexed"] = r.Index.Blocks.Count,
+                        ["read_now"] = r.Read,
+                        ["not_indexed"] = NotIndexed(r.Failed),
+                    },
+                };
+            }).ToList(), plcs.Count);
+            // only the blocks listed are asked, each once
+            var asked = new Dictionary<string, bool>();
+            MarkSafety(answer, (plc, block) =>
+            {
+                if (block == null || !items.TryGetValue(plc, out var known) || !known.blocks.TryGetValue(block, out var item)) return false;
+                if (!asked.TryGetValue(plc + "|" + block, out var safe)) asked[plc + "|" + block] = safe = Safety.ReadNote(known.plc, item) != null;
+                return safe;
+            });
+            return answer;
+        }
+
+        /// <summary>
+        /// Marks the uses inside safety blocks: a technician must not plan a change there. The same for tia_find_references and
+        /// offline_find_references (only the offline answer said it until 2026-12-19).
+        /// </summary>
+        internal static void MarkSafety(Dictionary<string, object> answer, Func<string, string, bool> isSafety)
+        {
+            var count = 0;
+            foreach (var row in (List<Dictionary<string, object>>)answer["usages"])
+                if (isSafety(row["plc"] as string, row["block"] as string)) { row["safety"] = true; count++; }
+            if (count > 0)
+                answer["safety"] = count + " of the uses listed are in safety blocks (marked safety): " + Offline.OfflineExports.SafetyBlock;
+        }
+
+        /// <summary>One PLC's part of a search: its uses, what the searched name is, and how its index was made.</summary>
+        internal sealed class SearchPart
+        {
+            public string Plc;
+            public IEnumerable<Usage> Usages;
+            public Dictionary<string, object> About;
+            public Dictionary<string, object> Index;
+        }
+
+        /// <summary>The answer of tia_find_references and offline_find_references, from the uses of each PLC searched.</summary>
+        internal static Dictionary<string, object> Answer(string query, bool contains, int? limit, IEnumerable<SearchPart> parts, int plcCount)
+        {
+            var maxRows = limit ?? 200;
+            var accesses = new List<string>();
+            var byBlock = new Dictionary<string, List<string>>();
+            var onlyContain = 0;
+            var rows = new List<Dictionary<string, object>>();
+            var info = new List<Dictionary<string, object>>();
+            var blocks = new List<Dictionary<string, object>>();
+            var total = 0;
+            foreach (var part in parts)
+            {
+                var found = CrossReference.Search(part.Usages, query, contains);
+                total += found.Count;
+                accesses.AddRange(found.Select(u => u.Access));
+                onlyContain += found.Count(u => !CrossReference.Matches(u, query, false));
+                foreach (var g in found.GroupBy(u => u.Block + (plcCount > 1 ? " (" + part.Plc + ")" : "")))
+                    byBlock[g.Key] = g.Select(u => u.Access).ToList();
+                foreach (var u in found.Take(Math.Max(0, maxRows - rows.Count)))
+                    rows.Add(new Dictionary<string, object>
+                    {
+                        ["operand"] = u.Operand,
+                        ["access"] = u.Access,
+                        ["block"] = u.Block,
+                        ["where"] = u.Where + (string.IsNullOrEmpty(u.NetworkTitle) || u.Place != null ? "" : " (" + u.NetworkTitle + ")"),
+                        ["instruction"] = u.Context,
+                        ["plc"] = part.Plc,
+                    });
+                if (part.About != null) blocks.Add(part.About);
+                info.Add(part.Index);
+            }
+            var answer = new Dictionary<string, object>
+            {
+                ["query"] = query,
+                ["count"] = total,
+                // all uses, also those left out (it counted only the listed ones: "149x read, 51x written" of 307)
+                ["summary"] = total == 0 ? null : Counts(accesses),
+                ["usages"] = rows,
+                ["index"] = info,
+            };
+            if (blocks.Count > 0) answer["searched_block"] = blocks;
+            // seen on V20: "Main" gave 240 uses, all of them of members like maint_switch; the block itself has none
+            if (onlyContain > 0)
+                answer["other_names"] = (onlyContain == total ? "None of these uses is of '" + query + "' itself: the names only contain that text"
+                                                              : onlyContain + " of the " + total + " uses are of other names that only contain '" + query + "' (listed last)") +
+                                        ". contains=false leaves them out.";
+            // a DB with 1332 uses listed 148 of them, all in the first few blocks: say at least where the others are
+            if (total > rows.Count || PlcOps.MaxListChars < Mcp.McpServer.AnswerChars(answer))
+            {
+                answer["used_in_blocks"] = byBlock.Count;
+                answer["used_in"] = byBlock.OrderByDescending(b => b.Value.Count).ThenBy(b => b.Key, StringComparer.OrdinalIgnoreCase)
+                                           .Take(MaxUsedIn).ToDictionary(b => b.Key, b => (object)Counts(b.Value));
+                if (byBlock.Count > MaxUsedIn) answer["used_in_left_out"] = "The " + MaxUsedIn + " blocks with the most uses are named, of " + byBlock.Count + ".";
+            }
+            // seen on V20: a DB used everywhere came back as 62 KB
+            var leftOutForSize = limit == null && PlcOps.FitAnswer(answer, rows);
+            if (total > rows.Count)
+            {
+                answer["truncated"] = true;
+                answer["left_out"] = (total - rows.Count) + " of " + total + " uses are left out" + (leftOutForSize ? " to keep the answer short" : "") +
+                                     "; 'used_in' counts all of them by block. Ask for one member or a longer name (e.g. \"DB\".member.sub), or pass limit=" + total + " for all of them.";
+            }
+            return answer;
+        }
+
+        /// <summary>The users of some names, from an index that is already built (brought up to date, never built here).</summary>
+        internal sealed class KnownUses
+        {
+            public DateTime Built;
+            public bool Refreshed;   // brought up to date just now (else: as it was when last built)
+            public List<string> UsedBy = new List<string>();
+        }
+
+        /// <summary>
+        /// The blocks, DBs, data types and tag tables that use any of these names (a block, DB or tag; also their members), as
+        /// the index of this PLC knows them after re-reading what changed since it was built; null when it was never built (it is not built here: that
+        /// takes a minute on a big project). Uses in <paramref name="self"/> (a block name, or "tag table " and its name) itself and of locals (#name) are left out.
+        /// </summary>
+        public static KnownUses Known(TiaSession session, PlcRef plc, IEnumerable<string> names, string self)
+        {
+            var index = Load(FilePath(Backups.ProjectName(session), plc.Label));
+            if (index == null || index.Format != CurrentFormat) return null;
+            // built from another project with this name (a copy, or the other TIA Portal version's upgrade): not this project's uses
+            if (!Staging.SameProject(index.Project, index.ProjectPath, Backups.ProjectName(session), plc.ProjectPath)) return null;
+            // blocks changed since it was built: a call added a minute ago must be named too (reviewer, 2026-12-07). Only the
+            // changed ones are read again (7 s on the 500-block F-CPU copy with nothing changed); if that fails, what it knew
+            var refreshed = false;
+            try { index = Update(session, plc).Index; refreshed = true; }
+            catch (Exception e) when (!(e is OutOfMemoryException)) { Log.Warn("Known uses: the index was not brought up to date: " + e.Message); }
+            var wanted = new HashSet<string>(names.Where(n => !string.IsNullOrWhiteSpace(n)).Select(CrossReference.Normalize), StringComparer.Ordinal);
+            var users = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var u in index.Blocks.Values.SelectMany(b => b.Usages))
+            {
+                if (u.Block == null) continue;
+                var user = u.BlockType == "PlcTagTable" ? "tag table " + u.Block : u.Block;   // tag tables and blocks may share a name
+                if (string.Equals(user, self, StringComparison.OrdinalIgnoreCase)) continue;
+                if ((u.Operand ?? "").TrimStart().StartsWith("#", StringComparison.Ordinal)) continue;
+                var o = CrossReference.Normalize(u.Operand);
+                var cut = o.IndexOfAny(new[] { '.', '[' });
+                if (wanted.Contains(o) || (cut > 0 && wanted.Contains(o.Substring(0, cut)))) users.Add(user);
+            }
+            return new KnownUses { Built = index.Updated, Refreshed = refreshed, UsedBy = users.ToList() };
+        }
+
+        internal static TimeSpan RetryFailedAfter = TimeSpan.FromMinutes(10);
+
+        /// <summary>
+        /// What could not be read, grouped by reason and capped: 561 entries of the same licence error made a 118 KB answer.
+        /// "FOB_RTG1: know-how protected", or "561 items (e.g. A, B, C): Necessary license ... is missing."
+        /// </summary>
+        internal static List<string> NotIndexed(List<string> failed)
+        {
+            if (failed == null || failed.Count == 0) return null;
+            const int maxLines = 10;
+            var groups = failed
+                .Select(f => { var i = f.IndexOf(": ", StringComparison.Ordinal); return (name: i < 0 ? f : f.Substring(0, i), why: i < 0 ? "" : f.Substring(i + 2)); })
+                .Select(x => (x.name, why: System.Text.RegularExpressions.Regex.Replace(x.why, @"\s+", " ").Trim()))
+                .GroupBy(x => x.why).OrderByDescending(g => g.Count()).ToList();
+            var lines = groups.Take(maxLines).Select(g => g.Count() == 1
+                ? g.First().name + ": " + g.Key
+                : g.Count() + " items (e.g. " + string.Join(", ", g.Take(3).Select(x => x.name)) + "): " + g.Key).ToList();
+            if (groups.Count > maxLines) lines.Add("... and " + groups.Skip(maxLines).Sum(g => g.Count()) + " more, for other reasons");
+            return lines;
+        }
+
+        const int MaxUsedIn = 100;
+
+        static string Counts(IEnumerable<string> accesses) => string.Join(", ", accesses.GroupBy(a => a).Select(g => g.Count() + "x " + AccessName(g.Key)));
+
+        static string AccessName(string access) =>
+            access == "R" ? "read" : access == "W" ? "written" : access == "RW" ? "read/written" : access == "Call" ? "called" : access == "Param" ? "passed to a call" :
+            access == "Declaration" ? "declared" : access == "Multiinstance" ? "multi-instance" : access == "InstanceDB" ? "instance DB" : access;
+    }
+}

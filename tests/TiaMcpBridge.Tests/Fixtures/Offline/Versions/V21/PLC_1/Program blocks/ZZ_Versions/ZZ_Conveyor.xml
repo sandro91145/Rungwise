@@ -1,0 +1,263 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Document>
+  <Engineering version="V21" />
+  <DocumentInfo>
+    <Created>2026-12-18T12:28:42.1278641Z</Created>
+    <ExportSetting>None</ExportSetting>
+    <InstalledProducts>
+      <Product>
+        <DisplayName>Totally Integrated Automation Portal</DisplayName>
+        <DisplayVersion>V21</DisplayVersion>
+      </Product>
+      <Product>
+        <DisplayName>STEP 7 Professional</DisplayName>
+        <DisplayVersion>V21</DisplayVersion>
+      </Product>
+      <OptionPackage>
+        <DisplayName>STEP 7 Safety</DisplayName>
+        <DisplayVersion>V21</DisplayVersion>
+      </OptionPackage>
+      <OptionPackage>
+        <DisplayName>Tech WebApplication</DisplayName>
+        <DisplayVersion>V21</DisplayVersion>
+      </OptionPackage>
+      <Product>
+        <DisplayName>WinCC Basic/Comfort/Advanced</DisplayName>
+        <DisplayVersion>V21</DisplayVersion>
+      </Product>
+      <Product>
+        <DisplayName>WinCC Unified</DisplayName>
+        <DisplayVersion>V21</DisplayVersion>
+      </Product>
+    </InstalledProducts>
+  </DocumentInfo>
+  <SW.Blocks.FB ID="0">
+    <AttributeList>
+      <Interface>
+        <Sections xmlns="http://www.siemens.com/automation/Openness/SW/Interface/v5">
+          <Section Name="Input">
+            <Member Name="Start" Datatype="Bool" />
+            <Member Name="Raw_Speed" Datatype="Int" />
+          </Section>
+          <Section Name="Output">
+            <Member Name="Running" Datatype="Bool" />
+          </Section>
+          <Section Name="InOut" />
+          <Section Name="Static">
+            <Member Name="Delay" Datatype="TON_TIME" Version="1.0">
+              <AttributeList>
+                <BooleanAttribute Name="SetPoint" SystemDefined="true">true</BooleanAttribute>
+              </AttributeList>
+            </Member>
+          </Section>
+          <Section Name="Temp" />
+          <Section Name="Constant" />
+        </Sections>
+      </Interface>
+      <MemoryLayout>Optimized</MemoryLayout>
+      <MemoryReserve>100</MemoryReserve>
+      <Name>ZZ_Conveyor</Name>
+      <Namespace />
+      <Number>3</Number>
+      <ProgrammingLanguage>SCL</ProgrammingLanguage>
+      <SetENOAutomatically>false</SetENOAutomatically>
+    </AttributeList>
+    <ObjectList>
+      <MultilingualText ID="1" CompositionName="Comment">
+        <ObjectList>
+          <MultilingualTextItem ID="2" CompositionName="Items">
+            <AttributeList>
+              <Culture>en-US</Culture>
+              <Text />
+            </AttributeList>
+          </MultilingualTextItem>
+        </ObjectList>
+      </MultilingualText>
+      <SW.Blocks.CompileUnit ID="3" CompositionName="CompileUnits">
+        <AttributeList>
+          <NetworkSource>
+            <StructuredText xmlns="http://www.siemens.com/automation/Openness/SW/NetworkSource/StructuredText/v4">
+              <NewLine UId="21" />
+              <Blank UId="22" />
+              <LineComment UId="23">
+                <Text UId="24"> made-up conveyor for the version fixtures</Text>
+              </LineComment>
+              <NewLine UId="25" />
+              <Blank UId="26" />
+              <Access Scope="LocalVariable" UId="27">
+                <Symbol UId="28">
+                  <Component Name="Delay" UId="29" />
+                </Symbol>
+              </Access>
+              <Access Scope="Call" UId="30">
+                <Instruction UId="31">
+                  <Token Text="(" UId="32" />
+                  <Parameter Name="IN" UId="33">
+                    <Blank UId="34" />
+                    <Token Text=":=" UId="35" />
+                    <Blank UId="36" />
+                    <Access Scope="LocalVariable" UId="37">
+                      <Symbol UId="38">
+                        <Component Name="Start" UId="39" />
+                      </Symbol>
+                    </Access>
+                  </Parameter>
+                  <Token Text="," UId="40" />
+                  <Blank UId="41" />
+                  <Parameter Name="PT" UId="42">
+                    <Blank UId="43" />
+                    <Token Text=":=" UId="44" />
+                    <Blank UId="45" />
+                    <Access Scope="TypedConstant" UId="46">
+                      <Constant UId="47">
+                        <ConstantValue UId="48">T#2S</ConstantValue>
+                      </Constant>
+                    </Access>
+                  </Parameter>
+                  <Token Text=")" UId="49" />
+                </Instruction>
+              </Access>
+              <Token Text=";" UId="50" />
+              <NewLine UId="51" />
+              <Blank UId="52" />
+              <Access Scope="LocalVariable" UId="53">
+                <Symbol UId="54">
+                  <Component Name="Running" UId="55" />
+                </Symbol>
+              </Access>
+              <Blank UId="56" />
+              <Token Text=":=" UId="57" />
+              <Blank UId="58" />
+              <Access Scope="LocalVariable" UId="59">
+                <Symbol UId="60">
+                  <Component Name="Delay" UId="61" />
+                  <Token Text="." UId="62" />
+                  <Component Name="Q" UId="63" />
+                </Symbol>
+              </Access>
+              <Blank UId="64" />
+              <Token Text="AND" UId="65" />
+              <Blank UId="66" />
+              <Access Scope="Call" UId="67">
+                <CallInfo UId="68" BlockType="FC">
+                  <Instance Scope="GlobalVariable" UId="70">
+                    <Component Name="ZZ_Scale" UId="69" />
+                  </Instance>
+                  <Token Text="(" UId="71" />
+                  <Parameter Name="Raw" UId="72">
+                    <Blank UId="73" />
+                    <Token Text=":=" UId="74" />
+                    <Blank UId="75" />
+                    <Access Scope="LocalVariable" UId="76">
+                      <Symbol UId="77">
+                        <Component Name="Raw_Speed" UId="78" />
+                      </Symbol>
+                    </Access>
+                  </Parameter>
+                  <Token Text=")" UId="80" />
+                </CallInfo>
+              </Access>
+              <Blank UId="81" />
+              <Token Text="&lt;" UId="82" />
+              <Blank UId="83" />
+              <Access Scope="LiteralConstant" UId="84">
+                <Constant UId="85">
+                  <ConstantValue UId="87">80.0</ConstantValue>
+                </Constant>
+              </Access>
+              <Token Text=";" UId="88" />
+              <NewLine UId="89" />
+              <Blank UId="90" />
+              <Access Scope="GlobalVariable" UId="91">
+                <Symbol UId="92">
+                  <Component Name="ZZ_Line_Data" UId="93">
+                    <BooleanAttribute Name="HasQuotes" UId="94">true</BooleanAttribute>
+                  </Component>
+                  <Token Text="." UId="95" />
+                  <Component Name="Motor" UId="96" />
+                  <Token Text="." UId="97" />
+                  <Component Name="Running" UId="98" />
+                </Symbol>
+              </Access>
+              <Blank UId="99" />
+              <Token Text=":=" UId="100" />
+              <Blank UId="101" />
+              <Access Scope="LocalVariable" UId="102">
+                <Symbol UId="103">
+                  <Component Name="Running" UId="104" />
+                </Symbol>
+              </Access>
+              <Token Text=";" UId="105" />
+              <NewLine UId="106" />
+              <Blank UId="107" />
+              <Access Scope="GlobalVariable" UId="108">
+                <Symbol UId="109">
+                  <Component Name="ZZ_Line_Data" UId="110">
+                    <BooleanAttribute Name="HasQuotes" UId="111">true</BooleanAttribute>
+                  </Component>
+                  <Token Text="." UId="112" />
+                  <Component Name="Count" UId="113" />
+                </Symbol>
+              </Access>
+              <Blank UId="114" />
+              <Token Text=":=" UId="115" />
+              <Blank UId="116" />
+              <Access Scope="GlobalVariable" UId="117">
+                <Symbol UId="118">
+                  <Component Name="ZZ_Line_Data" UId="119">
+                    <BooleanAttribute Name="HasQuotes" UId="120">true</BooleanAttribute>
+                  </Component>
+                  <Token Text="." UId="121" />
+                  <Component Name="Count" UId="122" />
+                </Symbol>
+              </Access>
+              <Blank UId="123" />
+              <Token Text="+" UId="124" />
+              <Blank UId="125" />
+              <Access Scope="LiteralConstant" UId="126">
+                <Constant UId="127">
+                  <ConstantValue UId="129">1</ConstantValue>
+                </Constant>
+              </Access>
+              <Token Text=";" UId="130" />
+              <NewLine UId="131" />
+            </StructuredText>
+          </NetworkSource>
+          <ProgrammingLanguage>SCL</ProgrammingLanguage>
+        </AttributeList>
+        <ObjectList>
+          <MultilingualText ID="4" CompositionName="Comment">
+            <ObjectList>
+              <MultilingualTextItem ID="5" CompositionName="Items">
+                <AttributeList>
+                  <Culture>en-US</Culture>
+                  <Text />
+                </AttributeList>
+              </MultilingualTextItem>
+            </ObjectList>
+          </MultilingualText>
+          <MultilingualText ID="6" CompositionName="Title">
+            <ObjectList>
+              <MultilingualTextItem ID="7" CompositionName="Items">
+                <AttributeList>
+                  <Culture>en-US</Culture>
+                  <Text />
+                </AttributeList>
+              </MultilingualTextItem>
+            </ObjectList>
+          </MultilingualText>
+        </ObjectList>
+      </SW.Blocks.CompileUnit>
+      <MultilingualText ID="8" CompositionName="Title">
+        <ObjectList>
+          <MultilingualTextItem ID="9" CompositionName="Items">
+            <AttributeList>
+              <Culture>en-US</Culture>
+              <Text />
+            </AttributeList>
+          </MultilingualTextItem>
+        </ObjectList>
+      </MultilingualText>
+    </ObjectList>
+  </SW.Blocks.FB>
+</Document>

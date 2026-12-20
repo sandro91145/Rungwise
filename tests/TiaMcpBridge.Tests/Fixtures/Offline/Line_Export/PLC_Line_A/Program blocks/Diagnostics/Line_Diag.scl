@@ -1,0 +1,21 @@
+FUNCTION "Line_Diag" : Void
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT 
+      Reset : Bool;
+   END_VAR
+
+   VAR_TEMP 
+      running : Bool;
+   END_VAR
+
+
+BEGIN
+	// made-up diagnostics for the offline tests
+	#running := "Conveyor_Run";
+	IF #running AND NOT #Reset THEN
+	    "Line_Data".cycleCount := "Line_Data".cycleCount + 1;
+	END_IF;
+	"Lamp_Fault" := NOT #running;
+END_FUNCTION
+

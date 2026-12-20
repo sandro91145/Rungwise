@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- net48 is the build you run against TIA Portal (Openness is a .NET Framework API).
+         net8.0 exists only so the test-suite can run on any OS. -->
+    <TargetFrameworks>net48;net8.0</TargetFrameworks>
+    <!-- Pinned so every SDK compiles with the same rules (newer C# versions change overload resolution, e.g. array.Reverse()). -->
+    <LangVersion>12</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>TiaMcpBridge</RootNamespace>
+    <AssemblyName>TiaMcpBridge</AssemblyName>
+    <Version>0.14.2</Version>
+    <Product>TIA MCP Bridge</Product>
+    <Description>MCP server that connects AI assistants to Siemens TIA Portal V17 and later through the Openness API.</Description>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net48'">
+    <!-- TIA Portal is 64-bit; Openness can only be used from a 64-bit process. -->
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <PackageReference Include="System.Text.Json" Version="8.0.5" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <!-- Setup window -->
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Security" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Claude Desktop extension (.mcpb) template, packed by Setup/McpbBuilder.cs -->
+    <EmbeddedResource Include="Mcpb\manifest.json" LogicalName="mcpb.manifest.json" />
+    <EmbeddedResource Include="Mcpb\icon.png" LogicalName="mcpb.icon.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="TiaMcpBridge.Tests" />
+  </ItemGroup>
+
+</Project>
