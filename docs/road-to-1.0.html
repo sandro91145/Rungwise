@@ -1,0 +1,182 @@
+<title>Road to 1.0</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a status page for the owner of the project
+   IDEA a transit line map: five stations from freeze to 1.0, a token where the project is now
+   PICTURE the line itself, full width, each station with its items hanging below, ticked as they finish
+   COLOUR white / black, one mint field for the station we are at; night: black, mint as ink
+   TYPE Space Grotesk 700 + Inter
+   LAYOUT laptop: finding + figures across the top, line full width beneath, then columns per stage; phone: line turns vertical
+   UPDATE: the reviewer session ticks items here (DATA below) when docs/BACKLOG.md marks them done, and republishes */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0c0c);--ink:light-dark(#0b0c0c,#f2f4f3);--mute:light-dark(#5b605e,#a3aaa7);--rule:light-dark(#dfe3e1,#2a2e2d);--mint:light-dark(#b8f5d0,#b8f5d0);--mintink:#0b0c0c;--field:light-dark(#b8f5d0,#173527);--you:light-dark(#0b0c0c,#b8f5d0);--tick:light-dark(#0f7a43,#b8f5d0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.05}
+h1{font-size:clamp(30px,4.4vw,48px);margin:0 0 12px;max-width:22ch}
+h2{font-size:22px;margin:0 0 6px}
+p{margin:0}
+.lede{color:var(--mute);max-width:62ch}
+.top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:end}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:18px 20px}
+.fg .num{font-size:clamp(30px,3.4vw,42px);font-weight:700;white-space:nowrap}
+.fg span{display:block;font-size:13px;color:var(--mute);line-height:1.35}
+/* the line */
+.line{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:36px}
+.line::before{content:"";position:absolute;left:10%;right:10%;top:27px;height:6px;background:var(--rule);border-radius:3px}
+.line .done-track{position:absolute;left:10%;top:27px;height:6px;background:var(--ink);border-radius:3px}
+.st{position:relative;text-align:center;padding:0 8px}
+.dot{width:60px;height:60px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;font:700 20px "Space Grotesk",sans-serif;border:6px solid var(--rule);background:var(--bg);position:relative;z-index:1}
+.st.done .dot{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.st.now .dot{background:var(--mint);border-color:var(--ink);color:var(--mintink)}
+.st.now .dot::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:2px solid var(--ink);opacity:.35}
+.st h3{font:700 17px/1.2 "Space Grotesk",sans-serif;margin:0 0 4px;letter-spacing:-.01em}
+.st .when{font-size:13px;color:var(--mute)}
+.tag{display:inline-block;margin-top:8px;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;border:1px solid var(--rule);white-space:nowrap}
+.st.now .tag{background:var(--mint);color:var(--mintink);border-color:transparent}
+.tag.you{background:var(--you);color:var(--bg);border-color:transparent}
+.here{position:absolute;top:-30px;left:50%;transform:translateX(-50%);font-size:13px;font-weight:600;white-space:nowrap}
+/* stage columns */
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.col{border-top:6px solid var(--rule);padding-top:14px}
+.col.now{border-color:var(--ink)}
+.col .sub{font-size:13px;color:var(--mute);margin-bottom:8px}
+.prog{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;margin-bottom:6px}
+.prog i{flex:1;height:8px;border-radius:4px;background:var(--rule);overflow:hidden;position:relative}
+.prog i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--p);background:var(--tick)}
+.grp{margin:14px 0 4px;font-weight:600;font-size:14px}
+ul{list-style:none;margin:0;padding:0}
+li{font-size:14px;line-height:1.35;padding:6px 0;border-bottom:1px solid var(--rule);display:flex;gap:8px;align-items:baseline}
+li .box{flex:none;width:15px;height:15px;border-radius:4px;border:2px solid var(--mute);transform:translateY(2px);display:grid;place-items:center}
+li.you .box{border-color:var(--you)}
+li.done .box{background:var(--tick);border-color:var(--tick)}
+li.done .box::after{content:"";width:4px;height:8px;border:solid var(--bg);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+li.done .txt{color:var(--mute);text-decoration:line-through;text-decoration-color:var(--mute)}
+li.you b{font-weight:600}
+.who{margin-left:auto;font-size:12px;color:var(--mute);white-space:nowrap;padding-left:6px}
+li.done .who{color:var(--tick);font-weight:600}
+/* now: what is open, first */
+.nowgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:20px;align-items:start}
+.card{border:1px solid var(--rule);border-radius:10px;padding:16px 18px}
+.card.you{border:2px solid var(--you)}
+.card h2{font-size:19px}
+.card .sub{font-size:13px;color:var(--mute);margin-bottom:6px}
+.card li .where{margin-left:auto;font-size:12px;color:var(--mute);white-space:nowrap;padding-left:6px}
+details.fin{margin-top:12px}
+details.fin summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--mute);padding:6px 0;list-style:none}
+details.fin summary::-webkit-details-marker{display:none}
+details.fin summary::before{content:"▸ ";display:inline-block;width:1.1em}
+details.fin[open] summary::before{content:"▾ "}
+.none{font-size:13px;color:var(--mute);padding:6px 0}
+@media(max-width:820px){.nowgrid{grid-template-columns:minmax(0,1fr)}}
+/* pace */
+.field{background:var(--field)}
+.pace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:32px;align-items:center}
+.bars{display:grid;gap:5px}
+.bar{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px}
+.bar i{display:block;height:14px;background:var(--ink);border-radius:2px;min-width:2px}
+.bar b{text-align:right;font-variant-numeric:tabular-nums}
+.foot{font-size:13px;color:var(--mute)}
+@media(max-width:820px){.top,.pace{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+.line{grid-template-columns:minmax(0,1fr);gap:18px;margin-top:20px}
+.line::before{left:27px;right:auto;top:20px;bottom:20px;width:6px;height:auto}
+.line .done-track{display:none}
+.st{display:grid;grid-template-columns:60px minmax(0,1fr);gap:14px;text-align:left;padding:0;align-items:center}
+.dot{margin:0}
+.here{position:static;transform:none;grid-column:2;order:-1;margin-bottom:-10px}
+}
+</style>
+
+<section class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1 id="headline">Stop 2 of 5</h1>
+      <p class="lede">The plan in <code>docs/DEVELOPMENT.md</code>: freeze after 0.14, a full test run after each release, a release candidate on another TIA Portal version and another project, two weeks of daily use without a serious bug, then 1.0, code-signed. Items are ticked when <code>docs/BACKLOG.md</code> marks them done. <span id="asof"></span></p>
+    </div>
+    <div class="figs" id="figs"></div>
+  </div>
+
+  <div class="line" id="line"><div class="done-track" id="track"></div></div>
+</div></section>
+
+<section class="band" style="padding-top:8px"><div class="wrap">
+  <div class="nowgrid" id="now"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2 style="margin-bottom:14px">Every stop, with what is finished</h2>
+  <div class="cols" id="cols"></div>
+</div></section>
+
+<section class="band field"><div class="wrap pace">
+  <div>
+    <h2>The VM closes items fast; the open list is the work of a few days</h2>
+    <p>Backlog items marked done, by day. 4 Dec was the v0.14.2 release check.</p>
+  </div>
+  <div class="bars" id="bars"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <p class="foot">Ticked: done, with the day. Dark box: needs you. Light box: the VM does it. "After 1.0" ideas (hardware tools, backup retention, user constants and 4 more) are left out: they wait until after the release.</p>
+</div></section>
+
+<script>
+{
+/* ===== DATA: edit here when items finish. An item: [text, who ("vm" | "you"), done day or ""] ===== */
+const ASOF="20 Dec, 00:15 UTC";
+const FIGS=[["735","tests passing"],["325","backlog items done"],["12","open for the VM"],["2","of your tasks hold up 1.0"],["613","commits since v0.14.2"]];
+const DAYS=[["4 Dec",48],["5 Dec",3],["6 Dec",17],["7 Dec",139],["8 Dec",23],["9 Dec",7],["10 Dec",73],["13 Dec",3],["14 Dec",95],["17 Dec",55],["18 Dec",92],["19 Dec",13],["20 Dec",1]];
+const OPEN=12;
+const COLS=[
+ {stop:2,t:"Stop 2: test run and fixes",sub:"All for the VM",groups:[
+  ["Safety",[["Safety matrix: every write tool against every guard","vm","7 Dec"],["F-CPU without F-I/O, on V20","vm","7 Dec"],["Protected projects on V20","vm","7 Dec"],["Tag checks for the other types","vm","7 Dec"],["Nothing secret on disk","vm","7 Dec"],["Read-only means nothing changes","vm","7 Dec"],["Deleting what is still used (new)","vm","7 Dec"],["Every guard fails closed","vm","7 Dec"],["Fail closed, but no false alarms","vm","7 Dec"],["Tag table backed up before tia_write_tags (found on the way)","vm","7 Dec"]]],
+  ["Robustness",[["tia_status hid a running V20 (found on the way)","vm","6 Dec"],["Waiting dialogs, no false alarms","vm","7 Dec"],["App and server at the same time","vm","7 Dec"],["Upgrading the bridge","vm","7 Dec"],["Opening projects, the odd cases","vm","7 Dec"],["Answer sizes of every read tool","vm","7 Dec"],["Log size over days","vm","7 Dec"],["Two bridges writing one log (found on the way)","vm","7 Dec"],["Activity journal with two bridges (new)","vm","7 Dec"],["Time the checks on every write","vm","7 Dec"],["Walk the blocks once per write (new)","vm","7 Dec"],["Tag checks after other writes (new)","vm","7 Dec"],["First write on an F-CPU: 9–13 s safety check (new)","vm","7 Dec"],["Three slow Openness reads (new)","vm","7 Dec"],["Starting TIA Portal with a protected project (new)","vm","7 Dec"],["Cancelled Log on: the 20-minute wait (new)","vm","7 Dec"],["The 15 s idle check on V21 and a big project (new)","vm","7 Dec"],["Clean slate","vm","7 Dec"],["Killed in the middle of an apply (new)","vm","7 Dec"],["Killed during a direct write","vm","7 Dec"],["A Windows user without admin rights","vm","7 Dec"],["Going back to v0.14.2 (new)","vm","7 Dec"],["Uninstall, then install again","vm","7 Dec"]]],
+  ["Tests and cleanup",[["Setup and install in the VM","vm","6 Dec"],["Error paths of every tool","vm","7 Dec"],["Build warnings and dead code","vm","7 Dec"],["Tests on .NET Framework","vm","7 Dec"],["Hard names, the rest","vm","7 Dec"],["GRAPH in the cross-references","vm","7 Dec"],["The everything run, written down (and run on v0.14.2)","vm","7 Dec"],["Backlog housekeeping","vm","7 Dec"]]]]},
+ {stop:3,t:"Stop 3: release candidate",sub:"Mostly the VM, 2 for you",groups:[
+  ["Held up by you",[["Install the GSD files in TIA Portal V21","you","7 Dec"],["Copy a second real project into the VM","you","14 Dec"],["Install a new main build over the old one, with pending changes (new)","you",""]]],
+  ["Then the VM",[["Check the GSD files in V21, then the V21 run","vm","7 Dec"],["V21, every API name the bridge uses","vm","7 Dec"],["The app with two TIA Portal versions","vm","7 Dec"],["README for more than one TIA Portal version","vm","7 Dec"],["README against reality","vm","7 Dec"],["A brand-new empty project","vm","7 Dec"],["German Windows and a German TIA Portal","vm","7 Dec"],["Release notes: what changed since v0.14.2 (new)","vm","7 Dec"],["Two weeks of daily use, written down (new)","vm","7 Dec"],["CHANGELOG.md against the code","vm","7 Dec"],["A dry run of the two weeks","vm","7 Dec"],["Staged changes and saved indexes across versions (new)","vm","7 Dec"],["One project file, two spellings","vm","7 Dec"],["A switch value nobody filled in","vm","7 Dec"],["No replace without a backup; data-type I/O tags measured","vm","7 Dec"],["Sizes as TIA Portal counts them","vm","7 Dec"],["README and the tool descriptions agree","vm","7 Dec"],["Memory over a long day","vm","7 Dec"],["Saved logons under the old spelling","vm","7 Dec"],["Updating while Claude Desktop runs","vm","8 Dec"],["New blocks in a folder on a big project","vm","7 Dec"],["Saved logons with two bridges","vm","8 Dec"],["Known uses before a delete, how old","vm","8 Dec"],["Generated into a folder: the other blocks stay put","vm","8 Dec"],["A failed source write leaves no new folder","vm","8 Dec"],["Tests that depend on the machine","vm","9 Dec"],["The tests can never reach a real TIA Portal","vm","8 Dec"],["Who allowed testhost.net48.exe","vm","7 Dec"],["Does an unanswered prompt let the program in?","vm","10 Dec"],["CHANGELOG, the evening's changes","vm","10 Dec"],["Choosing the TIA Portal version, tested","vm","9 Dec"],["An old bridge refuses before TIA Portal asks","vm","8 Dec"],["Every shared file, two bridges","vm","10 Dec"],["A written data type stays \"not compiled\"","vm","10 Dec"],["A flaky timing test","vm","9 Dec"],["A data type that fails to compile","vm","10 Dec"],["No new reads of the real user folders","vm","10 Dec"],["Offline mode: what each answer looks like","vm","10 Dec"],["The bridge never waits into TIA Portal's own allow (not needed: the V20 allow was a click)","vm","10 Dec"],["V20 unanswered window, run again: nothing let in","vm","10 Dec"],["V21: what happens when the wait ends","vm","10 Dec"],["Who else is on the allowed lists","vm","10 Dec"],["README: a program allowed by mistake","vm","10 Dec"],["After No or the window's X","vm","10 Dec"],["Read-only, the way the owner will use it","vm","10 Dec"],["Data from v0.14.2 read by today's bridge","vm","10 Dec"],["Refused, or not in the group?","vm","10 Dec"],["-Remove one stale entry, not the whole path","vm","10 Dec"],["How did the .old-* copies get entries?","vm","10 Dec"],["CHANGELOG, 10 Dec","vm","10 Dec"],["README: review only","vm","10 Dec"],["The first call on a big project says what it waits for","vm","10 Dec"],["What the code and docs still say about the wait","vm","10 Dec"],["No password in any log or answer","vm","10 Dec"],["Every refusal says what to do next","vm","10 Dec"],["Two TIA Portals open, review only","vm","10 Dec"],["The app over a long day","vm","10 Dec"],["Release notes draft for the release candidate","vm","10 Dec"],["The whole run again on today's main","vm","14 Dec"],["Logs that never stop growing","vm","10 Dec"],["Read-only and review mode both on","vm","10 Dec"],["Uninstall, then install again, with today's files","vm","10 Dec"],["Release checklist","vm","10 Dec"],["A flaky test: Five_thousand_backups","vm","10 Dec"],["The whole suite under load","vm","10 Dec"],["DAILY-USE.md for a user who only reviews","vm","10 Dec"],["Every link in the docs leads somewhere","vm","10 Dec"],["How big the cross-reference cache gets","vm","10 Dec"],["The owner's click tests in one sitting","vm","14 Dec"],["TIA Portal closed and opened again mid-session","vm","14 Dec"],["Remembered type folders after a project switch","vm","14 Dec"],["Every object or list parameter refuses the wrong shape","vm","14 Dec"],["Tags written directly, one refused by TIA Portal","vm","14 Dec"],["The first tag list after TIA Portal starts: 69 s","vm","14 Dec"],["CI downloads expire after 3 days","vm","14 Dec"],["Every refusal says whether anything changed","vm","14 Dec"],["The arguments as a whole in the wrong shape","vm","14 Dec"],["An empty project","vm","14 Dec"],["The click-test checklist against the app","vm","14 Dec"],["A pending change whose file is really gone","vm","14 Dec"],["Every Openness call that changes a project is known","vm","14 Dec"],["A refusal after a real change never says “Nothing was changed”","vm","14 Dec"],["The app says it too","vm","14 Dec"],["A tag comment changed in part","vm","14 Dec"],["No batch tool answers success when every part was refused","vm","14 Dec"],["Two failures at once, each with its own words","vm","14 Dec"],["The log says it as the answer did","vm","14 Dec"],["README and DAILY-USE: when a change fails","vm","14 Dec"],["Release notes: today’s changes","vm","14 Dec"],["The README’s failure table matches the code","vm","14 Dec"],["A failed pending change keeps its words after a restart","vm","14 Dec"],["“Part of it may be staged” only in review mode","vm","14 Dec"],["The stricter tag address check against a real project","vm","14 Dec"],["The fail-safe progress, watched on V20","vm","14 Dec"],["Today’s fixes once on V21","vm","14 Dec"],["Release checklist after the click tests","vm","14 Dec"],["Every step checked before the first change","vm","14 Dec"],["Tag addresses in an XML import","vm","14 Dec"],["Cut-off text in every list","vm","14 Dec"],["CHANGELOG and release notes, the afternoon","vm","14 Dec"],["Review builds on the VM","vm","14 Dec"],["Docs: no GitHub builds of main","vm","14 Dec"],["Every replace is backed up first","vm","14 Dec"],["The manifest check, now that GitHub does not run it","vm","14 Dec"],["--check on the review build","vm","14 Dec"],["The release build without GitHub","vm","14 Dec"],["A tag table back where it was","vm","14 Dec"],["A failed XML import leaves no new folder, on V20","vm","14 Dec"],["A block that cannot be compiled to be read","vm","14 Dec"],["README: restoring a tag table","vm","14 Dec"],["Tidy the allow-lists","vm","14 Dec"],["The README’s failure table: the compile-to-read sentences","vm","14 Dec"],["A block a compile may have updated is findable","vm","14 Dec"],["No leak from the failure bookkeeping","vm","14 Dec"],["The whole run again on today’s main","vm","14 Dec"],["Both suites several times","vm","14 Dec"],["A review build installed as a user would","vm","14 Dec"],["DEVELOPMENT.md after today","vm","14 Dec"],["The biggest FBD block, read as a technician would","vm","14 Dec"],["Safety blocks (F_FBD): read fully, never changed","vm","14 Dec"],["GRAPH sequences","vm","14 Dec"],["Library type instances in answers","vm","14 Dec"],["“Where is it used” on a busy tag","vm","14 Dec"],["Comparing a big FBD block","vm","17 Dec"],["F-I/O check against the real hardware","vm","14 Dec"],["First connect to a big project, step by step","vm","14 Dec"],["Instance DBs of library blocks","vm","14 Dec"],["Why tia_list_tags got slower","vm","14 Dec"],["A GRAPH sequence from the export, offline (new)","vm",""],["Where-used on an instance DB member","vm","14 Dec"],["The owner’s three new projects (new)","vm",""],["Array bounds from constants near fail-safe I/O","vm","17 Dec"],["STL blocks","vm","17 Dec"],["Two similar PLCs in one project (new)","vm",""],["What a long wait looks like in Claude Desktop (new)","vm",""],["Messages a technician understands","vm","14 Dec"],["Read-only in the app: compare still works","vm","10 Dec"],["Release notes and checklist at today's main","vm","14 Dec"],["The package as CI builds it","vm","14 Dec"],["The extension's read-only setting matches the README","vm","14 Dec"],["Two bridges, one read-only","vm","14 Dec"],["tia_create_block with a wrong interface shape (found in the whole run)","vm","14 Dec"],["tia_write_tags with an empty name or address (found in the whole run)","vm","14 Dec"],["The kept data types and the fail-safe check","vm","13 Dec"],["Updated while running: fail closed while the file is replaced","vm","10 Dec"],["Where the upgraded project went (new)","vm","7 Dec"],["Backups of copies with the same name (found on the way)","vm","7 Dec"]]],
+ ["Offline mode (moved into 1.0 by you, 17 Dec)",[["Offline 1: open an export folder, list what is in it","vm","17 Dec"],["Offline 2: read a block’s networks","vm","17 Dec"],["Offline 3: where is it used","vm","17 Dec"],["Offline 4: compare two exports","vm","17 Dec"],["Offline 5: a real export, on the VM only (new)","vm",""],["Offline 6: docs and release","vm","17 Dec"],["The same block, online and offline","vm","17 Dec"],["Offline: odd folders","vm","17 Dec"],["Offline: two mirror PLCs in one export","vm","17 Dec"],["Offline: safety blocks","vm","17 Dec"],["Offline: tag tables and data types compared","vm","17 Dec"],["Offline: library versions between two exports","vm","17 Dec"],["Offline: a big compare that still fits","vm","17 Dec"],["Offline: exports from other TIA Portal versions","vm","18 Dec"],["Offline: GRAPH and STL compared","vm","17 Dec"],["Offline: every message read by a technician","vm","18 Dec"],["Offline: FBD changes in plain words","vm","17 Dec"],["Offline: start values of DBs compared","vm","17 Dec"],["Offline: compare two whole exports in the app","vm","18 Dec"],["Offline: where is it used, on two lines","vm","17 Dec"],["Offline: SCL compared, comments apart","vm","17 Dec"],["FBD in words, on real blocks","vm","18 Dec"],["Offline: all instances of one library block","vm","18 Dec"],["Safety boxes named in words","vm","18 Dec"],["Offline: an output written in two places","vm","18 Dec"],["Offline: what is never used","vm","18 Dec"],["Offline: what changed, most important first","vm","18 Dec"],["Offline: what an export does not hold","vm","18 Dec"],["Offline checks on a real export","vm","18 Dec"],["Offline: why is this output off?","vm","18 Dec"],["Offline: GRAPH sequence checks","vm","18 Dec"],["Offline: timers and limits at a glance","vm","18 Dec"],["GRAPH and limit checks on a real export","vm","18 Dec"],["Offline: the call tree","vm","18 Dec"],["Offline: the safety program at a glance","vm","18 Dec"],["Offline: every check in one answer","vm","18 Dec"],["Every check on the real export","vm","18 Dec"],["“Why is it off” on real outputs","vm","18 Dec"],["Each check fast on a big export","vm","18 Dec"],["Claude picks the right offline tool","vm","18 Dec"],["Reviewing an export, step by step","vm","18 Dec"],["A write that never answers","vm","18 Dec"],["Offline: mirror lines with different names","vm","18 Dec"],["Offline: comments next to every use","vm","18 Dec"],["Offline: memory over a long day","vm","18 Dec"],["Offline: README and release notes match the tools","vm","18 Dec"],["A second real PLC, offline","vm","18 Dec"],["Online and offline side by side","vm","18 Dec"],["The review walkthrough, end to end","vm","18 Dec"],["Offline: user constants","vm","18 Dec"],["Offline: long paths and other alphabets","vm","18 Dec"],["LAD changes in words","vm","18 Dec"],["Offline in the app: an export at a glance","vm","18 Dec"],["How near is the release candidate","vm","18 Dec"],["Tests that need Windows say so","vm","18 Dec"],["GRAPH transitions in words","vm","18 Dec"],["The app’s compare says it in words too","vm","18 Dec"],["Offline: a check report to paste","vm","18 Dec"],["Everything run on today’s main","vm","19 Dec"],["Offline: a known change, found exactly","vm","18 Dec"],["Messages a technician understands","vm","18 Dec"],["Offline: a folder with several exports of one PLC","vm","18 Dec"],["The app’s export tree on a real export","vm","19 Dec"],["Offline: STL blocks","vm","19 Dec"],["Offline: the safety program at a glance","vm","19 Dec"],["Offline: an export from TIA Portal V21","vm","19 Dec"],["Plain words online too","vm","19 Dec"],["Library instances in a real export","vm","19 Dec"],["The app’s two-folder compare on real exports","vm","19 Dec"],["Fail-safe check on the new projects","vm","19 Dec"],["Online and offline say the same","vm","19 Dec"],["When something goes wrong: what to send","vm","19 Dec"],["A review day, read only (new)","vm",""],["The tool list, smaller (new)","vm",""],["Why is it off, on a real export (new)","vm",""],["Answer sizes on the real projects (new)","vm",""],["Why the F-CPU copy got slower (new)","vm",""],["Offline: interlocks wired to a constant (new)","vm",""],["Offline: comments in more than one language (new)","vm",""],["A technician’s offline guide","vm","19 Dec"]]]]},
+ {stop:4,t:"Stops 4 and 5: daily use, 1.0",sub:"1 decision for you, 8 small tests that need your hands",groups:[
+  ["Held up by you",[["Code signing: choose a certificate","you",""]]],
+  ["Tests that need your hands, any time",[["Click through the app on V21","you","14 Dec"],["Kill the app while it applies","you","14 Dec"],["A block open in the editor, unsaved","you","14 Dec"],["Library type instances on V20","you",""],["Three project languages","you",""],["Pending changes list with many entries","you","14 Dec"],["A hand-drawn network to compare","you","14 Dec"],["Real library blocks as test files? (decide)","you",""]]]]}];
+/* ===== end of DATA ===== */
+
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const count=c=>{const all=c.groups.flatMap(g=>g[1]);return [all.filter(i=>i[2]).length,all.length]};
+const [d2,n2]=count(COLS[0]);
+const [d3,n3]=count(COLS[1]);
+document.getElementById('asof').textContent='Last updated '+ASOF+'.';
+const openYou=COLS.flatMap(c=>c.groups.flatMap(g=>g[1].filter(i=>i[1]==='you'&&!i[2]).map(i=>[i[0],c.stop])));
+const openVm=COLS.flatMap(c=>c.groups.flatMap(g=>g[1].filter(i=>i[1]==='vm'&&!i[2]).map(i=>[i[0],g[0]])));
+document.getElementById('headline').textContent=`Stop 3 of 5: the release candidate, ${d3} of ${n3} done`;
+const clean=t=>esc(t.replace(/ \(new\)$/,''));
+const li=(t,where,you)=>`<li class="${you?'you':''}"><span class="box"></span><span class="txt">${you?`<b>${clean(t)}</b>`:clean(t)}</span><span class="where">${where}</span></li>`;
+document.getElementById('now').innerHTML=
+ `<div class="card you"><h2>Waiting on you (${openYou.length})</h2><div class="sub">Each a few minutes, or a decision</div><ul>${openYou.map(([t,st])=>li(t,st===3?'for the RC':'for 1.0',1)).join('')||'<div class="none">Nothing</div>'}</ul></div>`+
+ `<div class="card"><h2>The VM's open list (${openVm.length})</h2><div class="sub">Worked through in order; it finishes several an hour</div><ul>${openVm.map(([t,g])=>li(t,'',0)).join('')||'<div class="none">Nothing</div>'}</ul></div>`;
+FIGS.forEach(f=>{if(f[1]==='open for the VM')f[0]=String(openVm.length);if(f[1].startsWith('of your tasks'))f[0]=String(openYou.length)});
+FIGS.forEach(f=>{if(f[1].startsWith('of your tasks'))f[1]='waiting on you'});
+document.getElementById('figs').innerHTML=FIGS.map(f=>`<div class="fg"><div class="num">${f[0]}</div><span>${f[1]}</span></div>`).join('');
+
+const stops=[
+ {n:1,t:"Feature freeze",w:"since v0.14, 4 Dec",s:"done",tag:"Done"},
+ {n:2,t:"Full test run per release",w:"done 7 Dec",s:"done",tag:"Done"},
+ {n:3,t:"Release candidate on V21 and a 2nd project",w:"now",s:"now",tag:`${d3} of ${n3} done; waits on you`,you:1},
+ {n:4,t:"Two weeks of daily use",w:"no serious bug",s:"",tag:"After the RC"},
+ {n:5,t:"1.0, code-signed",w:"the release",s:"",tag:"Certificate: you",you:1}];
+const line=document.getElementById('line');
+line.insertAdjacentHTML('beforeend',stops.map(x=>`<div class="st ${x.s}">${x.s==='now'?'<div class="here">We are here</div>':''}<div class="dot">${x.s==='done'?'✓':x.n}</div><div><h3>${x.t}</h3><div class="when">${x.w}</div><span class="tag ${x.you?'you':''}">${x.tag}</span></div></div>`).join(''));
+document.getElementById('track').style.width=(40+20*d3/n3).toFixed(1)+'%';
+
+document.getElementById('cols').innerHTML=COLS.map((c,k)=>{const [d,n]=count(c);const p=(d/n*100).toFixed(1);
+ return `<div class="col ${k===1?'now':''}"><h2>${c.t}</h2><div class="sub">${c.sub}</div><div class="prog"><span>${d} of ${n} done</span><i style="--p:${p}%"></i></div><div class="none">${n-d?`${n-d} open, listed above`:'Nothing open'}</div><details class="fin"><summary>Show the ${d} finished</summary>${c.groups.map(g=>{const fin=g[1].filter(i=>i[2]);return fin.length?`<div class="grp">${g[0]}</div><ul>${fin.map(([t,who,done])=>`<li class="done ${who==='you'?'you':''}"><span class="box"></span><span class="txt">${clean(t)}</span><span class="who">✓ ${done}</span></li>`).join('')}</ul>`:''}).join('')}</details></div>`}).join('');
+
+const max=Math.max(...DAYS.map(d=>d[1]),OPEN);
+document.getElementById('bars').innerHTML=DAYS.map(d=>`<div class="bar"><span>${d[0]}</span><i style="width:${(d[1]/max*100).toFixed(1)}%"></i><b>${d[1]}</b></div>`).join('')+`<div class="bar"><span>Open</span><i style="width:${(OPEN/max*100).toFixed(1)}%;background:transparent;border:2px dashed currentColor"></i><b>${OPEN}</b></div>`;
+}
+</script>

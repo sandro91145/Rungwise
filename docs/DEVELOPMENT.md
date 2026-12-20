@@ -77,10 +77,73 @@ Only with `--log` (or *Write a log* in the setup) does the bridge write a log: `
 Then work in a loop: run the tools against the copy, read the answers and the log, fix the code, add a test that reproduces
 the problem (against a real export where XML is involved), rebuild, try again.
 
+### Unattended in a virtual machine
+
+The owner runs a Windows VM (VMware) with TIA Portal V20 and Claude Code, so a Claude Code session can test and improve the
+bridge on its own. In that VM, these rules replace the ones above where they differ:
+
+- **The VM is yours.** Inside it, do what the work needs without asking: install or update tools, change Windows and TIA Portal
+  settings, start, stop and restart TIA Portal, the app and Claude Code's MCP server, kill hung processes, copy and delete files
+  and test projects, create more projects or PLCs to test with. The owner keeps VMware snapshots to go back to.
+  The limits below protect what is **outside** the VM: the owner's PC (`Z:\`) and the GitHub repository.
+
+- **Projects:** a pristine copy lives in `C:\Projects\Line1.S7TIA` and is never opened. Work only on a copy whose path
+  contains `_Test` under `C:\Projects`. To start over, close TIA Portal and copy the pristine project again (Save as `_Test`).
+  **Never open or write anything under `Z:\`**: that is the VMware shared folder, i.e. the owner's real projects on the host.
+- **One TIA Portal** at a time (V20 or V21, both are installed). Before attaching, check with `tia_status` that the project
+  path contains `_Test`. The V21 copy is an upgraded copy of the pristine project under `C:\Projects\V21\`.
+- **Review mode** stays on, and the owner allows this session to apply its own pending changes with
+  `tia_apply_pending_change` after reading them with `tia_pending_changes`. That way the review path is tested too.
+  The owner also allows switching *Review first* off for a round that tests the direct write path (in the app, or by removing
+  `staging\review-mode.on`); switch it on again at the end of that round.
+- **Work list:** `docs/BACKLOG.md`. Take the first open item, test it on the copy, fix what fails with a test that reproduces it
+  (against a real export where XML is involved), run `dotnet test`, build the net48 target on its own and check the exit code,
+  then commit and push to `main` (`git pull --rebase` first). GitHub builds every push too, but both suites (.NET 8 and 4.8) still run here
+  before every one. After an item that changed `src`, make the owner's review build (*Releases*). Mark the item done in the backlog with a one-line result, and add
+  any new finding as a new item. Then take the next one.
+- **Real exports as fixtures:** blocks of the copy may be exported into `tests/TiaMcpBridge.Tests/Fixtures/SimaticML/` for tests,
+  but anonymised (no customer, plant or person names, no IP addresses).
+- **Feature freeze until 1.0:** no new tools or features, only fixes, tests and documentation. A new idea goes under
+  *After 1.0* in the backlog.
+  **One exception (the owner, 2026-12-17):** offline mode (*Offline 1* to *Offline 6* in BACKLOG.md, design in
+  OFFLINE-MODE.md) is part of 1.0: build those new read-only tools. They are established work, not new work.
+- **This repository is public.** No real project, PLC, library, company or person name, no real path from the
+  owner's projects, no e-mail address, in any commit (code, tests, docs, commit messages). The local guard
+  (`C:\dev\rungwise-local\private-words.txt`, see the backlog) refuses such a commit; never bypass it (`--no-verify`).
+- **Never:** change the version, tag, create releases (unless a backlog item names the version and says the owner
+  approved it), change CI, touch safety (F) blocks, or delete anything outside `ZZ_`.
+- **When stuck** (a TIA Portal dialog that needs a person, a licence prompt, the same failure three times), or when an item
+  needs something an unattended session cannot do (a restart of Claude Code, a click): write it under *Needs the owner* in
+  the backlog, push, and go on with the next item. Do not skip an item silently.
+- **Openness allow-list:** the owner allows this session to add and refresh TIA Portal's Openness whitelist entries in the
+  VM, only for exes built from code committed to this repository, each one logged under *Openness allow-list log* in the
+  backlog. Never for other programs, never outside the VM. `tools\Allow-Openness.ps1 <exe>` does it and writes the log line;
+  it refuses an exe whose product version does not name a commit on `origin/main`, or whose sources have uncommitted
+  changes. After each `build.ps1`, run it again for `dist\TiaMcpBridge\TiaMcpBridge.exe` (a new build is a new hash).
+  `-Remove` takes an exe's entries away again (also ones TIA Portal wrote itself, and when the file is gone), logged too.
+  A prompt provoked on purpose (an exe not on the list): close it with WM_CLOSE or stop the exe within minutes, then
+  remove what TIA Portal wrote with `-Remove`. Before a test that opens that window on purpose, say so under
+  *Needs the owner* with the time window, so the owner does not answer it. Left unanswered, V20 and V21 wrote no entry
+  (V20 15 minutes, V21 60 minutes; the one V20 entry thought to come from that was the owner's click, 2026-12-10).
+- **What may connect to TIA Portal:** the bridge built here (`dist`, or a `dotnet publish` of a pushed commit into the session's
+  scratchpad, which leaves a `dist` in use alone) and the probes under `tools\` (`CompileProbe`, `ExportProbe`, `GenProbe`, `HwProbe`,
+  `NameProbe`, `SettingsProbe`, `SizeProbe`, `UmacProbe`, `XrefProbe`): small programs that ask TIA Portal one question the bridge does
+  not ask, with a `_Test` project open only (all but `ExportProbe` and `XrefProbe` refuse any other themselves), not shipped. A new probe is committed and pushed before it runs, like every allow-listed exe. When a
+  scratchpad build is no longer used, take its entry away with `-Remove`. Review builds in `C:\TIA-MCP-builds` are for the owner; the
+  session runs them only as `--check` or `--build-mcpb`, or in a test install that is put back afterwards.
+- **What may be written outside the checkout:** test projects under `C:\Projects` (paths with `_Test`), `C:\TIA-MCP-builds` (only by
+  `tools\Build-Review.ps1`), `C:\Rel` (a downloaded release under test), the session's scratchpad and temp folder, the bridge's own data
+  (`%LOCALAPPDATA%\TiaMcpBridge` and the Store Claude's copy; *Review first* stays on), and the allow-list entries above. An installed
+  bridge and Claude's settings only in a test that takes a snapshot first and puts it back exactly, logged in the backlog.
+- **Questions:** technical questions go under *Questions for the reviewer* in the backlog: a reviewing Claude Code session
+  answers them within about an hour. Read that section before each item.
+- After rebuilding, the running `tia-dev` server still holds the old `.exe`: restart Claude Code (the tools load only at start)
+  or ask the owner to reconnect it with `/mcp`.
+
 ## Releases
 
 - The version is in `src/TiaMcpBridge/TiaMcpBridge.csproj` (`<Version>`), and each release gets a line in `CHANGELOG.md`.
-- A release is published by pushing a tag `vX.Y.Z`. CI (`.github/workflows/build.yml`) runs the tests, builds
+- A release is published by pushing a tag `vX.Y.Z` (a suffix such as `-rc.1` makes it a pre-release). CI (`.github/workflows/build.yml`) runs the tests, builds
   `TiaMcpBridge-win-x64.zip` and `TiaMcpBridge.mcpb` and attaches them to the release. A run can also be started by hand
   (*Actions* → *build* → *Run workflow*).
 - `.\tools\Build-Review.ps1` builds the pushed `main` in a fresh clone on Windows and checks the result (the `.mcpb`

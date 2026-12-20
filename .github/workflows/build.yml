@@ -1,8 +1,9 @@
 name: build
 
 on:
-  # for a release tag, or when started by hand
+  # every push to main, a release tag, or when started by hand (free on a public repository)
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 

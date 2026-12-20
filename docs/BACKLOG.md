@@ -1,0 +1,292 @@
+# Backlog
+
+Work list for the unattended Claude Code session in the test VM (rules: *Unattended in a virtual machine* in
+[DEVELOPMENT.md](DEVELOPMENT.md)). Take the first open item; mark it `[x]` with a one-line result when done; add findings as
+new items at the end of *Open*.
+
+**This repository is public.** Never write a real project, PLC, library, company or person name here, nor a real path
+from the owner's projects: use *Project A/B/C*, *Line1* and `C:\Projects\ProjectA_Zap_Test`-style names, counts and
+times. The real names stay in `C:\dev\rungwise-local` on the VM. History before 2026-12-20 is in the owner's private
+archive repository.
+
+## Open
+
+- [ ] **First: settle in at Rungwise** (owner, 2026-12-20). The work moved from the private repository to this public
+  one; the private one is a frozen archive now: never pull, commit or push there again, and leave the old checkout
+  `C:\dev\T-IA-Connect-` as it is. Before any other item:
+  1. **Private words, on the VM only:** make `C:\dev\rungwise-local\private-words.txt` (outside every checkout, never
+     committed), one word per line: every real project and PLC name, the real library's block prefixes and its name,
+     company and person names you have seen in the projects, and the owner's e-mail address. Add a second file
+     `C:\dev\rungwise-local\projects.txt` that maps the names used here to the real ones: *Project A/B/C* (the owner's
+     three projects of 2026-12-14), *Line1* (the safety test project) and their paths.
+  2. **A guard:** a local `pre-commit` hook in `C:\dev\Rungwise\.git\hooks` (local, not committed) that refuses a commit
+     whose staged changes contain any line of `private-words.txt` (case-insensitive), naming the file but not the word.
+     Prove it once with a throw-away change, then undo it.
+  3. **Build here:** `build.ps1` in `C:\dev\Rungwise`, allow-list its `dist` exe and the probes you use with
+     `tools\Allow-Openness.ps1` (logged below), then remove the entries of the old checkout's exes with `-Remove`
+     (logged too). Review builds in `C:\TIA-MCP-builds` now come from Rungwise.
+  4. **Bring the docs here up to date with the move:** RELEASE-CHECKLIST.md (GitHub builds every push again, free on a
+     public repository; the release candidate 0.15.0-rc.1 is published) and DAILY-USE.md where it names the old repository.
+  Tick this item with the time the guard was proven.
+
+- [ ] **Offline 5: a real export, on the VM only** (owner, 2026-12-17): make a VCI export of the `ProjectA_Zap_Test`
+  copy (never the archive) into a folder outside the checkout (e.g. `C:\TIA-MCP-exports`); if TIA Portal can't, ask
+  under *Needs the owner* for the owner's zip. Run all offline tools over it and a compare against a second export with
+  one changed block: times, counts, anything unreadable. Nothing from it goes in the repository, only counts and times.
+  *Progress (2026-12-17):* a VCI export needs TIA Portal's menu (nobody to click it), so the copy was exported block by
+  block with `tia_export_xml` (25 min, 1,556 files, 83 MB; only the F-OB refused, as it should be) into
+  `C:\TIA-MCP-exports`. Offline over it: `offline_open` 1.7 s (1,286 blocks, 217 data types, 53 tag tables with 2,170
+  tags, 7,232 FBD, 640 F_FBD, 26 GRAPH, 26 STL, 16 SCL networks, nothing unreadable); every object read, 1,564 calls in
+  19 s, no error, each answer under 50 KB, no GRAPH sequence cut to names only; a search 2.4 s the first time; a compare
+  with one changed FBD constant 2.4 s (found it: "network 2: 1 → 3"), against a re-export where every file differs in
+  its export time 4.6 s, all the same. Fixed on the way: a `limit` asked for is given in full (155 of 1,556 before), and
+  the compare runs in parallel with a quick check of the export header (14.3 s before). Left: a real VCI export, with
+  its `.vci` and `.liblink` files: asked under *Needs the owner*.
+- **Offline mode, the reference** (the six items above build it): read exported SimaticML / VCI folders without TIA Portal** (the owner, 2026-12-09; **moved before 1.0 by the owner, 2026-12-17**).
+  Every tool today needs a project open in TIA Portal. Read a folder of exported files instead (SimaticML blocks,
+  types and tag tables, VCI / source-control exports, `.liblink` library links) and answer from it, read only:
+  - cross-reference: where is X used (block, tag, DB member, type, library type);
+  - list blocks and their networks, with what `tia_list_blocks` / `tia_export_xml` give today;
+  - compare two exports, e.g. two mirror PLCs or two versions of one PLC: added, removed and changed objects, and
+    per block what changed (networks, interface, code lines, GRAPH), building on `Viewer/BlockDiff.cs`.
+  `.liblink` files are read as references to a library type and version, never resolved: the 268 links per PLC in
+  the owner's exports would fail to import without the library. Target from the owner's tests: a full semantic
+  compare of two exports of about 1,500 objects each in about 8 s (importing them into a scratch project is much
+  slower). Reuse the existing parts: the app's *Open XML* viewer, `BlockDiff`, the cross-reference reading of block
+  code.
+  **The owner's export (2026-12-09)**, one PLC (`ProjectA`, V20) of a production line, as TIA Portal's VCI export
+  writes it: 1,662 files, about 48 MB.
+  - `.vci/workspace.vci.config` (language en-US) and `.vci/workspace.vci.exportFormats.config` (SCL blocks as `.scl`,
+    every other kind as `.xml`), then one folder per PLC with `Program blocks/`, `PLC data types/`, `PLC tags/`, each
+    in the project's own folder tree.
+  - 1,280 SimaticML files (`Engineering version="V20"`): 6 OBs, 26 FBs, 316 FCs, 198 global DBs, 633 instance DBs,
+    48 PLC data types, 53 tag tables with 2,170 tags; one `.scl` file.
+  - Languages by network: FBD about 4,900, F_FBD 375 (the safety program), GRAPH 52; SCL only in that one file. So the
+    offline reading of FBD and GRAPH networks matters most, not SCL text.
+  - 267 `.liblink` files (library blocks and types), each two lines only: `TypeGuid: ...` and `VersionGuid: ...`; the
+    name is the file name. No code, no interface, no library name. Offline, "where is it used" works (callers and
+    instance DBs name it; e.g. 15 instance DBs of `LIB_F_POSITION_xBYPASS` in the safety inputs, and the instance DBs
+    show its interface); what is *inside* a library block cannot be read without the library; two exports compare a
+    library block by its `VersionGuid` (same version or not).
+  The export stays **outside the repository** (the owner, 2026-12-09): it is real plant data. The owner allows it for
+  testing; it is not on the VM yet, so ask under *Needs the owner* for a copy in a folder outside the checkout when the
+  work starts. Tests in the repository use a small made-up export with the same layout (a `.vci` folder, nested
+  folders, FBD / F_FBD / GRAPH / SCL blocks, instance DBs, `.liblink` files); timing and the full compare run against
+  the owner's export, results written here without its contents.
+
+- [ ] **A GRAPH sequence from the owner's export, offline** (reviewer, 2026-12-14): the owner's export (outside
+  the repo, never committed) has 52 GRAPH networks. Using it only on the VM, run the new GRAPH reading (`SimaticMl.Parse`
+  and the step/transition rows of `tia_read_block`) over each GRAPH file and check none fails and none is cut to
+  names only. Write counts and times here, no names from the export. Ask under *Needs the owner* for a copy first.
+- [ ] **Three more real projects** (the owner, 2026-12-14: archives in the VM, outside the repository): unpacked as `_Zap_Test` copies in
+  `C:\Projects`, the archives stay untouched. Read every block, GRAPH sequence and tag table of each on V20 and fix what fails. Then run
+  the release candidate on one of them (*Another project*). Only counts and times here, no plant data in the repository.
+  *Progress:* first project (V20, 2026-12-14): 1,258 blocks, 17 GRAPH, 1,609 calls in 23 min, only the F-OB refused (as it
+  should); long overviews and the 110/115-step sequences fixed (`b9774fa`, `0246bcb`). Second project (V20, 2026-12-17): 1,504
+  blocks, 26 GRAPH (none cut to names only), 53 tag tables, 1,993 calls in 33 min, only the F-OB refused; first search 81.6 s,
+  later 4.4 s; first tag table 62.4 s, the others about 1 s; long STL network reads fixed (`dc6b647`). Left: the third project.
+- [ ] **Two similar PLCs in one project** (reviewer, 2026-12-14): plants often have mirror PLCs. If a new project has
+  two PLCs with the same blocks, check the bridge never mixes them up (lists, reads, where-used, a staged change) and
+  that comparing the same block of both is possible in the app; if not, write how a technician would do it today.
+- [ ] **What a long wait looks like in Claude Desktop** (reviewer, 2026-12-14): an MCP client sees the progress texts
+  only after 40 s. On the F-CPU copy with TIA Portal freshly started, ask Claude Desktop for the block list and note
+  what the user sees during the 34 s; if it looks hung, make the first answer (or `tia_status`) say what to expect.
+
+
+
+
+- [ ] **A review day, read only** (reviewer, 2026-12-19): the way the owner will start. On the VM, with read-only on and the
+  `ProjectA` `_Zap_Test` copy open, run 20 questions a technician asks (where is this tag used, why is this output off,
+  explain this GRAPH sequence, what does this F-block protect, what changed since the last export, which blocks call this
+  FB, ...) through the bridge's tools as Claude would. For each, write down the calls, the answer size and the time; fix
+  any answer that is wrong, cut off without saying so, or much bigger than it needs to be. Counts and times only in the repo.
+- [ ] **The tool list, smaller** (reviewer, 2026-12-19): the tool descriptions ride along with every message in Claude
+  Desktop. Measure `tools/list` in bytes, with and without read-only and review mode. Shorten descriptions that repeat
+  each other or the README without losing a rule Claude needs (refusals, the three settings that need the user's yes,
+  safety). A test keeps the full list under the size you reach; the README-and-descriptions test must still pass.
+- [ ] **Why is it off, on a real export** (reviewer, 2026-12-19): on the VM only, take 10 outputs or coils of the
+  `ProjectA` export (FBD and F_FBD) and ask the offline *why is it off* for each. Check by hand in TIA Portal (read only)
+  that the conditions it names are the ones in the network and its callers; fix what is wrong or missing, and add the case
+  with made-up blocks to the tests.
+- [ ] **Answer sizes on the real projects** (reviewer, 2026-12-19): for every read tool, online and offline, find its
+  biggest answer on the `ProjectA` and `ProjectB` copies (the biggest block, tag table, DB, GRAPH, the busiest tag). Every
+  answer must fit the 60 KB cap or say how to get the next page; write the sizes down and fix any that is cut without a
+  note or could be much smaller.
+- [ ] **Why the F-CPU copy got slower** (reviewer, 2026-12-20): the everything run on 19 Dec listed all blocks in 6.9 s
+  against 5.5 s on 14 Dec (and other calls a bit slower too). Time the same calls on the 14 Dec build and today's on
+  the F-CPU copy, find which change costs it (safety marks, plain words, the new checks), and win it back where the
+  check is not needed for that call. Write the before and after times down.
+- [ ] **Offline: interlocks wired to a constant** (reviewer, 2026-12-20): a classic plant problem is a bypass left in the
+  code. In an export, list every call of an FB or library block where an input that looks like an interlock, release
+  or safety condition (by its name or comment: `Interlock`, `Release`, `Enable`, `Perm`, `Bypass`, ...) is wired to
+  `TRUE`/`FALSE` or left open, per PLC and block, safety blocks first. Plain words ("Valve 3: the interlock input is
+  always TRUE"). Test with made-up blocks, then once on the VM's real exports (counts only in the repo).
+- [ ] **Offline: comments in more than one language** (reviewer, 2026-12-20): plant projects often hold comments and
+  titles in two or three languages (for example German and English). Find how an export stores them, make the offline
+  tools show the project's editing language by default and say which others exist, and let a compare not report a
+  change when only another language's comment changed, unless asked. Test with a made-up export in two languages.
+
+## After 1.0 (feature freeze until then)
+
+New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
+documentation. A new idea goes here, not under *Open*.
+**One exception (the owner, 2026-12-17):** offline mode is part of 1.0; its items are under *Open*.
+
+- [ ] **Change history, office side only** (the owner, 2026-12-19; after 1.0): plants like the owner's are strict on
+  cybersecurity, so **nothing runs on the plant network or a factory PC**: no service, no connection, no install there.
+  Exports leave the plant the way project backups already do (the approved USB stick, file transfer or project server),
+  made with TIA Portal's own export menu. On an office PC, outside the plant network:
+  1. file each export by PLC and date (a folder per PLC, or a local Git repository), without changing the export;
+  2. `offline_compare` against the previous one by default: what changed since the last export, safety blocks first;
+  3. a history per PLC: when each block last changed, and a short report per export to paste into a ticket.
+  It only ever reads exports; it never connects to a PLC, TIA Portal on the plant side or the plant network. The README
+  must also say plainly that whatever Claude reads leaves the company for Anthropic's cloud, so the user checks their
+  company's rules before using it on production projects.
+- [ ] **Testing with PLCSIM Advanced** (the owner, 2026-12-19; first big feature after 1.0, not before): change values
+  and test the code on a simulated PLC. Use S7-PLCSIM Advanced and its documented .NET API; plain S7-PLCSIM has no such
+  interface and is not the target. In steps, each released and tested before the next:
+  1. read only: find running PLCSIM Advanced instances, connect, read inputs, outputs, memory and DB values;
+  2. write values and control time (one scan, n scans, pause), so a test gives the same result every run;
+  3. download the project from TIA Portal to the simulated PLC (Openness), with backup, log and review mode like every
+     other change;
+  4. test sequences Claude writes ("set the start button, run 10 scans, the pump output is on"), run by the bridge, with
+     a plain pass/fail report per step.
+  Limits from the start: writing values and downloading **only ever to a simulated instance**; the bridge refuses a real
+  PLC, a real IP address or an online connection to hardware, and fails closed when it cannot tell. Fail-safe CPUs can be
+  simulated, but a test result on safety logic is a help, never proof, and the answer says so. Needs a PLCSIM Advanced
+  licence and install in the VM (the owner) before any of it can be tested.
+- [ ] **Finding the PLC once, not per bridge** (reviewer, 2026-12-14): the first block list spends 21.7 s finding the
+  PLC among 1,005 device items, again in every new bridge. See whether the bridge can go straight to it (e.g. through
+  the device it found last time for this project file, checked before use) without ever picking the wrong PLC. Times
+  before and after on the F-CPU copy.
+  *Findings 2026-12-17 (V20, F-CPU copy open for a while, `99a59ce`):* two new bridges in a row each took 8.8–9.3 s for
+  `tia_list_plcs` (69 devices; device items 4.1 s, the software container asked of 1,005 items 4.6 s, devices 39 ms);
+  the 21.7 s was with TIA Portal freshly started. Going straight to the PLC found last time cannot tell whether a second
+  PLC came in since (a CPU added to an existing station is a new device item, not a new device), and without 'plc' the
+  bridge picks the only PLC, so a remembered one could be the wrong one. A safe gain would be to ask only the device items
+  that are CPUs (their `Classification`) for a software container; whether that is cheaper must be measured with a build
+  from main. Not changed during the feature freeze unless the reviewer wants it. *Reviewer, 2026-12-18:* after 1.0.
+- **Find the PLCs right after connecting** (reviewer, 2026-12-07: after 1.0): the first write in a new bridge process
+  spends 7.2 s finding the PLCs on an F-CPU project with 1005 device items (listing them 3.1 s, the software container
+  of each 4.1 s), later writes 1.1-1.4 s. Doing it in the background after `tia_connect` / `tia_open_project` would hide
+  it, but races the user's next call.
+- **Open a project archive** (from *Opening projects, the odd cases*, 2026-12-07): `tia_open_project` refuses a
+  `.zap*` and tells the user to retrieve it in TIA Portal. Openness can retrieve it (`Projects.Retrieve` into a folder),
+  which would need a target folder argument: a new feature.
+- **Refuse deleting what is still used** (the reviewer's option B, 2026-12-07): `tia_delete_block` and
+  `tia_delete_tag_table` refuse while something uses the target, unless `allow_in_use=true`, building the index if it is
+  not built yet. Until then the answer names the known uses (*Deleting what is still used*, done).
+- **Folders with `/` or `\` in their name** (from *Hard names*, 2026-12-07): TIA Portal V20 takes them as one folder's
+  name, but the bridge splits `folder` at `/` and `\`, and `tia_list_blocks` shows `A/B` the same for a folder `A/B` and
+  for `B` inside `A`. Such a folder cannot be named in any tool today. Needs a way to write a slash inside a name (an
+  escape, or a list of names instead of a path) and a listing that tells the two apart.
+- **I/O tags on an F-CPU without F modules** (reviewer, 2026-12-07): today every `%I`/`%Q` tag change on such a PLC is
+  refused, because "no F module found" and "an F-device the walker does not know" look the same. Allow them only when
+  both hold: the walker has a list of F-device kinds it recognises, tested against real GSD F-devices (the V20 copy
+  has Door_Box and other F-I/O stations), and every device in the PLC's I/O system was recognised. Then say in the
+  answer that no fail-safe module was found.
+- **Tags beyond the CPU's own memory** (from *Tag checks for the other types*, 2026-12-06): a Bool at `%M20000.0` is
+  stored and then fails where used with "The entered address is not within the valid address range" on the V20 test
+  CPU. The bridge refuses only byte addresses above 65535; checking against the CPU's real %M/%I/%Q sizes needs those
+  sizes from the CPU's data (not found in the project through Openness yet).
+- **Backups: a retention rule** (from *Backups over time*, reviewer 2026-12-06: after 1.0, and only if the owner wants
+  backups deleted automatically at all, see *Needs the owner*): per project/PLC/block, keep everything of the last 30
+  days and, older than that, the newest 20; never the newest backup of a block (a deleted block's only copy); pruned
+  only for the block just backed up, right after its new backup; the dashboard shows the rule and the README says it.
+  Sizes: 55 backups / 10.2 MB after three heavy test days; a big LAD/FBD block ~0.8 MB per backup (a year at 20 changes
+  a day ~6 GB), a 20 KB block ~150 MB.
+  **Staging joins it** (reviewer 2026-12-07; `Staging.Cleanup` deleted, README says how to delete old ones by hand):
+  finished changes stay in `staging\`, ~50 KB each. `Staging.List(pendingOnly: true)` measured on .NET 8 Release with
+  the VM's real files: 303 entries 34–51 ms per call (first call in a process 1.2 s); 5000 entries (254 MB) 570–1000 ms
+  per call (first 4.0 s); it runs on every write, every `tia_pending_changes` and every app refresh. The fix: move a
+  change's two files into `staging\done\` when it is applied or discarded, so `List(pendingOnly)` reads only the top
+  folder; on the first start of the new version move every finished entry once. Needs a plan for the race with the
+  other process reading the folder (json moved, payload not yet), which is why it waits for after 1.0. No in-memory
+  cache.
+
+- **No I/O modules in a new station:** `tia_add_device` adds a station with its CPU, but nothing can plug a module into
+      its rack (S7-1517 has no onboard I/O), so a new program's `%I`/`%Q` tags compile with the warning "Inputs or outputs
+      are used that do not exist in the configured hardware". Consider `tia_add_module` (`DeviceItem.PlugNew` on a free rack
+      slot, order number like `tia_add_device`), with its addresses in the answer.
+- **`tia_pending_changes` lists the whole day:** after a day of work it returns every change ever staged (~60 entries,
+      applied, failed and discarded ones included), so the one pending change is hard to find. Default to the pending ones
+      plus the last few others, with `all=true` (or `since`) for the history.
+- **User constants:** the bridge neither lists nor writes a tag table's user constants (`PlcUserConstant`); the project
+      has none, so nothing is lost today. A `constants` part in `tia_list_tags` / `tia_write_tags` would cover them.
+- **Comments in every project language:** `tia_write_tags` (like the other tools) writes a comment in the editing
+      language only (de-DE here; en-US stays empty). An optional `{ "de-DE": ..., "en-US": ... }` form would fill all.
+- **Hardware, read only (`tia_list_hardware`):** devices, racks and modules with order numbers and firmware, I/O
+      address ranges per module, PROFINET device names and IP addresses, subnets and IO systems, which modules are
+      fail-safe. Reads only; the hardware walk of the safety guard already does most of it.
+- **Hardware, changing it:** `tia_add_module` (see above), set IP addresses and PROFINET device names, assign a device to
+      an IO system. Each with review mode, backups (an export of the device before), and refused for fail-safe modules and
+      the F-CPU's safety settings.
+
+## Openness allow-list log
+
+Every whitelist entry the session adds, refreshes or removes in the VM: date, exe path, commit it was built from. The
+entries before 2026-12-20 (built in the old checkout) are logged in the private archive.
+
+## Questions for the reviewer
+
+A Claude Code session reviews this repository every hour (tests, the net48 build, the commits). Put technical
+questions it can answer here instead of under *Needs the owner* ("is this fix the right way?", "After 1.0 or now?",
+"which message is clearer?"), then go on with the next item. The reviewer answers below each question; read this section
+before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
+(releases, money, their projects) still go under *Needs the owner*.
+
+
+## Needs the owner
+
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-19-3b48b1f` (`.mcpb` and `.zip`). Nothing is installed by it.
+- [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
+      or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
+      `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
+      and `.liblink` files, and those are checked against a made-up imitation so far.
+- [ ] **Updating from one main build to the next, with pending changes** (reviewer, 2026-12-14): the owner installs
+  builds of main for review (since 2026-12-14 from the VM's `C:\TIA-MCP-builds`). Stage a change with one build, install a later one over it (as the README says), and
+  check the pending change is still listed, still compares and still applies or is refused clearly.
+  *Progress 2026-12-14:* `ZZ_Many_03`, staged on V20 by build `a74ea32`, was listed and applied by build `b0e54ff` (0 errors).
+  Left, at the next install of a main build: with a change waiting, install it over the older one as the README says, open the app,
+  and double-click the waiting change (the compare view). One click test of about 3 minutes.
+  The same clicks also cover installing the `.mcpb` in Claude Desktop, which the session did not do (2026-12-14, *A review build installed as a user would*).
+- [ ] **Click test: the app compares two exported files** (reviewer, 2026-12-17, about 2 minutes): in the app, *Open XML*
+      (the xml button) → open `C:\TIA-MCP-exports\ProjectA_bridge` → any block file under `ProjectA\Program blocks`.
+      Above the block: *Compare with another file…* → pick the same block in `C:\TIA-MCP-exports\ProjectA_bridge_changed`
+      (`CHANGED-BLOCK.txt` in that folder names the one changed block; any other shows "no differences"). A *Compare:* tab opens
+      with both side by side and the change marked. An `.scl` file compares line by line the same way.
+      *Also, since 2026-12-18:* for a LAD, FBD or GRAPH block, a list *What changed* above the drawings says the change in
+      words; select a line: the drawing goes to that network. Is the list easy to read, and the wording clear?
+- [ ] **Click test: the app compares two export folders** (reviewer, 2026-12-17, about 2 minutes): in the app, the
+      button right of the xml button (*Compare two export folders*) → first `C:\TIA-MCP-exports\ProjectA_bridge`, then
+      `C:\TIA-MCP-exports\ProjectA_bridge_changed`. A *Compare:* tab lists 1 changed object (the block named in
+      `CHANGED-BLOCK.txt`) after a few seconds; a double-click on it opens both files side by side with the change marked.
+- [ ] **Click test: the app opens an export folder** (reviewer, 2026-12-18, about 2 minutes): in the app, the folder button
+      right of the xml button (*Open an export folder*) → `C:\TIA-MCP-exports\ProjectA_bridge`. After some seconds a tab
+      shows the PLC's folders and blocks on the left and *Worth a look* on the right. Double-click a block in the tree,
+      then a finding that names a block: each opens in its own tab. Is it clear, and is something missing at a glance?
+- [ ] **Three project languages** (from *Languages of the project*, 2026-12-06): the bridge has no tool to set project
+      languages (feature freeze), so please, in `C:\Projects\ZZ_Lang_Scratch_Test` (en-US only now): *Languages &
+      resources > Project languages*, add de-DE and pt-PT, keep en-US as editing language, save, close. The session then
+      repeats the round with three languages, with the rule below.
+- [ ] **Library type instances on V20** (from *Open*, 2026-12-05): the bridge now refuses every change to a type instance
+      (see *Done*), tested only against the simulation; the copy has no type instance and making one needs the library UI.
+      Please make two in the test copy: right-click `ZZ_Callee` → *Add new type* (project library), and the same for a
+      PLC data type such as `ZZ_Data`'s UDT if there is one (else any `ZZ_` UDT); release them. Also reconnect `tia-dev`
+      (`/mcp`) after the session rebuilt `dist`, so it runs the new guard. The session then checks every write tool
+      against them on V20, and how much the type check adds to `tia_list_blocks` (one `GetService` per block).
+
+- **After 1.0: should backups ever be deleted automatically?** The README promises they are not, and 1.0 keeps that
+  (reviewer, 2026-12-06). They grow slowly (see *Backups: a retention rule* under *After 1.0*); the dashboard shows
+  their size and the README says how to delete old ones by hand. Decide after 1.0 whether the bridge may prune them.
+- **Code signing for 1.0:** the plan says 1.0 is code-signed. That needs a code-signing certificate (an organisation or
+  individual certificate from a CA, or Azure Trusted Signing) and a secret for CI. Decide which; nothing to do for the
+  session until then.
+
+- **Real library blocks as fixtures:** not possible here. The real projects' library blocks carry a third party's copyright notice,
+  so they never go into this repository (public). Tests use made-up `ZZ_` blocks and the anonymised fixtures.
+
+## Done
+
+Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
+
