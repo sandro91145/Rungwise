@@ -864,6 +864,45 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void An_address_finds_the_uses_of_its_tag_offline()
+        {
+            Call("offline_open", new JsonObject { ["folder"] = CopyFixture() });
+            JsonNode Find(string operand) => Call("offline_find_references", new JsonObject { ["operand"] = operand, ["plc"] = "PLC_Line_A" })!;
+            var byName = Find("\"Conveyor_Run\"")["count"]!.GetValue<int>();
+            Assert.True(byName > 0);
+            foreach (var address in new[] { "%Q10.0", "A 10.0" })
+            {
+                var found = Find(address);
+                Assert.Equal(byName, found["count"]!.GetValue<int>());
+                Assert.Contains("\"Conveyor_Run\" (%Q10.0", found["address"]!.GetValue<string>());
+            }
+            Assert.True(Find("%Q")["count"]!.GetValue<int>() >= byName);
+            Assert.Contains("No tag in the tag tables has the address %I77.7", Find("%I77.7")["address"]!.GetValue<string>());
+        }
+
+        [Theory]
+        [InlineData("%I11.3", "a structure that starts before it")]        // a structure's size is not in the tag table
+        [InlineData("%IB20", "shares bits with it")]
+        [InlineData("%IW20", "is the tag \"Word\"")]
+        [InlineData("%IW24", "shares bits with it")]                       // the second word of a double word
+        [InlineData("%I35.0", "shares bits with it")]                      // inside an LReal
+        [InlineData("%M20.0", "No tag")]
+        [InlineData("%I9000.0", "only uses of the address itself are counted.")]
+        public void An_address_inside_a_bigger_tag_names_that_tag(string address, string said)
+        {
+            var tags = new Dictionary<string, Viewer.TagAt>
+            {
+                ["Robot"] = new Viewer.TagAt { Address = "%I10.0", Type = "\"Robot_In\"" },
+                ["Word"] = new Viewer.TagAt { Address = "%IW20", Type = "Word" },
+                ["Double"] = new Viewer.TagAt { Address = "%ID22", Type = "DWord" },
+                ["Long"] = new Viewer.TagAt { Address = "%I30.0", Type = "LReal" },
+            };
+            var text = Viewer.TagAddress.Of(address, tags).Text();
+            Assert.Contains(said, text);
+            if (address == "%I9000.0") Assert.EndsWith(said, text);       // no structure from thousands of bytes before
+        }
+
+        [Fact]
         public void A_brief_compare_of_many_changes_shows_each_kind_and_says_when_it_looks_like_two_PLCs()
         {
             // two real PLCs, 2026-12-18: 27 of the 30 lines came from one safety block, and no logic, timer or value was shown

@@ -605,6 +605,68 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void An_address_finds_the_uses_of_its_tag_also_after_the_address_moved()
+        {
+            // review day on a real project, 2026-12-20: "%I5862.2" had 0 uses, its tag 24
+            ProjectWithPlc();
+            void Tag(string address) => Call("tia_write_tags", new JsonObject { ["tags"] = new JsonArray(
+                new JsonObject { ["name"] = "Part-B1:4", ["data_type"] = "Bool", ["address"] = address }) });
+            Tag("%I10.2");
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"Use_It\" : Void\nVERSION : 0.1\nVAR_TEMP\n  x : Bool;\nEND_VAR\nBEGIN\n  #x := \"Part-B1:4\";\nEND_FUNCTION\n" });
+            JsonNode Find(string operand) => Call("tia_find_references", new JsonObject { ["operand"] = operand })!;
+            var byName = Find("Part-B1:4")["count"]!.GetValue<int>();
+            Assert.True(byName > 0);
+            foreach (var address in new[] { "%I10.2", "E 10.2", "%I10", "%I", "%E" })
+            {
+                var found = Find(address);
+                Assert.Equal(byName, found["count"]!.GetValue<int>());
+                Assert.Contains("Part-B1:4", found["address"]!.GetValue<string>());
+                Assert.Null(found["other_names"]);
+            }
+            var word = Find("%IW10");                                       // shares the bit, but is another operand: said, not counted
+            Assert.Equal(0, word["count"]!.GetValue<int>());
+            Assert.Contains("Not counted: uses of \"Part-B1:4\"", word["address"]!.GetValue<string>());
+            Assert.Contains("No tag in the tag tables has the address %Q10.2", Find("%Q10.2")["address"]!.GetValue<string>());
+            Assert.Null(Find("M10")["address"]);                            // more likely a name
+
+            // an index an older build wrote has no addresses: only the tag tables are read again
+            var file = System.IO.Directory.GetFiles(XrefIndex.Root, "PLC_1.json", System.IO.SearchOption.AllDirectories).OrderByDescending(System.IO.File.GetLastWriteTimeUtc).First();
+            var saved = JsonNode.Parse(System.IO.File.ReadAllText(file))!;
+            foreach (var entry in saved["Blocks"]!.AsObject()) entry.Value!.AsObject().Remove("Tags");
+            System.IO.File.WriteAllText(file, saved.ToJsonString());
+            var again = Find("%I10.2");
+            Assert.Equal(byName, again["count"]!.GetValue<int>());
+            Assert.Equal(1, again["index"]![0]!["read_now"]!.GetValue<int>());
+
+            Tag("%I11.0");
+            Assert.Equal(0, Find("%I10.2")["count"]!.GetValue<int>());
+            Assert.Equal(byName, Find("%I11.0")["count"]!.GetValue<int>());
+        }
+
+        [Fact]
+        public void A_project_TIA_Portal_marks_as_changed_on_opening_is_not_blamed_on_someone()
+        {
+            ProjectWithPlc();
+            var file = System.IO.Directory.GetFiles(workDir, "Line1.ap*", System.IO.SearchOption.AllDirectories).First();
+            Call("tia_close_project", new JsonObject { ["save"] = false });
+            try
+            {
+                Siemens.Engineering.FakeHooks.ChangedWhenOpened = true;
+                Call("tia_open_project", new JsonObject { ["path"] = file });
+                var (refused, why) = CallRaw("tia_close_project", new JsonObject());
+                Assert.True(refused);
+                Assert.Contains("as soon as it was opened", why);
+                Assert.Contains("save=false discards them", why);
+                Switches.ReadOnly = true;                                   // it named two options the read-only bridge then refused
+                (refused, why) = CallRaw("tia_close_project", new JsonObject());
+                Assert.True(refused);
+                Assert.Contains("the user closes the project in TIA Portal", why);
+                Assert.DoesNotContain("save=", why);
+            }
+            finally { Switches.ReadOnly = false; Siemens.Engineering.FakeHooks.ChangedWhenOpened = false; }
+        }
+
+        [Fact]
         public void Status_says_how_fast_TIA_Portal_answers_today()
         {
             // reviewer, 2026-12-20: the same calls took another time on another day; one fixed read tells a slow PC from a slow bridge

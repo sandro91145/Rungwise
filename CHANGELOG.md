@@ -23,6 +23,13 @@ of `main`. The extension's own version in Claude Desktop stays three numbers.
 **A slow TIA Portal or a slow bridge?** `tia_status` times one small read that is always the same (`tia_portal_speed`), and the log gets
 a line with it for each opened project, so days can be compared.
 
+**Where is this address used?** A search for an address (`%I5862.2`, `E 5862.2`) also finds the uses of the tag that has it, with and
+without TIA Portal and in the app. Before, it said "0 uses" unless a block used the address itself, so an input in use looked unused. The answer
+names the tag, and other tags on the same bits. The first search after the update reads the tag tables once more.
+
+**A project nobody edited.** TIA Portal marks some projects as changed as soon as they are opened. `tia_close_project` now says so, and in
+read-only mode it no longer names two options that read-only mode refuses.
+
 **Two PLCs in one project, in the app.** With more than one PLC, the rows under *Cross-references* and the tabs of opened blocks name the
 PLC; the same block of two mirror PLCs looked alike, and counted as one block.
 

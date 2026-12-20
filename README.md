@@ -130,6 +130,7 @@ Open it with **Start → TIA MCP Bridge**, by double-clicking `TiaMcpBridge.exe`
 - **Cross-references ("where is it used?"):** **click any operand** in a diagram. It turns yellow, and the list shows every place it is **read or written**: block, network or SCL line, and instruction (contact, coil, `TON.PT`, `MOVE.OUT1`, …). Double-click a result to jump there.
   - It works for LAD, FBD, SCL, STL (`=`, `S`, `R`, `FP`/`FN`, `CALL`, English and German mnemonics, `E 0.0` = `%I0.0`) and GRAPH.
   - A DB name also finds all its members.
+  - An address (`%I5.2`, `E 5.2`, also a whole byte `%Q4`) finds the uses of its tag, and the answer names other tags on the same bits.
   - The first search reads every block; after that, only changed blocks are read again.
 - **What Claude changed:** every change Claude makes is marked as soon as it happens.
   - **In the project tree:** changed blocks and tag tables get a **"changed"**, **"new"** or **"restored"** label, and every folder above them gets a dot, so you see at once where to look. The tree and open blocks refresh by themselves.

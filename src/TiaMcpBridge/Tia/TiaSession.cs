@@ -440,7 +440,7 @@ namespace TiaMcpBridge.Tia
                     throw new UserError(ProjectOpener.OpenFailure(file.FullName, "TIA Portal was not started for it."));
                 // started with the file, TIA Portal asks for the log on of a protected project itself and never uses the logon
                 // saved in the bridge (V20, 2026-12-07); with one saved, start it empty and open the project below through Openness
-                if (own && !upgrade && !ProjectOpener.HasSavedLogon(file.FullName, user)) return StartSeparately(file);
+                if (own && !upgrade && !ProjectOpener.HasSavedLogon(file.FullName, user)) return NoteOpened(StartSeparately(file));
                 StartSeparately(null); // older project (opened and upgraded below), or a saved logon
             }
 
@@ -454,7 +454,15 @@ namespace TiaMcpBridge.Tia
             Log.Info("Opening project " + file.FullName);
             var opener = new ProjectOpener(Portal, file, LogonProvider, user, userType);
             SetProject(opener.Open(projects, upgrade ? "OpenWithUpgrade" : "Open"));
-            return project;
+            return upgrade ? project : NoteOpened(project);
+        }
+
+        object changedWhenOpened;   // the project TIA Portal marked as changed on opening, before anyone edited it
+
+        object NoteOpened(object opened)
+        {
+            changedWhenOpened = opened != null && Late.TryGet(opened, "IsModified") is bool modified && modified ? opened : null;
+            return opened;
         }
 
         public object CreateProject(string directory, string name)
@@ -482,8 +490,12 @@ namespace TiaMcpBridge.Tia
         {
             var p = Project;
             if (save == null && Late.TryGet(p, "IsModified") is bool modified && modified)
-                throw new UserError("Project '" + Late.Str(p, "Name") + "' has unsaved changes, so it was not closed. Ask the user: " +
-                                    "tia_close_project with save=true saves them first, save=false discards them.");
+                throw new UserError("Project '" + Late.Str(p, "Name") + "' has unsaved changes, so it was not closed. " +
+                                    // a real V20 project, only read (2026-12-20): the mark was there right after opening
+                                    (p.Equals(changedWhenOpened) ? "TIA Portal marked it as changed as soon as it was opened, so this mark alone does not mean that someone edited it. " : "") +
+                                    (Switches.ReadOnly
+                                        ? "The bridge is read-only, so it neither saves nor discards them: the user closes the project in TIA Portal."
+                                        : "Ask the user: tia_close_project with save=true saves them first, save=false discards them."));
             if (save == true) Late.Call(p, "Save");
             Late.Call(p, "Close");
             SetProject(null);

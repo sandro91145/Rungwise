@@ -950,7 +950,7 @@ namespace TiaMcpBridge.Offline
             var answer = Tia.XrefIndex.Answer(query, contains, limit, plcs.Select(plc =>
             {
                 var (index, _, _) = IndexOf(export, plc);
-                return new Tia.XrefIndex.SearchPart { Plc = plc, Usages = index.Blocks.Values.SelectMany(b => b.Usages), About = About(export, plc, query), Index = IndexInfo(export, plc) };
+                return new Tia.XrefIndex.SearchPart { Plc = plc, Usages = index.Blocks.Values.SelectMany(b => b.Usages), Tags = OfflineTagNotes.AddressesOf(export, plc), About = About(export, plc, query), Index = IndexInfo(export, plc) };
             }).ToList(), plcs.Count);
             answer["export"] = export.Name;
             answer["not_in_export"] = "Uses by the HMI, by other PLCs and online values are not in an export: a tag used only there shows no use here.";
@@ -991,10 +991,10 @@ namespace TiaMcpBridge.Offline
                 pa = ResolvePlc(a, plcName);
                 pb = ResolvePlc(b, string.IsNullOrWhiteSpace(otherPlc) && b.Plcs.Count > 1 ? plcName : otherPlc);
             }
-            List<Viewer.Usage> Uses(OfflineExport e, string plc) =>
-                Viewer.CrossReference.Search(IndexOf(e, plc).index.Blocks.Values.SelectMany(x => x.Usages), query, contains);
-            var left = Uses(a, pa);
-            var right = Uses(b, pb);
+            List<Viewer.Usage> Uses(OfflineExport e, string plc, out Viewer.TagAddress address) =>
+                Viewer.TagAddress.Search(IndexOf(e, plc).index.Blocks.Values.SelectMany(x => x.Usages), query, contains, OfflineTagNotes.AddressesOf(e, plc), out address);
+            var left = Uses(a, pa, out var addressLeft);
+            var right = Uses(b, pb, out var addressRight);
             string Way(Viewer.Usage u) => u.Access + " " + (u.Context ?? "") + " " + u.Operand;
             string Place(Viewer.Usage u) => u.Where + ": " + u.Operand + " " + u.Access + (string.IsNullOrEmpty(u.Context) ? "" : " (" + u.Context + ")");
             var blocks = new List<Dictionary<string, object>>();
@@ -1034,6 +1034,7 @@ namespace TiaMcpBridge.Offline
                 ["blocks_that_differ"] = blocks.Take(max).ToList(),
                 ["read_only"] = "Searched in the exported files, without TIA Portal.",
             };
+            if (addressLeft != null) answer["address"] = "Left: " + addressLeft.Text() + " Right: " + addressRight.Text();
             if (blocks.Count > max) answer["left_out"] = (blocks.Count - max) + " more blocks differ: pass limit=N.";
             if (sameBlocks.Count > 0) answer["same_in_blocks"] = sameBlocks.Count <= 20 ? (object)sameBlocks : sameBlocks.Count;
             var safety = blocks.Select(x => (string)x["block"]).Where(n => a.Items.Concat(b.Items).Any(i => i.IsSafety && (i.Plc == pa || i.Plc == pb) && string.Equals(i.Name, n, StringComparison.OrdinalIgnoreCase))).ToList();

@@ -1199,15 +1199,18 @@ namespace TiaMcpBridge.App
             {
                 var found = new List<Usage>();
                 var failed = new List<string>();
+                var addresses = new List<string>();
                 var blocks = 0;
                 foreach (var plc in s.Plcs)
                 {
                     var r = XrefIndex.Update(s, plc, Progress);
                     blocks += r.Index.Blocks.Count;
                     failed.AddRange(r.Failed);
-                    foreach (var u in CrossReference.Search(r.Usages, query, contains)) { u.Plc = plc.Label; found.Add(u); }
+                    var uses = TagAddress.Search(r.Usages, query, contains, r.Tags, out var address);
+                    if (address != null) addresses.Add((s.Plcs.Count > 1 ? plc.Label + ": " : "") + address.Text());
+                    foreach (var u in uses) { u.Plc = plc.Label; found.Add(u); }
                 }
-                return (found, failed, blocks, plcs: s.Plcs.Count);
+                return (found, failed, blocks, plcs: s.Plcs.Count, address: string.Join(" ", addresses));
             }, result =>
             {
                 xrefBusy = false;
@@ -1225,7 +1228,7 @@ namespace TiaMcpBridge.App
                 var writes = result.found.Count(u => u.Access == "W" || u.Access == "RW");
                 xrefStatus.Text = result.found.Count + " uses (" + writes + " written) in " + result.found.Select(u => (u.Plc, u.Block)).Distinct().Count() + " blocks · "
                                   + result.blocks + " blocks searched" + (result.failed.Count > 0 ? " · " + result.failed.Count + " could not be read (compile the PLC)" : "")
-                                  + " · double-click to open";
+                                  + " · double-click to open" + (result.address.Length > 0 ? " · " + result.address : "");
                 xrefShown = (query, contains);
                 RunPendingSearch();
             }, e => { xrefBusy = false; xrefStatus.Text = "Search failed: " + Offline.PlainWords.Said(e); RunPendingSearch(); });

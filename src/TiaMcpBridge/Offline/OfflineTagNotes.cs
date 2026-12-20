@@ -15,7 +15,11 @@ namespace TiaMcpBridge.Offline
     {
         const int MaxTags = 40, MaxComment = 80;
 
-        sealed class Tag { public string Address, Comment; }
+        sealed class Tag { public string Address, Comment, Type; }
+
+        /// <summary>The PLC's tags with their addresses, for a search by address.</summary>
+        internal static IEnumerable<KeyValuePair<string, Viewer.TagAt>> AddressesOf(OfflineExport export, string plc) =>
+            TagsOf(export, plc).Select(t => new KeyValuePair<string, Viewer.TagAt>(t.Key, new Viewer.TagAt { Address = t.Value.Address, Type = t.Value.Type }));
 
         static readonly ConditionalWeakTable<OfflineExport, Dictionary<string, Dictionary<string, Tag>>> Cache =
             new ConditionalWeakTable<OfflineExport, Dictionary<string, Dictionary<string, Tag>>>();
@@ -48,6 +52,7 @@ namespace TiaMcpBridge.Offline
                             result[name] = new Tag
                             {
                                 Address = list.Elements().FirstOrDefault(x => x.Name.LocalName == "LogicalAddress")?.Value?.Replace(" ", ""),
+                                Type = list.Elements().FirstOrDefault(x => x.Name.LocalName == "DataTypeName")?.Value,
                                 Comment = comment == null ? null : Regex.Replace(comment.Trim(), @"\s+", " "),
                             };
                         }

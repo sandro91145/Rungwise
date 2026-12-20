@@ -35,6 +35,8 @@ namespace TiaMcpBridge.Tia
             /// <summary>When reading it failed (Error): it is tried again after RetryFailedAfter, or when it changes.</summary>
             public DateTime? Tried { get; set; }
             public List<Usage> Usages { get; set; } = new List<Usage>();
+            /// <summary>A tag table's tags with their addresses (null in an index written before 2026-12-20: the table is read again).</summary>
+            public Dictionary<string, TagAt> Tags { get; set; }
         }
 
         internal sealed class PlcIndex
@@ -57,6 +59,7 @@ namespace TiaMcpBridge.Tia
             public List<string> Failed = new List<string>();
             public Dictionary<string, object> BlockItems = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);   // TIA Portal's blocks by name
             public IEnumerable<Usage> Usages => Index.Blocks.Values.SelectMany(b => b.Usages);
+            public IEnumerable<KeyValuePair<string, TagAt>> Tags => Index.Blocks.Values.Where(b => b.Tags != null).SelectMany(b => b.Tags);
         }
 
         const int CurrentFormat = 7;   // 3: pointers of STL indirect addresses are reads; 4: STL networks of LAD/FBD blocks as real STL; 5: quoted SCL locals, names starting with any letter; 6: declarations (DBs, data types, tag tables too); 7: GRAPH actions exported as text
@@ -108,7 +111,7 @@ namespace TiaMcpBridge.Tia
                 // a failure is tried again only after a while: on V21 without a STEP 7 licence 561 sources failed, and
                 // trying them all again made every search take 5 minutes; an unchanged know-how protected block fails anyway
                 if (modified != null && old != null && old.Blocks.TryGetValue(key, out var cached) && cached.Modified == modified &&
-                    (cached.Error == null || cached.Tried > DateTime.Now - RetryFailedAfter))
+                    (cached.Error == null ? type != "PlcTagTable" || cached.Tags != null : cached.Tried > DateTime.Now - RetryFailedAfter))
                 {
                     result.Index.Blocks[key] = cached;
                     result.FromCache++;
@@ -148,7 +151,7 @@ namespace TiaMcpBridge.Tia
                                  : type == "PlcType" ? ReadDeclarations(plc, item, name, type, "udt")
                                  : type == "GlobalDB" || type == "ArrayDB" ? ReadDeclarations(plc, item, name, type, "db")
                                  : type == "InstanceDB" ? InstanceOf(item, name)
-                                 : type == "PlcTagTable" ? TagDeclarations(item, name)
+                                 : type == "PlcTagTable" ? TagDeclarations(item, name, entry.Tags = new Dictionary<string, TagAt>(StringComparer.OrdinalIgnoreCase))
                                  : ReadBlock(plc, item, name, type);
                 }
                 catch (Exception e)
@@ -271,12 +274,13 @@ namespace TiaMcpBridge.Tia
         }
 
         /// <summary>Tags whose data type is a PLC data type.</summary>
-        static List<Usage> TagDeclarations(object table, string tableName)
+        static List<Usage> TagDeclarations(object table, string tableName, Dictionary<string, TagAt> tags)
         {
             var result = new List<Usage>();
             foreach (var tag in Late.Items(Late.TryGet(table, "Tags")))
             {
                 var type = Late.TryGet(tag, "DataTypeName") as string;
+                tags[Late.Str(tag, "Name")] = new TagAt { Address = Late.TryGet(tag, "LogicalAddress") as string, Type = type };
                 if (string.IsNullOrEmpty(type) || type.IndexOf('"') < 0) continue;
                 result.AddRange(CrossReference.FromTag(Late.Str(tag, "Name"), type, tableName));
             }
@@ -343,7 +347,7 @@ namespace TiaMcpBridge.Tia
                 items[plc.Label] = (plc, r.BlockItems);
                 return new SearchPart
                 {
-                    Plc = plc.Label, Usages = r.Usages, About = About(plc, query),
+                    Plc = plc.Label, Usages = r.Usages, Tags = r.Tags, About = About(plc, query),
                     Index = new Dictionary<string, object>
                     {
                         ["plc"] = plc.Label,
@@ -382,6 +386,7 @@ namespace TiaMcpBridge.Tia
         {
             public string Plc;
             public IEnumerable<Usage> Usages;
+            public IEnumerable<KeyValuePair<string, TagAt>> Tags;
             public Dictionary<string, object> About;
             public Dictionary<string, object> Index;
         }
@@ -393,16 +398,18 @@ namespace TiaMcpBridge.Tia
             var accesses = new List<string>();
             var byBlock = new Dictionary<string, List<string>>();
             var onlyContain = 0;
+            var addresses = new List<string>();
             var rows = new List<Dictionary<string, object>>();
             var info = new List<Dictionary<string, object>>();
             var blocks = new List<Dictionary<string, object>>();
             var total = 0;
             foreach (var part in parts)
             {
-                var found = CrossReference.Search(part.Usages, query, contains);
+                var found = TagAddress.Search(part.Usages, query, contains, part.Tags, out var address);
+                if (address != null) addresses.Add((plcCount > 1 ? part.Plc + ": " : "") + address.Text());
                 total += found.Count;
                 accesses.AddRange(found.Select(u => u.Access));
-                onlyContain += found.Count(u => !CrossReference.Matches(u, query, false));
+                onlyContain += found.Count(u => !CrossReference.Matches(u, query, false) && address?.IsUse(u) != true);
                 foreach (var g in found.GroupBy(u => u.Block + (plcCount > 1 ? " (" + part.Plc + ")" : "")))
                     byBlock[g.Key] = g.Select(u => u.Access).ToList();
                 foreach (var u in found.Take(Math.Max(0, maxRows - rows.Count)))
@@ -427,6 +434,7 @@ namespace TiaMcpBridge.Tia
                 ["usages"] = rows,
                 ["index"] = info,
             };
+            if (addresses.Count > 0) answer["address"] = string.Join(" ", addresses);
             if (blocks.Count > 0) answer["searched_block"] = blocks;
             // seen on V20: "Main" gave 240 uses, all of them of members like maint_switch; the block itself has none
             if (onlyContain > 0)

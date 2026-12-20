@@ -23,6 +23,8 @@ namespace Siemens.Engineering
     public static class FakeHooks
     {
         public static Action<string> Changing;
+        /// <summary>Tests: an opened project is marked as changed at once, as V20 does with some real projects.</summary>
+        public static bool ChangedWhenOpened;
         /// <summary>Tests: runs each time the project's name is read: a slow TIA Portal.</summary>
         public static Action ProjectNameRead;
         internal static void Change(string what) => Changing?.Invoke(what);
@@ -213,7 +215,7 @@ namespace Siemens.Engineering
 
         internal Project OpenUnchecked(FileInfo path)
         {
-            var p = new Project(Path.GetFileNameWithoutExtension(path.Name), path, this);
+            var p = new Project(Path.GetFileNameWithoutExtension(path.Name), path, this) { IsModified = FakeHooks.ChangedWhenOpened };
             List.Add(p);
             return p;
         }
@@ -233,7 +235,7 @@ namespace Siemens.Engineering
                 if (credentials.Type.ToString() != parts[1] || credentials.Name != parts[2] || credentials.Password != parts[3])
                     throw new EngineeringTargetInvocationException("The user name or password is incorrect.");
             }
-            var p = new Project(Path.GetFileNameWithoutExtension(path.Name), path, this);
+            var p = new Project(Path.GetFileNameWithoutExtension(path.Name), path, this) { IsModified = FakeHooks.ChangedWhenOpened };
             List.Add(p);
             return p;
         }
@@ -732,7 +734,9 @@ namespace Siemens.Engineering.SW.Tags
         string address;
         /// <summary>Set by a test: runs when an address is about to change (throw to fail it, or look at what is on disk mid-write).</summary>
         public static Action<PlcTag, string> SettingAddress;
-        public string LogicalAddress { get => address; set { if (address != null) SettingAddress?.Invoke(this, value); address = value; } }
+        public string LogicalAddress { get => address; set { if (address != null) SettingAddress?.Invoke(this, value); address = value; Touched = new DateTime(System.Threading.Interlocked.Increment(ref PlcBlock.clock)); } }
+        /// <summary>V20 moves the table's time stamp when only an address changes (tried 2026-12-20).</summary>
+        internal DateTime Touched;
         public MultilingualText Comment { get; } = new MultilingualText();
     }
 
@@ -766,7 +770,7 @@ namespace Siemens.Engineering.SW.Tags
         public bool IsDefault { get; internal set; }
         public PlcTagComposition Tags { get; } = new PlcTagComposition();
         public PlcUserConstantComposition UserConstants { get; } = new PlcUserConstantComposition();
-        public DateTime ModifiedTimeStamp => Tags.Changed;
+        public DateTime ModifiedTimeStamp => Tags.Select(t => t.Touched).Concat(new[] { Tags.Changed }).Max();
         /// <summary>In TIA Portal's format (name and tags), so a backup of the table can be imported again.</summary>
         public void Export(FileInfo path, ExportOptions options)
         {
