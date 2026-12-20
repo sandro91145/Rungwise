@@ -87,6 +87,25 @@ archive repository.
   the F-CPU copy, find which change costs it (safety marks, plain words, the new checks), and win it back where the
   check is not needed for that call. Write the before and after times down.
 
+- [ ] **The guard also sees commit messages and file names** (reviewer, 2026-12-20): a `pre-commit` hook sees the staged
+  text, not the commit message, and a real name can also hide in a new file's path. Add a local `commit-msg` hook with the
+  same word list, and make the `pre-commit` one check staged paths too. Prove each with a throw-away commit, then undo it.
+  Note in DEVELOPMENT.md (no words from the list) that both hooks exist and are local.
+- [ ] **The release candidate installed from GitHub, as a user would** (reviewer, 2026-12-20): download `TiaMcpBridge.mcpb`
+  and the zip of `v0.15.0-rc.1` from the Rungwise release page into `C:\Rel`, check they match a build of `763d7e6`
+  (`--check`, the manifest, the version shown), install the `.mcpb` in a test that snapshots Claude's settings first, ask
+  one read-only question on Line1, and put everything back exactly. Write down anything a user would stumble over.
+- [ ] **A technician's first hour, from the README** (reviewer, 2026-12-20): follow the README from *Quick start* to a first
+  answer as a new user would, read-only on, on a fresh Windows user in the VM if you can make one. Time each step and fix
+  every sentence that is wrong, unclear or out of order. The offline part too: export, copy, open, compare.
+- [ ] **Offline: an export folder copied badly** (reviewer, 2026-12-20): exports leave plants on USB sticks. Make copies of the
+  made-up export with files missing, names in another letter case, a path longer than 260 characters, a zip unpacked one
+  level too deep, and files with a different line end; every offline tool must say clearly what is wrong or still answer,
+  never crash or report false changes. Tests with made-up files only.
+- [ ] **Offline: many exports in one bridge** (reviewer, 2026-12-20): open the three real exports and the made-up one one after
+  another in one bridge, 200 offline calls in all, and check that memory stays flat and that each answer names the right
+  export. Counts and times only in the repository.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and

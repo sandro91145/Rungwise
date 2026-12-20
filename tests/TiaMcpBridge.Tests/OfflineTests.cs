@@ -269,6 +269,7 @@ namespace TiaMcpBridge.Tests
         static void Replace(string file, string from, string to, bool all = false)
         {
             var text = File.ReadAllText(file);
+            if (!text.Contains("\r\n")) { from = from.Replace("\r\n", "\n"); to = to.Replace("\r\n", "\n"); }   // a checkout with LF line ends (Linux, or core.autocrlf off)
             var at = text.IndexOf(from, StringComparison.Ordinal);
             Assert.True(at >= 0, from + " not in " + file);
             File.WriteAllText(file, all ? text.Replace(from, to) : text.Substring(0, at) + to + text.Substring(at + from.Length));
