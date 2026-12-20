@@ -342,16 +342,29 @@ namespace TiaMcpBridge.Tia
 
         /// <summary>
         /// A big STL/LAD/FBD block in one answer floods the conversation, and it is changed network by network anyway
-        /// (tia_read_networks / tia_edit_networks). SCL, DB and UDT sources stay whole: tia_write_source needs all of them.
+        /// (tia_read_networks / tia_edit_networks). SCL, DB and UDT sources over the limit come in parts (SourcePart).
         /// </summary>
-        internal static Dictionary<string, object> Capped(Dictionary<string, object> result, bool whole)
+        internal static Dictionary<string, object> Capped(Dictionary<string, object> result, bool whole, int? fromLine = null)
         {
             var language = result.TryGetValue("language", out var l) ? l as string : null;
             // the fail-safe languages too (F_FBD, F_FBD_LIB, ...): seen on V20 (2026-12-14), an F_FBD block came back as 699 KB in one answer
             if (language != null && language.StartsWith("F_", StringComparison.OrdinalIgnoreCase)) language = language.Substring(2).Split('_')[0];
-            if (whole || !(result["content"] is string content) || content.Length <= ((string)result["format"] == "xml" ? MaxReadXmlChars : MaxReadChars) ||
-                !new[] { "STL", "LAD", "FBD", "GRAPH" }.Contains(language, StringComparer.OrdinalIgnoreCase))
+            if (whole || !(result["content"] is string content)) return result;
+            var networks = new[] { "STL", "LAD", "FBD", "GRAPH" }.Contains(language, StringComparer.OrdinalIgnoreCase);
+            if ((string)result["format"] != "xml")
+            {
+                if (!networks || fromLine != null) return SourcePart(result, content, fromLine);
+                if (content.Length <= MaxReadChars) return result;
+            }
+            // as it is sent: quotes and line ends take two characters there (two real projects, 2026-12-20: up to 64,677 bytes)
+            else if (content.Length <= MaxReadXmlChars && Mcp.McpServer.AnswerBytes(result) <= MaxReadXmlChars) return result;
+            else if (!networks)
+            {
+                result.Remove("content");
+                result["size"] = content.Length + " characters (xml)";
+                result["content_left_out"] = "'" + result["name"] + "' is too big for one answer as XML. tia_read_block with format='source' returns it in parts; whole=true returns the XML anyway.";
                 return result;
+            }
             result.Remove("content");
             result["size"] = content.Length + " characters (" + result["format"] + ")";
             if (string.Equals(language, "GRAPH", StringComparison.OrdinalIgnoreCase))
@@ -368,6 +381,30 @@ namespace TiaMcpBridge.Tia
                                          "name='" + result["name"] + "' (an overview of what each network does), then from/to for the networks you need" + (readOnly ? ". " : "; ") +
                                          (readOnly ? "" : "change them with tia_edit_networks. ") + "whole=true returns everything anyway.";
             return result;
+        }
+
+        /// <summary>
+        /// Source text in parts of whole lines, each as much as one answer takes: three SCL blocks of a real project came as
+        /// answers of 86 to 93 KB (2026-12-20). Every part says that it is one, so nobody writes it back as the whole block.
+        /// </summary>
+        static Dictionary<string, object> SourcePart(Dictionary<string, object> result, string content, int? fromLine)
+        {
+            if (fromLine == null && Mcp.McpServer.AnswerBytes(result) <= MaxListChars) return result;
+            var lines = content.Split('\n');
+            var first = Math.Max(1, fromLine ?? 1);
+            if (first > lines.Length) throw new UserError("'" + result["name"] + "' has only " + lines.Length + " lines.");
+            if (first > 1) { result.Remove("retain"); result.Remove("start_values"); }   // the first part has them
+            for (var count = lines.Length - first + 1; ;)
+            {
+                var last = first + count - 1;
+                result["content"] = string.Join("\n", lines.Skip(first - 1).Take(count));
+                result["lines"] = first + "-" + last + " of " + lines.Length;
+                if (last < lines.Length)
+                    result["next"] = "Only a part of the source: tia_read_block with from_line=" + (last + 1) + " returns the next one. Read every part before writing this block back.";
+                var bytes = Mcp.McpServer.AnswerBytes(result);
+                if (bytes <= MaxListChars || count == 1) return result;
+                count = Math.Max(1, Math.Min(count - 1, (int)(count * (double)MaxListChars / bytes * 0.97)));
+            }
         }
 
         /// <summary>
@@ -493,7 +530,7 @@ namespace TiaMcpBridge.Tia
                             : set + " set in this DB (after BEGIN); all others are the ones in its type's interface";
         }
 
-        public static object ReadBlock(PlcRef plc, string name, string format, bool whole = false)
+        public static object ReadBlock(PlcRef plc, string name, string format, bool whole = false, int? fromLine = null)
         {
             format = string.IsNullOrEmpty(format) ? "auto" : format.ToLowerInvariant();
             var found = RequireBlockOrType(plc, name);
@@ -515,7 +552,7 @@ namespace TiaMcpBridge.Tia
                     var retain = RetainInfo(found);
                     if (retain != null) result["retain"] = retain;
                     if (instanceOf != null) result["start_values"] = StartValues((string)result["content"]);
-                    return Capped(result, whole);
+                    return Capped(result, whole, fromLine);
                 }
                 catch (Exception e) when (format == "auto" && !(e is UserError))
                 {

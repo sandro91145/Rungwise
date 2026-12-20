@@ -156,6 +156,46 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_big_SCL_source_comes_in_parts_that_make_the_whole()
+        {
+            // two real projects, 2026-12-20: three SCL blocks came as answers of 86 to 93 KB, with nothing that said so
+            var source = "FUNCTION_BLOCK \"ZZ_Long\"\r\nVERSION : 0.1\r\n   VAR_INPUT\r\n      Start : Bool;\r\n   END_VAR\r\nBEGIN\r\n" +
+                         string.Concat(Enumerable.Range(1, 2500).Select(i => "   \"Tür_DB\".value[" + i + "] := #Start;  // " + i + "\r\n")) + "END_FUNCTION_BLOCK\r\n";
+            Call("tia_write_source", new JsonObject { ["source"] = source, ["compile"] = false });
+            var whole = Call("tia_read_block", new JsonObject { ["name"] = "ZZ_Long", ["whole"] = true })!;
+            Assert.Null(whole["next"]);
+            var all = whole["content"]!.GetValue<string>();
+            Assert.Contains("value[2500]", all);
+
+            var parts = new System.Collections.Generic.List<string>();
+            int? from = null;
+            while (true)
+            {
+                var ask = new JsonObject { ["name"] = "ZZ_Long" };
+                if (from != null) ask["from_line"] = from;
+                var part = Call("tia_read_block", ask)!;
+                Assert.True(TiaMcpBridge.Mcp.McpServer.AnswerBytes(part) < 60000);
+                parts.Add(part["content"]!.GetValue<string>());
+                if (part["next"] == null) break;
+                Assert.Contains("Only a part", part["next"]!.GetValue<string>());
+                from = int.Parse(System.Text.RegularExpressions.Regex.Match(part["next"]!.GetValue<string>(), @"from_line=(\d+)").Groups[1].Value);
+                Assert.True(parts.Count < 20, "the parts do not end");
+            }
+            Assert.True(parts.Count > 1);
+            Assert.Equal(all, string.Join("\n", parts));
+        }
+
+        [Fact]
+        public void A_block_whose_XML_grows_over_the_limit_when_sent_is_left_out_too()
+        {
+            // the same projects: FBD blocks under 60,000 characters of XML were answers of up to 64,677 bytes
+            System.Collections.Generic.Dictionary<string, object> Read(string content) => PlcOps.Capped(new System.Collections.Generic.Dictionary<string, object>
+                { ["name"] = "Big", ["language"] = "FBD", ["format"] = "xml", ["content"] = content }, whole: false);
+            Assert.True(Read(new string('x', PlcOps.MaxReadXmlChars - 1000)).ContainsKey("content"));
+            Assert.Contains("tia_read_networks with name='Big'", (string)Read(new string('"', PlcOps.MaxReadXmlChars - 1000))["content_left_out"]);
+        }
+
+        [Fact]
         public void Hundreds_of_identical_compile_messages_become_one()
         {
             // seen on V20: one undefined tag on 286 lines gave 200 copies of "Tag "ZZ_NoTag" not defined." (and 87 more cut off)

@@ -72,5 +72,22 @@ namespace TiaMcpBridge.Tests
             var tags = ProjectTree.Open(session, plc.Children[2].Children.Single(t => t.Name == "Motors")).Tags;
             Assert.Equal("%Q0.0", tags.Single()["address"]);
         }
+
+        [Fact]
+        public void A_big_STL_or_SCL_block_opens_whole_in_the_app()
+        {
+            // found 2026-12-20: for Claude a big block is left out or comes in parts; the app asked the same way and could not show it
+            Call("tia_connect", new JsonObject { ["mode"] = "start", ["with_ui"] = false });
+            Call("tia_create_project", new JsonObject { ["directory"] = dir, ["name"] = "Line1" });
+            Call("tia_add_device", new JsonObject { ["type_identifier"] = "OrderNumber:6ES7 516-3AN02-0AB0/V2.9", ["name"] = "PLC_1" });
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = "<Document><SW.Blocks.FC Name=\"Big_STL\" Language=\"STL\" /></Document>" });
+            var stl = PlcOps.RequireBlockOrType(session.ResolvePlc(null), "Big_STL").Item;
+            stl.GetType().GetField("Source", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(stl, "FUNCTION \"Big_STL\" : Void\n" + string.Concat(Enumerable.Repeat("A #a;\n= #b;\n", 2000)) + "END_FUNCTION\n");
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION_BLOCK \"Big_SCL\"\nBEGIN\n" + string.Concat(Enumerable.Repeat("   #a := #b;  // a line\n", 4000)) + "   #last := TRUE;\nEND_FUNCTION_BLOCK\n" });
+
+            var blocks = ProjectTree.Build(session).Children.Single().Children[0];
+            Assert.Contains("END_FUNCTION", ProjectTree.Open(session, blocks.Children.Single(b => b.Name == "Big_STL")).Source);
+            Assert.Contains("#last := TRUE;", ProjectTree.Open(session, blocks.Children.Single(b => b.Name == "Big_SCL")).Source);
+        }
     }
 }

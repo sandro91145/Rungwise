@@ -24,6 +24,38 @@ namespace TiaMcpBridge.Tests
             Assert.True(tooLong.Count == 0, "over " + MaxLength + " characters: " + string.Join(", ", tooLong));
         }
 
+        [Theory]
+        [InlineData(false, 35000)]      // 41,300 characters before 2026-12-19
+        [InlineData(true, 21000)]
+        public void The_whole_tool_list_stays_small(bool readOnly, int most)
+        {
+            // it rides along with every message in Claude Desktop (reviewer, 2026-12-19): descriptions and arguments of every tool
+            var tools = ToolCatalog.Build(new TiaSession(), readOnly);
+            var plain = new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+            var size = tools.Sum(t => t.Name.Length + t.Description.Length + t.InputSchema.ToJsonString(plain).Length);
+            Assert.True(size <= most, "the tool list has " + size + " characters, at most " + most + " are meant; the longest: " +
+                string.Join(", ", tools.OrderByDescending(t => t.Description.Length + t.InputSchema.ToJsonString(plain).Length).Take(5).Select(t => t.Name)));
+        }
+
+        [Fact]
+        public void The_rules_Claude_needs_stay_in_the_descriptions()
+        {
+            var tools = Tools().ToDictionary(t => t.Name, t => t.Description + " " + t.InputSchema.ToJsonString(new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+            foreach (var (tool, rule) in new[]
+            {
+                ("tia_open_project", "NEVER ask the user for the password"), ("tia_save_project", "Only call this when the user asked"),
+                ("tia_close_project", "DISCARDS"), ("tia_write_source", "REPLACED"), ("tia_write_source", "fail-safe (F) block"),
+                ("tia_write_source", "know-how protected"), ("tia_write_source", "LAD/FBD/GRAPH/STL -> SCL"), ("tia_write_source", "after the user explicitly confirmed"),
+                ("tia_write_source", "ONLY after the user explicitly agreed"), ("tia_import_xml", "REPLACED"), ("tia_import_xml", "ONLY after the user explicitly agreed"),
+                ("tia_delete_block", "Only use this when the user explicitly asked"), ("tia_delete_block", "tia_find_references first"), ("tia_delete_block", "ONLY after the user explicitly agreed"),
+                ("tia_delete_tag_table", "tia_find_references first"), ("tia_restore_backup", "ONLY when the user explicitly asked"), ("tia_restore_backup", "ONLY after the user explicitly agreed"),
+                ("tia_write_tags", "fail-safe I/O"), ("tia_list_tags", "safety_io"), ("tia_find_references", "safety blocks are marked"),
+                ("tia_edit_networks", "BEFORE this call"), ("tia_apply_pending_change", "ONLY when the user explicitly asks"), ("tia_pending_changes", "Review mode"),
+                ("offline_check", "not a verdict"), ("offline_check", "for review only"), ("offline_read_networks", "Safety (F) blocks"),
+            })
+                Assert.True(tools[tool].Contains(rule), tool + " no longer says: " + rule);
+        }
+
         [Fact]
         public void Each_offline_tool_says_first_what_it_answers_and_when_to_use_another()
         {

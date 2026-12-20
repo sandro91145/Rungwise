@@ -44,7 +44,7 @@ Rules:
 - GRAPH blocks: tia_read_block lists their steps and transitions; the bridge does not change their steps, transitions or actions (that is done in TIA Portal's GRAPH editor).
 - This bridge never downloads to a PLC. Testing on real hardware is the engineer's decision.";
 
-        const string PlcArg = "PLC name (software name, CPU name or device name). Optional when the project has only one PLC.";
+        const string PlcArg = "PLC, CPU or device name; optional when the project has one PLC.";
 
         const string ReadOnlyRefusal = "Nothing was changed: the bridge runs in read-only mode. ";
 
@@ -57,10 +57,9 @@ Rules:
                 {
                     Name = "tia_status",
                     Title = "TIA Portal status",
-                    Description = "Shows installed TIA Portal Openness versions (V17+), which one the bridge uses, running TIA Portal instances, " +
-                                  "the connection, the open project and common setup problems (e.g. missing 'Siemens TIA Openness' group membership). " +
-                                  "A call that takes longer than about 40 s (opening a big project, starting TIA Portal, the first cross-reference search) continues in the background, " +
-                                  "and other calls answer 'busy' until it ends: call tia_status with wait_seconds to wait for it and get its result.",
+                    Description = "Shows the installed TIA Portal versions (V17+) and the one the bridge uses, running TIA Portals, the connection, the open " +
+                                  "project and setup problems. A call over about 40 s (a big project, the first cross-reference search) goes on in the " +
+                                  "background and other calls answer 'busy': call tia_status with wait_seconds to wait for it and get its result.",
                     InputSchema = new Schema()
                         .Int("wait_seconds", "If an action is still running in the background, wait up to this many seconds (max 50) for it to finish.")
                         .Build(),
@@ -70,8 +69,8 @@ Rules:
                 {
                     Name = "tia_open_dashboard",
                     Title = "Open dashboard",
-                    Description = "Opens the TIA MCP Bridge dashboard window on the user's PC: live list of the actions done in TIA Portal, block backups with restore, and the log. " +
-                                  "Use it when the user asks to see what happened, or to manage backups themselves.",
+                    Description = "Opens the bridge's dashboard on the user's PC: the actions done in TIA Portal, backups with restore, and the log. For when " +
+                                  "the user asks to see what happened.",
                     InputSchema = new Schema().Build(),
                     Handler = a => Setup.SetupActions.OpenDashboard(),
                 },
@@ -79,8 +78,8 @@ Rules:
                 {
                     Name = "tia_open_app",
                     Title = "Open TIA app",
-                    Description = "Opens the TIA MCP Bridge app window on the user's PC: project tree, LAD/FBD diagrams and SCL source of blocks, tag tables and compile results. " +
-                                  "Use it when the user wants to look at the project or a block themselves.",
+                    Description = "Opens the TIA MCP Bridge app on the user's PC: project tree, diagrams and SCL of blocks, tag tables, compile results. For " +
+                                  "when the user wants to look themselves.",
                     InputSchema = new Schema().Build(),
                     Handler = a => Setup.SetupActions.OpenApp(),
                 },
@@ -101,10 +100,9 @@ Rules:
                 {
                     Name = "tia_connect",
                     Title = "Connect to TIA Portal",
-                    Description = "Attaches to a running TIA Portal (default) or starts a new instance. With one running instance no process_id is needed. " +
-                                  "The first attach shows an Openness access prompt inside TIA Portal that the user must allow. " +
-                                  "mode='start' launches TIA Portal as its own program (it keeps running if the bridge restarts) and attaches; with_ui=false starts a hidden instance inside the bridge instead, which closes with it. " +
-                                  "If no TIA Portal is running, tia_open_project starts one with the project by itself.",
+                    Description = "Attaches to a running TIA Portal (default) or, with mode='start', starts one that keeps running on its own (with_ui=false: a " +
+                                  "hidden one that closes with the bridge). The first attach shows an Openness access prompt inside TIA Portal that the user " +
+                                  "must allow. process_id is only needed when several run. tia_open_project starts TIA Portal by itself when none runs.",
                     InputSchema = new Schema()
                         .Str("mode", "'attach' to a running TIA Portal or 'start' a new one.", false, "attach", "start")
                         .Int("process_id", "Process id from tia_list_processes (attach mode).")
@@ -138,15 +136,12 @@ Rules:
                 {
                     Name = "tia_open_project",
                     Title = "Open project",
-                    Description = "Opens a TIA Portal project file (.ap17, .ap18, .ap19, .ap20, .ap21, ...). Set upgrade=true to open a project from an older version (it is upgraded). " +
-                                  "If no TIA Portal is running, it starts TIA Portal as its own program with the project (TIA Portal itself then asks for the log on of a protected project) and waits until it is loaded; " +
-                                  "big projects take minutes: the call then continues in the background, check with tia_status wait_seconds=40. " +
-                                  "Protected projects (user management): a 'Log on' window opens on the user's PC where they choose the user type and type user name and password. " +
-                                  "NEVER ask the user for the password in the chat; it goes only from that window to TIA Portal. Tell the user to look for the Log on window. " +
-                                  "user / user_type only pre-fill the window.",
+                    Description = "Opens a TIA Portal project file (.ap17 to .ap21) and starts TIA Portal with it when none runs. Big projects take minutes: the " +
+                                  "call goes on in the background, check with tia_status wait_seconds=40. Protected projects (user management): a 'Log on' " +
+                                  "window opens on the user's PC; tell the user to look for it. NEVER ask the user for the password in the chat.",
                     InputSchema = new Schema()
                         .Str("path", "Full path of the project file, e.g. C:\\Projects\\Line1\\Line1.ap19", true)
-                        .Bool("upgrade", "Upgrade a project created with an older TIA Portal version. TIA Portal writes the upgraded project to a new folder and opens it: the answer's path (and note) name it, upgraded_from the original, which stays as it was.", false)
+                        .Bool("upgrade", "Open a project of an older TIA Portal version: TIA Portal writes an upgraded copy to a new folder (the answer's path) and opens it; the original stays as it was.", false)
                         .Str("user", "Protected projects: user name to pre-fill in the Log on window (optional, never a password).", false)
                         .Str("user_type", "Protected projects: 'local' (user of the project) or 'global' (UMC user). Default local.", false, "local", "global")
                         .Build(),
@@ -254,13 +249,15 @@ Rules:
                 {
                     Name = "tia_list_blocks",
                     Title = "List blocks",
-                    Description = "Lists program blocks (OB, FB, FC, DB) and PLC data types (UDT) with folder, number and language, plus the folders that match the filters (empty ones too) with their block count; include_folders=false leaves them out for a quick lookup. A block that is not compiled has consistent=false; that is read for the first 100 items only (the answer says so when the list is longer). A folder that does not exist is an error.",
+                    Description = "Lists program blocks (OB, FB, FC, DB) and PLC data types (UDT) with folder, number and language, and the folders that match " +
+                                  "the filters with their block count. consistent=false: not compiled (read for the first " + PlcOps.ConsistencyRows + " items only; " +
+                                  "the answer says so).",
                     InputSchema = new Schema()
                         .Str("plc", PlcArg)
                         .Str("folder", "Only items in this folder (and below), e.g. 'Conveyors/Motors'.")
                         .Str("name_contains", "Only items whose name contains this text.")
                         .Bool("include_types", "Also list PLC data types.", true)
-                        .Int("limit", "Maximum number of items (without it: up to 500, as many as keep the answer short).", 500)
+                        .Int("limit", "Most items to return (default: up to 500, as many as keep the answer short).", 500)
                         .Bool("include_folders", "Also list the folders that match the filters (false keeps a quick lookup short).", true)
                         .Build(),
                     Handler = a => (object)NoPlc(s, a, "items") ?? PlcOps.ListBlocks(s.ResolvePlc(a.Str("plc")), a.Str("folder"), a.Str("name_contains"),
@@ -270,32 +267,29 @@ Rules:
                 {
                     Name = "tia_read_block",
                     Title = "Read block",
-                    Description = "Returns a block or PLC data type. SCL/STL blocks, DBs and UDTs come back as source text (the same format tia_write_source accepts), " +
-                                  "DBs and SCL/STL FBs also with 'retain': the members that keep their value through a power cycle, as one list; " +
-                                  "LAD/FBD/GRAPH blocks as Openness XML (retentive members there have Remanence=\"Retain\").",
+                    Description = "Returns a block or PLC data type. SCL/STL blocks, DBs and UDTs as source text, as tia_write_source takes it (DBs and SCL/STL " +
+                                  "FBs also with 'retain': the members that keep their value through a power cycle); LAD/FBD/GRAPH blocks as Openness XML " +
+                                  "(retentive members there have Remanence=\"Retain\").",
                     InputSchema = new Schema()
                         .Str("name", "Block or PLC data type name.", true)
                         .Str("plc", PlcArg)
-                        .Str("format", "'auto' (default), 'source' or 'xml'.", false, "auto", "source", "xml")
-                        .Bool("whole", "STL blocks over " + PlcOps.MaxReadChars + " characters of source and LAD/FBD/GRAPH blocks over " + PlcOps.MaxReadXmlChars + " characters of XML come without their content and point to tia_read_networks (GRAPH: list their steps and transitions instead); true returns everything anyway.", false)
+                        .Str("format", "Default auto.", false, "auto", "source", "xml")
+                        .Bool("whole", "true: everything at once. Otherwise a big STL/LAD/FBD block points to tia_read_networks, a big GRAPH block lists its steps, other big sources come in parts.", false)
+                        .Int("from_line", "Next part of a big source ('next' names it).")
                         .Build(),
-                    Handler = a => PlcOps.ReadBlock(s.ResolvePlc(a.Str("plc")), a.Str("name", true), a.Str("format"), a.Bool("whole", false)),
+                    Handler = a => PlcOps.ReadBlock(s.ResolvePlc(a.Str("plc")), a.Str("name", true), a.Str("format"), a.Bool("whole", false), a.Int("from_line")),
                 },
                 new Tool
                 {
                     Name = "tia_write_source",
                     Title = "Write SCL / STL / DB / UDT source",
-                    Description =
-                        "Imports source text into the PLC and generates the blocks/types it declares (existing ones with the same name are REPLACED), " +
-                        "then compiles the written blocks and returns the errors. One source may hold several units (TYPE, FUNCTION, FUNCTION_BLOCK, DATA_BLOCK, ORGANIZATION_BLOCK); " +
-                        "declare dependencies first. " +
-                        "Safeguard: it refuses to replace an existing block of another language (LAD/FBD/GRAPH/STL -> SCL), another type (FC vs FB), a know-how protected or a fail-safe (F) block, " +
-                        "and a block number that is already taken, " +
-                        "and changes nothing in that case. " +
-                        "Members named like source keywords (name, title, version, author, family, type, time, timer, counter) must be written in quotes, " +
-                        "as TIA Portal does: \"name\" : String;\n\nExample:\n" +
-                        "FUNCTION_BLOCK \"Motor_Control\"\n{ S7_Optimized_Access := 'TRUE' }\nVERSION : 0.1\n   VAR_INPUT\n      Start : Bool;\n      Stop : Bool;\n   END_VAR\n" +
-                        "   VAR_OUTPUT\n      Running : Bool;\n   END_VAR\nBEGIN\n   IF #Stop THEN\n      #Running := FALSE;\n   ELSIF #Start THEN\n      #Running := TRUE;\n   END_IF;\nEND_FUNCTION_BLOCK",
+                    Description = "Writes source text into the PLC: generates the blocks/types it declares (existing ones with the same name are REPLACED), " +
+                                  "compiles them and returns the errors. One source may hold several units; dependencies first. Refused, and nothing changed: " +
+                                  "replacing a block of another language (LAD/FBD/GRAPH/STL -> SCL) or type (FC vs FB), a know-how protected or a fail-safe (F) " +
+                                  "block, a block number already taken. Members named like source keywords (name, title, version, author, family, type, time, " +
+                                  "timer, counter) must be in quotes: \"name\" : String;\n\nExample:\nFUNCTION_BLOCK \"Motor\"\n{ S7_Optimized_Access := 'TRUE' " +
+                                  "}\nVERSION : 0.1\n   VAR_INPUT\n      Start : Bool;\n   END_VAR\n   VAR_OUTPUT\n      Running : Bool;\n   END_VAR\nBEGIN\n   " +
+                                  "#Running := #Start;\nEND_FUNCTION_BLOCK",
                     Writes = true,
                     Destructive = true,
                     InputSchema = new Schema()
@@ -306,13 +300,12 @@ Rules:
                         .Bool("keep_source", "Keep the external source file in the project after generating.", false)
                         .Bool("compile", "Compile the generated blocks afterwards and return errors (only these blocks; see compile_all).", true)
                         .Bool("compile_all", "Compile the whole PLC software instead of only the generated blocks (slower; also checks callers).", false)
-                        .Str("folder", "Folder for the written blocks, e.g. 'Tests' (created first if missing). New blocks are generated into it (also ones with errors); a replaced block that is in another folder is moved there. " +
-                             "TIA Portal can only move a block that compiles: a replaced block with errors stays where it is (move_warning) and is moved when it is written again without errors. " +
+                        .Str("folder", "Folder for the written blocks, e.g. 'Tests' (created if missing). A replaced block in another folder is moved there once it compiles (move_warning until then). " +
                              "Without 'folder' new blocks go into the root of Program blocks and replaced blocks stay where they are.")
                         .Int("number", "Block number for the one NEW block this source creates (default: TIA Portal picks the next free one).")
                         .Bool("allow_language_change", "Allow replacing an existing LAD/FBD/GRAPH/STL block with this source (its networks are lost). " +
                               "Only set this after the user explicitly confirmed it.", false)
-                        .Bool("allow_without_backup", "Replace an existing block even when no backup of it can be made (nothing is replaced without one otherwise). ONLY after the user explicitly agreed to lose its current version for good.", false)
+                        .Bool("allow_without_backup", "Replace a block even when no backup of it can be made. ONLY after the user explicitly agreed to lose its current version for good.", false)
                         .Build(),
                     Handler = a => PlcOps.WriteSource(s, s.ResolvePlc(a.Str("plc")), a.Str("source", true), a.Str("source_name"),
                         a.Str("source_type"), a.Bool("keep_source", false), a.Bool("compile", true), a.Bool("allow_language_change", false), Staging.ReviewMode,
@@ -334,10 +327,10 @@ Rules:
                 {
                     Name = "tia_delete_block",
                     Title = "Delete block",
-                    Description = "Deletes a block or PLC data type. A backup is taken first: an XML export, or, for a block TIA Portal cannot export (e.g. one that does not compile), " +
-                                  "its SCL/DB/UDT/STL source. Nothing is deleted if no backup can be made, unless allow_without_backup=true. Only use this when the user explicitly asked for it. " +
-                                  "Blocks that use it stop compiling until it is back: when unsure whether anything uses it, call tia_find_references first. " +
-                                  "The answer (and in review mode the staged change) names the known uses, from the cross-reference index brought up to date first (only when it was built before).",
+                    Description = "Deletes a block or PLC data type. Only use this when the user explicitly asked for it. A backup is taken first (XML, or the " +
+                                  "source of a block TIA Portal cannot export); without one nothing is deleted. Blocks that use it stop compiling: when unsure " +
+                                  "whether anything uses it, call tia_find_references first. The answer names the known uses, if the cross-reference index was " +
+                                  "built before.",
                     Writes = true,
                     Destructive = true,
                     InputSchema = new Schema()
@@ -351,8 +344,8 @@ Rules:
                 {
                     Name = "tia_list_backups",
                     Title = "List block backups",
-                    Description = "Lists the automatic backups (XML, or the source of a block that did not compile) taken before blocks, data types or tag tables were replaced, deleted or restored (newest first), for the open project file and PLC (a copy of the project with the same name has its own). " +
-                                  "Use the id with tia_restore_backup.",
+                    Description = "Lists the automatic backups of blocks, data types and tag tables, taken before they were replaced, deleted or restored, " +
+                                  "newest first, for the open project file (a copy of the project has its own) and PLC. tia_restore_backup takes the id.",
                     InputSchema = new Schema()
                         .Str("plc", PlcArg)
                         .Str("block", "Only backups of this block.")
@@ -364,18 +357,17 @@ Rules:
                 {
                     Name = "tia_restore_backup",
                     Title = "Restore block backup",
-                    Description = "Restores a block, PLC data type or tag table from a backup (tia_list_backups) into its original folder, in its original language. " +
-                                  "A backup saved as source (a block that did not compile) is written again like tia_write_source; if it still does not compile it lands in the root (folder_note) " +
-                                  "and is moved back into its folder by the next tia_write_source that compiles. The current version is backed up first, so a restore can be undone. " +
-                                  "The restored block is compiled (compile=false to skip) and restored_to says where it is.",
+                    Description = "Restores a block, PLC data type or tag table from a backup (tia_list_backups) into its original folder and language, and " +
+                                  "compiles it. The current version is backed up first, so a restore can be undone. A backup saved as source that still does not " +
+                                  "compile lands in the root (folder_note); the next tia_write_source that compiles moves it back into its folder.",
                     Writes = true,
                     Destructive = true,
                     InputSchema = new Schema()
                         .Str("id", "Backup id from tia_list_backups.", true)
                         .Str("plc", "PLC name. Default: the PLC the backup was taken in.")
-                        .Bool("allow_other_project", "Allow restoring a backup taken in another project (also another copy of this one: the same name in another file) or another PLC. ONLY when the user explicitly asked to bring that backup into this project or PLC.", false)
+                        .Bool("allow_other_project", "Allow a backup taken in another project (also another copy of this one) or another PLC. ONLY when the user explicitly asked to bring that backup into this project or PLC.", false)
                         .Bool("compile", "Compile the restored block and return the result.", true)
-                        .Bool("allow_without_backup", "Replace an existing block even when no backup of it can be made (nothing is replaced without one otherwise). ONLY after the user explicitly agreed to lose its current version for good.", false)
+                        .Bool("allow_without_backup", "Replace a block even when no backup of it can be made. ONLY after the user explicitly agreed to lose its current version for good.", false)
                         .Build(),
                     Handler = a => PlcOps.RestoreBackup(s, PlcOps.BackupPlc(s, a.Str("id", true), a.Str("plc")), a.Str("id", true), a.Bool("allow_other_project", false), Staging.ReviewMode, a.Bool("compile", true), a.Bool("allow_without_backup", false)),
                 },
@@ -384,17 +376,16 @@ Rules:
                 {
                     Name = "tia_find_references",
                     Title = "Cross-references",
-                    Description = "Where is an operand used? Lists every use of a tag, DB member, local (#x) or address (%I0.0, also I 0.0 / E 0.0) in the OBs, FBs and FCs " +
-                                  "(LAD, FBD, SCL, STL and GRAPH: step actions, transitions, interlocks, supervisions), " +
-                                  "with block, network (or SCL line), access (R read, W written, RW, Call) and instruction (Contact, Coil, TON.PT, MOVE.OUT1, block parameter). " +
-                                  "A DB name also finds all its members. A PLC data type or FB name also finds its declarations: members and multi-instances in " +
-                                  "interfaces, DBs and data types, instance DBs and DBs derived from a type, tags of that type (access Declaration, Multiinstance, InstanceDB). " +
-                                  "The first search reads every block, DB, data type and tag table (can take a minute or two on big projects); later searches only re-read changed ones.",
+                    Description = "Where is an operand used? Lists every use of a tag, DB member, local (#x) or address (%I0.0, also E 0.0) in all blocks (LAD, " +
+                                  "FBD, SCL, STL, GRAPH), with block, network or SCL line, access (R, W, RW, Call) and instruction (Coil, TON.PT, block " +
+                                  "parameter); uses inside safety blocks are marked. A DB name also finds its members, a PLC data type or FB name its " +
+                                  "declarations and instance DBs. The first search reads everything (a minute or two on big projects), later ones only what " +
+                                  "changed.",
                     InputSchema = new Schema()
                         .Str("operand", "What to look for, e.g. DI_Start, \"Motor_DB\".Speed, #Fault or %Q4.0. Quotes and # are optional; with # only locals match.", true)
                         .Str("plc", "Only this PLC (default: all PLCs).")
                         .Bool("contains", "Also match operands that merely contain the text.", true)
-                        .Int("limit", "Maximum number of usages returned (without it: up to 200, as many as keep the answer short).", 200)
+                        .Int("limit", "Most usages to return (default: up to 200, as many as keep the answer short).", 200)
                         .Build(),
                     Handler = a => (object)NoPlc(s, a, "usages") ?? XrefIndex.Find(s, a.Str("plc"), a.Str("operand", true), a.Bool("contains", true), a.Int("limit")),
                 },
@@ -404,8 +395,8 @@ Rules:
                 {
                     Name = "tia_list_tags",
                     Title = "List PLC tags",
-                    Description = "Lists PLC tag tables and their tags (name, data type, address, comment). Tags on the addresses of fail-safe I/O are marked safety_io. " +
-                                  "With many tags (over " + PlcOps.MaxListedTags + ") and no 'table', only the tables and their tag counts are listed; ask for one table's tags with 'table'.",
+                    Description = "Lists PLC tag tables and their tags (name, data type, address, comment). Tags on the addresses of fail-safe I/O are marked " +
+                                  "safety_io. Over " + PlcOps.MaxListedTags + " tags and no 'table': only the tables and their tag counts.",
                     InputSchema = new Schema()
                         .Str("plc", PlcArg)
                         .Str("table", "Only this tag table.")
@@ -418,9 +409,9 @@ Rules:
                 {
                     Name = "tia_write_tags",
                     Title = "Create / update PLC tags",
-                    Description = "Creates PLC tags or updates existing ones (matched by name) in a tag table. The table is created if it does not exist; " +
-                                  "without 'table' the default tag table is used. Tags whose address does not fit the data type (Int at %M1.3, Bool without address, String/DTL as a tag: declare those in a DB) or whose name is used in another table, and tags on fail-safe I/O addresses, are refused, and then nothing is written. " +
-                                  "Before an existing tag changes, the table is backed up (the answer names the backup; tia_restore_backup brings the table back).",
+                    Description = "Creates PLC tags or updates existing ones (matched by name) in a tag table (created if missing; without 'table' the default " +
+                                  "one); the table is backed up before an existing tag changes. Refused, and nothing written: an address that does not fit the " +
+                                  "data type, String/DTL (declare those in a DB), a name used in another table, tags on fail-safe I/O addresses.",
                     Writes = true,
                     InputSchema = new Schema()
                         .Add("tags", new System.Text.Json.Nodes.JsonObject
@@ -451,14 +442,14 @@ Rules:
                 {
                     Name = "tia_export_xml",
                     Title = "Export XML",
-                    Description = "Exports a block, PLC data type or tag table as Openness XML (SimaticML). Like tia_read_block, a big block comes without its content and says what to use instead " +
-                                  "(tia_read_networks, tia_read_block for source, tia_list_tags); whole=true returns it anyway.",
+                    Description = "Exports a block, PLC data type or tag table as Openness XML (SimaticML). A big one comes without its content and says what to " +
+                                  "use instead; whole=true returns it anyway.",
                     InputSchema = new Schema()
                         .Str("name", "Name of the block, type or tag table.", true)
                         .Str("kind", "'block' (also for types) or 'tagtable'.", false, "block", "tagtable")
                         .Str("plc", PlcArg)
                         .Bool("with_defaults", "Include default values (larger output).", false)
-                        .Bool("whole", "Return the XML even when it is over " + PlcOps.MaxReadXmlChars + " characters.", false)
+                        .Bool("whole", "Return it however big it is.", false)
                         .Build(),
                     Handler = a => PlcOps.ExportXmlByName(s.ResolvePlc(a.Str("plc")), a.Str("kind") ?? "block", a.Str("name", true), a.Bool("with_defaults", false), a.Bool("whole", false)),
                 },
@@ -475,7 +466,7 @@ Rules:
                         .Str("kind", "What the XML contains.", true, "block", "type", "tagtable")
                         .Str("folder", "Target folder, e.g. 'Conveyors/Motors' (created if missing).")
                         .Str("plc", PlcArg)
-                        .Bool("allow_without_backup", "Replace an existing block even when no backup of it can be made (nothing is replaced without one otherwise). ONLY after the user explicitly agreed to lose its current version for good.", false)
+                        .Bool("allow_without_backup", "Replace a block even when no backup of it can be made. ONLY after the user explicitly agreed to lose its current version for good.", false)
                         .Build(),
                     Handler = a => PlcOps.ImportXml(s, s.ResolvePlc(a.Str("plc")), a.Str("kind", true), a.Str("xml", true), a.Str("folder"), review: Staging.ReviewMode, allowWithoutBackup: a.Bool("allow_without_backup", false)),
                 },
@@ -485,10 +476,9 @@ Rules:
             {
                 Name = "tia_delete_tag_table",
                 Title = "Delete a tag table",
-                Description = "Deletes a PLC tag table with all its tags (not the default tag table). It is backed up as XML first and can be restored with tia_restore_backup. " +
-                              "In review mode the delete waits for the user. " +
-                              "Blocks that use its tags stop compiling until it is back: when unsure whether anything uses them, call tia_find_references first. " +
-                              "The answer (and in review mode the staged change) names the known uses, from the cross-reference index brought up to date first (only when it was built before).",
+                Description = "Deletes a PLC tag table with all its tags (not the default tag table) after an XML backup (tia_restore_backup). Blocks that " +
+                              "use its tags stop compiling: when unsure whether anything uses them, call tia_find_references first. The answer names the " +
+                              "known uses, if the cross-reference index was built before.",
                 Writes = true,
                 InputSchema = new Schema().Str("table", "Name of the tag table.", true).Str("plc", PlcArg).Build(),
                 Handler = a => PlcOps.DeleteTagTable(s, s.ResolvePlc(a.Str("plc")), a.Str("table", true), Staging.ReviewMode),
@@ -497,8 +487,8 @@ Rules:
             {
                 Name = "tia_delete_folder",
                 Title = "Delete an empty folder",
-                Description = "Deletes an EMPTY folder of program blocks (e.g. a test folder after its blocks were deleted with tia_delete_block). " +
-                              "A folder that still contains blocks or subfolders is refused with the list of what is in it. In review mode the delete waits for the user.",
+                Description = "Deletes an EMPTY folder of program blocks. One that still holds blocks or subfolders is refused with the list of what is in " +
+                              "it.",
                 Writes = true,
                 InputSchema = new Schema().Str("folder", "Folder path, e.g. 'Tests' or 'Machine/Tests'.", true).Str("plc", PlcArg).Build(),
                 Handler = a => PlcOps.DeleteFolder(s, s.ResolvePlc(a.Str("plc")), a.Str("folder", true), Staging.ReviewMode),
@@ -507,9 +497,8 @@ Rules:
             {
                 Name = "tia_copy_block",
                 Title = "Copy a block",
-                Description = "Copies a block or PLC data type inside TIA Portal under a new name: the bridge exports it, sets the new name (and number) and imports it, " +
-                              "so nothing has to go through the chat, however big the block is. Without 'number' a free one from 9000 up is used; without 'folder' the copy goes " +
-                              "into the original's folder. In review mode the copy waits for the user. The copy is not called anywhere and still uses the original's tags and instance DBs.",
+                Description = "Copies a block or PLC data type under a new name inside TIA Portal, however big it is (nothing goes through the chat). The " +
+                              "copy is not called anywhere and still uses the original's tags and instance DBs.",
                 Writes = true,
                 InputSchema = new Schema()
                     .Str("source", "Name of the block / data type to copy.", true)
@@ -524,9 +513,10 @@ Rules:
             {
                 Name = "tia_read_networks",
                 Title = "Read networks of a block",
-                Description = "For big LAD/FBD/STL blocks (many networks). Without from/to: an overview of the networks (number, title, language, called blocks, operands; at most " + NetworkEdit.MaxOverviewRows + " rows, overview=true with from/to for the rest) to find the right ones. " +
-                              "With from/to: those networks (at most " + NetworkEdit.MaxNetworksPerRead + ") as SimaticML compile units, ready to change and send to tia_edit_networks. " +
-                              "Use this instead of reading or rewriting the whole block.",
+                Description = "For big LAD/FBD/STL blocks, instead of reading or rewriting the whole block. Without from/to: an overview of the networks " +
+                              "(number, title, language, called blocks, operands; at most " + NetworkEdit.MaxOverviewRows + " rows) to find the right ones. With " +
+                              "from/to: those networks (at most " + NetworkEdit.MaxNetworksPerRead + ") as SimaticML, ready to change and send to " +
+                              "tia_edit_networks.",
                 InputSchema = new Schema()
                     .Str("name", "Block name.", true)
                     .Str("plc", PlcArg)
@@ -540,10 +530,10 @@ Rules:
             {
                 Name = "tia_edit_networks",
                 Title = "Change networks of a block",
-                Description = "Changes single networks of a LAD/FBD/STL block without rewriting it: replace, insert (before/after) or delete networks by number. " +
-                              "Network numbers always refer to the block BEFORE this call; several edits can go into one call. For replace/insert send one " +
-                              "<SW.Blocks.CompileUnit> element per network (from tia_read_networks, changed). The bridge merges them, renumbers the IDs and imports " +
-                              "the block (backup first; in review mode it waits for the user). Afterwards compile the block.",
+                Description = "Replaces, inserts or deletes single networks of a LAD/FBD/STL block without rewriting it (backup first). Network numbers " +
+                              "always refer to the block BEFORE this call; several edits can go into one call. Replace/insert take one " +
+                              "<SW.Blocks.CompileUnit> element per network (from tia_read_networks, changed); the bridge renumbers the IDs. Afterwards " +
+                              "compile the block.",
                 Writes = true,
                 InputSchema = new Schema()
                     .Str("name", "Block name.", true)
@@ -571,10 +561,8 @@ Rules:
             {
                 Name = "tia_create_block",
                 Title = "Create a LAD/FBD block",
-                Description = "Creates a new, empty LAD or FBD block (FC or FB) with its interface and one empty network, in the format this TIA Portal version " +
-                              "needs (no SimaticML by hand). Then add the logic with tia_add_call (its first call fills the empty network) or tia_edit_networks. " +
-                              "Interface entries are strings like \"Start : Bool // start request\" or \"Speed : Int := 100\" (UDTs and FBs in quotes: \"\\\"UDT_Motor\\\"\"). " +
-                              "For SCL blocks, DBs and UDTs use tia_write_source. In review mode the block waits for the user.",
+                Description = "Creates a new, empty LAD or FBD block (FC or FB) with its interface and one empty network. Then add the logic with " +
+                              "tia_add_call or tia_edit_networks (no SimaticML by hand). For SCL blocks, DBs and UDTs use tia_write_source.",
                 Writes = true,
                 InputSchema = new Schema()
                     .Str("name", "Name of the new block.", true)
@@ -583,10 +571,9 @@ Rules:
                     .Add("interface", new System.Text.Json.Nodes.JsonObject
                     {
                         ["type"] = "object",
-                        ["description"] = "Sections: input, output, in_out, static (FB only), temp, constant. Each a list of \"Name : Type := start // comment\" " +
-                                          "or {\"name\", \"type\", \"start_value\", \"comment\", \"retain\"}. E.g. {\"input\": [\"Enable : Bool\"], \"output\": [\"Done : Bool\"]}. " +
-                                          "Start values only in an FB's input, output, in_out and static, and in constants (not in an FC's parameters or in temp). " +
-                                          "retain (true) only in an FB's input, output, in_out and static.",
+                        ["description"] = "Sections: input, output, in_out, static (FB only), temp, constant. Each a list of \"Name : Type := start // comment\" (UDTs and FBs in quotes: \"Motor : \\\"UDT_Motor\\\"\") " +
+                                          "or {\"name\", \"type\", \"start_value\", \"comment\", \"retain\"}. E.g. {\"input\": [\"Enable : Bool\"]}. " +
+                                          "Start values and retain only in an FB's input, output, in_out and static; start values also in constants.",
                     }, false)
                     .Str("return_type", "FC only: data type of the return value (default Void).")
                     .Int("number", "Block number (default: the lowest free one).")
@@ -602,11 +589,10 @@ Rules:
             {
                 Name = "tia_add_call",
                 Title = "Add a call network",
-                Description = "Adds ONE new LAD/FBD network to a block that calls an FB or FC. The bridge builds the network from the called block's interface " +
-                              "(no SimaticML needed) and inserts it like tia_edit_networks (backup first; in review mode it waits for the user). " +
-                              "Assign operands as in TIA Portal: \"Tag\", \"DB\".member, #local, \"DB\".values[3], #list[#i], TRUE, 10, T#5s. An FC needs all its inputs and in/outs assigned; other parameters left out stay open. " +
-                              "For an FB a single-instance DB is used ('instance', default <FB>_DB) and created when missing; or multi_instance=true with the name of a static " +
-                              "variable of the calling FB (declared by the call when missing). Works with an FB that is still a pending change. The network goes at the end unless after_network is given. Compile afterwards.",
+                Description = "Adds ONE new LAD/FBD network that calls an FB or FC, built from the called block's interface (backup first; also for an FB " +
+                              "that is still a pending change). Assign operands as in TIA Portal: \"Tag\", \"DB\".member, #local, \"DB\".values[3], " +
+                              "#list[#i], TRUE, 10, T#5s. An FC needs all its inputs and in/outs assigned; other parameters left out stay open. For an FB " +
+                              "the instance DB is created when missing, or with multi_instance=true a static variable of the calling FB. Compile afterwards.",
                 Writes = true,
                 InputSchema = new Schema()
                     .Str("block", "The LAD/FBD block that gets the new network, e.g. 'Main' or 'Conveyor_Call'.", true)
@@ -632,8 +618,9 @@ Rules:
             {
                 Name = "tia_pending_changes",
                 Title = "Pending changes (review mode)",
-                Description = "Review mode: changes Claude made are not applied to TIA Portal directly but wait in the TIA MCP Bridge app, where the user " +
-                              "compares and applies them. Lists them with their status (pending, applied, failed with the error, discarded) and whether review mode is on.",
+                Description = "Review mode: changes Claude made wait in the TIA MCP Bridge app, where the user compares and applies them; TIA Portal is not " +
+                              "changed before that. Lists them with their status (pending, applied, failed with the error, discarded) and whether review " +
+                              "mode is on.",
                 InputSchema = new Schema().Bool("all", "Also older changes (default: the pending ones and those applied, failed or discarded in the last day).", false).Build(),
                 Handler = a =>
                 {
@@ -690,13 +677,10 @@ Rules:
             {
                 Name = "offline_open",
                 Title = "Open an export folder (offline)",
-                Description = "Opens a folder TIA Portal exported, so the offline_ tools can answer about that PLC program without TIA Portal; " +
-                              "call it first, and again after a new export (use the tia_ tools instead when TIA Portal has the project open). " +
-                              "The folder is a VCI export for source control (SimaticML .xml, .scl and .liblink files, " +
-                              "a folder per PLC with 'Program blocks', 'PLC data types', 'PLC tags') WITHOUT TIA Portal: no TIA Portal, project or " +
-                              "connection is needed, and nothing is written into the folder or imported anywhere. Answers the PLCs in it, the " +
-                              "export's language and TIA Portal version, counts per kind, and the files it could not read (the rest still works). " +
-                              "Call it again to read the folder anew after a new export. Then offline_list_blocks.",
+                Description = "Opens a folder TIA Portal exported, so the offline_ tools can answer about that PLC program without TIA Portal; call it " +
+                              "first, and again after a new export (use the tia_ tools instead when TIA Portal has the project open). The folder is a VCI " +
+                              "export for source control or holds exported SimaticML files (.xml, .scl, .liblink; one folder per PLC). The offline_ tools " +
+                              "only read it. Answers its PLCs, language and TIA Portal version, counts per kind, and the files it could not read.",
                 InputSchema = new Schema().Str("folder", "The export folder (the one holding the PLC folders and '.vci'), or one PLC's folder in it.", true).Build(),
                 Handler = a => Offline.OfflineExports.Open(a.Str("folder", true)),
             });
@@ -705,10 +689,8 @@ Rules:
                 Name = "offline_list_blocks",
                 Title = "List blocks of an export folder (offline)",
                 Description = "What is in an opened export: its blocks, data types, tag tables and library links; use it to find a name for " +
-                              "offline_read_networks. Lists the blocks (OB, FB, FC, DB), PLC data types, tag tables and library links (.liblink) " +
-                              "with folder, type, number, language, networks (GRAPH: steps and transitions; SCL: lines), the " +
-                              "instance DB's block, and the file. Library links hold no code: only their callers and instance DBs can be read. " +
-                              "Needs no TIA Portal.",
+                              "offline_read_networks. Per item folder, type, number, language, networks (GRAPH: steps and transitions; SCL: lines), an " +
+                              "instance DB's block, and the file. Library links hold no code: only their callers and instance DBs can be read.",
                 InputSchema = new Schema()
                     .Str("export", "The export folder's name or path; optional when only one is open.")
                     .Str("plc", "PLC folder name; optional when the export holds one PLC.")
@@ -716,7 +698,7 @@ Rules:
                     .Str("name_contains", "Only items whose name contains this text.")
                     .Bool("include_types", "Also list PLC data types (and library types).", true)
                     .Bool("include_tag_tables", "Also list tag tables.", true)
-                    .Int("limit", "Maximum number of items (without it: up to 500, as many as keep the answer short).", 500)
+                    .Int("limit", "Most items to return (default: up to 500, as many as keep the answer short).", 500)
                     .Build(),
                 Handler = a => Offline.OfflineExports.ListBlocks(a.Str("export"), a.Str("plc"), a.Str("folder"), a.Str("name_contains"),
                     a.Bool("include_types", true), a.Bool("include_tag_tables", true), a.Int("limit")),
@@ -725,13 +707,11 @@ Rules:
             {
                 Name = "offline_read_networks",
                 Title = "Read a block of an export folder (offline)",
-                Description = "What one block, DB, data type or tag table of an opened export holds (code, members, tags); to find where a " +
-                              "tag is used, use offline_find_references instead. Reads it as tia_read_networks does in TIA Portal: a block's " +
-                              "interface and an overview of its networks (calls and operands each uses), then with from/to the " +
-                              "networks you need (SCL and STL: numbered code lines, LAD and FBD: SimaticML); GRAPH: its steps and transitions with their actions and the tags each condition uses (as " +
-                              "tia_read_block lists them); SCL files: numbered lines; DBs and data types: their members; tag tables: their tags; " +
-                              "library links: what can be known without the library. Safety (F) blocks show their code; signatures and F-parameters " +
-                              "are not in an export. Needs no TIA Portal; read only.",
+                Description = "What one block, DB, data type or tag table of an opened export holds (code, members, tags); to find where a tag is used, use " +
+                              "offline_find_references instead. A block: its interface and an overview of its networks, then with from/to the networks you " +
+                              "need (SCL and STL: numbered lines, LAD and FBD: SimaticML). GRAPH: steps and transitions with their actions and the tags each " +
+                              "condition uses. DBs and data types: members. Library links: what can be known without the library. Safety (F) blocks show " +
+                              "their code; signatures and F-parameters are not in an export.",
                 InputSchema = new Schema()
                     .Str("name", "Block, data type, tag table or library link name.", true)
                     .Str("export", "The export folder's name or path; optional when only one is open.")
@@ -746,18 +726,17 @@ Rules:
             {
                 Name = "offline_find_references",
                 Title = "Where is it used, in an export folder (offline)",
-                Description = "Where one tag, DB member, block or address is used in an opened export, read or written; for why an output is " +
-                              "off use offline_check what='why_off', for whole blocks of two PLCs offline_compare. Answered as tia_find_references does (every use " +
-                              "of a tag, DB member, local, address, block or data type in the OBs, FBs and FCs, per block with the network, SCL line or " +
-                              "GRAPH step/transition, read or written, and the instruction; declarations and instance DBs naming a block or data type; " +
-                              "when the list is cut, the count by block). Library blocks are found through their callers and instance DBs; uses inside " +
-                              "them are not in the export. With other_plc or other_export: one operand on two lines side by side, per block the uses on both and each use only one side has (a missing interlock stands out). The first search of a PLC reads all its files. Needs no TIA Portal; read only.",
+                Description = "Where one tag, DB member, block or address is used in an opened export, read or written; for why an output is off use " +
+                              "offline_check what='why_off', for whole blocks of two PLCs offline_compare. Answered as tia_find_references does. Uses inside " +
+                              "library blocks are not in an export, only their callers and instance DBs. With other_plc or other_export: one operand on two " +
+                              "lines side by side, per block the uses on both and each use only one side has (a missing interlock stands out). The first " +
+                              "search of a PLC reads all its files.",
                 InputSchema = new Schema()
                     .Str("operand", "What to look for, e.g. Conveyor_Run, \"Line_Data\".cycleCount, #Fault, %Q10.0 or a block name. Quotes and # are optional; with # only locals match.", true)
                     .Str("export", "The export folder's name or path; optional when only one is open.")
                     .Str("plc", "Only this PLC folder (default: all PLCs of the export).")
                     .Bool("contains", "Also match operands that merely contain the text.", true)
-                    .Int("limit", "Maximum number of usages returned (without it: up to 200, as many as keep the answer short).", 200)
+                    .Int("limit", "Most usages to return (default: up to 200, as many as keep the answer short).", 200)
                     .Str("other_plc", "Two lines side by side: a second PLC of this export (or of other_export).")
                     .Str("other_export", "Two lines side by side: a second export folder (name or path; opened if needed).")
                     .Build(),
@@ -769,22 +748,16 @@ Rules:
             {
                 Name = "offline_check",
                 Title = "Check a whole export (offline)",
-                Description = "What in a whole opened export is worth a look, one kind of check per call (a list to check, not a verdict); " +
-                              "start with what='all', then one kind for its full list; for one operand use offline_find_references. " +
-                              "what='all': written twice, GRAPH, never used, timers and limits in one short answer, most important first. " +
-                              "what='written_twice': outputs, memory and data written in more than one place, with the places (set/reset pairs, " +
-                              "IF/ELSE in one SCL block, one GRAPH block, locals, a clear before collecting, an OR into itself and area fills left out; " +
-                              "word moves counted, include_values=true lists them). " +
-                              "what='never_used': tags, blocks (OBs apart), DBs and data types the program does not use, counted. " +
-                              "what='timers_and_limits': timer presets, GRAPH supervision times and compared constants per block; with other_plc " +
-                              "or other_export a second PLC side by side, differences first. " +
-                              "what='graph': steps no transition leads to or with no way out, transitions always true, false or empty. " +
-                              "what='why_off' with operand=…: what writes an output and its conditions in words, 3 levels back (no live values). " +
-                              "what='call_tree': which OB calls which block, with instance DBs, cycles, blocks called from several OBs; paged with from. " +
-                              "what='safety': the safety program for review only: what it calls, its ESTOP, ACK and muting boxes and their tags, " +
-                              "where acknowledgement comes from. " +
-                              "The export holds the PLC program only: no HMI, hardware or online values. " +
-                              "Needs no TIA Portal; read only.",
+                Description = "What in a whole opened export is worth a look, one kind of check per call (a list to check, not a verdict); start with " +
+                              "what='all', then one kind for its full list; for one operand use offline_find_references. 'written_twice': outputs, memory " +
+                              "and data written in more than one place (usual patterns such as set/reset pairs left out, word moves only counted). " +
+                              "'never_used': tags, blocks, DBs and data types the program does not use. 'timers_and_limits': timer presets, GRAPH " +
+                              "supervision times and compared constants per block; with other_plc or other_export a second PLC side by side, differences " +
+                              "first. 'graph': steps no transition leads to or with no way out, transitions always true, false or empty. 'why_off' with " +
+                              "operand=…: what writes an output and its conditions in words, 3 levels back (no live values). 'call_tree': which OB calls " +
+                              "which block, with instance DBs and cycles; paged with from. 'safety': the safety program for review only: what it calls, its " +
+                              "ESTOP, ACK and muting boxes and their tags, where acknowledgement comes from. An export has no HMI, hardware or online " +
+                              "values.",
                 InputSchema = new Schema()
                     .Str("what", "'written_twice', 'never_used', 'timers_and_limits', 'graph', 'why_off', 'call_tree', 'safety' or 'all'.", true, "written_twice", "never_used", "timers_and_limits", "graph", "why_off", "call_tree", "safety", "all")
                     .Str("export", "The export folder's name or path; optional when only one is open.")
@@ -810,10 +783,9 @@ Rules:
             {
                 Name = "offline_instances",
                 Title = "How are the instances of a block set (offline)",
-                Description = "Which instance DB of one function block is set unlike the others, in an opened export; for whole blocks or " +
-                              "two exports use offline_compare. Every instance DB of the block (also a library block), and per DB the start values " +
-                              "that differ from the most common value of that member, so an odd one out stands out (fewest differences first). " +
-                              "A member without a start value of its own counts as the block's default. Needs no TIA Portal; read only.",
+                Description = "Which instance DB of one function block is set unlike the others, in an opened export; for whole blocks or two exports use " +
+                              "offline_compare. Per instance DB the start values that differ from the most common value of that member, fewest differences " +
+                              "first; a member without a start value of its own counts as the block's default.",
                 InputSchema = new Schema()
                     .Str("name", "The function block, e.g. Bypass_Ctrl.", true)
                     .Str("export", "The export folder's name or path; optional when only one is open.")
@@ -826,13 +798,12 @@ Rules:
             {
                 Name = "offline_compare",
                 Title = "Compare two exports (offline)",
-                Description = "What changed between two exports (two versions of one PLC) or differs between two PLCs of one export (mirror " +
-                              "lines), object by object; for one tag on both use offline_find_references with other_plc, for presets and limits " +
-                              "offline_check what='timers_and_limits' with other_plc. Without TIA Portal: how many are the same, changed, differ only in comments or titles (a translation is not " +
-                              "a code change), or are only on one side, with a one-line summary per changed object. Objects are paired by folder and " +
-                              "name (match='name': by name only). Library links compare by their version. With name: that object's differences in " +
-                              "the words of the app's compare (networks, interface, SCL lines, tags). A big compare gives counts per type first and the changed " +
-                              "objects 200 at a time (from/to; 'next' says where to go on). code_only=true leaves out comment and blank-line changes in SCL and STL code. brief=true gives a short summary for the shift, most important first. Folders not opened yet are opened. Read only.",
+                Description = "What changed between two exports (two versions of one PLC) or differs between two PLCs of one export (mirror lines), object " +
+                              "by object; for one tag on both use offline_find_references with other_plc, for presets and limits offline_check " +
+                              "what='timers_and_limits' with other_plc. Says how many are the same, changed, differ only in comments or titles, or are only " +
+                              "on one side, with one line per changed object; 200 at a time (from/to; 'next' says where to go on). With name: that object's " +
+                              "differences in words (networks, interface, SCL lines, tags). Library links compare by their version. Folders not opened yet " +
+                              "are opened.",
                 InputSchema = new Schema()
                     .Str("left", "Export folder name or path (optional when only one export is open).")
                     .Str("right", "The other export folder name or path; leave out to compare two PLCs of the left export.")

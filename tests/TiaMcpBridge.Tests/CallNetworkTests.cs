@@ -104,7 +104,7 @@ namespace TiaMcpBridge.Tests
             // network 35 of the real test (FBD, TIA Portal V19), tag names anonymised
             var exported = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "SimaticML", "CallNetwork_FBD.xml"));
             var built = CallNetwork.Build(V5, "FBD", "ZZ_RunTime", "FB", "ZZ_RunTime_DB", false, RunTimePins(),
-                new Dictionary<string, string> { ["Running"] = "\"FGDB_Drive@PROTEC_PLUS\".busy" }, "en-US", "ZZ Run-time counter", "Run-time counter", out var open);
+                new Dictionary<string, string> { ["Running"] = "\"LIB_Drive@PLUS\".busy" }, "en-US", "ZZ Run-time counter", "Run-time counter", out var open);
             Assert.Equal(Canonical(exported), Canonical(built));
             Assert.Equal(new[] { "Hours", "Minutes" }, open);
         }

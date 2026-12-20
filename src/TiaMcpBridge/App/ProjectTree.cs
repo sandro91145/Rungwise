@@ -186,7 +186,7 @@ namespace TiaMcpBridge.App
             {
                 if (textual)
                 {
-                    var read = (Dictionary<string, object>)PlcOps.ReadBlock(plc, item.Name, "auto");
+                    var read = (Dictionary<string, object>)PlcOps.ReadBlock(plc, item.Name, "auto", whole: true);   // a big STL block came without its content
                     if ((string)read["format"] == "source") opened.Source = (string)read["content"];
                     else opened.Xml = (string)read["content"];
                 }

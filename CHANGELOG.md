@@ -1,3 +1,23 @@
+# After 0.15.0-rc.1 (not released yet)
+
+**Why is it off, offline.** Five things `offline_check what=why_off` got wrong or left out, found on ten real outputs:
+- The output of a timer or counter box says what starts it, and the trace goes on from there. Before, it said the timer
+  was not in the export.
+- An input that a simulation or test block writes too is still named as an input from the plant.
+- A network that a jump passes over says when it is skipped: the bit then keeps its last value.
+- A condition with a fixed FALSE wired in says that it is never true, and a bit the program only resets says so.
+- `called` names where the writing block is called, and under what condition. A block nothing calls never runs.
+
+**Big blocks in one answer.** `tia_read_block` returns a big SCL, DB or data type source in parts of whole lines: `lines`
+says which part it is, `next` how to get the following one (`from_line`). Before, one answer could be over 90 KB, more
+than Claude Desktop takes. A LAD, FBD or DB block that gets too big once its XML is sent points to
+`tia_read_networks` or to the source, as bigger ones already did. `whole=true` still returns everything at once.
+
+**In the app.** A big STL block opens with its code; it came up without it.
+
+**The tool list is smaller.** Claude Desktop sends the descriptions of all tools along with every message: 43.9 KB instead
+of 50.6, with read-only mode 26.8 KB instead of 30.6. No tool, argument or rule is gone.
+
 # 0.15.0-rc.1 (release candidate, 2026-12-20)
 
 The release candidate after 0.14.2: about a hundred fixes from a week of unattended testing on real TIA Portal V20 and V21

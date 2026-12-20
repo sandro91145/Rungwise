@@ -28,20 +28,12 @@ archive repository.
   4. **Bring the docs here up to date with the move:** RELEASE-CHECKLIST.md (GitHub builds every push again, free on a
      public repository; the release candidate 0.15.0-rc.1 is published) and DAILY-USE.md where it names the old repository.
   Tick this item with the time the guard was proven.
-
-- [ ] **Second: carry over the old checkout's unfinished work** (owner, 2026-12-20). The old session left four finished
-  but uncommitted changes in `C:\dev\T-IA-Connect-` (the shorter tool list; big SCL and FBD answers in parts; big STL
-  blocks in the app; five *why is it off* fixes from 10 real outputs). The code there is the same as here, so:
-  1. Only after the guard from the first item works, and only once the old session's answer-size check has ended and
-     TIA Portal is closed.
-  2. `git -C C:\dev\T-IA-Connect- diff -- src tests tools > C:\dev\rungwise-local\carry-over.patch` (code only: never
-     its `docs`, backlog or README). Look the patch over for real names before applying it.
-  3. In `C:\dev\Rungwise`: `git apply --3way` it; let the guard check the commit; run both full suites (.NET 8 and the
-     net48 build); fix what fails. The CHANGELOG lines for these changes are written fresh here, in neutral words.
-  4. Commit and push, then delete the patch file. Leave `C:\dev\T-IA-Connect-` itself as it is (the owner's archive).
-  5. The *why is it off* fixes were checked against the export only: check them in TIA Portal (read only) as part of
-     *Why is it off, on a real export* below, and the answer sizes as part of *Answer sizes on the real projects*.
-  Tick with a one-line result.
+  *Progress 2026-12-20:* 1, 2 and 4 done. The guard was proven at 02:20: it refused throw-away commits with a private word in
+  a file (other case, an umlaut, a whole word only), in a binary file, in a file name, in the commit message and as the
+  author's address, and one while the list was missing; a clean one went through and was taken back. It also runs on the
+  commit message. It looks at added lines, so a line that takes a private word out can be committed. The list found seven
+  real library and folder names already in public tests and docs: replaced by neutral ones (the history still has them).
+  Of 3, the old checkout's entries are removed; the build here follows this commit.
 
 - [ ] **Offline 5: a real export, on the VM only** (owner, 2026-12-17): make a VCI export of the `ProjectA_Zap_Test`
   copy (never the archive) into a folder outside the checkout (e.g. `C:\TIA-MCP-exports`); if TIA Portal can't, ask
@@ -114,10 +106,6 @@ archive repository.
   explain this GRAPH sequence, what does this F-block protect, what changed since the last export, which blocks call this
   FB, ...) through the bridge's tools as Claude would. For each, write down the calls, the answer size and the time; fix
   any answer that is wrong, cut off without saying so, or much bigger than it needs to be. Counts and times only in the repo.
-- [ ] **The tool list, smaller** (reviewer, 2026-12-19): the tool descriptions ride along with every message in Claude
-  Desktop. Measure `tools/list` in bytes, with and without read-only and review mode. Shorten descriptions that repeat
-  each other or the README without losing a rule Claude needs (refusals, the three settings that need the user's yes,
-  safety). A test keeps the full list under the size you reach; the README-and-descriptions test must still pass.
 - [ ] **Why is it off, on a real export** (reviewer, 2026-12-19): on the VM only, take 10 outputs or coils of the
   `ProjectA` export (FBD and F_FBD) and ask the offline *why is it off* for each. Check by hand in TIA Portal (read only)
   that the conditions it names are the ones in the network and its callers; fix what is wrong or missing, and add the case
@@ -240,6 +228,16 @@ documentation. A new idea goes here, not under *Open*.
 
 Every whitelist entry the session adds, refreshes or removes in the VM: date, exe path, commit it was built from. The
 entries before 2026-12-20 (built in the old checkout) are logged in the private archive.
+- 2026-12-20 02:25 · V20 Whitelist **removed** Entry (hash fca0HcUi...), V21 AllowList **removed** Entry (1) (hash fca0HcUi...) · `C:\dev\T-IA-Connect-\dist\TiaMcpBridge\TiaMcpBridge.exe`
+- 2026-12-20 02:25 · V20 Whitelist **removed** Entry (hash IpC3Gn84...) · `C:\dev\T-IA-Connect-\tools\ExportProbe\bin\Release\net48\ExportProbe.exe`
+- 2026-12-20 02:25 · V20 Whitelist **removed** Entry (hash Uqphv7K5...), V21 AllowList **removed** Entry (hash Uqphv7K5...) · `C:\dev\T-IA-Connect-\tools\GenProbe\bin\Release\net48\GenProbe.exe`
+- 2026-12-20 02:25 · V20 Whitelist **removed** Entry (hash qBSpb/0m...), V21 AllowList **removed** Entry (hash qBSpb/0m...) · `C:\dev\T-IA-Connect-\tools\HwProbe\bin\Release\net48\HwProbe.exe`
+- 2026-12-20 02:25 · V20 Whitelist **removed** Entry (hash k+I43mgn...), V21 AllowList **removed** Entry (hash k+I43mgn...) · `C:\dev\T-IA-Connect-\tools\NameProbe\bin\Release\net48\NameProbe.exe`
+- 2026-12-20 02:25 · V20 Whitelist **removed** Entry (hash QCEPs+Ce...), V21 AllowList **removed** Entry (hash QCEPs+Ce...) · `C:\dev\T-IA-Connect-\tools\SettingsProbe\bin\Release\net48\SettingsProbe.exe`
+- 2026-12-20 02:25 · V20 Whitelist **removed** Entry (hash +bblP2ig...), V21 AllowList **removed** Entry (hash +bblP2ig...) · `C:\dev\T-IA-Connect-\tools\SizeProbe\bin\Release\net48\SizeProbe.exe`
+- 2026-12-20 02:25 · V20 Whitelist **removed** Entry (hash zZOuTLKS...), V21 AllowList **removed** Entry (hash zZOuTLKS...) · `C:\dev\T-IA-Connect-\tools\UmacProbe\bin\Release\net48\UmacProbe.exe`
+- 2026-12-20 02:25 · V20 Whitelist **removed** Entry (hash ZuYMRHBh...), V21 AllowList **removed** Entry (hash ZuYMRHBh...) · `C:\dev\T-IA-Connect-\tools\XrefProbe\bin\Release\net48\XrefProbe.exe`
+- 2026-12-20 02:25 · V20 Whitelist **removed** Entry (103) (hash HJeWyFC/...), V21 AllowList **removed** Entry (88) (hash HJeWyFC/...) · `C:\Users\tia\AppData\Local\Temp\claude\c838353f660612bb\107c1806-90c6-4728-976e-07c720b31d6e\scratchpad\rn84-pub\TiaMcpBridge.exe`
 
 ## Questions for the reviewer
 
@@ -303,4 +301,13 @@ before each item, act on the answers and delete answered questions once done. Cl
 ## Done
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
+
+- [x] **Second: carry over the old checkout's unfinished work** (owner, 2026-12-20): the changes were already in this checkout,
+  uncommitted, and are line for line the old checkout's (compared), so no patch file was needed. Looked over for real names
+  (none); CHANGELOG lines written fresh under *After 0.15.0-rc.1*. The old checkout stays as it was.
+- [x] **The tool list, smaller** (reviewer, 2026-12-19): `tools/list` was 50,604 bytes for 42 tools, with read-only on 30,626 for 27
+  (review mode changes nothing); now 43,851 and 26,777. Without the escapes of the transport: 41,300 to 34,734 characters,
+  read-only 24,739 to 20,975. 30 descriptions and the longest argument texts say the same in fewer words; every tool keeps
+  its arguments. One test keeps the list under 35,000 characters (read-only 21,000), another holds 26 rules that must stay
+  in it (refusals, "only when the user", the password, safety); the README-and-descriptions tests pass.
 

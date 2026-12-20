@@ -4,7 +4,7 @@
     release, as GitHub's build makes them for a tag.
 
 .DESCRIPTION
-    GitHub builds only release tags (owner, 2026-12-14), so the test VM makes the builds of main. The build runs in a fresh
+    GitHub tests every push but keeps files only for release tags, so the test VM makes the builds of main. The build runs in a fresh
     clone of the commit on origin/main: nothing uncommitted gets in, and this repository's dist, which a running bridge may
     use, stays as it is. Nothing is installed, published or tagged.
 

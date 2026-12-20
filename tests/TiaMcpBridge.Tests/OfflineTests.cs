@@ -1627,6 +1627,78 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void Why_off_names_inputs_timers_jumps_fixed_values_and_the_call()
+        {
+            // ten coils of a real export checked against their networks and callers, 2026-12-20: a sensor a simulation block writes too
+            // was traced into that block only, its jump was not named, a timer's output read "not in this export", "AND false" looked like
+            // one more thing to check, a bit that is only reset did not say so, and nothing told whether the block runs at all
+            var export = CopyFixture();
+            var blocks = Path.Combine(export, "PLC_Line_A", "Program blocks");
+            string Global(int uid, params string[] parts) => "<Access Scope=\"GlobalVariable\" UId=\"" + uid + "\"><Symbol>" + string.Concat(parts.Select(p => "<Component Name=\"" + p + "\" />")) + "</Symbol></Access>";
+            string Con(int uid, string pin) => "<NameCon UId=\"" + uid + "\" Name=\"" + pin + "\" />";
+            string Op(int uid) => "<IdentCon UId=\"" + uid + "\" />";
+            string Unit(int id, string parts, string label, params string[] wires) =>
+                "<SW.Blocks.CompileUnit ID=\"" + id + "\" CompositionName=\"CompileUnits\"><AttributeList><NetworkSource><FlgNet xmlns=\"http://www.siemens.com/automation/Openness/SW/NetworkSource/FlgNet/v5\">" +
+                (label == null ? "" : "<Labels><LabelDeclaration UId=\"90\"><Label Name=\"" + label + "\" /></LabelDeclaration></Labels>") + "<Parts>" + parts + "</Parts><Wires>" +
+                string.Concat(wires.Select((w, i) => "<Wire UId=\"" + (50 + i) + "\">" + w + "</Wire>")) + "</Wires></FlgNet></NetworkSource><ProgrammingLanguage>FBD</ProgrammingLanguage></AttributeList></SW.Blocks.CompileUnit>";
+            void Fc(string name, int number, params string[] units) => File.WriteAllText(Path.Combine(blocks, name + ".xml"), "<?xml version=\"1.0\" encoding=\"utf-8\"?><Document><Engineering version=\"V20\" />" +
+                "<SW.Blocks.FC ID=\"0\"><AttributeList><Name>" + name + "</Name><Number>" + number + "</Number><ProgrammingLanguage>FBD</ProgrammingLanguage></AttributeList><ObjectList>" + string.Concat(units) + "</ObjectList></SW.Blocks.FC></Document>");
+            const string and2 = "<Part Name=\"A\" UId=\"30\"><TemplateValue Name=\"Card\" Type=\"Cardinality\">2</TemplateValue></Part>";
+            Fc("Sim_Logic", 416,
+                Unit(1, Global(21, "Sim_On") + "<Access Scope=\"Label\" UId=\"22\"><Label Name=\"SIM_END\" /></Access><Part Name=\"JumpNot\" UId=\"31\" />", null, Op(21) + Con(31, "in"), Op(22) + Con(31, "label")),
+                Unit(2, Global(21, "Sim_On") + Global(22, "Part_Present") + "<Part Name=\"Coil\" UId=\"31\" />", null, Op(21) + Con(31, "in"), Op(22) + Con(31, "operand")),
+                Unit(3, Global(21, "Enable_TON", "Q") + Global(22, "Only_Reset") + "<Part Name=\"RCoil\" UId=\"31\" />", "SIM_END", Op(21) + Con(31, "in"), Op(22) + Con(31, "operand")),
+                Unit(4, Global(21, "Enable_Key") + "<Access Scope=\"TypedConstant\" UId=\"22\"><Constant><ConstantValue>T#3S</ConstantValue></Constant></Access>" +
+                        "<Part Name=\"TON\" UId=\"31\"><Instance Scope=\"GlobalVariable\" UId=\"32\"><Component Name=\"Enable_TON\" /></Instance></Part>", null, Op(21) + Con(31, "IN"), Op(22) + Con(31, "PT")),
+                Unit(5, Global(21, "Part_Present") + "<Access Scope=\"LiteralConstant\" UId=\"22\"><Constant><ConstantType>Bool</ConstantType><ConstantValue>false</ConstantValue></Constant></Access>" + Global(23, "Never_On") +
+                        and2 + "<Part Name=\"Coil\" UId=\"31\" />", null, Op(21) + Con(30, "in1"), Op(22) + Con(30, "in2"), Con(30, "out") + Con(31, "in"), Op(23) + Con(31, "operand")),
+                Unit(6, Global(21, "Late_Start") + "<Access Scope=\"TypedConstant\" UId=\"22\"><Constant><ConstantValue>T#3S</ConstantValue></Constant></Access>" +
+                        "<Part Name=\"TON\" UId=\"31\"><Instance Scope=\"GlobalVariable\" UId=\"32\"><Component Name=\"Late_TON\" /></Instance></Part>", null, Op(21) + Con(31, "IN"), Op(22) + Con(31, "PT")),
+                Unit(7, Global(21, "Late_TON", "Q") + Global(22, "Late_Start") + Global(23, "Late_Output") + and2 + "<Part Name=\"Coil\" UId=\"31\" />", null,
+                        Op(21) + Con(30, "in1"), Op(22) + Con(30, "in2"), Con(30, "out") + Con(31, "in"), Op(23) + Con(31, "operand")),
+                Unit(8, Global(21, "Enable_Key") + Global(22, "Late_Start") + "<Part Name=\"Coil\" UId=\"31\" />", null, Op(21) + Con(31, "in"), Op(22) + Con(31, "operand")));
+            Fc("Sim_Caller", 417, Unit(1, Global(21, "Sim_Allowed") + "<Call UId=\"31\"><CallInfo Name=\"Sim_Logic\" BlockType=\"FC\" /></Call>", null, Op(21) + Con(31, "en")));
+            File.WriteAllText(Path.Combine(export, "PLC_Line_A", "PLC tags", "Sim tags.xml"), "<?xml version=\"1.0\" encoding=\"utf-8\"?><Document><Engineering version=\"V20\" /><SW.Tags.PlcTagTable ID=\"0\"><AttributeList><Name>Sim tags</Name></AttributeList>" +
+                "<ObjectList><SW.Tags.PlcTag ID=\"1\" CompositionName=\"Tags\"><AttributeList><DataTypeName>Bool</DataTypeName><LogicalAddress>%I5.0</LogicalAddress><Name>Part_Present</Name></AttributeList></SW.Tags.PlcTag></ObjectList></SW.Tags.PlcTagTable></Document>");
+            Call("offline_open", new JsonObject { ["folder"] = export });
+            JsonNode Ask(string operand) => Call("offline_check", new JsonObject { ["what"] = "why_off", ["operand"] = operand });
+            string[] Lines(JsonNode answer, string key) => answer[key]!.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+
+            const string nothing = ": not written by the PLC program here (written by the HMI, another PLC, or online)";
+            var never = Ask("Never_On");
+            Assert.Equal(new[]
+            {
+                "Sim_Logic, network 5: on when \"Part_Present\" AND false (a fixed FALSE is wired in: this is never true)",
+                "  \"Part_Present\": an input (%I5.0): it comes from the plant. The program writes it too (a simulation or test block, for example):",
+                "  \"Part_Present\": Sim_Logic, network 2: on when \"Sim_On\"; skipped when NOT \"Sim_On\" (network 1 jumps over it to SIM_END)",
+                "    \"Sim_On\"" + nothing,
+            }, Lines(never, "trace"));
+            Assert.Equal(new[] { "Sim_Logic: called in Sim_Caller, network 1 when \"Sim_Allowed\"" }, Lines(never, "called"));
+            Assert.Equal(new[]
+            {
+                "the program only resets it; what sets it is not in this export (the HMI, another PLC, or a write of the whole structure)",
+                "Sim_Logic, network 3: reset (R) when \"Enable_TON\".Q",                              // the label's own network is not jumped over
+                "  \"Enable_TON\".Q: Sim_Logic, network 4: is output Q of TON (PT T#3S), started by \"Enable_Key\"",
+                "    \"Enable_Key\"" + nothing,
+            }, Lines(Ask("Only_Reset"), "trace"));
+            // first met at the last level (through the timer), then again one level up: there its own conditions are listed
+            Assert.Equal(new[]
+            {
+                "Sim_Logic, network 7: on when \"Late_TON\".Q AND \"Late_Start\"",
+                "  \"Late_TON\".Q: Sim_Logic, network 6: is output Q of TON (PT T#3S), started by \"Late_Start\"",
+                "    \"Late_Start\": Sim_Logic, network 8: on when \"Enable_Key\"",
+                "  \"Late_Start\": Sim_Logic, network 8: on when \"Enable_Key\"",
+                "    \"Enable_Key\"" + nothing,
+            }, Lines(Ask("Late_Output"), "trace"));
+            Assert.Equal(new[] { "an input (%I5.0): it comes from the plant. The program writes it too (a simulation or test block, for example):" }, Lines(Ask("Part_Present"), "trace").Take(1));
+            Assert.Equal(new[] { "not written by the PLC program here (written by the HMI, another PLC, or online)" }, Lines(Ask("Sim_Allowed"), "trace"));
+
+            File.Delete(Path.Combine(blocks, "Sim_Caller.xml"));
+            Call("offline_open", new JsonObject { ["folder"] = export });
+            Assert.Equal(new[] { "Sim_Logic: no block in this export calls it: unless a library block does, it never runs" }, Lines(Ask("Never_On"), "called"));
+        }
+
+        [Fact]
         public void Timers_and_limits_are_read_once_per_opened_export()
         {
             // reviewer, 2026-12-18: 3 to 4 s on every call on a real PLC, 7 to 9 s on one twice that size, and what='all' asks it

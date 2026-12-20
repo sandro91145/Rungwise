@@ -675,7 +675,7 @@ namespace TiaMcpBridge.Tests
         [InlineData("Bool", "%Q700.4")]
         [InlineData("Bool", "%I701.1")]
         [InlineData("Bool", "%M100.7")]
-        [InlineData("\"iUDT_PO_ROBOT_FAILSAFE_BASIC\"", "%Q10000.0")]
+        [InlineData("\"LIB_UDT_PO_ROBOT\"", "%Q10000.0")]
         [InlineData("\"UDT_Motor\"", "%I1000.0")]
         [InlineData("\"ZZ_Udt_Chg\"", "%MB600")]
         [InlineData("Byte", "%IB1000")]

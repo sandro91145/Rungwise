@@ -24,6 +24,9 @@ namespace TiaMcpBridge.Mcp
         /// <summary>How many characters an answer takes in the conversation (tools keep big answers under a budget).</summary>
         internal static int AnswerChars(object answer) => JsonSerializer.Serialize(answer, ResultJson).Length;
 
+        /// <summary>The same in bytes: what the 60 KB a client takes in one answer are counted in.</summary>
+        internal static int AnswerBytes(object answer) => JsonSerializer.SerializeToUtf8Bytes(answer, ResultJson).Length;
+
         static readonly JsonSerializerOptions ResultJson = new JsonSerializerOptions
         {
             WriteIndented = true,

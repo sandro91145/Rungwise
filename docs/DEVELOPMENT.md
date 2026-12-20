@@ -26,7 +26,7 @@ Requirements: .NET 8 SDK (tests) and the .NET Framework 4.8 targeting pack (the 
 
 ```
 dotnet test tests/TiaMcpBridge.Tests
-dotnet test tests/TiaMcpBridge.Tests -p:TestNet48=true -f net48   # the same tests on .NET Framework 4.8 (Windows; GitHub runs net8.0 only, for a release tag)
+dotnet test tests/TiaMcpBridge.Tests -p:TestNet48=true -f net48   # the same tests on .NET Framework 4.8 (Windows; GitHub runs net8.0 only, on every push)
 .\build.ps1                      # tests + dist\TiaMcpBridge\TiaMcpBridge.exe + zip
 dist\TiaMcpBridge\TiaMcpBridge.exe --check
 ```
@@ -109,7 +109,8 @@ bridge on its own. In that VM, these rules replace the ones above where they dif
   OFFLINE-MODE.md) is part of 1.0: build those new read-only tools. They are established work, not new work.
 - **This repository is public.** No real project, PLC, library, company or person name, no real path from the
   owner's projects, no e-mail address, in any commit (code, tests, docs, commit messages). The local guard
-  (`C:\dev\rungwise-local\private-words.txt`, see the backlog) refuses such a commit; never bypass it (`--no-verify`).
+  (`.git\hooks`, with the words in `C:\dev\rungwise-local\private-words.txt`) refuses such a commit; never bypass it
+  (`--no-verify`). A new clone has no hooks: copy them before the first commit there.
 - **Never:** change the version, tag, create releases (unless a backlog item names the version and says the owner
   approved it), change CI, touch safety (F) blocks, or delete anything outside `ZZ_`.
 - **When stuck** (a TIA Portal dialog that needs a person, a licence prompt, the same failure three times), or when an item

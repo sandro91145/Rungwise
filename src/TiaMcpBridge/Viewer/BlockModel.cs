@@ -126,6 +126,7 @@ namespace TiaMcpBridge.Viewer
         public Dictionary<string, Operand> Operands { get; } = new Dictionary<string, Operand>();
         public Dictionary<string, Element> Elements { get; } = new Dictionary<string, Element>();
         public List<Wire> Wires { get; } = new List<Wire>();
+        public List<string> Labels { get; } = new List<string>();      // jump labels this network starts with
     }
 
     internal sealed class Operand
@@ -377,6 +378,8 @@ namespace TiaMcpBridge.Viewer
         static FlgNet ParseFlgNet(XElement flg)
         {
             var net = new FlgNet();
+            foreach (var l in Kid(flg, "Labels")?.Elements() ?? Enumerable.Empty<XElement>())
+                if (Kid(l, "Label")?.Attribute("Name")?.Value is string declared) net.Labels.Add(declared);
             foreach (var p in Kid(flg, "Parts")?.Elements() ?? Enumerable.Empty<XElement>())
             {
                 var uid = p.Attribute("UId")?.Value;

@@ -191,9 +191,11 @@ wrong drawing in the app. These do not restart the two weeks.
 4. **Find the place:** the log lines have only the time, not the date. Look up your problem's time in
    `activity.jsonl` (or *Activity & backups → Activity*, which shows it live), note the call's `pid`, and the
    log lines of that call are the ones with `#<pid>` around that time.
-5. **Report it** as an issue on GitHub (or to whoever looks after your installation): what you asked,
-   what happened, what you expected, the date and time, the bridge and TIA Portal versions, and whether it is serious
-   as defined above. Attach the zip, and a screenshot of the app or TIA Portal if it shows the problem.
+5. **Report it** as an [issue on GitHub](https://github.com/sandro91145/Rungwise/issues) (or to whoever looks after your
+   installation): what you asked, what happened, what you expected, the date and time, the bridge and TIA Portal versions,
+   and whether it is serious as defined above. **Issues there are public:** write made-up names for your project, PLC,
+   blocks and tags, and do not attach the zip or a screenshot that shows real ones. Say that you have them; they go to the
+   maintainer privately.
 
 ### What is in these files, and what to leave out
 

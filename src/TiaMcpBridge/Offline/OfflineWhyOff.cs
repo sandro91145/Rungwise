@@ -24,7 +24,7 @@ namespace TiaMcpBridge.Offline
             public Dictionary<string, string> Addresses;     // tag name → address, for "an input"
             public Dictionary<string, Viewer.BlockDocument> Docs = new Dictionary<string, Viewer.BlockDocument>(StringComparer.OrdinalIgnoreCase);
             public Dictionary<string, string> Sources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            public HashSet<string> Seen = new HashSet<string>(StringComparer.Ordinal);
+            public Dictionary<string, int> Seen = new Dictionary<string, int>(StringComparer.Ordinal);     // operand → the level it was shown at
             public List<string> Lines = new List<string>();
             public bool Cut;
         }
@@ -55,6 +55,8 @@ namespace TiaMcpBridge.Offline
                 ["no_live_values"] = "The export holds no live values: this shows what the program needs, not what is true now. Check the conditions online in TIA Portal (a watch table).",
                 ["read_only"] = "Read from the exported files, without TIA Portal.",
             };
+            var called = c.Writes.Where(u => Same(u.Operand, wanted)).Select(u => u.Block).Distinct(StringComparer.OrdinalIgnoreCase).Take(5).Select(b => Called(c, b)).Where(t => t != null).ToList();
+            if (called.Count > 0) answer["called"] = called;
             if (c.Cut) answer["left_out"] = "The trace is cut at " + MaxLines + " lines; trace a condition on its own with operand=… .";
             answer["seconds"] = Math.Round(watch.Elapsed.TotalSeconds, 1);
             return answer;
@@ -80,33 +82,136 @@ namespace TiaMcpBridge.Offline
         {
             var key = (operand.StartsWith("#", StringComparison.Ordinal) ? inBlock + "|" : "") + operand;
             var label = depth == 0 ? "" : operand + ": ";
-            if (!c.Seen.Add(key)) { if (depth > 0) Add(c, depth, label + "traced above"); return; }
+            // shown at the last level only, its own conditions were left out: show it again where there is room for them
+            if (c.Seen.TryGetValue(key, out var shown) && (shown <= depth || shown + 1 < MaxDepth)) { if (depth > 0) Add(c, depth, label + "traced above"); return; }
+            c.Seen[key] = depth;
             var writes = c.Writes.Where(u => Same(u.Operand, operand) && (!operand.StartsWith("#", StringComparison.Ordinal) || string.Equals(u.Block, inBlock, StringComparison.OrdinalIgnoreCase)))
                                  .GroupBy(u => u.Block + "|" + u.Network + "|" + u.Line + "|" + u.Place).Select(g => g.First()).ToList();
             if (writes.Count == 0)
             {
-                if (depth > 0) Add(c, depth, label + NotWritten(c, operand));
+                // a timer's output is written by the timer itself (real PLC, 2026-12-20: "IDB_x_TON".Q read "not in this export")
+                var (at, text, operands) = InstanceOutput(c, operand, inBlock);
+                Add(c, depth, label + (text != null ? at.Block + ", " + at.Where + ": " + text : NotWritten(c, operand)));
+                if (text == null || depth + 1 >= MaxDepth) return;
+                foreach (var o in operands.Distinct(StringComparer.OrdinalIgnoreCase)) Trace(c, o, at.Block, depth + 1);
                 return;
             }
-            foreach (var w in writes)
+            // a sensor that a simulation block writes too (real PLC, 2026-12-20) was traced into that block only
+            var input = InputText(c, operand);
+            if (input != null) Add(c, depth, label + input + ". The program writes it too (a simulation or test block, for example):");
+            var found = writes.Select(w => (write: w, condition: Condition(c, w, operand))).ToList();
+            if (input == null && found.All(f => f.condition.text.StartsWith("reset (R) ", StringComparison.Ordinal)))
+                Add(c, depth, label + "the program only resets it; what sets it is not in this export (the HMI, another PLC, or a write of the whole structure)");
+            foreach (var (w, condition) in found)
             {
-                var (text, operands) = Condition(c, w, operand);
-                var where = w.Block + ", " + w.Where;
-                Add(c, depth, label + where + ": " + text);
+                Add(c, depth, label + w.Block + ", " + w.Where + ": " + condition.text);
                 if (depth + 1 >= MaxDepth) continue;
-                foreach (var o in operands.Distinct(StringComparer.OrdinalIgnoreCase)) Trace(c, o, w.Block, depth + 1);
+                foreach (var o in condition.operands.Distinct(StringComparer.OrdinalIgnoreCase)) Trace(c, o, w.Block, depth + 1);
             }
         }
 
-        static string NotWritten(Context c, string operand)
+        static OfflineItem Block(Context c, string name) =>
+            c.Export.Items.FirstOrDefault(i => i.Plc == c.Plc && string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase) && !i.IsLibraryLink && !i.IsTagTable);
+
+        /// <summary>Where a block that writes the operand is called, and when: a block that is not called writes nothing.</summary>
+        static string Called(Context c, string name)
         {
-            var address = operand.StartsWith("%", StringComparison.Ordinal) ? operand
-                        : operand.StartsWith("\"", StringComparison.Ordinal) && c.Addresses.TryGetValue(operand.Trim('"'), out var a) ? a : null;
+            var item = Block(c, name);
+            if (item == null || item.Type == "OB") return null;
+            var calls = OfflineExports.AllUsages(c.Export, c.Plc).Where(u => u.Access == "Call" && Same(u.Operand, "\"" + name + "\""))
+                                      .GroupBy(u => u.Block + "|" + u.Where).Select(g => g.First()).ToList();
+            if (calls.Count == 0)
+                return name + ": " + (item.IsSafety ? "no call in this export; the safety program's main block is called by its F-OB"
+                                                    : "no block in this export calls it: unless a library block does, it never runs");
+            return name + ": called in " + string.Join("; ", calls.Take(3).Select(u => u.Block + ", " + u.Where + CalledWhen(c, u, name))) + (calls.Count > 3 ? " and " + (calls.Count - 3) + " more places" : "");
+        }
+
+        static string CalledWhen(Context c, Viewer.Usage call, string name)
+        {
+            try
+            {
+                var item = Block(c, call.Block);
+                if (item == null || item.Lines.HasValue || call.Network == 0) return "";
+                var net = Doc(c, item).Networks.FirstOrDefault(n => n.Index == call.Network)?.Graph;
+                var element = net?.Elements.Values.FirstOrDefault(e => e.IsCall && string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase));
+                var en = element == null ? null : Feeding(net, element.UId, "en");
+                var when = en == null || en.Kind == Viewer.EndpointKind.Powerrail || en.Kind == Viewer.EndpointKind.Open ? "" : " when " + Fbd(net, null, "", en).Item1;
+                return (when == " when TRUE" ? "" : when) + SkippedWhen(c, item, call.Network).text;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException) && !(e is UserError)) { return ""; }
+        }
+
+        static Viewer.Endpoint Feeding(Viewer.FlgNet net, string uid, string pin) =>
+            net.Wires.FirstOrDefault(w => w.Targets.Any(t => t.Kind == Viewer.EndpointKind.Pin && t.UId == uid && string.Equals(t.Pin, pin, StringComparison.OrdinalIgnoreCase)))?.Source;
+
+        /// <summary>
+        /// The jumps of a LAD/FBD block that pass over a network: the bit then keeps its last value, whatever the network says
+        /// (real PLC, 2026-12-20: a simulation block that jumps to its end while simulation is off).
+        /// </summary>
+        static (string text, List<string> operands) SkippedWhen(Context c, OfflineItem item, int network)
+        {
+            var text = "";
+            var operands = new List<string>();
+            var doc = Doc(c, item);
+            foreach (var n in doc.Networks.Where(n => n.Index < network && n.Graph != null))
+                foreach (var jump in n.Graph.Elements.Values.Where(e => !e.IsCall && (e.Name == "Jump" || e.Name == "JumpNot")))
+                {
+                    var to = Feeding(n.Graph, jump.UId, "label");
+                    if (to == null || !n.Graph.Operands.TryGetValue(to.UId, out var label)) continue;
+                    if (!doc.Networks.Any(x => x.Index > network && x.Graph != null && x.Graph.Labels.Contains(label.Text, StringComparer.OrdinalIgnoreCase))) continue;
+                    var feed = Feeding(n.Graph, jump.UId, "in");
+                    var (when, used) = feed == null ? ("TRUE", new List<string>()) : Fbd(n.Graph, null, "", feed);
+                    text += "; skipped " + (when == "TRUE" ? "always" : "when " + (jump.Name == "JumpNot" ? "NOT " + (when.Contains(" ") ? "(" + when + ")" : when) : when)) +
+                            " (network " + n.Index + " jumps over it to " + label.Text + ")";
+                    operands.AddRange(used);
+                }
+            return (text, operands);
+        }
+
+        /// <summary>An output of a timer or counter box: what starts it, from the network the box is in.</summary>
+        static (Viewer.Usage at, string text, List<string> operands) InstanceOutput(Context c, string operand, string inBlock)
+        {
+            var member = Regex.Match(operand, @"^(.+)\.([A-Za-z_]\w*)$");
+            if (!member.Success) return (null, null, null);
+            var name = member.Groups[1].Value;
+            foreach (var u in c.Instances.Where(u => Same(u.Operand, name) && (name[0] != '#' || string.Equals(u.Block, inBlock, StringComparison.OrdinalIgnoreCase))))
+            {
+                var item = Block(c, u.Block);
+                if (item == null || item.Lines.HasValue || u.Network == 0) continue;
+                try
+                {
+                    var net = Doc(c, item).Networks.FirstOrDefault(n => n.Index == u.Network)?.Graph;
+                    var box = net?.Elements.Values.FirstOrDefault(e => !e.IsCall && Same(e.Instance, name));
+                    if (box == null) continue;
+                    var (text, operands) = Fbd(net, null, "", new Viewer.Endpoint { Kind = Viewer.EndpointKind.Pin, UId = box.UId, Pin = member.Groups[2].Value });
+                    return (u, "is " + text, operands);
+                }
+                catch (Exception e) when (!(e is OutOfMemoryException) && !(e is UserError)) { }
+            }
+            return (null, null, null);
+        }
+
+        /// <summary>"an input (%I1.0): it comes from the plant", or null when the operand is no input.</summary>
+        static string InputText(Context c, string operand)
+        {
+            var address = Address(c, operand);
             if (address != null && Regex.IsMatch(address, @"^%[IE]", RegexOptions.IgnoreCase)) return "an input (" + address + "): it comes from the plant";
             // a member of a structured input tag ("Robot_In".status.ready at %I100.0): real PLC, 2026-12-18, 69 of 94 early stops
             var tag = Regex.Match(operand, @"^""([^""]+)""[.\[]");
             if (tag.Success && c.Addresses.TryGetValue(tag.Groups[1].Value, out var whole) && Regex.IsMatch(whole, @"^%[IE]", RegexOptions.IgnoreCase))
                 return "an input: part of the input tag \"" + tag.Groups[1].Value + "\" (from " + whole + "): it comes from the plant or a device on the field bus";
+            return null;
+        }
+
+        static string Address(Context c, string operand) =>
+            operand.StartsWith("%", StringComparison.Ordinal) ? operand
+            : operand.StartsWith("\"", StringComparison.Ordinal) && c.Addresses.TryGetValue(operand.Trim('"'), out var a) ? a : null;
+
+        static string NotWritten(Context c, string operand)
+        {
+            var address = Address(c, operand);
+            var input = InputText(c, operand);
+            if (input != null) return input;
             if (operand.StartsWith("#", StringComparison.Ordinal)) return "a parameter or local of the block: set by its caller or kept from the last cycle";
             // a member of an instance DB is set inside its FB (real PLC, 2026-12-18: traces stopped at "not written" for timers
             // and flags of the function-group FBs)
@@ -129,6 +234,9 @@ namespace TiaMcpBridge.Offline
                 var item = c.Export.Items.FirstOrDefault(i => i.Plc == c.Plc && string.Equals(i.Name, db.Groups[1].Value, StringComparison.OrdinalIgnoreCase) && !i.IsTagTable);
                 if (item != null && item.IsSafety)
                     return "in the safety DB \"" + item.Name + "\", which no block here writes: the safety runtime or F-I/O fill it (not in an export)";
+                var inside = item != null ? null : c.Instances.FirstOrDefault(u => Same(u.Operand, "\"" + db.Groups[1].Value + "\""));
+                if (inside != null)
+                    return "a value inside \"" + db.Groups[1].Value + "\", an instance of " + inside.Context.Replace(" (instance)", "") + " called in " + inside.Block + ", " + inside.Where + ": set inside that block";
                 if (item == null && !c.Addresses.ContainsKey(db.Groups[1].Value))
                     return "in \"" + db.Groups[1].Value + "\", which is not in this export (an F-I/O or system DB, or a library DB): look at it in TIA Portal";
             }
@@ -177,7 +285,12 @@ namespace TiaMcpBridge.Offline
                 }
                 var doc = Doc(c, item);
                 var net = doc.Networks.FirstOrDefault(n => n.Index == w.Network);
-                if (net?.Graph != null) return Fbd(net.Graph, operand, w.Context);
+                if (net?.Graph != null)
+                {
+                    var (condition, uses) = Fbd(net.Graph, operand, w.Context);
+                    var skipped = SkippedWhen(c, item, w.Network);
+                    return (condition + skipped.text, uses.Concat(skipped.operands).ToList());
+                }
                 // by the network's language: STL calls have := too (a real PLC: 72 STL lines read as SCL)
                 if (net?.Text != null) return string.Equals(net.Language, "SCL", StringComparison.OrdinalIgnoreCase) ? Scl(net.Text, w.Line, operand) : Stl(net.Text, operand, w.Line);
             }
@@ -193,7 +306,8 @@ namespace TiaMcpBridge.Offline
 
         // ------------------------------------------------------------ LAD / FBD
 
-        static (string, List<string>) Fbd(Viewer.FlgNet net, string operand, string context)
+        /// <param name="only">Describe just this point of the network (a pin, what feeds a jump) instead of what writes the operand.</param>
+        static (string, List<string>) Fbd(Viewer.FlgNet net, string operand, string context, Viewer.Endpoint only = null)
         {
             // pins by name in any case: TIA Portal writes the SR box's pins as s and r1 (real PLC: "set when (open)")
             var feeds = new Dictionary<string, Viewer.Endpoint>(StringComparer.OrdinalIgnoreCase);       // "uid.pin" → what feeds it
@@ -280,6 +394,40 @@ namespace TiaMcpBridge.Offline
                     }
                 }
             }
+            // a constant that decides the whole condition: "… AND false" looked like one more thing to check (real PLC, 2026-12-20)
+            bool? Fixed(Viewer.Endpoint end, int level = 0)
+            {
+                if (end == null || level > 50) return null;
+                if (end.Kind == Viewer.EndpointKind.Powerrail) return true;
+                if (end.Kind == Viewer.EndpointKind.Operand)
+                    return net.Operands.TryGetValue(end.UId, out var o) && (o.Scope ?? "").EndsWith("Constant", StringComparison.Ordinal) && bool.TryParse((o.Text ?? "").Trim('"'), out var b) ? b : (bool?)null;
+                if (end.Kind != Viewer.EndpointKind.Pin || !net.Elements.TryGetValue(end.UId, out var e) || e.IsCall) return null;
+                bool? Pin(string pin)
+                {
+                    var v = feeds.TryGetValue(e.UId + "." + pin, out var src) ? Fixed(src, level + 1) : null;
+                    return e.Negated.Contains(pin) ? !v : v;
+                }
+                switch (e.Name)
+                {
+                    case "A":
+                    case "O":
+                    {
+                        var ins = Enumerable.Range(1, Math.Max(1, e.Cardinality)).Select(i => "in" + i).Where(p => feeds.ContainsKey(e.UId + "." + p)).Select(Pin).ToList();
+                        var decides = e.Name == "O";
+                        return ins.Contains(decides) ? decides : ins.Count > 0 && ins.All(v => v == !decides) ? !decides : (bool?)null;
+                    }
+                    case "Contact":
+                    {
+                        var before = feeds.ContainsKey(e.UId + ".in") ? Pin("in") : true;
+                        var op = Pin("operand");
+                        return before == false || op == false ? false : before == true && op == true ? true : (bool?)null;
+                    }
+                    case "Not": return !Pin("in");
+                    case "Coil": case "SCoil": case "RCoil": return Pin("in");
+                    default: return null;
+                }
+            }
+            if (only != null) return (Describe(only), operands);
             // the coil, or the box output, that writes the operand
             foreach (var wire in net.Wires.Where(w => w.Source.Kind == Viewer.EndpointKind.Operand && net.Operands.TryGetValue(w.Source.UId, out var o) && Same(o.Text, operand)))
                 foreach (var t in wire.Targets.Where(t => t.Kind == Viewer.EndpointKind.Pin && t.Pin == "operand" && net.Elements.ContainsKey(t.UId)))
@@ -293,7 +441,8 @@ namespace TiaMcpBridge.Offline
                     }
                     var when = Feed(coil.UId, "in") ?? "(open)";
                     var verb = coil.Name == "SCoil" ? "set (S) when " : coil.Name == "RCoil" ? "reset (R) when " : coil.Negated.Contains("operand") || coil.Name == "NCoil" ? "off when " : "on when ";
-                    return (verb + when, operands);
+                    var never = feeds.TryGetValue(coil.UId + ".in", out var wired) && Fixed(wired) == false && when != "FALSE";
+                    return (verb + when + (never ? " (a fixed FALSE is wired in: this is never true)" : ""), operands);
                 }
             foreach (var wire in net.Wires.Where(w => w.Source.Kind == Viewer.EndpointKind.Pin && w.Targets.Any(t => t.Kind == Viewer.EndpointKind.Operand && net.Operands.TryGetValue(t.UId, out var o) && Same(o.Text, operand))))
                 return ("is " + Describe(wire.Source), operands);

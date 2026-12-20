@@ -410,10 +410,10 @@ namespace TiaMcpBridge.Tests
         void FailsafeIo()
         {
             Call("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(
-                Tag("010DEV001_PI", "\"iUDT_PI_STU\"", "%I4000.0"),
+                Tag("010DEV001_PI", "\"LIB_UDT_PI_STU\"", "%I4000.0"),
                 Tag("010DEV001-Errorword", "Word", "%IW4004"),
-                Tag("010DEV001_PI_F", "\"iUDT_PI_F_STU\"", "%I4010.0"),
-                Tag("010DEV001_PO_F", "\"iUDT_PO_F_STU\"", "%Q4010.0")) });
+                Tag("010DEV001_PI_F", "\"LIB_UDT_PI_F_STU\"", "%I4010.0"),
+                Tag("010DEV001_PO_F", "\"LIB_UDT_PO_F_STU\"", "%Q4010.0")) });
             Call("tia_write_tags", new JsonObject { ["table"] = "Other", ["tags"] = new JsonArray(Tag("Lamp", "Bool", "%Q10.0")) });
             Late.Call(Late.Get(session.Project, "Devices"), "CreateFailsafeStation", "ET200SP_F", Plc.DeviceItem, 4010, 48, 4010, 48);
             TiaMcpBridge.Tia.Safety.ForgetIo(session.Project);                                               // as tia_add_device does
@@ -457,7 +457,7 @@ namespace TiaMcpBridge.Tests
         public void Tags_on_fail_safe_io_are_marked_and_never_changed()
         {
             FailsafeIo();
-            DataType("iUDT_PI_STU", "<Member Name=\"bits\" Datatype=\"Array[0..31] of Bool\" />");   // 4 bytes, as in the real copy
+            DataType("LIB_UDT_PI_STU", "<Member Name=\"bits\" Datatype=\"Array[0..31] of Bool\" />");   // 4 bytes, as in the real copy
 
             var doorBox = Call("tia_list_tags", new JsonObject { ["table"] = "Door_Box" })!["tables"]![0]!["tags"]!.AsArray();
             var marked = doorBox.Where(t => t!["safety_io"] != null).Select(t => t!["name"]!.GetValue<string>()).ToList();
@@ -715,14 +715,14 @@ namespace TiaMcpBridge.Tests
         public void Io_tags_of_a_data_type_or_an_array_are_measured_against_the_fail_safe_io()
         {
             // reviewer, 2026-12-07: a tag of a PLC data type or an array counted as one byte. The door guard layout of the real copy:
-            // the standard part iUDT_PI_STU at %I4000.0 (4 bytes), the error word at %IW4004, the F part from %I4010
+            // the standard part LIB_UDT_PI_STU at %I4000.0 (4 bytes), the error word at %IW4004, the F part from %I4010
             FailsafeIo();
             SafetyProgram();
-            DataType("iUDT_PI_STU", "<Member Name=\"bits\" Datatype=\"Array[0..31] of Bool\" />");
+            DataType("LIB_UDT_PI_STU", "<Member Name=\"bits\" Datatype=\"Array[0..31] of Bool\" />");
             DataType("ZZ_Long_STU", "<Member Name=\"words\" Datatype=\"Array[0..5] of Int\" />");      // 12 bytes
 
             Call("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(           // stops short: as before
-                Tag("010DEV001_PI", "\"iUDT_PI_STU\"", "%I4000.0", "standard part of the box")) });
+                Tag("010DEV001_PI", "\"LIB_UDT_PI_STU\"", "%I4000.0", "standard part of the box")) });
             Assert.Contains("fail-safe I/O %I4010…4015", Refused("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(
                 Tag("ZZ_Long", "\"ZZ_Long_STU\"", "%I4000.0")) }));                                           // %I4000..4011: reaches it
             Refused("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(

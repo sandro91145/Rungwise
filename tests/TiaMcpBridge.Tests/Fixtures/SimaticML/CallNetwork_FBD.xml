@@ -5,7 +5,7 @@
         <Parts>
           <Access Scope="GlobalVariable" UId="21">
             <Symbol>
-              <Component Name="FGDB_Drive@PROTEC_PLUS" />
+              <Component Name="LIB_Drive@PLUS" />
               <Component Name="busy" />
             </Symbol>
           </Access>
