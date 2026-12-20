@@ -16,11 +16,14 @@ Connects **Claude** (Claude Desktop, Claude Code or any MCP client) to **Siemens
 - **Claude works in your TIA project.** You ask, for example: *"Create an FB for a conveyor with start/stop, a jam timeout and fault reset, then compile it."* Claude reads your program, writes SCL, imports it, compiles it, reads the errors and fixes them.
 - **The app shows the project the way TIA Portal does:** project tree, LAD/FBD diagrams, SCL/STL code, GRAPH sequences in a single step view, cross-references and compile results, in a light or dark modern design.
 - **It's safe by default.** Every changed or deleted block is backed up first, it never downloads to a PLC, and nothing is saved unless you ask.
+- **It also works without TIA Portal.** Claude reads, searches and compares a folder TIA Portal exported (VCI export): two versions of a PLC, or two mirror lines, compared in seconds. See [Offline](#offline-an-export-folder-without-tia-portal).
 
 ![The app: project tree, a LAD block drawn like in TIA Portal, and the cross-references of the clicked operand](docs/images/app-lad-cross-references.png)
 <sub>The app with a LAD block. A click on an operand highlights it and lists where it is read and written. (Screenshots from the demo project.)</sub>
 
 > **Latest version: see [Releases](https://github.com/sandro91145/Rungwise/releases).** Download `TiaMcpBridge.mcpb` (Claude Desktop extension) or `TiaMcpBridge-win-x64.zip` (program with setup).
+>
+> **Now: release candidate [0.15.0-rc.1](https://github.com/sandro91145/Rungwise/releases/tag/v0.15.0-rc.1)** (pre-release). Start with **Read-only mode** on (see [Review only](#review-only-claude-reads-never-changes)). The files are not code-signed yet, so Windows may warn when you install them. Version 1.0 follows after two weeks of real use without a serious bug.
 
 ---
 
@@ -228,6 +231,24 @@ written into the folder or imported into TIA Portal, and it works in read-only m
 in an export, so their insides cannot be read; their callers and instance DBs can. How to make the export, what each
 tool answers and what it cannot see: [docs/OFFLINE-MODE.md](docs/OFFLINE-MODE.md).
 
+| Tool | What it answers |
+|---|---|
+| `offline_open` | The export's PLCs, TIA Portal version, language and counts, and the files it could not read |
+| `offline_list_blocks` | Blocks, data types, tag tables and library links, by folder |
+| `offline_read_networks` | One object, as `tia_read_networks` does online: networks, GRAPH steps and transitions, SCL and STL lines, DB members, tags |
+| `offline_find_references` | Where a tag, block or member is used; library blocks through their callers and instance DBs |
+| `offline_compare` | Two exports, or two PLCs of one: what is the same, changed, only on one side; safety blocks listed first. `format=markdown` gives a table to paste into a ticket |
+| `offline_instances` | Every instance DB of one function block, and which one is set unlike the others (start values that differ from the rest) |
+| `offline_check` | What in the whole export is worth a look: written twice, GRAPH, never used, timers and limits; also *why is this output off*. A list to check, not a verdict |
+
+In the app, the *Open an export folder* button shows an export as a tree with what is worth a look, and *Compare two export folders* lists what was added, removed and changed. Measured on
+a real export of about 1,500 objects: a compare in under 10 seconds the first time, about 3 seconds after that.
+
+**At plants that keep engineering PCs off the network:** export in TIA Portal as usual, take the folder out the way
+project backups already leave the plant, and review and compare it on an office PC. Nothing is installed on a factory
+PC, and the office PC needs no TIA Portal. A step-by-step guide is in [docs/DAILY-USE.md](docs/DAILY-USE.md), *At the
+machine without TIA Portal*.
+
 ## Safety
 
 - The bridge **never downloads to a PLC** and never goes online.
@@ -417,7 +438,7 @@ Send the end of `bridge.log` (see [Where files are](#where-files-are)) together 
 
 | Version | Changes |
 |---|---|
-| **Next** | About a hundred fixes since 0.14.2 from unattended testing on TIA Portal V20 and V21, no new tools: see [CHANGELOG.md](CHANGELOG.md) (what you will notice, what is now refused, known limits) |
+| **0.15.0-rc.1** | Release candidate. **Offline mode:** seven read-only tools that read, search and compare a folder TIA Portal exported, without TIA Portal, and an export tree and two-folder compare in the app. **TIA Portal V21** next to V20. About a hundred fixes from a week of testing on real V20 and V21 projects, among them a 1000-device project with a safety program: clearer refusals that say what to do next, every replace backed up first, safer behaviour with two bridges at once and after an update. See [CHANGELOG.md](CHANGELOG.md) |
 | **0.14.2** | More unattended testing on TIA Portal V20, now with the project's safety program: every write tool refuses safety (F) blocks and tags on fail-safe I/O, and refuses when it cannot tell ("could not be checked") instead of letting the change through; `tia_write_tags` and tag-table imports refuse tags TIA Portal stores but rejects at the first use (an Int at `%M1.3`, a Bool without address, an LReal at `%MB520`) and names that exist in another table, and then write nothing; `tia_find_references` lists operands used as array indexes and the pointer of an STL indirect address as reads, and `#name` finds only locals; copies staged in a row get different block numbers; a big GRAPH block is read as its steps and transitions instead of 250 KB of XML; clearer answers for UDT and DB type changes |
 | 0.14.1 | From a day of unattended testing on a real TIA Portal V20: `tia_close_project` no longer discards unsaved changes unless `save=false` is given; a block number that is already taken is refused (TIA Portal imported a second FB 48 silently), also for new blocks waiting in review mode; applying a pending source compiles it; a block that no longer compiles is backed up and can be repaired with `tia_edit_networks` (from the XML the bridge imported last); `tia_add_call` declares a missing multi-instance; `tia_create_block` writes `retain` on FB inputs/outputs and refuses start values TIA Portal does not accept; data type typos and unquoted UDTs are reported at once; big blocks and compiles with hundreds of identical errors no longer flood the answer; clearer messages for know-how protected blocks, keyword member names, a TIA Portal that crashed and its unanswered "Openness access" window; parallel calls wait instead of answering "busy"; TIA Portal's own background process is no longer listed as a second TIA Portal |
 | 0.14.0 | New `tia_create_block`: a new LAD/FBD FC or FB with its interface and one empty network, in the format of the project's own exports (the first `tia_add_call` fills that network) – new LAD/FBD logic without any hand-written SimaticML. `tia_add_call` takes array elements (`"DB".values[3]`, `#list[#i]`). `tia_read_block` lists the retentive members of DBs and FBs |
@@ -473,7 +494,7 @@ dotnet publish src/TiaMcpBridge -c Release -f net48 -o dist/TiaMcpBridge
 1. Create a tag `vX.Y.Z` on `main`, for example in GitHub Desktop: *History* → right-click the commit → *Create Tag…* → *Push origin*.
 2. The GitHub Actions build then runs the tests, builds the zip and the `.mcpb` (checked against the official MCPB schema), and attaches both to the release for that tag.
    A build can also be started by hand (*Actions* → *build* → *Run workflow*).
-3. Edit the release to add the notes, and untick *pre-release* if needed.
+3. A tag with a suffix, such as `v1.2.0-rc.1`, becomes a **pre-release** by itself; `v1.2.0` becomes a normal release. Edit the release to add the notes.
 
 ### Project layout
 ```
@@ -531,10 +552,15 @@ tests/
 
 ## Roadmap
 
+**Now:** release candidate 0.15.0-rc.1, then two weeks of real use. Version 1.0 follows when nothing serious is found.
+
+**After 1.0:**
+- **Testing with PLCSIM Advanced:** read and write values of a simulated PLC, step through scans, download, and run
+  test sequences that Claude writes, with a pass or fail report. Only ever a simulated PLC; a real PLC is refused.
+- **Change history, office side:** file each export a plant sends out by PLC and date, and show what changed since the
+  previous one, safety blocks first. Nothing runs on the plant network or a factory PC.
 - GRAPH: change single steps and transitions the same way as networks; SCL: replace a region instead of the whole source.
-- PLCSIM Advanced: start a virtual PLC, download, and read/write tags to test generated logic.
-- Online values (read-only) through OPC UA or S7.
-- Folders, block attributes and comments; library types and versions; HMI (WinCC Unified).
+- Block attributes and comments; library types and versions; HMI (WinCC Unified).
 
 ---
 
