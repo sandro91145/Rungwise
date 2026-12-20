@@ -57,7 +57,7 @@ namespace TiaMcpBridge.Tools
 
             var report = new Dictionary<string, object>
             {
-                ["bridge_version"] = typeof(Diagnostics).Assembly.GetName().Version.ToString(3),
+                ["bridge_version"] = BridgeVersion.Text,
                 ["runtime"] = RuntimeInformation.FrameworkDescription + (Environment.Is64BitProcess ? " (64-bit)" : " (32-bit)"),
                 ["in_openness_group"] = inGroup,
                 ["updated_while_running"] = updated != null,

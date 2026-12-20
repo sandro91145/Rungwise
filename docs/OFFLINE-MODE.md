@@ -5,7 +5,7 @@ Openness**: list what is in it, read a block, find where something is used, and 
 is meant for looking at a PLC on a PC without TIA Portal, for comparing two versions of a PLC or two mirror lines, and
 for questions about a project that is not at hand.
 
-Offline mode only reads. It never writes into the folder and never imports anything into TIA Portal. The five tools
+Offline mode only reads. It never writes into the folder and never imports anything into TIA Portal. The seven tools
 are offered in [read-only mode](../README.md#review-only-claude-reads-never-changes) too. Every name below is made up.
 
 ## Making the export
@@ -122,10 +122,15 @@ exported from both (2026-12-19), are read alike by every offline tool. What diff
 | SCL: a line's indentation | dropped | kept |
 | SCL: a long call | broken over two lines | stays on one line |
 | GRAPH: format version | `Graph/v5` | `Graph/v6` |
+| Author, family and version of some blocks | written | all three missing (named in `same_but_author_missing`) |
+| Flags for the pins of a call: hidden, prefilled, shown when different | a few | many more, and empty lists |
 | Header (`Engineering`, installed options), indentation of the file, element numbers (`UId`) | its own | its own |
 
 Because of the broken calls, the same SCL line can have another line number in the two exports. A block number that differs is
 a difference of the projects, so it is listed. FBD, STL, DBs, data types and tag tables came out the same.
+
+A real PLC of 936 objects, exported from V20 and from its copy upgraded to V21 (2026-12-20), compares as 936 the same. 101 of its
+122 code blocks with an author, family or version had none in the V21 export; the files do not say why.
 
 ## What it cannot see
 

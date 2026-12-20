@@ -37,10 +37,10 @@ Connects **Claude** (Claude Desktop, Claude Code or any MCP client) to **Siemens
 ### 2. Install
 
 **Claude Desktop (recommended, required for the Microsoft Store version):** install it as an extension.
-1. Download **`TiaMcpBridge.mcpb`** from the latest release.
+1. Download **`TiaMcpBridge.mcpb`** from the newest entry on the [Releases](https://github.com/sandro91145/Rungwise/releases) page (it may be marked *Pre-release*; the file is under *Assets*).
 2. In Claude Desktop, go to **Settings → Extensions → Advanced settings → Install Extension…** and choose the file. (Double-clicking the file often only opens Windows' "choose an app" dialog. Close that and use this way instead.)
 3. Restart Claude Desktop: quit it from the tray icon, then start it again.
-4. Check **Settings → Extensions**: *TIA Portal (Openness)* should be enabled. Its settings: *TIA Portal version* (`auto` or 17–21), *Read-only mode* and *Review changes first* (both off by default).
+4. Check **Settings → Extensions**: *TIA Portal (Openness)* should be enabled. Its settings: *TIA Portal version* (`auto` or 17–21), *Read-only mode* and *Review changes first* (both off by default). **For the start, switch *Read-only mode* on** and restart Claude Desktop once more: Claude can then read the project, but not change it.
 
 **With the setup window (also for Claude Code, and to get the Start menu app):**
 1. Unzip `TiaMcpBridge-win-x64.zip`. If Windows blocks it, first right-click the zip → Properties → **Unblock**.

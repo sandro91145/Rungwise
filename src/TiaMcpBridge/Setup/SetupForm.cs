@@ -45,7 +45,7 @@ namespace TiaMcpBridge.Setup
 
             // ---------------------------------------------------------------- header
             var title = new Label { Text = "TIA MCP Bridge", Font = new Font("Segoe UI Semibold", 16F), AutoSize = true, Margin = new Padding(0, 0, 0, 2) };
-            var version = typeof(SetupForm).Assembly.GetName().Version.ToString(3);
+            var version = BridgeVersion.Text;
             var subtitle = new Label
             {
                 Text = "Connects Claude to Siemens TIA Portal V17 and later (version " + version + ").  Work through the three steps below.",

@@ -1808,6 +1808,8 @@ namespace TiaMcpBridge.Tests
                 Assert.Contains("ZZ_Conveyor", calls);
             }
             var compare = Call("offline_compare", new JsonObject { ["left"] = "V20", ["right"] = "V21" });
+            Assert.Equal("V20 / V21", compare["tia_portal"]!.GetValue<string>());
+            Assert.Contains("different TIA Portal versions", compare["tia_portal_note"]!.GetValue<string>());
             Assert.Equal(0, compare["changed"]!.GetValue<int>());
             Assert.Equal(0, compare["only_left"]?.GetValue<int>() ?? 0);
             Assert.Equal(0, compare["only_right"]?.GetValue<int>() ?? 0);
@@ -1823,6 +1825,66 @@ namespace TiaMcpBridge.Tests
             var real = Call("offline_compare", new JsonObject { ["left"] = "V20", ["right"] = changedCopy });
             Assert.Equal(1, real["changed"]!.GetValue<int>());
             Assert.Equal("ZZ_Scale", real["changed_objects"]![0]!["name"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void A_project_upgraded_to_a_newer_TIA_Portal_shows_only_real_changes()
+        {
+            // reviewer, 2026-12-20: a real PLC exported from V20 and, upgraded, from V21 showed 102 changed blocks and a changed safety
+            // program; nothing had changed. V21 leaves out the author, family and version of some blocks and marks more hidden pins
+            const string header = "<HeaderAuthor>Maker</HeaderAuthor><HeaderFamily>Conv</HeaderFamily><HeaderVersion>1.0</HeaderVersion>";
+            const string hidden = "<AttributeList><StringAttribute Name=\"S7_HiddenAssignment\" SystemDefined=\"true\">HideIfNoParamAssigned</StringAttribute>" +
+                "<StringAttribute Name=\"S7_PredefinedAssignment\" SystemDefined=\"true\">false</StringAttribute><BooleanAttribute Name=\"S7_ShowAssignmentIfParamsNotIdentical\" SystemDefined=\"true\">true</BooleanAttribute></AttributeList>";
+            string Copy(string version, string name, string headerOf, string flag = null)
+            {
+                var source = Path.Combine(Fixture, "..", "Versions", version);
+                foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+                {
+                    var target = Path.Combine(workDir, name, file.Substring(source.Length + 1));
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    var text = File.ReadAllText(file);
+                    if (Path.GetFileName(file) == "ZZ_Scale.xml")
+                    {
+                        Assert.DoesNotContain("<HeaderAuthor>", text);
+                        var at = text.IndexOf("<Interface>", StringComparison.Ordinal);
+                        if (headerOf != null) text = text.Insert(at, headerOf);
+                        if (flag != null)
+                        {
+                            var changed = System.Text.RegularExpressions.Regex.Replace(text, "(<Member Name=\"[^\"]*\" Datatype=\"[^\"]*\"[^>/]*)(/>|>)",
+                                m => m.Groups[1].Value + ">" + flag + (m.Groups[2].Value == "/>" ? "</Member>" : ""));
+                            Assert.NotEqual(text, changed);
+                            text = changed;
+                        }
+                    }
+                    File.WriteAllText(target, text);
+                }
+                return Path.Combine(workDir, name);
+            }
+            JsonNode Compare(string left, string right, string name = null)
+            {
+                var args = new JsonObject { ["left"] = left, ["right"] = right };
+                if (name != null) args["name"] = name;
+                return Call("offline_compare", args);
+            }
+            var old = Copy("V20", "Old", header);
+            var upgraded = Copy("V21", "Upgraded", null, flag: hidden);
+            foreach (var (left, right) in new[] { (old, upgraded), (upgraded, old) })
+            {
+                var compare = Compare(left, right);
+                Assert.Equal(0, compare["changed"]!.GetValue<int>());
+                Assert.Contains("ZZ_Scale", compare["same_but_author_missing"]!.GetValue<string>());
+                var one = Compare(left, right, "ZZ_Scale");
+                Assert.Equal("the same", one["result"]!.GetValue<string>());
+                Assert.Contains("author", one["summary"]!.GetValue<string>());
+            }
+            Assert.Equal(0, Compare(old, Copy("V21", "Empty_lists", null, flag: "<AttributeList />"))["changed"]!.GetValue<int>());
+            // access from an HMI is a setting someone makes: still a change
+            Assert.Equal(1, Compare(old, Copy("V21", "Hmi", null, flag: "<AttributeList><BooleanAttribute Name=\"ExternalWritable\" SystemDefined=\"true\">false</BooleanAttribute></AttributeList>"))["changed"]!.GetValue<int>());
+            // still changes: another value, one field less, the fields only in the newer export, and the same version on both sides
+            Assert.Equal(1, Compare(old, Copy("V21", "Other_value", header.Replace("1.0", "1.1")))["changed"]!.GetValue<int>());
+            Assert.Equal(1, Compare(old, Copy("V21", "One_less", header.Replace("<HeaderFamily>Conv</HeaderFamily>", "")))["changed"]!.GetValue<int>());
+            Assert.Equal(1, Compare(Copy("V20", "Old_without", null), Copy("V21", "New_with", header))["changed"]!.GetValue<int>());
+            Assert.Equal(1, Compare(old, Path.Combine(workDir, "Old_without"))["changed"]!.GetValue<int>());
         }
 
         [Fact]

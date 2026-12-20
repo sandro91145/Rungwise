@@ -70,6 +70,14 @@ namespace TiaMcpBridge.Tests
             Call("tia_add_device", new JsonObject { ["type_identifier"] = "OrderNumber:6ES7 516-3AN02-0AB0/V2.9", ["name"] = "PLC_1" });
         }
 
+        [Theory]
+        [InlineData("0.15.0-rc.1+763d7e6f87ea", "0.15.0-rc.1")]     // the release candidate called itself 0.15.0, like the final version
+        [InlineData("0.15.0+763d7e6f87ea", "0.15.0")]
+        [InlineData("0.15.0", "0.15.0")]
+        [InlineData(null, "0.14.2")]
+        public void The_version_shown_tells_a_release_candidate_from_the_final_version(string informational, string shown) =>
+            Assert.Equal(shown, BridgeVersion.Shown(informational, "0.14.2"));
+
         [Fact]
         public void A_remembered_type_folder_never_finds_a_type_of_the_project_before()
         {
@@ -262,6 +270,7 @@ END_FUNCTION_BLOCK
             Assert.Equal("2025-06-18", result["protocolVersion"]!.GetValue<string>());
             Assert.NotNull(result["capabilities"]!["tools"]);
             Assert.Equal("tia-portal", result["serverInfo"]!["name"]!.GetValue<string>());
+            Assert.Equal(BridgeVersion.Text, result["serverInfo"]!["version"]!.GetValue<string>());
             Assert.Contains("tia_write_source", result["instructions"]!.GetValue<string>());
 
             var old = Rpc("initialize", new JsonObject { ["protocolVersion"] = "1999-01-01" });

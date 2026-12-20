@@ -81,7 +81,7 @@ try {
     Expand-Archive $zip $unpacked
     $report = Invoke-Built (Join-Path $unpacked 'TiaMcpBridge\TiaMcpBridge.exe') '--check' | ConvertFrom-Json
     if (@($report.problems).Count -gt 0) { throw "--check found problems: $($report.problems | ConvertTo-Json -Compress)" }
-    $expected = if ($Version) { $Version -replace '-.*$', '' } else { $report.bridge_version }
+    $expected = if ($Version) { $Version } else { $report.bridge_version }
     if (-not $report.bridge_version -or $report.bridge_version -ne $expected) { throw "--check says version '$($report.bridge_version)' instead of '$expected'" }
     Write-Host "Checked: the manifest follows the schema; --check is clean (version $($report.bridge_version))"
 

@@ -87,18 +87,14 @@ archive repository.
   and the zip of `v0.15.0-rc.1` from the Rungwise release page into `C:\Rel`, check they match a build of `763d7e6`
   (`--check`, the manifest, the version shown), install the `.mcpb` in a test that snapshots Claude's settings first, ask
   one read-only question on Line1, and put everything back exactly. Write down anything a user would stumble over.
+  So far (2026-12-20): both files have the hashes GitHub shows; `--check` is clean; against a build of `763d7e6` the libraries and
+  the config are byte for byte the same, and in the exe all 4,712 embedded files and methods have the same size but five small ones
+  the compiler makes itself. Fixed: it called itself 0.15.0, like the final version; the README sent users to a "latest release",
+  which GitHub does not show for a pre-release, and did not say to switch read-only on at the start. Open: the install itself.
 - [ ] **A technician's first hour, from the README** (reviewer, 2026-12-20): follow the README from *Quick start* to a first
   answer as a new user would, read-only on, on a fresh Windows user in the VM if you can make one. Time each step and fix
   every sentence that is wrong, unclear or out of order. The offline part too: export, copy, open, compare.
-- [ ] **Offline: many exports in one bridge** (reviewer, 2026-12-20): open the three real exports and the made-up one one after
-  another in one bridge, 200 offline calls in all, and check that memory stays flat and that each answer names the right
-  export. Counts and times only in the repository.
 
-- [ ] **Offline: the same PLC exported from V20 and from V21** (reviewer, 2026-12-20): a plant upgrades TIA Portal and
-  then compares last month's export with today's. Export Line1 from V20 and its upgraded copy from V21 (block by block
-  if the VCI menu needs a click), compare them offline, and make sure format differences between the versions are not
-  reported as changes: only real ones, and a line saying the two exports come from different versions. Tests with
-  made-up files that differ the same way.
 
 - [ ] **Offline: an incomplete export, said once and plainly** (reviewer, 2026-12-20): the compare now marks a badly copied
   export as INCOMPLETE. Check that the same warning reaches every other offline answer that relies on the missing files
@@ -222,6 +218,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-20 02:48 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 65ea939 (v0.15.0-rc.1-6-g65ea939)
 - 2026-12-20 03:00 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 16a2e4a (v0.15.0-rc.1-7-g16a2e4a)
 - 2026-12-20 03:28 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 532c577 (v0.15.0-rc.1-10-g532c577)
+- 2026-12-20 03:54 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 56ec576 (v0.15.0-rc.1-12-g56ec576)
 
 ## Questions for the reviewer
 
@@ -236,7 +233,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-532c577` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-56ec576` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
@@ -288,6 +285,17 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Offline: the same PLC exported from V20 and from V21** (reviewer, 2026-12-20): Line1 exported block by block from V20 (12 min) and,
+  upgraded, from V21: 936 objects each, one F-OB TIA Portal protects missing in both. The compare called 102 blocks and the safety
+  program changed; nothing had. Causes: V21 wrote no author, family and version for 101 of 122 code blocks, more flags for the pins
+  of calls, and empty lists. Now 936 the same, 0 changed, with a line about the two versions; the blocks without an author are named,
+  because the files do not say why. HMI access flags and other values still count (tests). Same-version compare as fast as before.
+  Both copies closed without saving. The V21 export was stopped once when the VM ran short of memory, and carried on.
+- [x] **Offline: many exports in one bridge** (reviewer, 2026-12-20): four exports open in one bridge (two real ones, a re-export of the
+  first with one change, and the made-up one; the third project has no export yet), read, searched, listed and checked in turn.
+  200 calls, then 2,000: no error, every answer named the right export. Private memory 53 MB after opening, then between 166 and
+  209 MB from call 200 to call 2,000, 211 MB after opening all four five times more; handles 319 to 331. Medians: reading 4 ms, a
+  search 96 ms (the first 2.3 s), `what=all` 0.2 s (the first 3.3 s).
 - [x] **Offline: an export folder copied badly** (reviewer, 2026-12-20): eight bad copies of the made-up export through the offline
   tools. Nothing crashed. Other line ends, upper-case names and a missing `.vci` gave no false change; long paths were tested before.
   Wrong, and fixed: an export two or more folders too deep opened as a PLC, and a compare called its whole safety program

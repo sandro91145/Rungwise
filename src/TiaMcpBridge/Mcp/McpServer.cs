@@ -400,7 +400,7 @@ namespace TiaMcpBridge.Mcp
             var requested = p?["protocolVersion"]?.GetValue<string>();
             var version = SupportedProtocols.Contains(requested) ? requested : SupportedProtocols[1];
             var client = p?["clientInfo"]?["name"]?.GetValue<string>() ?? "unknown client";
-            Log.Info("initialize from " + client + " (protocol " + requested + " -> " + version + ", bridge " + typeof(McpServer).Assembly.GetName().Version.ToString(3) + ")");
+            Log.Info("initialize from " + client + " (protocol " + requested + " -> " + version + ", bridge " + BridgeVersion.Text + ")");
 
             return new JsonObject
             {
@@ -410,7 +410,7 @@ namespace TiaMcpBridge.Mcp
                 {
                     ["name"] = ServerName,
                     ["title"] = "TIA Portal (Openness)",
-                    ["version"] = typeof(McpServer).Assembly.GetName().Version.ToString(3),
+                    ["version"] = BridgeVersion.Text,
                 },
                 ["instructions"] = instructions,
             };

@@ -160,7 +160,7 @@ The server talks MCP over stdin/stdout; configure it as a stdio server in your M
             var stdin = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
             Console.SetOut(Console.Error);
 
-            Log.Info("TiaMcpBridge " + typeof(Program).Assembly.GetName().Version.ToString(3) +
+            Log.Info("TiaMcpBridge " + BridgeVersion.Text +
                      (readOnly ? " (read-only: " + Switches.ReadOnlyBecause + ")" : "") +
                      (OpennessRuntime.ConfiguredMajor.HasValue ? ", TIA Portal V" + OpennessRuntime.ConfiguredMajor : ""));
 

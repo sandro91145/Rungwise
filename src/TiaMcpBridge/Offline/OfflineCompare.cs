@@ -96,7 +96,12 @@ namespace TiaMcpBridge.Offline
             answer["read_only"] = "Compared from the exported files, without TIA Portal; nothing is changed.";
             if (a.Language != b.Language) answer["languages"] = (a.Language ?? "?") + " / " + (b.Language ?? "?") + ": comments and titles may differ by translation only (counted as texts_only).";
             if (codeOnly) answer["code_only"] = "Changes to comments and blank lines of SCL and STL code are left out; such objects count as texts_only.";
-            if (!a.Versions.SequenceEqual(b.Versions)) answer["tia_portal"] = string.Join(", ", a.Versions) + " / " + string.Join(", ", b.Versions);
+            if (!a.Versions.SequenceEqual(b.Versions))
+            {
+                answer["tia_portal"] = string.Join(", ", a.Versions) + " / " + string.Join(", ", b.Versions);
+                if (a.Versions.Count > 0 && b.Versions.Count > 0)
+                    answer["tia_portal_note"] = "The two exports come from different TIA Portal versions. The version written in each file does not count as a change.";
+            }
 
             if (map != null)
                 answer["rename"] = "The left side's names are read with " + string.Join(", ", map.Pairs.Select(p => "'" + p.from + "' as '" + p.to + "'")) +
@@ -112,6 +117,7 @@ namespace TiaMcpBridge.Offline
             var changed = new List<Dictionary<string, object>>();
             var textsOnly = new List<string>();
             var otherLanguage = new List<string>();
+            var headerOnly = new List<string>();
             var same = 0;
             // in parallel: two real exports of 1,556 objects, where every file differs in its export time, took 14 s one by one
             var keys = left1.Keys.Intersect(right1.Keys).OrderBy(k => k, StringComparer.Ordinal).ToList();
@@ -128,6 +134,7 @@ namespace TiaMcpBridge.Offline
                                        Summary = kind == Kind.TextsOnly ? "only comments or titles differ" : summary, Safety = left1[key].IsSafety || right1[key].IsSafety,
                                        Left = left1[key], Right = right1[key] });
                 if (kind == Kind.Same && summary == OtherLanguage) otherLanguage.Add(left1[key].Name);
+                if (kind == Kind.Same && summary == HeaderLeftOut) headerOnly.Add(left1[key].Name);
                 if (kind == Kind.Same) same++;
                 else if (kind == Kind.TextsOnly) textsOnly.Add(left1[key].Name);
                 else
@@ -152,6 +159,9 @@ namespace TiaMcpBridge.Offline
             if (otherLanguage.Count > 0)
                 answer["same_but_another_language"] = otherLanguage.Count + " of them differ only in comments or titles in another language than " + a.Language + ": " +
                     string.Join(", ", otherLanguage.Take(20)) + (otherLanguage.Count > 20 ? ", …" : "");
+            if (headerOnly.Count > 0)
+                answer["same_but_author_missing"] = headerOnly.Count + " of them have an author, family and version only in the older TIA Portal's export. A newer TIA Portal leaves them out for some blocks, so this is not counted as a change: " +
+                    string.Join(", ", headerOnly.Take(20)) + (headerOnly.Count > 20 ? ", …" : "");
             answer["changed"] = changed.Count;
             answer["texts_only"] = textsOnly.Count;
             answer["only_left"] = onlyLeft.Count;
@@ -316,9 +326,11 @@ namespace TiaMcpBridge.Offline
                 if (lines == 0) return sx == sy || !codeOnly ? (Kind.Same, null) : (Kind.TextsOnly, null);
                 return (Kind.Changed, lines + (lines == 1 ? " line" : " lines") + (codeOnly ? " of code" : "") + (lines == 1 ? " differs" : " differ"));
             }
-            var dx = Canonical(x.FullPath, x.TextLanguage);
-            var dy = Canonical(y.FullPath, y.TextLanguage);
-            if (dx.code == dy.code && dx.all == dy.all) return (Kind.Same, null);
+            var (docX, docY) = (Load(x.FullPath), Load(y.FullPath));
+            var headerLeftOut = LeaveOutVersionDetails(docX, docY);
+            var dx = Canonical(docX, x.TextLanguage);
+            var dy = Canonical(docY, y.TextLanguage);
+            if (dx.code == dy.code && dx.all == dy.all) return (Kind.Same, headerLeftOut ? HeaderLeftOut : null);
             // a comment changed in a language the project is not edited in: no change here, but said (reviewer, 2026-12-20)
             if (dx.code == dy.code && dx.shown != null && dx.shown == dy.shown) return (Kind.Same, OtherLanguage);
             if (dx.code == dy.code) return (Kind.TextsOnly, null);
@@ -342,6 +354,7 @@ namespace TiaMcpBridge.Offline
                               (own > 0 ? ", interface: " + own + (own == 1 ? " change" : " changes") : "");
             }
             if (attributes.Count > 0) summary = (summary == null ? "" : summary + "; ") + string.Join("; ", attributes.Take(3));
+            if (headerLeftOut && summary != null) summary += "; " + HeaderLeftOut;
             return (Kind.Changed, summary ?? "the two files differ in a detail that is not shown here (the app's compare draws both)");
         }
 
@@ -357,9 +370,38 @@ namespace TiaMcpBridge.Offline
         /// The file without what every export changes (when and by what it was exported, the element IDs): all of it, and the
         /// code alone, without comments and titles (a translation alone is not a code change).
         /// </summary>
-        static (string all, string shown, string code) Canonical(string path, string culture)
+        /// <summary>How a call shows and prefills a parameter. V20 wrote 223 of these flags for one PLC and V21 1,174, with empty lists beside them;
+        /// the flags for access from an HMI were the same in both, so those still count.</summary>
+        static readonly HashSet<string> PinDisplay = new HashSet<string>(StringComparer.Ordinal) { "S7_HiddenAssignment", "S7_PredefinedAssignment", "S7_ShowAssignmentIfParamsNotIdentical" };
+
+        const string HeaderLeftOut = "author, family and version are only in the older TIA Portal's export (not counted as a change)";
+
+        /// <summary>Takes out of both files what only the TIA Portal version makes different. One PLC of 936 objects, exported from V20
+        /// and, upgraded, from V21 (2026-12-20): V21 wrote no author, family and version for 101 of the 122 code blocks that had them,
+        /// always all three and never another value, and many more flags for the pins of calls (<see cref="PinDisplay"/>). True when the author, family and version
+        /// were left out: the files do not say why they are missing, so the answer names those blocks.</summary>
+        static bool LeaveOutVersionDetails(XDocument x, XDocument y)
         {
-            var doc = Load(path);
+            int Version(XDocument d) => int.TryParse((d.Root?.Elements().FirstOrDefault(e => e.Name.LocalName == "Engineering")?.Attribute("version")?.Value ?? "").TrimStart('V').Split('.')[0], out var v) ? v : 0;
+            var (vx, vy) = (Version(x), Version(y));
+            if (vx == 0 || vy == 0 || vx == vy) return false;
+            foreach (var d in new[] { x, y })
+            {
+                d.Descendants().Where(e => PinDisplay.Contains((string)e.Attribute("Name") ?? "") && (string)e.Attribute("SystemDefined") == "true").ToList().ForEach(e => e.Remove());
+                d.Descendants().Where(e => e.Name.LocalName == "AttributeList" && !e.HasElements && !e.HasAttributes).ToList().ForEach(e => e.Remove());
+            }
+            List<XElement> Header(XDocument d) =>
+                d.Root?.Elements().FirstOrDefault(e => e.Name.LocalName.StartsWith("SW.Blocks.", StringComparison.Ordinal))
+                 ?.Elements().FirstOrDefault(e => e.Name.LocalName == "AttributeList")
+                 ?.Elements().Where(e => e.Name.LocalName == "HeaderAuthor" || e.Name.LocalName == "HeaderFamily" || e.Name.LocalName == "HeaderVersion").ToList() ?? new List<XElement>();
+            var (older, newer) = vx < vy ? (Header(x), Header(y)) : (Header(y), Header(x));
+            if (older.Count == 0 || newer.Count > 0) return false;
+            older.ForEach(e => e.Remove());
+            return true;
+        }
+
+        static (string all, string shown, string code) Canonical(XDocument doc, string culture)
+        {
             doc.Root?.Elements().Where(e => e.Name.LocalName == "DocumentInfo" || e.Name.LocalName == "Engineering").ToList().ForEach(e => e.Remove());
             foreach (var e in doc.Descendants())
             {
@@ -392,16 +434,18 @@ namespace TiaMcpBridge.Offline
         /// <summary>The block attributes that differ (number, memory layout, ...), outside the interface and the code.</summary>
         static List<string> AttributeLines(string left, string right)
         {
-            Dictionary<string, string> Attributes(string path)
+            var (docLeft, docRight) = (Load(left), Load(right));
+            LeaveOutVersionDetails(docLeft, docRight);
+            Dictionary<string, string> Attributes(XDocument doc)
             {
-                var sw = Load(path).Root?.Elements().FirstOrDefault(e => e.Name.LocalName.StartsWith("SW.", StringComparison.Ordinal));
+                var sw = doc.Root?.Elements().FirstOrDefault(e => e.Name.LocalName.StartsWith("SW.", StringComparison.Ordinal));
                 var list = sw?.Elements().FirstOrDefault(e => e.Name.LocalName == "AttributeList");
                 return list?.Elements().Where(e => e.Name.LocalName != "Interface" && !e.HasElements)
                            .GroupBy(e => e.Name.LocalName).ToDictionary(g => g.Key, g => g.First().Value, StringComparer.Ordinal)
                        ?? new Dictionary<string, string>();
             }
-            var a = Attributes(left);
-            var b = Attributes(right);
+            var a = Attributes(docLeft);
+            var b = Attributes(docRight);
             return a.Keys.Union(b.Keys).OrderBy(k => k, StringComparer.Ordinal)
                     .Where(k => !(a.TryGetValue(k, out var va) && b.TryGetValue(k, out var vb) && va == vb))
                     .Select(k => k + ": " + (a.TryGetValue(k, out var l) ? l : "(none)") + " → " + (b.TryGetValue(k, out var r) ? r : "(none)")).ToList();

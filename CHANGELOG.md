@@ -16,6 +16,16 @@ an English project with German texts beside them they showed the German ones. `o
 name the other languages. `offline_compare` no longer reports an object as changed when only another language's text
 differs; it lists such objects under `same_but_another_language`. Files the app opens from an export follow the same rule.
 
+**A release candidate shows its full version.** `tia_status`, `--check`, the setup window and the log now say `0.15.0-rc.1`; they said
+`0.15.0`, like the final version. The extension's own version in Claude Desktop stays three numbers.
+
+**Exports from before and after an upgrade.** One real PLC exported from V20 and, upgraded, from V21 showed 102 changed blocks and
+"safety program CHANGED", although nothing had changed. `offline_compare` now shows no change there:
+- V21 leaves out the author, family and version of some blocks. Such a block counts as the same and is named under
+  `same_but_author_missing`. Another value, or only one of the three missing, is still a change.
+- V21 writes more flags for how a call shows and prefills its pins. They are left out between versions; HMI access flags still count.
+- The answer says when the two exports come from different versions (`tia_portal_note`).
+
 **A badly copied export says so.** Exports leave a plant on a USB stick, and copies go wrong:
 - A file that is cut or cannot be read no longer counts as a removed block in `offline_compare`. It is listed under
   `not_compared`, and `safety_program` begins with INCOMPLETE when a safety block is, or may be, among them.
