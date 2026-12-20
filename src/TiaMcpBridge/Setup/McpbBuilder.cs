@@ -26,6 +26,8 @@ namespace TiaMcpBridge.Setup
         {
             var manifest = JsonNode.Parse(ReadResource("mcpb.manifest.json"))!.AsObject();
             manifest["version"] = typeof(McpbBuilder).Assembly.GetName().Version.ToString(3);
+            // Claude Desktop compares the version, so it stays three numbers; a person reads the full one here
+            manifest["long_description"] = "Version " + BridgeVersion.Text + "\n\n" + manifest["long_description"]!.GetValue<string>();
 
             var tools = new JsonArray();
             using (var session = new TiaSession()) // only used for the tool list; never connects

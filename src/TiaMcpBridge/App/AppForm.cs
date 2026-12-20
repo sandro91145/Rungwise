@@ -67,7 +67,7 @@ namespace TiaMcpBridge.App
 
         public AppForm(IEnumerable<string> xmlFiles = null)
         {
-            Text = "TIA MCP Bridge";
+            Text = "TIA MCP Bridge " + BridgeVersion.Text;
             Font = Theme.Font(9f);
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96F, 96F);
@@ -413,7 +413,7 @@ namespace TiaMcpBridge.App
                 RenderTree(expanded, selected);
                 var plcs = root.Children.Count;
                 SetStatus("Connected · " + (OpennessRuntime.Loaded?.Label?.Replace(" Openness", "") ?? "TIA Portal") + " · project " + root.Name + " · " + plcs + (plcs == 1 ? " PLC" : " PLCs"));
-                Text = "TIA MCP Bridge - " + root.Name;
+                Text = "TIA MCP Bridge " + BridgeVersion.Text + " - " + root.Name;
                 UpdateButtons();
                 containsChange.Clear();
                 RefreshChangesList();

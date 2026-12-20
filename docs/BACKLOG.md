@@ -99,15 +99,9 @@ archive repository.
 - [ ] **Online: one slow day or a slow bridge?** (reviewer, 2026-12-20): the F-CPU copy showed that TIA Portal's own speed
   varies from day to day. Add the time of one fixed, cheap Openness read (for example the project's name) to the start of
   `bridge.log` and to `tia_status`, so a slow answer can be told apart from a slow PC. Tests with the fake Openness.
+  *Progress (2026-12-20):* built and tested with the fake Openness (the average of up to 20 reads of the project's name, in `tia_status` and one log
+  line per opened project). Next: look at the real numbers in V20 and V21, and whether the read is slow when the PC is.
 
-- [ ] **The version a user sees, everywhere the same** (reviewer, 2026-12-20): a build now says `0.15.0-rc.1` instead of
-  `0.15.0`. Check every place that shows a version (the app's title and About, the setup window, `tia_status`, the
-  extension's manifest, the log's first line, the README's *What's new*) says the same for a release build and for a
-  review build of `main` (and that a review build can be told from the release). Tests for what can be tested off-Windows.
-- [ ] **A weekly limit in the middle of an item** (reviewer, 2026-12-20): the session stopped at its usage limit at 05:06
-  while an item was half done. Add to DEVELOPMENT.md how to leave work when a stop can come at any time: commit and push
-  each finished step of a long item (with *Progress:* in the backlog), never leave a test project open with unsaved
-  changes between steps, and on start, check `git status` and the backlog's *Progress:* lines before taking a new item.
 
 ## After 1.0 (feature freeze until then)
 
@@ -225,6 +219,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-20 03:28 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 532c577 (v0.15.0-rc.1-10-g532c577)
 - 2026-12-20 03:54 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 56ec576 (v0.15.0-rc.1-12-g56ec576)
 - 2026-12-20 05:02 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit c1a0c5e (v0.15.0-rc.1-14-gc1a0c5e)
+- 2026-12-20 13:38 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b1c678b (v0.15.0-rc.1-16-gb1c678b)
 
 ## Questions for the reviewer
 
@@ -239,7 +234,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-c1a0c5e` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-20-b1c678b` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
@@ -291,6 +286,13 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **The version a user sees, everywhere the same** (reviewer, 2026-12-20): one text for `tia_status`, `--check`, the app's title, the setup
+  window, the log, the server's own name card and the extension's description. A build that did not get its version from outside adds its
+  commit (`0.14.2+b1c678b`), a release does not (checked with a release-style build). The app's title had no version; there is no About
+  window. The extension's version field stays three numbers: whether Claude Desktop takes `0.15.0-rc.1` there is not tested.
+- [x] **A weekly limit in the middle of an item** (reviewer, 2026-12-20): in DEVELOPMENT.md, *A stop can come at any time*.
+- [x] **Refused access left out of `tia_status`** (found while reading, 2026-12-20): with an export open offline, the answer No to TIA Portal's
+  access window was not named. Fixed, with a test.
 - [x] **Offline: an incomplete export, said once and plainly** (reviewer, 2026-12-20): one line, `incomplete`, now comes first and once in every
   offline answer that relies on missing files: where used (one PLC and two), all checks with *why is it off*, instances, the block
   list, the compare (whole, brief, one object), the report for a ticket, and the app's two export views. It counts the files that

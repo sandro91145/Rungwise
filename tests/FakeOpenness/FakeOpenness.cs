@@ -23,6 +23,8 @@ namespace Siemens.Engineering
     public static class FakeHooks
     {
         public static Action<string> Changing;
+        /// <summary>Tests: runs each time the project's name is read: a slow TIA Portal.</summary>
+        public static Action ProjectNameRead;
         internal static void Change(string what) => Changing?.Invoke(what);
         /// <summary>Like V20: a PLC data type offers a compiler of its own (false: a TIA Portal that does not).</summary>
         public static bool TypesCompileAlone = true;
@@ -250,8 +252,9 @@ namespace Siemens.Engineering
     public sealed class Project : INamed
     {
         readonly ProjectComposition owner;
-        internal Project(string name, FileInfo path, ProjectComposition owner) { Name = name; Path = path; this.owner = owner; }
-        public string Name { get; }
+        internal Project(string name, FileInfo path, ProjectComposition owner) { this.name = name; Path = path; this.owner = owner; }
+        readonly string name;
+        public string Name { get { FakeHooks.ProjectNameRead?.Invoke(); return name; } }
         public FileInfo Path { get; }
         public bool IsModified { get; internal set; }
         public int SaveCount { get; private set; }

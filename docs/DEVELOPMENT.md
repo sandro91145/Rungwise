@@ -101,6 +101,11 @@ bridge on its own. In that VM, these rules replace the ones above where they dif
   then commit and push to `main` (`git pull --rebase` first). GitHub builds every push too, but both suites (.NET 8 and 4.8) still run here
   before every one. After an item that changed `src`, make the owner's review build (*Releases*). Mark the item done in the backlog with a one-line result, and add
   any new finding as a new item. Then take the next one.
+- **A stop can come at any time** (a usage limit, a restart, the VM short of memory): leave work so that the next session can go on.
+  Commit and push each finished step of a long item, with a *Progress:* line under the item that says what is done and what is next;
+  a step is only pushed when both suites pass, like any push. Never leave a test project open with unsaved changes between steps: close
+  it without saving. Long exports and runs skip what is already there, so they can be started again. **On start:** look at `git status`,
+  the *Progress:* lines and whether a TIA Portal is still open with a `_Test` copy, before taking a new item.
 - **Real exports as fixtures:** blocks of the copy may be exported into `tests/TiaMcpBridge.Tests/Fixtures/SimaticML/` for tests,
   but anonymised (no customer, plant or person names, no IP addresses).
 - **Feature freeze until 1.0:** no new tools or features, only fixes, tests and documentation. A new idea goes under

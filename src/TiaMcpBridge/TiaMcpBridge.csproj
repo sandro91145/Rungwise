@@ -11,12 +11,18 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>TiaMcpBridge</RootNamespace>
     <AssemblyName>TiaMcpBridge</AssemblyName>
+    <!-- a release build gets its version from outside (-p:Version=, from the tag); any other build adds its commit to the version it shows -->
+    <ReleaseBuild Condition="'$(Version)' != ''">true</ReleaseBuild>
     <Version>0.14.2</Version>
     <Product>TIA MCP Bridge</Product>
     <Description>MCP server that connects AI assistants to Siemens TIA Portal V17 and later through the Openness API.</Description>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(ReleaseBuild)' == 'true'">
+    <AssemblyMetadata Include="ReleaseBuild" Value="true" />
+  </ItemGroup>
 
   <PropertyGroup Condition="'$(TargetFramework)' == 'net48'">
     <!-- TIA Portal is 64-bit; Openness can only be used from a 64-bit process. -->

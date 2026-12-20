@@ -71,12 +71,14 @@ namespace TiaMcpBridge.Tests
         }
 
         [Theory]
-        [InlineData("0.15.0-rc.1+763d7e6f87ea", "0.15.0-rc.1")]     // the release candidate called itself 0.15.0, like the final version
-        [InlineData("0.15.0+763d7e6f87ea", "0.15.0")]
-        [InlineData("0.15.0", "0.15.0")]
-        [InlineData(null, "0.14.2")]
-        public void The_version_shown_tells_a_release_candidate_from_the_final_version(string informational, string shown) =>
-            Assert.Equal(shown, BridgeVersion.Shown(informational, "0.14.2"));
+        [InlineData("0.15.0-rc.1+763d7e6f87ea", true, "0.15.0-rc.1")]     // the release candidate called itself 0.15.0, like the final version
+        [InlineData("0.15.0+763d7e6f87ea", true, "0.15.0")]
+        [InlineData("0.15.0", true, "0.15.0")]
+        [InlineData("0.14.2+b1c678b15c63", false, "0.14.2+b1c678b")]      // a build of main is not the release of that number
+        [InlineData("0.14.2", false, "0.14.2")]
+        [InlineData(null, false, "0.14.2")]
+        public void The_version_shown_tells_a_release_candidate_and_a_build_of_main_from_the_final_version(string informational, bool release, string shown) =>
+            Assert.Equal(shown, BridgeVersion.Shown(informational, "0.14.2", release));
 
         [Fact]
         public void A_remembered_type_folder_never_finds_a_type_of_the_project_before()

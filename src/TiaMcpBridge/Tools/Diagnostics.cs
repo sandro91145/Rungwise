@@ -105,12 +105,23 @@ namespace TiaMcpBridge.Tools
                 report["offline_note"] = "Also open offline: export folders, read by the offline_ tools from the exported files. The tia_ tools " +
                                          "read the project open in TIA Portal. Each answer says which one it comes from (answer_from).";
             }
-            else if (OpennessPrompt.LastRefusal != null && !(session?.IsConnected ?? false))
+            if (waiting == null && OpennessPrompt.LastRefusal != null && !(session?.IsConnected ?? false))
                 report["action_needed"] = OpennessPrompt.LastRefusal;   // No or the X in TIA Portal's access window: until an attach succeeds
 
             if (session != null && session.IsConnected)
             {
-                try { report["project"] = session.DescribeProject(session.CurrentProjectOrNull()); }
+                try
+                {
+                    var project = session.CurrentProjectOrNull();
+                    report["project"] = session.DescribeProject(project);
+                    if (OpennessSpeed.Measure(project) is double now)
+                        report["tia_portal_speed"] = new Dictionary<string, object>
+                        {
+                            ["now_ms"] = now,
+                            ["when_opened_ms"] = session.SpeedAtOpen,
+                            ["what"] = "Time per read of the project's name, always the same small read. Much more than on another day (bridge.log has a line per opened project): TIA Portal or the PC is slow, not the bridge.",
+                        };
+                }
                 catch (Exception e) { report["project_error"] = Offline.PlainWords.Said(e); }
             }
             if (chosen == null && reason != null) problems.Add(reason);

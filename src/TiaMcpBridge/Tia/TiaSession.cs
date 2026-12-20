@@ -374,10 +374,17 @@ namespace TiaMcpBridge.Tia
             CurrentProjectOrNull() ?? (Portal != null ? CurrentProjectOrNull() : null)
             ?? throw new UserError("No project is open in TIA Portal. Call tia_open_project or tia_create_project.");
 
+        /// <summary>How fast TIA Portal answered when this project was opened or first seen, in ms per read.</summary>
+        internal double? SpeedAtOpen { get; private set; }
+
         void SetProject(object p)
         {
-            if (p == null || !p.Equals(project)) plcs = null;
+            var another = p == null || !p.Equals(project);
+            if (another) plcs = null;
             project = p;
+            if (!another) return;
+            SpeedAtOpen = OpennessSpeed.Measure(p);
+            if (SpeedAtOpen is double ms) Log.Info("Speed of TIA Portal: " + OpennessSpeed.Text(ms));
         }
 
         /// <summary>

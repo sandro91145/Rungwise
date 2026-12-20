@@ -560,6 +560,12 @@ namespace TiaMcpBridge.Tests
 
                 var status = Call("tia_status")!;                                                   // still said, also without a window
                 Assert.Contains("refused access", status["action_needed"]!.GetValue<string>());
+                // also while an export is open offline (2026-12-20: then it was left out)
+                var export = System.IO.Path.Combine(AppContext.BaseDirectory, "Fixtures", "Offline", "Versions", "V20");
+                Call("offline_open", new JsonObject { ["folder"] = export });
+                status = Call("tia_status")!;
+                Assert.NotNull(status["offline_exports"]);
+                Assert.Contains("refused access", status["action_needed"]!.GetValue<string>());
             }
             finally { processType.GetProperty("AccessRefused")!.SetValue(null, false); }
 
@@ -596,6 +602,27 @@ namespace TiaMcpBridge.Tests
                 processType.GetProperty("AttachSecurityError")!.SetValue(null, null);
                 OpennessPrompt.InOpennessGroup = before;
             }
+        }
+
+        [Fact]
+        public void Status_says_how_fast_TIA_Portal_answers_today()
+        {
+            // reviewer, 2026-12-20: the same calls took another time on another day; one fixed read tells a slow PC from a slow bridge
+            Assert.Null(Call("tia_status")!["tia_portal_speed"]);                                    // nothing open: nothing to read
+            ProjectWithPlc();
+            var speed = Call("tia_status")!["tia_portal_speed"]!;
+            Assert.True(speed["now_ms"]!.GetValue<double>() >= 0);
+            Assert.True(speed["when_opened_ms"]!.GetValue<double>() >= 0);
+            var reads = 0;
+            Siemens.Engineering.FakeHooks.ProjectNameRead = () => { reads++; System.Threading.Thread.Sleep(5); };
+            try
+            {
+                Assert.True(Call("tia_status")!["tia_portal_speed"]!["now_ms"]!.GetValue<double>() >= 4);
+                Assert.InRange(reads, 2, 30);
+                Siemens.Engineering.FakeHooks.ProjectNameRead = () => throw new InvalidOperationException("TIA Portal is busy");
+                Assert.Null(Call("tia_status")!["tia_portal_speed"]);                                // only extra information: no error
+            }
+            finally { Siemens.Engineering.FakeHooks.ProjectNameRead = null; }
         }
 
         [Fact]

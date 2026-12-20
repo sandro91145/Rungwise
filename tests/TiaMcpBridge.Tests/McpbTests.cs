@@ -42,6 +42,7 @@ namespace TiaMcpBridge.Tests
                 Assert.Equal("0.3", manifest["manifest_version"]!.GetValue<string>());
                 Assert.Equal("tia-portal", manifest["name"]!.GetValue<string>());
                 Assert.Equal(typeof(McpbBuilder).Assembly.GetName().Version!.ToString(3), manifest["version"]!.GetValue<string>());
+                Assert.StartsWith("Version " + BridgeVersion.Text + "\n", manifest["long_description"]!.GetValue<string>());
                 Assert.Equal("binary", manifest["server"]!["type"]!.GetValue<string>());
 
                 // the entry point must exist inside the bundle

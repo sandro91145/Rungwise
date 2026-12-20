@@ -16,8 +16,15 @@ an English project with German texts beside them they showed the German ones. `o
 name the other languages. `offline_compare` no longer reports an object as changed when only another language's text
 differs; it lists such objects under `same_but_another_language`. Files the app opens from an export follow the same rule.
 
-**A release candidate shows its full version.** `tia_status`, `--check`, the setup window and the log now say `0.15.0-rc.1`; they said
-`0.15.0`, like the final version. The extension's own version in Claude Desktop stays three numbers.
+**Every build says which one it is.** `tia_status`, `--check`, the app's title, the setup window, the log and the extension's description
+show the full version: `0.15.0-rc.1` for a release candidate (it said `0.15.0`, like the final version) and `0.14.2+b1c678b` for a build
+of `main`. The extension's own version in Claude Desktop stays three numbers.
+
+**A slow TIA Portal or a slow bridge?** `tia_status` times one small read that is always the same (`tia_portal_speed`), and the log gets
+a line with it for each opened project, so days can be compared.
+
+**Refused access is said again.** When someone answered TIA Portal's *Openness access* window with No, `tia_status` left that out while an
+export was open offline.
 
 **Exports from before and after an upgrade.** One real PLC exported from V20 and, upgraded, from V21 showed 102 changed blocks and
 "safety program CHANGED", although nothing had changed. `offline_compare` now shows no change there:
