@@ -42,7 +42,7 @@ namespace TiaMcpBridge.Tia
                        "' window for ANOTHER program: this bridge is already allowed. Until someone answers that window, TIA Portal does not " +
                        "answer any program, this one included. Ask the user to look at the TIA Portal window (it may be behind others): " +
                        "allow only a program they know and want to use with TIA Portal; otherwise No (or the window's X) closes it. " +
-                       "Then this bridge goes on by itself.";
+                       "Then this bridge goes on by itself." + (WhoAsks() is string who ? " " + who : "");
             if (access.Count > 0)
                 return "TIA Portal (process " + string.Join(", ", access.Select(w => w.pid).Distinct()) + ") shows its '" + access[0].title +
                        "' window: it asks whether a program may use TIA Portal (TiaMcpBridge, or another copy of it such as the Claude " +
@@ -64,40 +64,117 @@ namespace TiaMcpBridge.Tia
         static bool? selfAllowed;
 
         /// <summary>
-        /// Whether TIA Portal's own list names this exe with its present hash (V20 and older: Openness\&lt;version&gt;\Whitelist,
-        /// V21: Openness\AllowList; the values Path and FileHash, SHA-256 in Base64). Then an 'Openness access' window asks about
+        /// Whether TIA Portal's own list names this exe with its present hash. Then an 'Openness access' window asks about
         /// another program. Read once per bridge; false when the list cannot be read.
         /// </summary>
         internal static bool SelfAllowed()
         {
             if (SelfAllowedForTests.HasValue) return SelfAllowedForTests.Value;
             if (selfAllowed.HasValue) return selfAllowed.Value;
-            var found = false;
+            string exe = null;
+            try { exe = Process.GetCurrentProcess().MainModule?.FileName; } catch { /* unknown: not allowed */ }
+            selfAllowed = exe != null && OnTheList(exe);
+            return selfAllowed.Value;
+        }
+
+        /// <summary>
+        /// Whether TIA Portal's list names this exe with the hash of the file there now (V20 and older: Openness\&lt;version&gt;\Whitelist,
+        /// V21: Openness\AllowList; the values Path and FileHash, SHA-256 in Base64). False when the list or the file cannot be read.
+        /// </summary>
+        internal static Func<string, bool> OnTheList = exe =>
+        {
             try
             {
-                var exe = Process.GetCurrentProcess().MainModule?.FileName;
-                if (exe != null && System.IO.File.Exists(exe))
+                if (!System.IO.File.Exists(exe)) return false;
+                string hash;
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                using (var file = System.IO.File.OpenRead(exe)) hash = Convert.ToBase64String(sha.ComputeHash(file));
+                using (var root = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64)
+                                                              .OpenSubKey(@"SOFTWARE\Siemens\Automation\Openness"))
                 {
-                    string hash;
-                    using (var sha = System.Security.Cryptography.SHA256.Create())
-                    using (var file = System.IO.File.OpenRead(exe)) hash = Convert.ToBase64String(sha.ComputeHash(file));
-                    using (var root = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64)
-                                                                  .OpenSubKey(@"SOFTWARE\Siemens\Automation\Openness"))
-                    {
-                        var lists = new List<string> { @"AllowList\" + System.IO.Path.GetFileName(exe) };
-                        if (root != null) lists.AddRange(root.GetSubKeyNames().Select(v => v + @"\Whitelist\" + System.IO.Path.GetFileName(exe)));
-                        foreach (var list in lists)
-                            using (var key = root?.OpenSubKey(list))
-                                foreach (var entry in key?.GetSubKeyNames() ?? new string[0])
-                                    using (var e = key.OpenSubKey(entry))
-                                        if (string.Equals(e?.GetValue("Path") as string, exe, StringComparison.OrdinalIgnoreCase) &&
-                                            string.Equals(e?.GetValue("FileHash") as string, hash, StringComparison.Ordinal)) found = true;
-                    }
+                    if (root == null) return false;
+                    var lists = new List<string> { @"AllowList\" + System.IO.Path.GetFileName(exe) };
+                    lists.AddRange(root.GetSubKeyNames().Select(v => v + @"\Whitelist\" + System.IO.Path.GetFileName(exe)));
+                    foreach (var list in lists)
+                        using (var key = root.OpenSubKey(list))
+                            foreach (var entry in key?.GetSubKeyNames() ?? new string[0])
+                                using (var e = key.OpenSubKey(entry))
+                                    if (string.Equals(e?.GetValue("Path") as string, exe, StringComparison.OrdinalIgnoreCase) &&
+                                        string.Equals(e?.GetValue("FileHash") as string, hash, StringComparison.Ordinal)) return true;
                 }
             }
             catch (Exception e) { Log.Warn("Could not read TIA Portal's Openness list: " + e.Message); }
-            selfAllowed = found;
+            return false;
+        };
+
+        /// <summary>
+        /// The programs that use Openness now (they have TIA Portal's Siemens.Engineering files mapped), except this bridge and TIA
+        /// Portal itself: (process id, exe path). The 'Openness access' window names the program asking, but TIA Portal draws that text, so
+        /// it cannot be read (V20, 2026-12-21); the program asking is among these. About 1 s for 200 processes.
+        /// </summary>
+        internal static Func<List<(int pid, string path)>> OpennessClients = FindOpennessClients;
+
+        static List<(int pid, string path)> FindOpennessClients()
+        {
+            var found = new List<(int, string)>();
+            var self = Process.GetCurrentProcess().Id;
+            foreach (var p in Process.GetProcesses())
+                using (p)
+                    try
+                    {
+                        if (p.Id == self || p.Id <= 4 || p.ProcessName.StartsWith("Siemens.", StringComparison.OrdinalIgnoreCase)) continue;
+                        if (!MapsFile(p.Id, "Siemens.Engineering")) continue;
+                        string path = null;
+                        try { path = p.MainModule?.FileName; } catch { /* another user's process */ }
+                        found.Add((p.Id, path ?? p.ProcessName));
+                    }
+                    catch { /* gone, or not ours to look at */ }
             return found;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct MemoryInfo { public IntPtr Base, AllocationBase; public uint AllocationProtect; public IntPtr Size; public uint State, Protect, Type; }
+        [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, int id);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+        [DllImport("kernel32.dll")] static extern IntPtr VirtualQueryEx(IntPtr process, IntPtr address, out MemoryInfo info, IntPtr length);
+        [DllImport("psapi.dll", CharSet = CharSet.Unicode)] static extern uint GetMappedFileNameW(IntPtr process, IntPtr address, StringBuilder name, uint size);
+
+        /// <summary>Whether a process has a file mapped as an image whose name contains part (.NET Framework maps assemblies so: they are not in its module list).</summary>
+        static bool MapsFile(int pid, string part)
+        {
+            var h = OpenProcess(0x0400 | 0x0010, false, pid);      // query information, read memory
+            if (h == IntPtr.Zero) return false;
+            try
+            {
+                long at = 0;
+                var name = new StringBuilder(1024);
+                while (VirtualQueryEx(h, new IntPtr(at), out var m, new IntPtr(Marshal.SizeOf(typeof(MemoryInfo)))) != IntPtr.Zero)
+                {
+                    if (m.Type == 0x1000000 && m.Base == m.AllocationBase)          // MEM_IMAGE, its first region
+                    {
+                        name.Length = 0;
+                        if (GetMappedFileNameW(h, m.Base, name, (uint)name.Capacity) > 0 && name.ToString().IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+                    }
+                    var next = m.Base.ToInt64() + m.Size.ToInt64();
+                    if (next <= at) break;
+                    at = next;
+                }
+                return false;
+            }
+            finally { CloseHandle(h); }
+        }
+
+        /// <summary>"probably C:\...\x.exe (process 1234): ..." for the programs using Openness that TIA Portal's list does not name; null if none is found.</summary>
+        internal static string WhoAsks()
+        {
+            List<(int pid, string path)> clients;
+            try { clients = OpennessClients(); } catch { return null; }
+            var asking = clients.Where(c => !OnTheList(c.path)).ToList();
+            if (asking.Count == 0) return null;
+            string One((int pid, string path) c) => c.path + " (process " + c.pid + ")";
+            return asking.Count == 1
+                ? "The program asking is probably " + One(asking[0]) + ": it uses Openness now and TIA Portal's list does not name it."
+                : "The program asking is probably one of these, which use Openness now and are not on TIA Portal's list: " + string.Join("; ", asking.Select(One)) + ".";
         }
 
         /// <summary>

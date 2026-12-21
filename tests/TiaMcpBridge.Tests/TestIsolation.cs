@@ -34,6 +34,8 @@ namespace TiaMcpBridge.Tests
             // nor its "Openness access" window
             OpennessPrompt.OpenWindows = () => new System.Collections.Generic.List<(int, string)>();
             OpennessPrompt.SelfAllowedForTests = false;   // nor whether this machine's TIA Portal lists the test host
+            OpennessPrompt.OpennessClients = () => new System.Collections.Generic.List<(int, string)>();   // nor the programs using Openness on it
+            OpennessPrompt.OnTheList = exe => false;
             OpennessPrompt.LastRefusal = null;
             OpennessPrompt.MainWindowDisabled = pid => false;
             // nor whether this machine's Windows user is in the Openness group (CI: no; the VM: yes): unknown, as on Linux

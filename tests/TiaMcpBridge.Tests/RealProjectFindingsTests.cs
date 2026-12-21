@@ -161,8 +161,20 @@ namespace TiaMcpBridge.Tests
                 Assert.Contains("window for ANOTHER program: this bridge is already allowed", hint);
                 Assert.Contains("allow only a program they know", hint);
                 Assert.DoesNotContain("click Yes", hint);
+                // and which program asks: the window names it, but TIA Portal draws the text (V20, 2026-12-21); the programs using Openness
+                // that are not on TIA Portal's list are the candidates
+                Assert.DoesNotContain("probably", hint);
+                OpennessPrompt.OpennessClients = () => new List<(int, string)> { (7100, @"C:\Tools\Other\Exporter.exe"), (7200, @"C:\Allowed\Bridge.exe") };
+                OpennessPrompt.OnTheList = exe => exe.EndsWith("Bridge.exe");
+                Assert.Contains("The program asking is probably C:\\Tools\\Other\\Exporter.exe (process 7100): it uses Openness now and TIA Portal's list does not name it.", OpennessPrompt.Hint());
+                OpennessPrompt.OnTheList = exe => false;
+                Assert.Contains("probably one of these, which use Openness now and are not on TIA Portal's list: C:\\Tools\\Other\\Exporter.exe (process 7100); C:\\Allowed\\Bridge.exe (process 7200).", OpennessPrompt.Hint());
             }
-            finally { OpennessPrompt.OpenWindows = before; OpennessPrompt.SelfAllowedForTests = false; }
+            finally
+            {
+                OpennessPrompt.OpenWindows = before; OpennessPrompt.SelfAllowedForTests = false;
+                OpennessPrompt.OpennessClients = () => new List<(int, string)>(); OpennessPrompt.OnTheList = exe => false;
+            }
         }
 
         [Fact]
