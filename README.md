@@ -23,7 +23,7 @@ Connects **Claude** (Claude Desktop, Claude Code or any MCP client) to **Siemens
 
 > **Latest version: see [Releases](https://github.com/sandro91145/Rungwise/releases).** Download `TiaMcpBridge.mcpb` (Claude Desktop extension) or `TiaMcpBridge-win-x64.zip` (program with setup).
 >
-> **Now: release candidate [0.15.0-rc.1](https://github.com/sandro91145/Rungwise/releases/tag/v0.15.0-rc.1)** (pre-release). Start with **Read-only mode** on (see [Review only](#review-only-claude-reads-never-changes)). The files are not code-signed yet, so Windows may warn when you install them. Version 1.0 follows after two weeks of real use without a serious bug.
+> **Now: release candidate [0.15.0-rc.1](https://github.com/sandro91145/Rungwise/releases/tag/v0.15.0-rc.1)** (pre-release). Start with **Read-only mode** on (see [Review only](#review-only-claude-reads-never-changes)). The files are not code-signed yet, so Windows may warn when you install them. Version 1.0 follows after two weeks of real use without a serious bug. This page describes the newest code on `main`: what came after the release candidate (for example `offline_check what=interlocks`) is listed in [CHANGELOG.md](CHANGELOG.md) under *After 0.15.0-rc.1* and is not in rc.1 yet.
 
 ---
 
@@ -31,7 +31,7 @@ Connects **Claude** (Claude Desktop, Claude Code or any MCP client) to **Siemens
 
 ### 1. Requirements
 - Windows with TIA Portal **V17 or later**, installed **with the "TIA Openness" option** (selected in the TIA Portal setup).
-- Your Windows user is in the local group **`Siemens TIA Openness`** (Computer Management → Local Users and Groups). **Log off and on** after adding it. The setup window can do this for you with its **Fix** button. Adding it is the only step that needs administrator rights: *Fix* asks Windows for an administrator's password; without one, ask your administrator. Everything else installs for your Windows user only, see [Without administrator rights](#without-administrator-rights).
+- Your Windows user is in the local group **`Siemens TIA Openness`** (Computer Management → Local Users and Groups). **Log off and on** after adding it. The setup window (`TiaMcpBridge.exe` from the zip, see *Install*) can do this for you with its **Fix** button. Adding it is the only step that needs administrator rights: *Fix* asks Windows for an administrator's password; without one, ask your administrator. Everything else installs for your Windows user only, see [Without administrator rights](#without-administrator-rights).
 - Claude Desktop (or Claude Code).
 
 ### 2. Install
@@ -243,7 +243,7 @@ tool answers and what it cannot see: [docs/OFFLINE-MODE.md](docs/OFFLINE-MODE.md
 | `offline_check` | What in the whole export is worth a look: written twice, GRAPH, never used, timers and limits; also *why is this output off*. A list to check, not a verdict |
 
 In the app, the *Open an export folder* button shows an export as a tree with what is worth a look, and *Compare two export folders* lists what was added, removed and changed. Measured on
-a real export of about 1,500 objects: a compare in under 10 seconds the first time, about 3 seconds after that.
+a real export of about 1,500 objects: a compare in about 3 to 5 seconds; the first one after opening took up to 25 seconds with TIA Portal busy on the same PC.
 
 **At plants that keep engineering PCs off the network:** export in TIA Portal as usual, take the folder out the way
 project backups already leave the plant, and review and compare it on an office PC. Nothing is installed on a factory

@@ -145,7 +145,8 @@ Every answer that touches one of these says so:
 - **Which blocks come from a library,** in an export made block by block (`tia_export_xml`): it saves them like any other block,
   without a library link. Only a VCI export has the `.liblink` files; online, `tia_list_blocks` gives `library_type`.
 - **What is not exported:** the hardware configuration, F-parameters, the safety program's signatures and F-runtime
-  groups, and the online state of a PLC. Safety (F) blocks, F-DBs and the safety OB show their code. Every answer about one says it is a safety block that
+  groups, the blocks TIA Portal keeps under *System blocks* (the F-I/O DBs and the instance DBs of F-instructions such as F_TON or
+  ACK_GL; `offline_check what=safety` names those the safety blocks use), and the online state of a PLC. Safety (F) blocks, F-DBs and the safety OB show their code. Every answer about one says it is a safety block that
   the bridge never changes; uses found inside one are marked `safety`, and a compare names the safety blocks that differ.
 - **What is not the PLC program:** HMI screens and tags, watch and force tables, technology objects, text lists,
   alarms and AutomationML hardware files in the folder are skipped and named once by `offline_open` under `not_read`,

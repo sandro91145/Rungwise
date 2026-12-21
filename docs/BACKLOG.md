@@ -86,6 +86,13 @@ archive repository.
 - [ ] **A technician's first hour, from the README** (reviewer, 2026-12-20): follow the README from *Quick start* to a first
   answer as a new user would, read-only on, on a fresh Windows user in the VM if you can make one. Time each step and fix
   every sentence that is wrong, unclear or out of order. The offline part too: export, copy, open, compare.
+  *Progress (2026-12-21):* no fresh Windows user (the session is not an administrator, and Claude Desktop needs someone at the
+  screen). Read as a technician instead, every name checked against the code and rc.1: the setup window's steps, *Fix*, the
+  extension's three settings and their defaults are as written; the rc.1 zip unpacks (13 files) and its check is clean. Fixed:
+  the README describes `main` without saying that some of it (e.g. `what=interlocks`) is not in rc.1; *Fix* was offered to
+  someone with only the `.mcpb`, who has no setup window; "a compare in under 10 s the first time" (25 s seen beside a busy TIA
+  Portal); the offline guides did not say that F-I/O DBs and F-instruction DBs are not in an export. Left: the install and the
+  first answer in Claude Desktop, timed: under *Needs the owner*. The VCI menu steps in DAILY-USE.md need someone to click too.
 
 
 
@@ -258,6 +265,11 @@ before each item, act on the answers and delete answered questions once done. Cl
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
       and `.liblink` files, and those are checked against a made-up imitation so far.
+- [ ] **A first hour, timed, about 15 minutes** (2026-12-21, *A technician's first hour*): with a clock, follow the README's *Quick
+      start* with the `.mcpb` of the newest build in `C:\TIA-MCP-builds` (read-only on), up to the answer to "Connect to TIA Portal
+      and list the blocks of my PLC" on a `_Test` copy. Note the time of each step and every sentence that made you stop. Then
+      put back the extension that was installed before. If you can, also make one VCI export of the Line1 `_Clean_Test` copy into
+      `C:\TIA-MCP-exports` following DAILY-USE.md step 1, and note where the menu names differ.
 - [ ] **Updating from one main build to the next, with pending changes** (reviewer, 2026-12-14): the owner installs
   builds of main for review (since 2026-12-14 from the VM's `C:\TIA-MCP-builds`). Stage a change with one build, install a later one over it (as the README says), and
   check the pending change is still listed, still compares and still applies or is refused clearly.

@@ -115,7 +115,8 @@ that works without it. Nothing here changes the PLC, the project or the export.
    C:\Exports\Line_A_2026-12-18, briefly".
 5. **Read the answer from the top.**
    - *Safety program* comes first: "not changed", or "CHANGED" with the blocks. If it changed and nobody planned that, stop
-     here and ask the person responsible for safety. An export holds no safety signature: compare the signature in TIA
+     here and ask the person responsible for safety. An export holds no safety signature, nor the F-I/O DBs and the F-instructions' instance DBs
+     (TIA Portal keeps them under *System blocks*): compare the signature in TIA
      Portal too (*Safety Administration*).
    - Then the logic: what was added, removed or switched, with the network. "Left" is the older export, "right" the newer.
    - Then values: timers, limits and start values, before → after. A DB's start value is not the value in the running PLC.
