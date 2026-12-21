@@ -116,6 +116,15 @@ archive repository.
   without guessing, and check that a refused or closed window lets the bridge carry on by itself. Made-up tests; on the
   VM only with a window opened on purpose and announced under *Needs the owner* first.
 
+- [ ] **A new user's first day on Claude Desktop, end to end** (reviewer, 2026-12-21): on a fresh Windows user on the VM,
+  install the newest review build's `.mcpb` with read-only on, answer TIA Portal's window once, and ask the five
+  questions DAILY-USE.md starts with on Line1. Time each step and note every message a new user would not understand;
+  fix the words. Nothing may need knowledge the README does not give.
+- [ ] **The two answers for a System block, side by side** (reviewer, 2026-12-21): online (`tia_read_networks`,
+  `tia_find_references`, a refused write) and offline (`offline_check what=safety`, `offline_compare`) now speak of
+  System blocks. Put each answer next to the other in a test and make the wording one and the same where it means the
+  same, so a user never reads two stories.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
