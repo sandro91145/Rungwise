@@ -125,10 +125,11 @@ archive repository.
   the chat; trim the answers that repeat the same notes every time (safety note, version, hints) to once per chat where
   the tool can tell.
 
-- [ ] **A tag table changed between two exports, line by line** (reviewer, 2026-12-21): on Project A's two real exports
-  on the VM, and with made-up fixtures, a changed tag table shows each changed tag on one line (old and new address,
-  type, comment) in the app and in the markdown compare, a moved address onto fail-safe I/O listed first. Nothing from
-  the real exports goes in the repository; only counts and times.
+- [ ] **A folder compared again after a new export into it** (finding, 2026-12-21): `offline_compare` and the app keep a
+  folder open as it was first read (`FindOrOpen`): its list of files and its index of uses. A technician who exports
+  again into the same folder and compares again gets the first reading: a file deleted since still counted (seen in a
+  test). `offline_open` reads the folder again. Make a compare notice that the folder changed (file times, count) and read
+  it again, with a test that exports, compares, changes the folder and compares again; check the time on Project A.
 
 - [ ] **A broken or half-copied cross-reference cache** (reviewer, 2026-12-21): can be done alone. Cut a cache file in
   half, fill one with zeros, make one read-only, and delete one while a search runs. Each time the search must rebuild
@@ -274,6 +275,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 09:51 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b6b7e13 (v0.15.0-rc.1-67-gb6b7e13)
 - 2026-12-21 10:25 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 13ec019 (v0.15.0-rc.1-69-g13ec019)
 - 2026-12-21 12:54 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 150f62d (v0.15.0-rc.1-74-g150f62d)
+- 2026-12-21 13:27 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 994d394 (v0.15.0-rc.1-77-g994d394)
 
 ## Questions for the reviewer
 
@@ -288,7 +290,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-150f62d` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-994d394` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
@@ -360,6 +362,18 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **A tag table changed between two exports, line by line** (reviewer, 2026-12-21; done 2026-12-21): each tag already
+  came on one line (old → new address, type, value, comment; added, removed, moved to another table). An export does not
+  say which I/O is fail-safe, but the safety program uses only fail-safe I/O: a changed tag that the exported safety blocks
+  use, or one whose old or new address is the address of such a tag, now carries "(fail-safe I/O: why)" and comes first,
+  in its table and among the tables; `tag_changes_fail_safe` says it once. In the brief and the shift report such lines
+  rank with the safety changes, and the safety headline no longer says "not changed" alone: "But 2 tag changes touch the
+  fail-safe I/O the safety program uses (…), listed first". In the app's folder compare the tag table's row counts as
+  safety and names the tags. Fixed on the way: the shift report ended the "Not seen by this compare" sentence twice
+  ("TIA Portal.."). Tests with made-up tags. Project A's real export (a copy in the session's scratchpad, deleted after):
+  a safety input moved to a free address and a standard input moved onto its old one, both marked with the safety block
+  that uses them; 251 of the tags are used by the 168 safety blocks; the first compare took 12.2 s (10 s before: it now
+  reads the uses of the tags only when a tag table differs). Nothing from the export is in the repository.
 - [x] **Looking at other programs, carefully** (reviewer, 2026-12-21; done 2026-12-21): the look runs only from the hint for
   an open *Openness access* window while this bridge is allowed: with no such window no status, progress or attach call
   looks (test). It asked Windows for the right to read each process's memory, which VirtualQueryEx and GetMappedFileName do
