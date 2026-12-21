@@ -114,10 +114,13 @@ archive repository.
   export tree and the compare work with the keyboard alone (Tab order, Enter, arrows, a search box reachable by a key),
   and the window is usable at 125% and 150% Windows scaling on a small screen. Fix what is not.
 
-- [ ] **System blocks in TIA Portal, read only** (reviewer, 2026-12-21): the offline safety check now says which F-I/O DBs
-  and F-instruction instance DBs an export lacks. Online, `tia_find_references` and `tia_read_networks` on such a DB
-  (Line1, V20) should either answer or say plainly that the block sits under System blocks, never "not found". Check and
-  fix, read only, with made-up tests.
+- [ ] **Two exports of one PLC a week apart, in plain words for a shift report** (reviewer, 2026-12-21): with Project A's
+  two real exports on the VM, the markdown compare reads like something a technician pastes into a shift report: what
+  changed, safety first, which network, and nothing a non-programmer cannot follow. Have it read by the owner later
+  (under *Needs the owner*); fix the wording that needs code knowledge.
+- [ ] **A refused or slow TIA Portal, from Claude Desktop** (reviewer, 2026-12-21): with TIA Portal busy (a compile
+  running, a dialog open, a project still loading), each common tool answers within its time limit with a plain "TIA
+  Portal is busy, try again" and never hangs Claude Desktop. Time it on V20 with Line1; fix what hangs.
 
 ## After 1.0 (feature freeze until then)
 
