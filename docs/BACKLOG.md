@@ -117,6 +117,15 @@ archive repository.
   System blocks. Put each answer next to the other in a test and make the wording one and the same where it means the
   same, so a user never reads two stories.
 
+- [ ] **Closing a project the bridge opened, without saving** (reviewer, 2026-12-21): since TIA Portal marks a project as
+  changed as soon as Openness opens it, check what the user sees when they close it in TIA Portal afterwards (a "save
+  changes?" question on a project nobody edited). If so, say in the README and in the open answer what to choose, and
+  make sure the bridge itself never saves a project it only read. Read only on Project B.
+- [ ] **One long chat, many questions** (reviewer, 2026-12-21): a technician keeps one Claude Desktop chat open all shift.
+  Ask 40 mixed questions on Line1 through the bridge in one session, read only, and measure how much each answer adds to
+  the chat; trim the answers that repeat the same notes every time (safety note, version, hints) to once per chat where
+  the tool can tell.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
