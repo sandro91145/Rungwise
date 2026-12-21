@@ -387,6 +387,79 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_tag_change_on_fail_safe_IO_comes_first_with_the_safety_changes_in_the_compare_the_shift_report_and_the_app()
+        {
+            // reviewer, 2026-12-21: a changed tag table shows each tag on one line, and an address moved onto fail-safe I/O first. An export
+            // does not say which I/O is fail-safe; the safety program uses only fail-safe I/O, so its tags and their addresses are.
+            var left = CopyFixture();
+            File.Copy(Path.Combine(Fixture, "..", "Fbd", "F_Stop.xml"), Path.Combine(left, "PLC_Line_A", "Program blocks", "Safety", "F_Stop.xml"));   // uses "EStop_Channel"
+            string Tag(int id, string name, string address, string comment = null) => "<SW.Tags.PlcTag ID=\"" + id + "\" CompositionName=\"Tags\"><AttributeList><DataTypeName>Bool" +
+                "</DataTypeName><LogicalAddress>" + address + "</LogicalAddress><Name>" + name + "</Name></AttributeList>" + (comment == null ? "" : "<ObjectList><MultilingualText ID=\"" + (id + 10) +
+                "\" CompositionName=\"Comment\"><ObjectList><MultilingualTextItem ID=\"" + (id + 20) + "\" CompositionName=\"Items\"><AttributeList><Culture>en-US</Culture><Text>" + comment +
+                "</Text></AttributeList></MultilingualTextItem></ObjectList></MultilingualText></ObjectList>") + "</SW.Tags.PlcTag>";
+            void Table(string folder, string name, string tags) => File.WriteAllText(Path.Combine(folder, "PLC_Line_A", "PLC tags", name + ".xml"),
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?><Document><Engineering version=\"V20\" /><SW.Tags.PlcTagTable ID=\"0\"><AttributeList><Name>" + name +
+                "</Name></AttributeList><ObjectList>" + tags + "</ObjectList></SW.Tags.PlcTagTable></Document>");
+            Table(left, "Station inputs", Tag(1, "EStop_Channel", "%I8.0", "E-stop, channel 1") + Tag(2, "Spare_In", "%I9.0") + Tag(3, "Door_Closed", "%I9.1"));
+            var right = Path.Combine(workDir, "Line_Export_Moved");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(right + file.Substring(left.Length))!);
+                File.Copy(file, right + file.Substring(left.Length));
+            }
+            // the safety tag moved, a standard tag moved onto its old address, another standard tag moved elsewhere; and an output elsewhere
+            Table(right, "Station inputs", Tag(1, "EStop_Channel", "%I8.1", "E-stop, channel 2") + Tag(2, "Spare_In", "%I8.0") + Tag(3, "Door_Closed", "%I9.2"));
+            Replace(Path.Combine(right, "PLC_Line_A", "PLC tags", "Outputs Line A.xml"), "%Q10.1", "%Q10.2");
+
+            var all = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right });
+            string[] Lines(JsonNode node) => node.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+            Assert.Equal(new[]
+            {
+                "EStop_Channel: %I8.0 → %I8.1; comment \"E-stop, channel 1\" → \"E-stop, channel 2\" (fail-safe I/O: the safety program uses this tag, in F_Stop)",
+                "Spare_In: %I9.0 → %I8.0 (fail-safe I/O: %I8.0 is the address of \"EStop_Channel\", which the safety program uses in F_Stop)",
+                "Door_Closed: %I9.1 → %I9.2",
+            }, Lines(all["tag_changes"]!["Station inputs"]!));
+            Assert.Equal(new[] { "Lamp_Fault: %Q10.1 → %Q10.2" }, Lines(all["tag_changes"]!["Outputs Line A"]!));
+            Assert.Equal("Station inputs", all["tag_changes"]!.AsObject().First().Key);                     // the table with fail-safe I/O first
+            Assert.StartsWith("2 tag changes touch fail-safe I/O (EStop_Channel, Spare_In)", all["tag_changes_fail_safe"]!.GetValue<string>());
+            // and the headline does not say "not changed" alone (Project A's export, a copy, 2026-12-21)
+            Assert.Contains("hold the same code and values on both sides. But 2 tag changes touch the fail-safe I/O the safety program uses (EStop_Channel, Spare_In), listed first. ",
+                all["safety_program"]!.GetValue<string>());
+
+            // the brief and the shift report: with the safety changes, before the logic
+            var brief = Lines(Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["brief"] = true })["most_important_first"]!);
+            Assert.StartsWith("safety: tag Station inputs: EStop_Channel: %I8.0 → %I8.1", brief[0]);
+            Assert.StartsWith("safety: tag Station inputs: Spare_In: %I9.0 → %I8.0", brief[1]);
+            Assert.Contains("logic: tag Station inputs: Door_Closed: %I9.1 → %I9.2", brief);
+            var report = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["brief"] = true, ["format"] = "markdown" })["markdown"]!.GetValue<string>();
+            Assert.True(report.IndexOf("Spare_In", StringComparison.Ordinal) < report.IndexOf("Door_Closed", StringComparison.Ordinal), report);
+            Assert.Contains("fail-safe I/O", report);
+            Assert.Contains("But 2 tag changes touch the fail-safe I/O", report);
+            Assert.DoesNotContain("..", report);
+
+            // the app's list: the table counts with the safety changes and names the tags
+            var rows = new List<Offline.OfflineCompare.Row>();
+            Offline.OfflineCompare.Compare(left, right, null, null, null, null, objects: rows);
+            var first = Offline.OfflineCompare.InOrder(rows).First();
+            Assert.Equal("Station inputs", first.Name);
+            Assert.True(first.Safety);
+            Assert.Equal("3 tags differ; 2 on fail-safe I/O: EStop_Channel, Spare_In", first.Summary);
+            Assert.False(rows.Single(r => r.Name == "Outputs Line A").Safety);
+
+            // no safety block uses a tag: no mark (new folders: a folder compared once stays open as it was read)
+            var (left2, right2) = (Path.Combine(workDir, "Plain_Left"), Path.Combine(workDir, "Plain_Right"));
+            foreach (var (from, to) in new[] { (left, left2), (right, right2) })
+                foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories).Where(f => !f.EndsWith("F_Stop.xml", StringComparison.Ordinal)))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(to + file.Substring(from.Length))!);
+                    File.Copy(file, to + file.Substring(from.Length));
+                }
+            var plain = Call("offline_compare", new JsonObject { ["left"] = left2, ["right"] = right2 });
+            Assert.DoesNotContain("fail-safe I/O", plain["tag_changes"]!.ToJsonString());
+            Assert.Null(plain["tag_changes_fail_safe"]);
+        }
+
+        [Fact]
         public void Library_versions_that_differ_are_listed_in_one_short_part_with_how_much_uses_each()
         {
             // reviewer, 2026-12-17: .liblink files hold no code to compare
@@ -1012,6 +1085,7 @@ namespace TiaMcpBridge.Tests
             // the shift report keeps it: it cuts only the paragraph on signatures
             var report = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["brief"] = true, ["format"] = "markdown" })["markdown"]!.GetValue<string>();
             Assert.Contains("Not seen by this compare: 3 DBs", report);
+            Assert.DoesNotContain("TIA Portal..", report);                    // the shift report ended the sentence twice (Project A, 2026-12-21)
         }
 
         [Fact]

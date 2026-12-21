@@ -91,7 +91,7 @@ namespace TiaMcpBridge.Offline
             var head = program.Substring(0, cut);
             var notSeen = head.IndexOf(". Not seen by this compare", StringComparison.Ordinal);      // kept, after the clause on the signature
             return notSeen < 0 ? head + " (compared block by block; the F-signature itself is only in TIA Portal)"
-                               : head.Substring(0, notSeen) + " (compared block by block; the F-signature itself is only in TIA Portal)" + head.Substring(notSeen) + ".";
+                               : head.Substring(0, notSeen) + " (compared block by block; the F-signature itself is only in TIA Portal)" + head.Substring(notSeen);
         }
 
         static string Incomplete(Dictionary<string, object> answer) =>

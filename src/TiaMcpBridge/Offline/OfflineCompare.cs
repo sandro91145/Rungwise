@@ -213,11 +213,44 @@ namespace TiaMcpBridge.Offline
             bool Differs(string k) => !left1.ContainsKey(k) || !right1.ContainsKey(k) || kindOf[k] == Kind.Changed;
             if (firstPage && left1.Keys.Union(right1.Keys).Any(k => k.StartsWith("t|", StringComparison.Ordinal) && Differs(k)))
             {
-                var (tables, count) = TagChanges(left1.Values.Where(i => i.IsTagTable), right1.Values.Where(i => i.IsTagTable));
+                SafetyUse Use()
+                {
+                    var use = new SafetyUse();
+                    try
+                    {
+                        use.Add(a, pa, left1.Values);
+                        use.Add(b, pb, right1.Values);
+                    }
+                    catch (Exception e) when (!(e is OutOfMemoryException)) { Log.Warn("Which tags the safety program uses could not be read: " + e.Message); }
+                    return use;
+                }
+                var (tables, count, failSafe) = TagChanges(left1.Values.Where(i => i.IsTagTable), right1.Values.Where(i => i.IsTagTable), Use);
                 if (count > 0)
                 {
                     answer["tag_changes_count"] = count;
                     answer["tag_changes"] = tables;
+                }
+                if (failSafe.Count > 0)
+                {
+                    var names = failSafe.Values.SelectMany(n => n).ToList();
+                    answer["tag_changes_fail_safe"] = names.Count + (names.Count == 1 ? " tag change touches" : " tag changes touch") + " fail-safe I/O (" +
+                        string.Join(", ", names.Take(10)) + (names.Count > 10 ? ", …" : "") + "): the safety program uses the tag or its address. Check the " +
+                        "fail-safe module's F-address and wiring in TIA Portal; the hardware configuration is not in an export.";
+                    // the headline too: "not changed" over two moved F-inputs was wrong (Project A's export, a copy, 2026-12-21)
+                    if (answer.TryGetValue("safety_program", out var program) && program is string said)
+                    {
+                        var but = ". But " + names.Count + (names.Count == 1 ? " tag change touches" : " tag changes touch") + " the fail-safe I/O the safety program uses (" +
+                                  string.Join(", ", names.Take(5)) + (names.Count > 5 ? ", …" : "") + "), listed first";
+                        var at = new[] { ". Not seen by this compare", ". Compared by content" }.Select(s => said.IndexOf(s, StringComparison.Ordinal)).Where(i => i >= 0).DefaultIfEmpty(-1).Min();
+                        answer["safety_program"] = at < 0 ? said.TrimEnd('.') + but + "." : said.Substring(0, at) + but + said.Substring(at);
+                    }
+                    // the app: such a table counts with the safety changes, and says which tags
+                    foreach (var row in objects ?? new List<Row>())
+                        if (row.Type == "TagTable" && failSafe.TryGetValue(row.Name, out var tags))
+                        {
+                            row.Safety = true;
+                            row.Summary = (row.Summary == null ? "" : row.Summary + "; ") + (tags.Count == 1 ? "fail-safe I/O: " : tags.Count + " on fail-safe I/O: ") + string.Join(", ", tags.Take(5)) + (tags.Count > 5 ? ", …" : "");
+                        }
                 }
             }
             var types = !firstPage ? new List<string>() : keys.Where(k => k.StartsWith("d|", StringComparison.Ordinal) && left1[k].Type == "PlcStruct" && right1[k].Type == "PlcStruct" && Differs(k)).ToList();
@@ -504,38 +537,104 @@ namespace TiaMcpBridge.Offline
             return parts.Count == 0 ? null : string.Join("; ", parts);
         }
 
-        /// <summary>Every tag added, removed, moved to another table or changed, grouped by table (the right side's table).</summary>
-        static (Dictionary<string, object> tables, int count) TagChanges(IEnumerable<OfflineItem> left, IEnumerable<OfflineItem> right)
+        /// <summary>The mark of a tag change that touches fail-safe I/O; the brief and the app put such lines with the safety changes.</summary>
+        internal const string FailSafeMark = " (fail-safe I/O: ";
+
+        /// <summary>
+        /// What the exported safety blocks use: tag names and absolute addresses. An export says nowhere which I/O is fail-safe (that is
+        /// in the hardware configuration), but the safety program reads and writes only fail-safe I/O and its own DBs, so a tag it
+        /// uses, or an address one of its tags has, is fail-safe I/O. Built only when a tag table differs: it reads every block.
+        /// </summary>
+        sealed class SafetyUse
         {
-            Dictionary<string, TagInfo> All(IEnumerable<OfflineItem> side) => side.SelectMany(i => TagInfos(i.FullPath, i.Name, i.TextLanguage))
-                .GroupBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-            var a = All(left);
-            var b = All(right);
-            var groups = new SortedDictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-            var count = 0;
-            void Add(string table, string line)
+            public readonly Dictionary<string, string> Names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);       // tag → a block using it
+            public readonly Dictionary<string, string> Addresses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // %I4.0 → how it is used
+
+            public void Add(OfflineExport export, string plc, IEnumerable<OfflineItem> items)
             {
-                if (count++ >= MaxTagLines) return;
-                if (!groups.TryGetValue(table, out var lines)) groups[table] = lines = new List<string>();
-                lines.Add(line);
+                var safety = new HashSet<string>(items.Where(i => i.IsSafety).Select(i => i.Name), StringComparer.OrdinalIgnoreCase);
+                if (safety.Count == 0) return;
+                foreach (var u in OfflineExports.AllUsages(export, plc).Where(u => u.Block != null && safety.Contains(u.Block) && !string.IsNullOrEmpty(u.Operand)))
+                {
+                    var operand = u.Operand.Trim();
+                    if (operand.StartsWith("%", StringComparison.Ordinal)) { if (!Addresses.ContainsKey(operand)) Addresses[operand] = "used directly by " + u.Block; }
+                    else if (operand.StartsWith("\"", StringComparison.Ordinal) && operand.IndexOf('"', 1) is int end && end > 1)
+                    {
+                        var tag = operand.Substring(1, end - 1);
+                        if (!Names.ContainsKey(tag)) Names[tag] = u.Block;
+                    }
+                }
             }
+
+            /// <summary>Why a change of this tag touches fail-safe I/O, or null.</summary>
+            public string Why(TagInfo x, TagInfo y)
+            {
+                var name = (x ?? y).Name;
+                if (Names.TryGetValue(name, out var block)) return "the safety program uses this tag, in " + block;
+                foreach (var address in new[] { x?.Address, y?.Address }.Where(s => !string.IsNullOrEmpty(s)).Distinct(StringComparer.OrdinalIgnoreCase))
+                    if (Addresses.TryGetValue(address.Trim(), out var how)) return address + " is " + how;
+                return null;
+            }
+
+            /// <summary>The addresses of the tags the safety program uses, from both sides' tag tables.</summary>
+            public void AddAddressesOf(IEnumerable<TagInfo> tags)
+            {
+                foreach (var t in tags)
+                    if (!string.IsNullOrEmpty(t.Address) && Names.TryGetValue(t.Name, out var block) && !Addresses.ContainsKey(t.Address.Trim()))
+                        Addresses[t.Address.Trim()] = "the address of \"" + t.Name + "\", which the safety program uses in " + block;
+            }
+        }
+
+        /// <summary>
+        /// Every tag added, removed, moved to another table or changed, grouped by table (the right side's table); a change that
+        /// touches fail-safe I/O carries <see cref="FailSafeMark"/> and comes first, in its table and among the tables (reviewer, 2026-12-21).
+        /// </summary>
+        static (Dictionary<string, object> tables, int count, Dictionary<string, List<string>> failSafe) TagChanges(IEnumerable<OfflineItem> left, IEnumerable<OfflineItem> right, Func<SafetyUse> safetyUse = null)
+        {
+            List<TagInfo> Infos(IEnumerable<OfflineItem> side) => side.SelectMany(i => TagInfos(i.FullPath, i.Name, i.TextLanguage)).ToList();
+            Dictionary<string, TagInfo> All(List<TagInfo> infos) => infos.GroupBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            var (la, lb) = (Infos(left), Infos(right));
+            var a = All(la);
+            var b = All(lb);
+            var changes = new List<(string table, string line, string failSafe)>();
+            SafetyUse use = null;
             foreach (var name in a.Keys.Union(b.Keys, StringComparer.OrdinalIgnoreCase).OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
             {
                 a.TryGetValue(name, out var x);
                 b.TryGetValue(name, out var y);
-                if (y == null) Add(x.Table, x.Name + " only on the left: " + Describe(x));
-                else if (x == null) Add(y.Table, y.Name + " only on the right: " + Describe(y));
+                string table, line;
+                if (y == null) (table, line) = (x.Table, x.Name + " only on the left: " + Describe(x));
+                else if (x == null) (table, line) = (y.Table, y.Name + " only on the right: " + Describe(y));
                 else
                 {
                     var change = TagChange(x, y);
                     if (!string.Equals(x.Table, y.Table, StringComparison.OrdinalIgnoreCase))
                         change = "moved from table '" + x.Table + "'" + (change == null ? "" : "; " + change);
-                    if (change != null) Add(y.Table, y.Name + ": " + change);
+                    if (change == null) continue;
+                    (table, line) = (y.Table, y.Name + ": " + change);
                 }
+                if (use == null && safetyUse != null)
+                {
+                    use = safetyUse() ?? new SafetyUse();
+                    use.AddAddressesOf(la.Concat(lb));
+                }
+                changes.Add((table, line, use?.Why(x, y)));
             }
-            var tables = groups.ToDictionary(g => g.Key, g => (object)g.Value);
+            var failSafe = changes.Where(c => c.failSafe != null).GroupBy(c => c.table, StringComparer.OrdinalIgnoreCase)
+                                  .ToDictionary(g => g.Key, g => g.Select(c => c.line.Substring(0, c.line.IndexOf(c.line.Contains(" only on the ") ? " only on the " : ": ", StringComparison.Ordinal))).ToList(), StringComparer.OrdinalIgnoreCase);
+            var groups = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            var count = 0;
+            foreach (var c in changes.OrderBy(c => c.failSafe == null ? 1 : 0).ThenBy(c => failSafe.ContainsKey(c.table) ? 0 : 1).ThenBy(c => c.table, StringComparer.OrdinalIgnoreCase))
+            {
+                if (count++ >= MaxTagLines) continue;
+                if (!groups.TryGetValue(c.table, out var lines)) groups[c.table] = lines = new List<string>();
+                lines.Add(c.failSafe == null ? c.line : c.line + FailSafeMark + c.failSafe + ")");
+            }
+            // the tables with a fail-safe change first, then by name; in each, the fail-safe changes first
+            var tables = groups.OrderBy(g => failSafe.ContainsKey(g.Key) ? 0 : 1).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+                               .ToDictionary(g => g.Key, g => (object)g.Value.OrderBy(l => l.Contains(FailSafeMark) ? 0 : 1).ToList());
             if (count > MaxTagLines) tables["…"] = new List<string> { (count - MaxTagLines) + " more tag changes left out; offline_compare with name='<table>' lists one table's." };
-            return (tables, count);
+            return (tables, count, failSafe);
         }
 
         /// <summary>A data type's members, by path ("cfg.ramp"), with type and start value.</summary>
@@ -679,7 +778,7 @@ namespace TiaMcpBridge.Offline
             }
             foreach (var name in Strings(full, "only_left_names")) lines.Add((left.Values.Any(i => i.Name == name && i.IsSafety) ? 0 : 1, name + ": only on the left (removed)"));
             foreach (var name in Strings(full, "only_right_names")) lines.Add((right.Values.Any(i => i.Name == name && i.IsSafety) ? 0 : 1, name + ": only on the right (added)"));
-            foreach (var line in Flatten(full, "tag_changes")) lines.Add((1, "tag " + line));
+            foreach (var line in Flatten(full, "tag_changes")) lines.Add((line.Contains(FailSafeMark) ? 0 : 1, "tag " + line));      // fail-safe I/O with the safety changes (reviewer, 2026-12-21)
             // an F-DB's start value is a change to the safety program: it comes first, under safety (2026-12-21, a shift report)
             foreach (var line in Flatten(full, "start_value_changes"))
             {
