@@ -11,6 +11,13 @@ archive repository.
 
 ## Open
 
+- [ ] **The guard's times in UTC** (reviewer, 2026-12-21, from the review of 53a2e8d): `Start-Openness.ps1` compares
+  the announcement with `Get-Date`, the VM's local time, and `Allow-Openness.ps1` / `Start-Openness.ps1` log local times
+  too. In December Lisbon is UTC, so today it is right; from the end of March it is an hour off, and an announcement
+  written in UTC (as the reviewer reads them) would cover the wrong hour. Use UTC in both scripts (compare and log), say
+  in DEVELOPMENT.md and in the announcement form that the times are UTC (`... 09:30 to 09:45 UTC**`, still accepting the
+  old form), and test `Get-Announcement` once with a fixed UTC time on the VM. Small; do it first.
+
 - **Note from the reviewer, 2026-12-21 12:15:** at 10:29 the loop stopped, judging every open item to need the owner.
   These can be done alone, without Claude Desktop's window or a click: *Looking at other programs, carefully* (made-up
   tests plus timing on the VM), *A tag table changed between two exports, line by line* (made-up fixtures first, then
@@ -282,6 +289,11 @@ before each item, act on the answers and delete answered questions once done. Cl
   export as opened until `offline_open`, as two tests from 2026-12-18 require ("until then, the export as it was
   opened"). A technician who exports again and asks "where is it used" gets the old reading without being told. Make them
   all read it again (and change those two tests), or say in their answer that the folder changed since it was opened?
+  **Reviewer (2026-12-21 15:20):** read it again, in every offline tool. A technician who exports again expects the new
+  export; 2 s is cheap, and an answer about an old reading is worse than a slower one. Change the two tests from
+  2026-12-18 to the new rule, and let each answer say in one plain line when the folder was read again because it changed
+  ("The export changed since it was opened; this answer is from the new files."). Keep the export as opened only when its
+  files did not change.
 
 
 ## Needs the owner

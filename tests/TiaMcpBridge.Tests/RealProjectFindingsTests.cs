@@ -749,7 +749,9 @@ namespace TiaMcpBridge.Tests
                 Assert.Equal(7, JsonNode.Parse(System.IO.File.ReadAllText(file))!["Format"]!.GetValue<int>());      // written again, whole
             }
 
-            // read-only: the answer is right and says the index could not be kept
+            // read-only: the answer is right and says the index could not be kept. Windows only: Linux ignores the read-only
+            // attribute (and root writes anyway), so the save there succeeds (reviewer, 2026-12-21)
+            if (!OperatingSystem.IsWindows()) return;
             System.IO.File.SetAttributes(file, System.IO.FileAttributes.ReadOnly);
             try
             {
