@@ -87,7 +87,11 @@ namespace TiaMcpBridge.Offline
         static string ShortSafety(string program)
         {
             var cut = program.IndexOf(". Compared by content", StringComparison.Ordinal);
-            return cut < 0 ? program : program.Substring(0, cut) + " (compared block by block; the F-signature itself is only in TIA Portal)";
+            if (cut < 0) return program;
+            var head = program.Substring(0, cut);
+            var notSeen = head.IndexOf(". Not seen by this compare", StringComparison.Ordinal);      // kept, after the clause on the signature
+            return notSeen < 0 ? head + " (compared block by block; the F-signature itself is only in TIA Portal)"
+                               : head.Substring(0, notSeen) + " (compared block by block; the F-signature itself is only in TIA Portal)" + head.Substring(notSeen) + ".";
         }
 
         static string Incomplete(Dictionary<string, object> answer) =>

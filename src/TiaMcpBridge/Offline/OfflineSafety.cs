@@ -186,6 +186,24 @@ namespace TiaMcpBridge.Offline
             return found.Select(f => f.Key + (f.Value == null ? "" : " (" + f.Value + ")")).ToList();
         }
 
+        /// <summary>
+        /// The DBs under System blocks that the safety blocks of this PLC use (names only): a compare cannot see a change to them, so its safety line
+        /// says so instead of a plain "not changed" (reviewer, 2026-12-21). Empty without safety blocks.
+        /// </summary>
+        internal static List<string> SystemBlockDbs(OfflineExport export, string plc)
+        {
+            var blocks = export.Items.Where(i => i.Plc == plc && i.IsSafety && (i.Type == "OB" || i.Type == "FB" || i.Type == "FC")).ToList();
+            if (blocks.Count == 0) return new List<string>();
+            return UsedButNotExported(export, plc, blocks).Select(n => { var cut = n.IndexOf(" (", StringComparison.Ordinal); return cut < 0 ? n : n.Substring(0, cut); }).ToList();
+        }
+
+        /// <summary>The words for SystemBlockDbs in a compare; the same as the online answer for a block there.</summary>
+        internal static string NotSeen(List<string> dbs) =>
+            "Not seen by this compare: " + dbs.Count + (dbs.Count == 1 ? " DB" : " DBs") + " the safety blocks use that the exports do not hold (" +
+            string.Join(", ", dbs.Take(5)) + (dbs.Count > 5 ? " and " + (dbs.Count - 5) + " more" : "") + "). The F-I/O DBs and the instance DBs of " +
+            "F-instructions are among them: TIA Portal makes those itself under System blocks, and a change to them (an F-parameter, " +
+            "a module's F-address) does not show here; check them in TIA Portal";
+
         static Dictionary<string, string> TagAddresses(OfflineExport export, string plc)
         {
             var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

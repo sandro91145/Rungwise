@@ -329,7 +329,8 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(2, all["changed"]!.GetValue<int>());
             Assert.All(all["changed_objects"]!.AsArray(), c => Assert.True(c!["safety"]!.GetValue<bool>()));
             Assert.StartsWith("2 safety blocks differ (FOB_RTG1, F_Guard_Data)", all["safety"]!.GetValue<string>());
-            Assert.StartsWith("CHANGED. 2 changed: FOB_RTG1, F_Guard_Data. Compared by content: an export holds no safety signature", all["safety_program"]!.GetValue<string>());
+            Assert.StartsWith("CHANGED. 2 changed: FOB_RTG1, F_Guard_Data. Not seen by this compare: 1 DB the safety blocks use that the exports do not hold (Belt_Calc_DB).", all["safety_program"]!.GetValue<string>());
+            Assert.Contains(". Compared by content: an export holds no safety signature", all["safety_program"]!.GetValue<string>());
             Assert.Contains(never, all["safety"]!.GetValue<string>());
             var one = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["name"] = "F_Guard_Data" });
             Assert.Equal("changed", one["result"]!.GetValue<string>());
@@ -981,6 +982,36 @@ namespace TiaMcpBridge.Tests
             File.Delete(Path.Combine(Blocks(right), "Safety", "F_Guard_Data.xml"));
             Call("offline_open", new JsonObject { ["folder"] = right });
             Assert.StartsWith("CHANGED. 1 only on the right (added): F_Stop; 1 only on the left (removed): F_Guard_Data.", Compare(true)["safety_program"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void A_compare_says_it_cannot_see_the_DBs_under_System_blocks_instead_of_not_changed()
+        {
+            // reviewer, 2026-12-21: two exports that differ only in an F-I/O DB's parameters compared as "not changed"; the DB is under System
+            // blocks, which an export does not hold. Made up as in the real export (Line1, V20): an ACK_GL instance DB and an F-I/O DB's QBAD.
+            var left = CopyFixture();
+            var stop = File.ReadAllText(Path.Combine(Fixture, "..", "Fbd", "F_Stop.xml"))
+                .Replace("<Instance Scope=\"LocalVariable\" UId=\"23\"><Component Name=\"Ack1\" /></Instance>",
+                         "<Instance Scope=\"GlobalVariable\" UId=\"23\"><Component Name=\"ACK_GL_DB\" /></Instance>")
+                .Replace("<Symbol><Component Name=\"EStop_Channel\" /></Symbol>", "<Symbol><Component Name=\"F00010_F-DI_1\" /><Component Name=\"QBAD\" /></Symbol>");
+            File.WriteAllText(Path.Combine(left, "PLC_Line_A", "Program blocks", "Safety", "F_Stop.xml"), stop);
+            var right = Path.Combine(workDir, "Line_Export_Same");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(right + file.Substring(left.Length))!);
+                File.Copy(file, right + file.Substring(left.Length));
+            }
+            foreach (var brief in new[] { false, true })
+            {
+                var program = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["brief"] = brief })["safety_program"]!.GetValue<string>();
+                Assert.StartsWith("not changed: all 4 safety blocks and F-DBs in the exports hold the same code and values on both sides. Not seen by this compare: " +
+                                  "3 DBs the safety blocks use that the exports do not hold (ACK_GL_DB, Belt_Calc_DB, F00010_F-DI_1).", program);
+                Assert.Contains("TIA Portal makes those itself under System blocks", program);
+                Assert.Contains(". Compared by content: an export holds no safety signature", program);
+            }
+            // the shift report keeps it: it cuts only the paragraph on signatures
+            var report = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["brief"] = true, ["format"] = "markdown" })["markdown"]!.GetValue<string>();
+            Assert.Contains("Not seen by this compare: 3 DBs", report);
         }
 
         [Fact]
@@ -2432,6 +2463,7 @@ namespace TiaMcpBridge.Tests
             var report = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = twin, ["left_plc"] = "PLC_Line_A", ["right_plc"] = "PLC_Line_A", ["brief"] = true, ["format"] = "markdown" });
             var text = report["markdown"]!.GetValue<string>();
             Assert.StartsWith("## Line_Export/PLC_Line_A → Line_Export/PLC_Line_A\n\nExported files dated 2026-11-02 → 2026-12-17.\nSafety program: CHANGED. 1 changed: F_Stop (compared block by block; ", text);
+            Assert.Contains("the F-signature itself is only in TIA Portal). Not seen by this compare: 1 DB", text);
             Assert.Contains("\n4 changed, 0 only in comments or titles", text);
             Assert.Contains("\n| Kind | Object | Change |\n|---|---|---|\n| safety | F_Stop | safety block, network 1: ESTOP1 ACK: \"Ack_Button\" → \"Ack_Key\" |\n", text);
             Assert.Contains("\n| values | Conveyor_Ctrl_DB | Speed: 100 → 120 |\n", text);

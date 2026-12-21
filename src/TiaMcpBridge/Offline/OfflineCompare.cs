@@ -188,6 +188,12 @@ namespace TiaMcpBridge.Offline
             answer["changed_objects"] = page;
             var safetyProgram = OfflineSafety.Changed(left1, right1, k => kindOf[k] == Kind.Same ? 0 : kindOf[k] == Kind.TextsOnly ? 1 : 2);
             safetyProgram = apart.Safety(safetyProgram);
+            if (safetyProgram != null)
+            {
+                var systemDbs = OfflineSafety.SystemBlockDbs(a, pa).Union(OfflineSafety.SystemBlockDbs(b, pb), StringComparer.OrdinalIgnoreCase)
+                                             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+                if (systemDbs.Count > 0) safetyProgram = safetyProgram.Contains(". Compared by content") ? safetyProgram.Replace(". Compared by content", ". " + OfflineSafety.NotSeen(systemDbs) + ". Compared by content") : safetyProgram.TrimEnd('.') + ". " + OfflineSafety.NotSeen(systemDbs) + ".";
+            }
             apart.AddTo(answer);
             if (safetyProgram != null) answer["safety_program"] = safetyProgram;
             else answer.Remove("safety_program");
