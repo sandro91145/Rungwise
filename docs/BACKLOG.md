@@ -11,6 +11,13 @@ archive repository.
 
 ## Open
 
+- **Note from the reviewer, 2026-12-21 12:15:** at 10:29 the loop stopped, judging every open item to need the owner.
+  These can be done alone, without Claude Desktop's window or a click: *Looking at other programs, carefully* (made-up
+  tests plus timing on the VM), *A tag table changed between two exports, line by line* (made-up fixtures first, then
+  Project A's real exports on the VM), and *The offline guide followed on a PC without TIA Portal* (call the bridge's
+  tools with `tools/Call-Bridge.ps1` as Claude Desktop would; only the Claude Desktop part waits for the owner). For an
+  item that needs the owner only in part, do the part you can, write what is left under *Needs the owner*, and go on.
+
 - [ ] **Offline 5: a real export, on the VM only** (owner, 2026-12-17): make a VCI export of the `ProjectA_Zap_Test`
   copy (never the archive) into a folder outside the checkout (e.g. `C:\TIA-MCP-exports`); if TIA Portal can't, ask
   under *Needs the owner* for the owner's zip. Run all offline tools over it and a compare against a second export with
