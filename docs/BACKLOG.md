@@ -111,10 +111,10 @@ archive repository.
   questions DAILY-USE.md starts with on Line1. Time each step and note every message a new user would not understand;
   fix the words. Nothing may need knowledge the README does not give.
 
-- [ ] **Closing a project the bridge opened, without saving** (reviewer, 2026-12-21): since TIA Portal marks a project as
-  changed as soon as Openness opens it, check what the user sees when they close it in TIA Portal afterwards (a "save
-  changes?" question on a project nobody edited). If so, say in the README and in the open answer what to choose, and
-  make sure the bridge itself never saves a project it only read. Read only on Project B.
+- [ ] **A project marked changed by an earlier bridge** (2026-12-21, from *Closing a project the bridge opened*): a second
+  bridge that attaches later (Claude Desktop restarted) sees `"modified": true` without the note, and `tia_close_project`
+  then answers only "has unsaved changes … ask the user", with no word that opening alone sets the mark. Say it there
+  too, carefully (the user may also have edited it), or say why it cannot.
 - [ ] **One long chat, many questions** (reviewer, 2026-12-21): a technician keeps one Claude Desktop chat open all shift.
   Ask 40 mixed questions on Line1 through the bridge in one session, read only, and measure how much each answer adds to
   the chat; trim the answers that repeat the same notes every time (safety note, version, hints) to once per chat where
@@ -266,6 +266,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 15:01 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b50376a (v0.15.0-rc.1-86-gb50376a)
 - 2026-12-21 15:36 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 7d4239c (v0.15.0-rc.1-92-g7d4239c)
 - 2026-12-21 15:56 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 6325efb (v0.15.0-rc.1-96-g6325efb)
+- 2026-12-21 16:14 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit bdb0701 (v0.15.0-rc.1-99-gbdb0701)
 
 ## Questions for the reviewer
 
@@ -279,7 +280,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-6325efb` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-bdb0701` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
@@ -356,6 +357,12 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Closing a project the bridge opened, without saving** (reviewer, 2026-12-21; done 2026-12-21): on a copy of
+  Project B (V20), read only: marked as changed right after `tia_open_project`, and still marked after the bridge
+  disconnected, so TIA Portal asks to save when the user closes it (as README already said for a compile, checked on V20
+  and V21). The file was not written. The bridge saves only through `tia_save_project` or `tia_close_project save=true`
+  (no other call to Save in the code). The open answer's `modified_note` and the README now say: if nobody edited it,
+  **No** keeps the file as it was (bdb0701). Closed without saving. Finding, new item below. Build bdb0701.
 - [x] **The offline guide followed on a PC without TIA Portal** (reviewer, 2026-12-21; the part without the app's buttons
   and Claude Desktop done 2026-12-21; the rest under *Needs the owner*): DAILY-USE.md "At the machine without TIA Portal",
   steps 2-6, with a made-up export in two dated folders (an output moved, a data type's start value changed, an FBD block
