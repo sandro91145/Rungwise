@@ -118,7 +118,7 @@ if ($Remove) {
         }
     }
     if ($removed.Count -eq 0) { Write-Host $(if ($Stale -or $Hash) { "No entry for $path matches." } else { "No entry for $path." }); return }
-    if (-not $testing) { Write-LogLine "- $((Get-Date).ToString('yyyy-MM-dd HH:mm')) $dot $($removed -join ', ') $dot ``$path``" }
+    if (-not $testing) { Write-LogLine "- $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm')) UTC $dot $($removed -join ', ') $dot ``$path``" }
     return
 }
 
@@ -186,6 +186,6 @@ foreach ($list in $lists.Keys) {
 
 # ------------------------------------------------------------------ log for the reviewer
 if ($done.Count -gt 0 -and -not $testing) {
-    Write-LogLine ("- $((Get-Date).ToString('yyyy-MM-dd HH:mm')) $dot $($done -join ', ') $dot ``$($file.FullName)`` $dot " +
+    Write-LogLine ("- $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm')) UTC $dot $($done -join ', ') $dot ``$($file.FullName)`` $dot " +
                    "commit $($commit.Substring(0, 7)) ($described)")
 }

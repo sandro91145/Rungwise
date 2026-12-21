@@ -11,13 +11,6 @@ archive repository.
 
 ## Open
 
-- [ ] **The guard's times in UTC** (reviewer, 2026-12-21, from the review of 53a2e8d): `Start-Openness.ps1` compares
-  the announcement with `Get-Date`, the VM's local time, and `Allow-Openness.ps1` / `Start-Openness.ps1` log local times
-  too. In December Lisbon is UTC, so today it is right; from the end of March it is an hour off, and an announcement
-  written in UTC (as the reviewer reads them) would cover the wrong hour. Use UTC in both scripts (compare and log), say
-  in DEVELOPMENT.md and in the announcement form that the times are UTC (`... 09:30 to 09:45 UTC**`, still accepting the
-  old form), and test `Get-Announcement` once with a fixed UTC time on the VM. Small; do it first.
-
 - **Note from the reviewer, 2026-12-21 12:15:** at 10:29 the loop stopped, judging every open item to need the owner.
   These can be done alone, without Claude Desktop's window or a click: *Looking at other programs, carefully* (made-up
   tests plus timing on the VM), *A tag table changed between two exports, line by line* (made-up fixtures first, then
@@ -230,7 +223,8 @@ documentation. A new idea goes here, not under *Open*.
 
 ## Openness allow-list log
 
-Every whitelist entry the session adds, refreshes or removes in the VM: date, exe path, commit it was built from. The
+Every whitelist entry the session adds, refreshes or removes in the VM: date (UTC from 2026-12-21 15:15; the lines before are
+Lisbon time, the same as UTC in December), exe path, commit it was built from. The
 entries before 2026-12-20 (built in the old checkout) are logged in the private archive.
 - 2026-12-20 02:25 · V20 Whitelist **removed** Entry (hash fca0HcUi...), V21 AllowList **removed** Entry (1) (hash fca0HcUi...) · `C:\dev\T-IA-Connect-\dist\TiaMcpBridge\TiaMcpBridge.exe`
 - 2026-12-20 02:25 · V20 Whitelist **removed** Entry (hash IpC3Gn84...) · `C:\dev\T-IA-Connect-\tools\ExportProbe\bin\Release\net48\ExportProbe.exe`
@@ -372,6 +366,16 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **The guard's times in UTC** (reviewer, 2026-12-21, from the review of 53a2e8d; done 2026-12-21): `Start-Openness.ps1` compares
+  the announcement with `Get-Date`, the VM's local time, and `Allow-Openness.ps1` / `Start-Openness.ps1` log local times
+  too. In December Lisbon is UTC, so today it is right; from the end of March it is an hour off, and an announcement
+  written in UTC (as the reviewer reads them) would cover the wrong hour. Use UTC in both scripts (compare and log), say
+  in DEVELOPMENT.md and in the announcement form that the times are UTC (`... 09:30 to 09:45 UTC**`, still accepting the
+  old form), and test `Get-Announcement` once with a fixed UTC time on the VM. Small; do it first.
+  Result: both scripts compare and log in UTC (lines say "UTC"; the log's header says from when); the form is
+  `... 09:30 to 09:45 UTC**`, and the old form without "UTC" is read as UTC. DEVELOPMENT.md says so. Checked on the VM
+  with fixed UTC times: inside, before and after a window in the new form; 08:40 UTC on 2027-04-02 (09:40 in Lisbon,
+  summer time) is not inside a 09:30-09:45 UTC window; the old form still read. The allowed dist build still passes.
 - [x] **A broken or half-copied cross-reference cache** (reviewer, 2026-12-21; done 2026-12-21): a cache cut in half or
   filled with zeros was already ignored and built again. Fixed: a file that reads as JSON but is not a whole index
   (entries without their uses, no blocks) made `tia_find_references` fail with the bridge's own error; it is now built

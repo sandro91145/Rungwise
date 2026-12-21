@@ -13,7 +13,9 @@
        An entry whose Path is this exe and whose FileHash is this file's hash: allowed, the program starts.
     2. Otherwise it starts the program only if the pushed backlog (origin/main:docs/BACKLOG.md, so the owner can see it)
        holds, under "## Needs the owner", an announcement whose time window covers now and lasts at most an hour:
-           - **Do not answer an Openness prompt on the VM, 2026-12-21 09:30 to 09:45** (...)
+           - **Do not answer an Openness prompt on the VM, 2026-12-21 09:30 to 09:45 UTC** (...)
+       The times are UTC (the reviewer reads them so; Lisbon is an hour ahead from the end of March); the same form without
+       ' UTC' is still read, as UTC.
        Then it writes a line under "Openness allow-list log" in docs/BACKLOG.md, and starts it.
     3. Otherwise it refuses, and nothing starts.
 
@@ -84,12 +86,12 @@ function Get-Announcement([string]$text, [datetime]$now) {
     if ($start -lt 0) { return $null }
     $end = $text.IndexOf("`n## ", $start + 5)
     $section = if ($end -lt 0) { $text.Substring($start) } else { $text.Substring($start, $end - $start) }
-    foreach ($m in [regex]::Matches($section, '(?m)^- \*\*Do not answer an Openness prompt on the VM, (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) to (\d{2}:\d{2})\*\*')) {
+    foreach ($m in [regex]::Matches($section, '(?m)^- \*\*Do not answer an Openness prompt on the VM, (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) to (\d{2}:\d{2})(?: UTC)?\*\*')) {
         $culture = [Globalization.CultureInfo]::InvariantCulture
         $from = [datetime]::ParseExact("$($m.Groups[1].Value) $($m.Groups[2].Value)", 'yyyy-MM-dd HH:mm', $culture)
         $to = [datetime]::ParseExact("$($m.Groups[1].Value) $($m.Groups[3].Value)", 'yyyy-MM-dd HH:mm', $culture)
         if ($to -le $from -or ($to - $from).TotalMinutes -gt 60) { continue }
-        if ($now -ge $from -and $now -le $to) { return "$($m.Groups[1].Value) $($m.Groups[2].Value) to $($m.Groups[3].Value)" }
+        if ($now -ge $from -and $now -le $to) { return "$($m.Groups[1].Value) $($m.Groups[2].Value) to $($m.Groups[3].Value) UTC" }
     }
     $null
 }
@@ -114,16 +116,16 @@ $listed = Test-OnTheList $path $hash
 if ($neverAttaches) { $why = "it never attaches ($($Arguments.Trim().Split(' ')[0]))" }
 elseif ($listed) { $why = "on TIA Portal's list with this file's hash" }
 else {
-    $window = Get-Announcement (Get-PushedBacklog) (Get-Date)
+    $window = Get-Announcement (Get-PushedBacklog) ((Get-Date).ToUniversalTime())
     if (-not $window) {
         throw ("Refused, nothing started: $path is not on TIA Portal's allowed list with this file's hash ($($hash.Substring(0, 8))...), " +
                "so TIA Portal would open its 'Openness access' window, and no announcement under 'Needs the owner' in the pushed backlog " +
                "covers now. Allow a build of a pushed commit with tools\Allow-Openness.ps1, or announce a window of at most an hour " +
-               "('- **Do not answer an Openness prompt on the VM, yyyy-MM-dd HH:mm to HH:mm** ...'), push it, and start it inside it.")
+               "('- **Do not answer an Openness prompt on the VM, yyyy-MM-dd HH:mm to HH:mm UTC** ...'), push it, and start it inside it.")
     }
     $why = "announced: $window"
     if (-not $Check) {
-        Write-LogLine ("- $((Get-Date).ToString('yyyy-MM-dd HH:mm')) $dot started **not on the list**, under the announcement $window $dot " +
+        Write-LogLine ("- $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm')) UTC $dot started **not on the list**, under the announcement $window $dot " +
                        "``$path`` $dot hash $($hash.Substring(0, 8))...")
     }
 }
