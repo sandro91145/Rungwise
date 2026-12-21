@@ -125,12 +125,6 @@ archive repository.
   the chat; trim the answers that repeat the same notes every time (safety note, version, hints) to once per chat where
   the tool can tell.
 
-- [ ] **A folder compared again after a new export into it** (finding, 2026-12-21): `offline_compare` and the app keep a
-  folder open as it was first read (`FindOrOpen`): its list of files and its index of uses. A technician who exports
-  again into the same folder and compares again gets the first reading: a file deleted since still counted (seen in a
-  test). `offline_open` reads the folder again. Make a compare notice that the folder changed (file times, count) and read
-  it again, with a test that exports, compares, changes the folder and compares again; check the time on Project A.
-
 - [ ] **A broken or half-copied cross-reference cache** (reviewer, 2026-12-21): can be done alone. Cut a cache file in
   half, fill one with zeros, make one read-only, and delete one while a search runs. Each time the search must rebuild
   or say plainly why it cannot, never answer from a damaged cache, and never crash the bridge. Made-up tests, then once
@@ -276,6 +270,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 10:25 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 13ec019 (v0.15.0-rc.1-69-g13ec019)
 - 2026-12-21 12:54 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 150f62d (v0.15.0-rc.1-74-g150f62d)
 - 2026-12-21 13:27 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 994d394 (v0.15.0-rc.1-77-g994d394)
+- 2026-12-21 14:09 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 4a5136a (v0.15.0-rc.1-79-g4a5136a)
 
 ## Questions for the reviewer
 
@@ -285,12 +280,18 @@ questions it can answer here instead of under *Needs the owner* ("is this fix th
 before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
 (releases, money, their projects) still go under *Needs the owner*.
 
+- **Should every offline tool read a changed folder again?** (2026-12-21) A compare now reads a folder again when its
+  files changed (30-70 ms to notice, 2 s to read). `offline_find_references`, `offline_check` and the others keep the
+  export as opened until `offline_open`, as two tests from 2026-12-18 require ("until then, the export as it was
+  opened"). A technician who exports again and asks "where is it used" gets the old reading without being told. Make them
+  all read it again (and change those two tests), or say in their answer that the folder changed since it was opened?
+
 
 ## Needs the owner
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-994d394` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-721a494` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
@@ -362,6 +363,14 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **A folder compared again after a new export into it** (finding, 2026-12-21; done 2026-12-21): a folder read once
+  kept its first reading, so after a new export into it a deleted block still counted and a moved tag did not show. Each
+  reading now keeps the folder's fingerprint (file count, sizes, newest write time, names); `offline_compare` and the
+  app's compare read the folder again when it changed (test: a block deleted, a tag moved, a file renamed; unchanged, the
+  same reading). The other offline tools keep the export as opened until `offline_open`, as set on 2026-12-18 (two tests
+  say so; see the question for the reviewer). Project A's export: 37-70 ms for the fingerprint of 1,557 files on every
+  compare, 2.0 s to read it again (Project B's: 29-34 ms, 1.6 s). On the way: the 150 % window test needed a 1040 px tall
+  window, which Windows does not allow on the VM's screen now (1918x878); it tests a shorter area then. Build 721a494.
 - [x] **A tag table changed between two exports, line by line** (reviewer, 2026-12-21; done 2026-12-21): each tag already
   came on one line (old → new address, type, value, comment; added, removed, moved to another table). An export does not
   say which I/O is fail-safe, but the safety program uses only fail-safe I/O: a changed tag that the exported safety blocks
