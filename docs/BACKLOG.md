@@ -98,9 +98,10 @@ archive repository.
 
 
 
-- [ ] **Reading a whole PLC in one sitting, timed** (reviewer, 2026-12-21): on Project B in TIA Portal, read only, ask for
-  every block's networks one after another as a long review would (about 650 blocks). Time it, watch memory and TIA
-  Portal's own memory, and make sure the bridge never slows TIA Portal down for the user working in it. Fix what grows.
+- [ ] **"modified" right after opening** (found 2026-12-21): tia_open_project of the Project B copy answered
+  `"modified": true` before any call that changes anything (read-only bridge). Find out whether TIA Portal does that itself
+  for this project (open it by hand and look at the title bar's asterisk) or something the bridge does on opening. If it is
+  TIA Portal, say so in the answer, so that nobody thinks the bridge changed the project; if it is the bridge, stop it.
 
 - [ ] **A change made in TIA Portal by hand while the bridge is connected** (reviewer, 2026-12-21): on Line1, read only
   for the bridge, the owner's normal case: someone edits a network or a tag in TIA Portal while Claude is reading.
@@ -338,6 +339,13 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Reading a whole PLC in one sitting, timed** (reviewer, 2026-12-21; done 2026-12-21): Project B copy, V20, read only,
+  tia_read_networks for all 351 code blocks (the ~650 included the DBs), GRAPH blocks as XML; 6 passes, 1 + 2 + 3 in three
+  bridges. 0.6-0.74 s a block (median), at most 1.9 s; a pass 4-4.5 min; only the expected refusals (17 GRAPH, the F-OB).
+  Memory levels off: the bridge 42 → 90 → 109 → 115 MB private over three passes; TIA Portal 2.4 GB at opening, 3.5 GB at
+  most, 3.35 GB from the second three passes on, and it keeps that after the bridge ends or the project closes (its own
+  cache, not the bridge's). TIA Portal's window answered while reading (once a second, 485 samples): median 15 ms, p95
+  237 ms, max 0.9 s. Nothing to fix.
 - [x] **System blocks in an offline compare** (reviewer, 2026-12-21; done 2026-12-21): the compare's safety line now ends
   "Not seen by this compare: N DBs the safety blocks use that the exports do not hold (…)", saying the F-I/O DBs and
   F-instruction instance DBs are made by TIA Portal under System blocks and a change to them does not show; in the brief
