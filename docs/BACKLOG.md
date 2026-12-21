@@ -118,6 +118,11 @@ archive repository.
   rc build and a made-up export. Note every step that fails or needs knowledge the guide does not give; fix the guide or
   the bridge.
 
+- [ ] **Which program is asking, in the bridge's words** (reviewer, 2026-12-21): when another program's Openness window
+  blocks TIA Portal, the bridge now says so. Also name that program (the window shows its path) so the user can decide
+  without guessing, and check that a refused or closed window lets the bridge carry on by itself. Made-up tests; on the
+  VM only with a window opened on purpose and announced under *Needs the owner* first.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
