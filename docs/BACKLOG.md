@@ -125,11 +125,6 @@ archive repository.
   the chat; trim the answers that repeat the same notes every time (safety note, version, hints) to once per chat where
   the tool can tell.
 
-- [ ] **Looking at other programs, carefully** (reviewer, 2026-12-21): to name the program behind another Openness window
-  the bridge now lists processes and asks Windows which files each has mapped. Make sure this only runs while such a
-  window is open, never on every call; that it stays read only (no memory contents read); that it never takes more than
-  a second or two on a busy engineering PC; and that an antivirus or a locked-down PC refusing it just leaves the name out.
-
 - [ ] **A tag table changed between two exports, line by line** (reviewer, 2026-12-21): on Project A's two real exports
   on the VM, and with made-up fixtures, a changed tag table shows each changed tag on one line (old and new address,
   type, comment) in the app and in the markdown compare, a moved address onto fail-safe I/O listed first. Nothing from
@@ -273,6 +268,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 09:23 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 8d56cfb (v0.15.0-rc.1-64-g8d56cfb)
 - 2026-12-21 09:51 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b6b7e13 (v0.15.0-rc.1-67-gb6b7e13)
 - 2026-12-21 10:25 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 13ec019 (v0.15.0-rc.1-69-g13ec019)
+- 2026-12-21 12:54 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 150f62d (v0.15.0-rc.1-74-g150f62d)
 
 ## Questions for the reviewer
 
@@ -287,7 +283,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-13ec019` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-150f62d` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
@@ -359,6 +355,14 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Looking at other programs, carefully** (reviewer, 2026-12-21; done 2026-12-21): the look runs only from the hint for
+  an open *Openness access* window while this bridge is allowed: with no such window no status, progress or attach call
+  looks (test). It asked Windows for the right to read each process's memory, which VirtualQueryEx and GetMappedFileName do
+  not need: it now asks only to query it, and reads no memory. It stops after 2 s; one answer serves every status and
+  progress message for 30 s. When Windows lets it look at no other process (a locked-down PC, an antivirus) or time runs
+  out, the name is left out, rather than a wrong "it has ended" (tests). VM: 0.52-0.63 s for 192 processes beside TIA
+  Portal, and the attached dist bridge was found with the narrower rights; seven processes of the user's own session
+  (csrss, dwm, winlogon, ...) always refuse, so a single refusal is no sign of a locked-down PC. Build 150f62d.
 - [x] **Which program is asking, in the bridge's words** (reviewer, 2026-12-21; done 2026-12-21): TIA Portal's window names
   the program ("The application 'X.exe' located on '…' is attempting to access …"), but draws that text, so nothing can read
   it (UI Automation and child windows: no text). The program asking has TIA Portal's Siemens.Engineering files mapped, which
