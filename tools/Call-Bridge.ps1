@@ -9,9 +9,9 @@ param([Parameter(Mandatory = $true)][string]$Exe, [int]$ProcessId = 0, [Paramete
       [string]$Arguments = "--tia-version V20", [int]$MaxChars = 1500, [switch]$NoConnect,
       [string]$StderrLog = (Join-Path $env:TEMP "call-bridge-stderr.log"))
 if (-not $NoConnect -and $ProcessId -le 0) { throw "Give -ProcessId (the TIA Portal to attach to) or -NoConnect." }
-$psi = New-Object Diagnostics.ProcessStartInfo $Exe, $Arguments
-$psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
-$p = [Diagnostics.Process]::Start($psi)
+# started only through the guard: on TIA Portal's list with this file's hash, or inside an announced window (the owner, 2026-12-21)
+$p = & (Join-Path $PSScriptRoot 'Start-Openness.ps1') -Exe $Exe -Arguments $Arguments -Redirect | Where-Object { $_ -is [Diagnostics.Process] } | Select-Object -Last 1
+if (-not $p) { throw "Start-Openness.ps1 started nothing." }
 $errTask = $p.StandardError.ReadToEndAsync()
 $script:id = 0
 function Invoke-Tool($name, $arguments) {

@@ -133,6 +133,15 @@ bridge on its own. In that VM, these rules replace the ones above where they dif
   remove what TIA Portal wrote with `-Remove`. Before a test that opens that window on purpose, say so under
   *Needs the owner* with the time window, so the owner does not answer it. Left unanswered, V20 and V21 wrote no entry
   (V20 15 minutes, V21 60 minutes; the one V20 entry thought to come from that was the owner's click, 2026-12-10).
+- **Start every program that may use Openness through `tools\Start-Openness.ps1`, and no other way** (the owner,
+  2026-12-21, after an unlisted test build opened TIA Portal's window unannounced at 05:30): the bridge (`dist`, a scratchpad
+  build, the app), the probes, a review build. `tools\Call-Bridge.ps1` and `tools\Build-Review.ps1` go through it. It
+  starts an exe only when TIA Portal's list (read only) names it with this file's hash, or when the *pushed* backlog holds,
+  under *Needs the owner*, `- **Do not answer an Openness prompt on the VM, yyyy-MM-dd HH:mm to HH:mm**` covering now (an
+  hour at most); then it logs the start under *Openness allow-list log*. Otherwise it refuses and nothing starts. The one
+  exception, `TiaMcpBridge.exe --check` and `--build-mcpb`, never attaches. Never start such an exe with `Start-Process`,
+  `ProcessStartInfo`, from Bash or by double-click; never load its Openness code another way. `tools\Allow-Openness.ps1`
+  stays the only way to add an entry, logged as before.
 - **What may connect to TIA Portal:** the bridge built here (`dist`, or a `dotnet publish` of a pushed commit into the session's
   scratchpad, which leaves a `dist` in use alone) and the probes under `tools\` (`CompileProbe`, `ExportProbe`, `GenProbe`, `HwProbe`,
   `NameProbe`, `SettingsProbe`, `SizeProbe`, `UmacProbe`, `XrefProbe`): small programs that ask TIA Portal one question the bridge does

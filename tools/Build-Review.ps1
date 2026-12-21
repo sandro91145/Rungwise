@@ -38,11 +38,13 @@ if ($LASTEXITCODE -ne 0) { throw "$Commit is not on origin/main" }
 
 # Runs a program of the build and gives its output; stderr stays out of it (Windows PowerShell makes errors of it).
 function Invoke-Built([string]$Exe, [string]$Arguments) {
-    $start = New-Object Diagnostics.ProcessStartInfo $Exe, $Arguments
-    $start.UseShellExecute = $false; $start.CreateNoWindow = $true
-    $start.RedirectStandardOutput = $true; $start.StandardOutputEncoding = [Text.Encoding]::UTF8
-    $process = [Diagnostics.Process]::Start($start)
+    # through the guard, as every program that may use Openness (the owner, 2026-12-21); --check and --build-mcpb never attach
+    $process = & (Join-Path $PSScriptRoot 'Start-Openness.ps1') -Exe $Exe -Arguments $Arguments -Redirect | Where-Object { $_ -is [Diagnostics.Process] } | Select-Object -Last 1
+    if (-not $process) { throw "Start-Openness.ps1 started nothing." }
+    $process.StandardInput.Close()
+    $errors = $process.StandardError.ReadToEndAsync()
     $text = $process.StandardOutput.ReadToEnd()
+    $null = $errors.Result
     $process.WaitForExit()
     if ($process.ExitCode -ne 0) { throw "$(Split-Path $Exe -Leaf) $Arguments failed (exit code $($process.ExitCode)): $text" }
     $text
