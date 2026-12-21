@@ -9,6 +9,10 @@ make an answer right where it was wrong or incomplete. Update as before: install
 
 ### Offline, with an export folder
 
+**Names as the project writes them.** A search typed in another letter case (`vanne ouverte/ç` for `Vanne ouverte/Ç`) always found the
+uses, but `tag_notes` and the first line of `why_off` repeated the name as typed. They now name the tag as written. A test reads names with
+spaces, `/`, `ç`, `é` and umlauts, comments with quotes, and folders with spaces through every offline tool and the compare.
+
 **The safety program offline: what an export leaves out.** TIA Portal keeps the F-I/O DBs and the instance DBs of F-instructions
 (F_TON, ACK_GL, F_RCVDP) under *System blocks*, and an export made block by block holds none of them. `offline_check what=safety` now
 names those the safety blocks use (`used_but_not_exported`), and its count of F-DBs says "in the export". A change to them does not show

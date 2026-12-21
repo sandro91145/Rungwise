@@ -2200,6 +2200,47 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void Names_with_spaces_slashes_and_accents_are_shown_as_written_and_found_in_any_letter_case()
+        {
+            // reviewer, 2026-12-21: German, Portuguese and French plants: spaces, `/`, `ç`, `é` in names, quotes in comments,
+            // folders with spaces; the user types the name however it comes
+            var source = CopyFixture();
+            var export = Path.Combine(workDir, "Exports Anlage 1", "Ligne Française");
+            string Names(string s) => s.Replace("Line_Diag", "Diagnose Förderband").Replace("Conveyor_Run", "Vanne ouverte/Ç")
+                                       .Replace("Lamp_Fault", "Lampe défaut").Replace("Belt 1 on", "Bandförderer läuft – côté &quot;A&quot;");
+            foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+            {
+                var to = Path.Combine(export, Names(file.Substring(source.Length + 1)));
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                var text = File.ReadAllText(file);
+                File.WriteAllText(to, file.EndsWith(".scl") ? Names(text).Replace("&quot;", "\"") : Names(text), new System.Text.UTF8Encoding(true));
+            }
+            string Raw(string tool, JsonObject args) { var (isError, text) = CallRaw(tool, args); Assert.False(isError, tool + ": " + text); return text; }
+            JsonNode Json(string tool, JsonObject args) => JsonNode.Parse(Raw(tool, args))!;
+
+            Assert.Empty(Call("offline_open", new JsonObject { ["folder"] = export })["unreadable"]?.AsArray() ?? new JsonArray());
+            Assert.Equal("Diagnostics", Item(Call("offline_list_blocks", new JsonObject()), "Diagnose Förderband")["folder"]!.GetValue<string>());
+            foreach (var typed in new[] { "Diagnose Förderband", "diagnose förderband", "DIAGNOSE FÖRDERBAND", "\"Diagnose Förderband\"" })
+                { var r = Json("offline_read_networks", new JsonObject { ["name"] = typed, ["from"] = 1 }).ToJsonString(Plain); Assert.True(r.Contains("\\\"Vanne ouverte/Ç\\\""), typed + ": " + r.Substring(0, Math.Min(1500, r.Length))); }
+            foreach (var typed in new[] { "Vanne ouverte/Ç", "vanne ouverte/ç", "\"VANNE OUVERTE/Ç\"" })
+            {
+                var found = Json("offline_find_references", new JsonObject { ["operand"] = typed });
+                Assert.True(found["count"]!.GetValue<int>() > 0, typed + ": " + found);
+                Assert.Contains("Diagnose Förderband", found.ToJsonString(Plain));
+                Assert.True(found["tag_notes"]?["Vanne ouverte/Ç"]?.GetValue<string>()?.Contains("Bandförderer läuft – côté \"A\"") == true, typed + ": " + found.ToJsonString(Plain));
+            }
+            foreach (var typed in new[] { "Lampe défaut", "LAMPE DÉFAUT" })
+                Assert.Contains("Lampe défaut", Json("offline_check", new JsonObject { ["what"] = "why_off", ["operand"] = typed })["result"]!.GetValue<string>());
+            Assert.Contains("Lampe défaut", Json("offline_find_references", new JsonObject { ["operand"] = "%Q10.1" }).ToJsonString(Plain) + Json("offline_read_networks", new JsonObject { ["name"] = "Outputs Line A" }).ToJsonString(Plain));
+
+            var compare = Call("offline_compare", new JsonObject { ["left"] = source, ["right"] = export, ["rename"] = "Line_Diag=Diagnose Förderband; Conveyor_Run=Vanne ouverte/Ç; Lamp_Fault=Lampe défaut", ["match"] = "name" });
+            Assert.Equal(0, compare["only_left"]!.GetValue<int>());
+            Assert.Contains("Diagnose Förderband", compare.ToJsonString(Plain));
+        }
+
+        static readonly System.Text.Json.JsonSerializerOptions Plain = new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+        [Fact]
         public void An_export_deep_in_a_long_path_with_names_in_other_alphabets_reads_through_every_tool()
         {
             // reviewer, 2026-12-18: plant exports sit deep in shared folders and use umlauts, accents and other alphabets

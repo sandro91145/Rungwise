@@ -15,7 +15,7 @@ namespace TiaMcpBridge.Offline
     {
         const int MaxTags = 40, MaxComment = 80;
 
-        sealed class Tag { public string Address, Comment, Type; }
+        sealed class Tag { public string Name, Address, Comment, Type; }
 
         /// <summary>The PLC's tags with their addresses, for a search by address.</summary>
         internal static IEnumerable<KeyValuePair<string, Viewer.TagAt>> AddressesOf(OfflineExport export, string plc) =>
@@ -51,6 +51,7 @@ namespace TiaMcpBridge.Offline
                             var comment = (items.FirstOrDefault(i => string.Equals(i.Culture, export.Language, StringComparison.OrdinalIgnoreCase)) ?? items.FirstOrDefault())?.Text;
                             result[name] = new Tag
                             {
+                                Name = name,
                                 Address = list.Elements().FirstOrDefault(x => x.Name.LocalName == "LogicalAddress")?.Value?.Replace(" ", ""),
                                 Type = list.Elements().FirstOrDefault(x => x.Name.LocalName == "DataTypeName")?.Value,
                                 Comment = comment == null ? null : Regex.Replace(comment.Trim(), @"\s+", " "),
@@ -124,7 +125,8 @@ namespace TiaMcpBridge.Offline
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             void Note(string name)
             {
-                if (name != null && tags.ContainsKey(name) && seen.Add(name)) named.Add(name);
+                // the tag as the project writes it, not as the user typed it (2026-12-21: "vanne ouverte/ç" for "Vanne ouverte/Ç")
+                if (name != null && tags.TryGetValue(name, out var tag) && seen.Add(tag.Name)) named.Add(tag.Name);
             }
             void Walk(object value, int depth)
             {

@@ -42,6 +42,9 @@ namespace TiaMcpBridge.Offline
                 Instances = OfflineExports.AllUsages(export, plc).Where(u => u.Access == "Call" && (u.Context ?? "").EndsWith(" (instance)", StringComparison.Ordinal)).ToList(),
                 Addresses = Tags(export, plc),
             };
+            // the name as the project writes it, not as the user typed it (2026-12-21: "LAMPE DÉFAUT" for "Lampe défaut")
+            wanted = c.Writes.FirstOrDefault(u => Same(u.Operand, wanted))?.Operand
+                     ?? c.Addresses.Keys.Where(k => Same("\"" + k + "\"", wanted)).Select(k => "\"" + k + "\"").FirstOrDefault() ?? wanted;
             Trace(c, wanted, null, 0);
             var direct = c.Writes.Count(u => Same(u.Operand, wanted));
             var answer = new Dictionary<string, object>
