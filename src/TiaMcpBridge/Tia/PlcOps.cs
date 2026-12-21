@@ -125,7 +125,38 @@ namespace TiaMcpBridge.Tia
             new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         public static Found RequireBlockOrType(PlcRef plc, string name) =>
-            FindBlockOrType(plc, name) ?? throw new UserError(Safety.GeneratedUnreadable(plc, name) ?? "No block or PLC data type named '" + name + "' in " + plc.Label + ". Use tia_list_blocks.");
+            FindBlockOrType(plc, name) ?? throw new UserError(Safety.GeneratedUnreadable(plc, name) ?? UnderSystemBlocks(plc, name) ??
+                                                              "No block or PLC data type named '" + name + "' in " + plc.Label + ". Use tia_list_blocks.");
+
+        /// <summary>
+        /// The folder under System blocks that holds a block of this name, such as "System blocks/STEP 7 Safety/F-I/O data blocks", or null.
+        /// TIA Portal fills those folders itself (F-I/O DBs, instance DBs of F-instructions, the safety compiler's blocks: 379 on a real
+        /// F-CPU, 2026-12-21); the bridge walks only the user's folders, so "no block named" sent the user to tia_list_blocks, which lists none of them.
+        /// </summary>
+        public static string SystemBlockFolder(PlcRef plc, string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return null;
+            return CallMemo.Get("system block|" + plc?.Label + "|" + name, () =>
+            {
+                try
+                {
+                    foreach (var group in Late.Items(Late.TryGet(BlockRoot(plc), "SystemBlockGroups")))
+                    {
+                        var found = FindIn(group, "Blocks", name.Trim(), Late.Str(group, "Name"));
+                        if (found != null) return found.Folder;   // the top group is called "System blocks" itself
+                    }
+                }
+                catch (Exception e) { Log.Warn("The System blocks folders could not be read for " + name + ": " + e.Message); }
+                return null;
+            });
+        }
+
+        internal static string UnderSystemBlocks(PlcRef plc, string name) =>
+            SystemBlockFolder(plc, name) is string folder
+                ? "'" + name.Trim() + "' is in " + plc.Label + " under " + folder + ". TIA Portal makes the blocks there itself (the F-I/O DBs, the " +
+                  "instance DBs of F-instructions such as ACK_GL or F_TON, the safety compiler's blocks), and the bridge does not read or list " +
+                  "them. Look at it in TIA Portal; tia_find_references shows where the program uses it."
+                : null;
 
         /// <summary>Resolves "Folder/Sub" below a system group, optionally creating missing groups.</summary>
         static object ResolveGroup(object root, string folder, bool create, List<object> created = null)

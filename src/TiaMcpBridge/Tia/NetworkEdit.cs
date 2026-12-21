@@ -346,7 +346,7 @@ namespace TiaMcpBridge.Tia
                 : null;
             found = PlcOps.FindBlockOrType(plc, name);
             if (pending != null) return Staging.Payload(pending);   // the newest version of the block is the one waiting for review
-            if (found == null) throw new UserError("No block named '" + name + "' in " + plc.Label + " (and none waiting as a pending import). Use tia_list_blocks.");
+            if (found == null) throw new UserError(PlcOps.UnderSystemBlocks(plc, name) ?? "No block named '" + name + "' in " + plc.Label + " (and none waiting as a pending import). Use tia_list_blocks.");
             if (found.IsType) throw new UserError("'" + name + "' is a PLC data type; it has no networks.");
             if (PlcOps.IsKnowHowProtected(found)) throw new UserError(PlcOps.KnowHowProtected(name));
             var xml = ExportOrLastImported(session, plc, found, out var exportNote);

@@ -434,6 +434,15 @@ namespace Siemens.Engineering.SW
         /// <summary>Only a PLC with a safety program offers the safety administration (tests add one).</summary>
         internal Siemens.Engineering.Safety.SafetyAdministration Safety;
 
+        /// <summary>Tests: a DB TIA Portal keeps under System blocks ("STEP 7 Safety/F-I/O data blocks"), as compiling a safety program makes it.</summary>
+        public void AddSystemBlock(string folder, string name)
+        {
+            var parts = folder.Split('/');
+            var group = BlockGroup.SystemBlockGroups.Find(parts[0]) ?? BlockGroup.SystemBlockGroups.Add(parts[0]);
+            foreach (var part in parts.Skip(1)) group = group.Groups.Find(part) ?? group.Groups.Add(part);
+            group.Blocks.Add(new GlobalDB { Name = name });
+        }
+
         /// <summary>Tests: make a block or PLC data type an instance of a library type (as dragging a type from the library does).</summary>
         public void MakeTypeInstance(string name, string typeName, string version)
         {
@@ -639,7 +648,20 @@ namespace Siemens.Engineering.SW.Blocks
         public PlcBlockUserGroupComposition Groups { get; } = new PlcBlockUserGroupComposition();
     }
 
-    public sealed class PlcBlockSystemGroup : PlcBlockGroup { public PlcBlockSystemGroup() { Name = "Program blocks"; } }
+    public sealed class PlcBlockSystemGroup : PlcBlockGroup { public PlcBlockSystemGroup() { Name = "Program blocks"; } 
+        /// <summary>The folders TIA Portal fills itself (System blocks): F-I/O DBs, instance DBs of F-instructions, the safety compiler's blocks.</summary>
+        public PlcSystemBlockGroupComposition SystemBlockGroups { get; } = new PlcSystemBlockGroupComposition();
+    }
+    public sealed class PlcSystemBlockGroup : INamed
+    {
+        public string Name { get; set; }
+        public PlcBlockComposition Blocks { get; } = new PlcBlockComposition();
+        public PlcSystemBlockGroupComposition Groups { get; } = new PlcSystemBlockGroupComposition();
+    }
+    public sealed class PlcSystemBlockGroupComposition : Composition<PlcSystemBlockGroup>
+    {
+        public PlcSystemBlockGroup Add(string name) { var g = new PlcSystemBlockGroup { Name = name }; List.Add(g); return g; }
+    }
     public sealed class PlcBlockUserGroup : PlcBlockGroup
     {
         internal PlcBlockUserGroupComposition Owner;

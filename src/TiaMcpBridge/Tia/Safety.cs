@@ -226,6 +226,10 @@ namespace TiaMcpBridge.Tia
                 // seen in the safety matrix: tia_write_source created a DB named like the runtime group's info DB
                 if (what != "copies" && RuntimeGroupBlocks(plc).TryGetValue(name.Trim(), out var role))
                     throw new UserError(Refusal(name.Trim(), "the name of the " + role, what == "changes" ? "creates or changes" : what));
+                // 2026-12-21: TIA Portal keeps the F-I/O DBs and the F-instructions' instance DBs under System blocks, where the bridge never looks for a block
+                if (what != "copies" && PlcOps.SystemBlockFolder(plc, name.Trim()) is string folder)
+                    throw new UserError("Nothing was changed: '" + name.Trim() + "' is a block under " + folder + ", which TIA Portal makes itself for the " +
+                                        "safety program and the hardware. The bridge never creates or changes a block there. Ask the user to make this change in TIA Portal.");
                 return;
             }
             if (what != "copies") Phases.Timed("safety: library type", () => RefuseLibraryTypeInstance(found.Item, what));   // a copy only reads the block

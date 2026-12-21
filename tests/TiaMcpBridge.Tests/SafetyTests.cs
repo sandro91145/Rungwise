@@ -191,6 +191,25 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_block_under_System_blocks_is_named_with_its_folder_and_never_written()
+        {
+            // a real F-CPU, 2026-12-21: "No block or PLC data type named 'ACK_GL_DB' … Use tia_list_blocks", for a DB TIA Portal keeps
+            // under System blocks and tia_list_blocks never lists
+            SafetyProgram();
+            var software = (Siemens.Engineering.SW.PlcSoftware)Plc.Software;
+            software.AddSystemBlock("System blocks/STEP 7 Safety", "ACK_GL_DB");
+            software.AddSystemBlock("System blocks/STEP 7 Safety/F-I/O data blocks", "F00010_F-DI_1");
+            foreach (var tool in new[] { "tia_read_block", "tia_read_networks", "tia_export_xml" })
+                Assert.Contains("'F00010_F-DI_1' is in " + Plc.Label + " under System blocks/STEP 7 Safety/F-I/O data blocks. TIA Portal makes the blocks there itself",
+                                Refused(tool, new JsonObject { ["name"] = "F00010_F-DI_1" }, "tia_find_references shows where"));
+            Assert.Contains("under System blocks/STEP 7 Safety.", Refused("tia_read_block", new JsonObject { ["name"] = "ACK_GL_DB" }, "does not read or list"));
+            Assert.Contains("No block or PLC data type named 'Nothing_Here'", Refused("tia_read_block", new JsonObject { ["name"] = "Nothing_Here" }, "tia_list_blocks"));
+            Refused("tia_write_source", new JsonObject { ["source"] = "DATA_BLOCK \"ACK_GL_DB\"\nVERSION : 0.1\nSTRUCT\n x : Bool;\nEND_STRUCT;\nBEGIN\nEND_DATA_BLOCK\n" },
+                                  "Nothing was changed: 'ACK_GL_DB' is a block under System blocks/STEP 7 Safety");
+            Assert.Null(PlcOps.FindBlockOrType(Plc, "ACK_GL_DB"));
+        }
+
+        [Fact]
         public void Uses_inside_a_safety_block_are_marked()
         {
             // a real project read both ways, 2026-12-19: only the offline answer said that a use is in a safety block
