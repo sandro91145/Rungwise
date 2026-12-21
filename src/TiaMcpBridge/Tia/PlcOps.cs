@@ -295,6 +295,10 @@ namespace TiaMcpBridge.Tia
             };
             foreach (var key in new[] { "folders", "type_folders" })
                 if (answer[key] == null) answer.Remove(key);
+            // said once, not on each of 34 rows (Line1, one long chat, 2026-12-21: 1.6 KB of a 19 KB list)
+            var typed = rows.Where(r => r.TryGetValue("library_type", out var t) && t is string s && s.EndsWith(OnlyThroughType, StringComparison.Ordinal)).ToList();
+            foreach (var r in typed) r["library_type"] = ((string)r["library_type"]).Substring(0, ((string)r["library_type"]).Length - OnlyThroughType.Length);
+            if (typed.Count > 0) answer["library_type_note"] = "Items with library_type change only through the type, in TIA Portal.";
             var leftOutForSize = limit == null && FitAnswer(answer, rows);
             if (rows.Count > ConsistencyRows)
                 answer["consistency"] = "checked for the first " + ConsistencyRows + " of " + rows.Count + " items only (a block that is not compiled has consistent=false): " +

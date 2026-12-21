@@ -3029,7 +3029,8 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(new[] { "PLC_Line_A", "PLC_Line_B" }, both["usages"]!.AsArray().Select(u => u!["plc"]!.GetValue<string>()).OrderBy(p => p, StringComparer.Ordinal).ToArray());
             Assert.Equal(2, both["index"]!.AsArray().Count);
             var onlyB = Call("offline_find_references", new JsonObject { ["operand"] = "Conveyor_Run", ["plc"] = "PLC_Line_B", ["contains"] = false });
-            Assert.Equal("PLC_Line_B", onlyB["usages"]!.AsArray().Single()!["plc"]!.GetValue<string>());
+            Assert.Equal("PLC_Line_B", onlyB["plc"]!.GetValue<string>());                         // one PLC searched: named once, not on each use (2026-12-21)
+            Assert.Null(onlyB["usages"]!.AsArray().Single()!["plc"]);
 
             // the two PLCs of one export compared: only the block that differs
             var compare = Call("offline_compare", new JsonObject());

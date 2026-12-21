@@ -446,7 +446,7 @@ namespace TiaMcpBridge.Tia
         {
             var count = 0;
             foreach (var row in (List<Dictionary<string, object>>)answer["usages"])
-                if (isSafety(row["plc"] as string, row["block"] as string)) { row["safety"] = true; count++; }
+                if (isSafety((row.TryGetValue("plc", out var plc) ? plc : answer.TryGetValue("plc", out var only) ? only : null) as string, row["block"] as string)) { row["safety"] = true; count++; }
             if (count > 0)
                 answer["safety"] = count + " of the uses listed are in safety blocks (marked safety): " + Offline.OfflineExports.SafetyBlock;
         }
@@ -483,27 +483,32 @@ namespace TiaMcpBridge.Tia
                 foreach (var g in found.GroupBy(u => u.Block + (plcCount > 1 ? " (" + part.Plc + ")" : "")))
                     byBlock[g.Key] = g.Select(u => u.Access).ToList();
                 foreach (var u in found.Take(Math.Max(0, maxRows - rows.Count)))
-                    rows.Add(new Dictionary<string, object>
+                {
+                    var row = new Dictionary<string, object>
                     {
                         ["operand"] = u.Operand,
                         ["access"] = u.Access,
                         ["block"] = u.Block,
                         ["where"] = u.Where + (string.IsNullOrEmpty(u.NetworkTitle) || u.Place != null ? "" : " (" + u.NetworkTitle + ")"),
                         ["instruction"] = u.Context,
-                        ["plc"] = part.Plc,
-                    });
+                    };
+                    if (plcCount > 1) row["plc"] = part.Plc;   // one PLC: named once above the rows (Line1, 2026-12-21: 122 times in one answer)
+                    rows.Add(row);
+                }
                 if (part.About != null) blocks.Add(part.About);
                 info.Add(part.Index);
             }
             var answer = new Dictionary<string, object>
             {
                 ["query"] = query,
+                ["plc"] = parts.FirstOrDefault()?.Plc,
                 ["count"] = total,
                 // all uses, also those left out (it counted only the listed ones: "149x read, 51x written" of 307)
                 ["summary"] = total == 0 ? null : Counts(accesses),
                 ["usages"] = rows,
                 ["index"] = info,
             };
+            if (plcCount != 1 || answer["plc"] == null) answer.Remove("plc");
             if (addresses.Count > 0) answer["address"] = string.Join(" ", addresses);
             if (blocks.Count > 0) answer["searched_block"] = blocks;
             // seen on V20: "Main" gave 240 uses, all of them of members like maint_switch; the block itself has none

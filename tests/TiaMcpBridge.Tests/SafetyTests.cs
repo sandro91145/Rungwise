@@ -406,7 +406,12 @@ namespace TiaMcpBridge.Tests
             Assert.NotNull(PlcOps.FindBlockOrType(Plc, "Valve"));
             Assert.NotNull(PlcOps.FindBlockOrType(Plc, "UDT_Valve"));
 
-            var listed = Call("tia_list_blocks", new JsonObject { ["name_contains"] = "Valve" })!["items"]!.AsArray();
+            var list = Call("tia_list_blocks", new JsonObject { ["name_contains"] = "Valve" })!;
+            var listed = list["items"]!.AsArray();
+            // said once for the list, not on each row (Line1, one long chat, 2026-12-21)
+            Assert.Equal("Items with library_type change only through the type, in TIA Portal.", list["library_type_note"]!.GetValue<string>());
+            Assert.All(listed, i => Assert.DoesNotContain("changes only through the type", i!["library_type"]!.GetValue<string>()));
+            Assert.Null(Call("tia_list_blocks", new JsonObject { ["name_contains"] = "Helper" })!["library_type_note"]);
             Assert.All(listed, i => Assert.Contains("library", i!["library_type"]!.GetValue<string>() + " library"));
             Assert.Contains("V1.0.2", listed.Single(i => i!["name"]!.GetValue<string>() == "Valve")!["library_type"]!.GetValue<string>());
             Assert.Null(Call("tia_list_blocks", new JsonObject { ["name_contains"] = "Helper" })!["items"]![0]!["library_type"]);
