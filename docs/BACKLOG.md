@@ -97,10 +97,6 @@ archive repository.
 
 
 
-- [ ] **Names and comments with accents, spaces and odd signs** (reviewer, 2026-12-21): plants use German, Portuguese
-  and French comments and names (umlauts, `ç`, `é`, spaces, `/`, `"` quoted names) and export folders with spaces in the
-  path. Made-up fixtures with all of these; every online and offline read, search, compare and the app show them
-  unchanged, and a search finds them however the user types the letter case.
 - [ ] **A week of use does not fill the disk** (reviewer, 2026-12-21): measure what the log, the activity journal, the
   backups, the cross-reference cache and the review builds grow to in a busy day on the VM, and make sure each is kept
   to a stated size or age, said in the README. Nothing a user needs to undo a change may be removed early.
@@ -244,6 +240,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 03:48 · V20 Whitelist added, V21 AllowList added · `C:\dev\Rungwise\tools\XrefProbe\bin\Release\net48\XrefProbe.exe` · commit 6c5d3e0 (v0.15.0-rc.1-24-g6c5d3e0)
 - 2026-12-21 03:58 · V20 Whitelist **removed** Entry (hash f02eA9H6...), V21 AllowList **removed** Entry (hash f02eA9H6...) · `C:\dev\Rungwise\tools\XrefProbe\bin\Release\net48\XrefProbe.exe`
 - 2026-12-21 04:37 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 04a3006 (v0.15.0-rc.1-34-g04a3006)
+- 2026-12-21 04:59 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 05e5f0c (v0.15.0-rc.1-36-g05e5f0c)
 
 ## Questions for the reviewer
 
@@ -258,7 +255,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-04a3006` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-05e5f0c` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
@@ -317,6 +314,11 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Names and comments with accents, spaces and odd signs** (reviewer, 2026-12-21; done 2026-12-21): a made-up export with
+  spaces, `/`, `ç`, `é` and umlauts in names, quotes in a comment and folders with spaces, through read, search in three letter cases,
+  why_off and compare (the long-path test already covered other alphabets). Two answers named a tag as typed, not as written
+  (`tag_notes`, the first line of `why_off`): fixed in `05e5f0c`. On Project B with that build, a tag typed in lower case: 2 uses
+  offline and online, as written; a GRAPH block typed in lower case read both ways with its German step names unchanged.
 - [x] **Online: blocks under System blocks are not seen** (found 2026-12-21; done 2026-12-21): on the Line1 copy, read only,
   `tia_read_block`, `tia_read_networks` and `tia_export_xml` said "no block named … Use tia_list_blocks" for `ACK_GL_DB` and an F-I/O DB;
   `tia_find_references` already found their uses. Fixed in `04a3006` with a made-up test: the answer names the folder under System
