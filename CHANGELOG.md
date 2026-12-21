@@ -93,6 +93,12 @@ of 50.6, with read-only mode 26.8 KB instead of 30.6. No tool, argument or rule 
 
 ### In the app
 
+**Without a mouse, and at 150%.** Tab reached every button, but neither Enter nor Space pressed one and nothing showed which had the
+focus; Tab also stopped at the logo, separators and the status, and went through the window back to front. Now Tab runs from the header
+to the search box (**Ctrl+F** from anywhere), the tree, the open blocks and the lists; a focused button shows a ring and presses with Enter or
+Space; the arrow keys choose a tab and Ctrl+F4 closes it; icon buttons have names for a screen reader. At 150% Windows scaling the app
+opened at 1996 x 1269 pixels and the setup window was taller than a 1080-pixel screen: all three windows now open inside the screen.
+
 **Two PLCs in one project, in the app.** With more than one PLC, the rows under *Cross-references* and the tabs of opened blocks name the
 PLC; the same block of two mirror PLCs looked alike, and counted as one block.
 

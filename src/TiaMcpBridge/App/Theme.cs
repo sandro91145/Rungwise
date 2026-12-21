@@ -385,6 +385,21 @@ namespace TiaMcpBridge.App
                 g.FillPath(b, path);
         }
 
+        /// <summary>
+        /// Keeps a window, and its smallest size, inside the screen's working area once Windows scaling has grown it (2026-12-21: at
+        /// 150% the app opened at 1996 x 1269 and could not be made smaller than 1342 x 821, taller than a laptop's 1080-pixel screen).
+        /// </summary>
+        public static void FitToScreen(Form form, Rectangle? workingArea = null)
+        {
+            var area = workingArea ?? Screen.FromControl(form).WorkingArea;
+            if (area.Width <= 0 || area.Height <= 0) return;
+            form.MinimumSize = new Size(Math.Min(form.MinimumSize.Width, area.Width), Math.Min(form.MinimumSize.Height, area.Height));
+            var size = new Size(Math.Min(form.Width, area.Width), Math.Min(form.Height, area.Height));
+            if (size == form.Size && area.Contains(form.Bounds)) return;
+            form.Size = size;
+            form.Location = new Point(area.Left + (area.Width - size.Width) / 2, area.Top + (area.Height - size.Height) / 2);
+        }
+
         public static void DrawRounded(Graphics g, Color color, RectangleF r, float radius, float width = 1f)
         {
             using (var path = RoundedRect(r, radius))

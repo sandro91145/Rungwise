@@ -97,9 +97,6 @@ archive repository.
 
 
 
-- [ ] **The app without a mouse** (reviewer, 2026-12-21): a technician on a laptop at the machine. Every button, the
-  export tree and the compare work with the keyboard alone (Tab order, Enter, arrows, a search box reachable by a key),
-  and the window is usable at 125% and 150% Windows scaling on a small screen. Fix what is not.
 
 - [ ] **Two exports of one PLC a week apart, in plain words for a shift report** (reviewer, 2026-12-21): with Project A's
   two real exports on the VM, the markdown compare reads like something a technician pastes into a shift report: what
@@ -267,6 +264,9 @@ before each item, act on the answers and delete answered questions once done. Cl
       and `.liblink` files, and those are checked against a made-up imitation so far.
 - **A second release candidate, when you want one** (2026-12-21): the notes are in CHANGELOG.md under *0.15.0-rc.2*. Say the word
       (and the version) here, and the session makes the release as DEVELOPMENT.md describes; nothing is tagged until then.
+- [ ] **Two minutes with the keyboard** (2026-12-21, *The app without a mouse*): open the app from the newest build, put the mouse
+      away, press Tab through the window, Enter on *Open project*, Ctrl+F and type a block name, arrows and Enter in the tree. Note what does
+      not respond or where you lose track of the focus.
 - [ ] **A first hour, timed, about 15 minutes** (2026-12-21, *A technician's first hour*): with a clock, follow the README's *Quick
       start* with the `.mcpb` of the newest build in `C:\TIA-MCP-builds` (read-only on), up to the answer to "Connect to TIA Portal
       and list the blocks of my PLC" on a `_Test` copy. Note the time of each step and every sentence that made you stop. Then
@@ -319,6 +319,13 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **The app without a mouse** (reviewer, 2026-12-21; done 2026-12-21): Tab reached every button, but Enter and Space did not
+  press one and no focus showed; Tab also stopped at seven controls that do nothing (logo, separators, status, welcome page, split
+  bars) and ran content first, header last; six icon buttons had no name. At 150% the app opened at 1996 x 1269 and could not be made
+  smaller than 1342 x 821, the setup window over 1080 pixels high. Fixed with tests (`KeyboardTests`, net48): header, search box (Ctrl+F),
+  tree, documents, lists; Enter/Space and a focus ring on buttons; arrows and Ctrl+F4 on tab strips; all three windows fitted to the
+  screen. Checked on the real window through MSAA: every button named, role push button. Keystrokes into the real window were not
+  sent (the VM desktop is shared with this session's own window); a person with a keyboard should try it once (*Needs the owner*).
 - [x] **A week of use does not fill the disk** (reviewer, 2026-12-21; done 2026-12-21): measured on the VM after 17 days of
   unattended tests: log and activity journal capped (5 MB plus one old file each, change log 2 MB), cross-reference cache 147 MB
   (seven project copies, never cleaned), finished pending changes 20 MB (about 1,700, all read on every refresh of the app), backups

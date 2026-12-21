@@ -120,6 +120,7 @@ Open it with **Start → TIA MCP Bridge**, by double-clicking `TiaMcpBridge.exe`
 - **Project tree with search:** PLCs, block folders, OB/FB/FC/DB with number and language, PLC data types, tag tables. Inconsistent blocks are shown in red.
 - **LAD and FBD** are drawn as in TIA Portal: contacts, coils, compares, edges, boxes, block calls with instance DBs, timers, RS/SR, parallel branches. Click a network title to fold it, or use **Collapse / Expand all networks**. The **Block interface** bar folds the interface table away. **Ctrl + mouse wheel** zooms.
 - **SCL, STL, DBs and data types** are shown as colour-highlighted code; **tag tables** as a grid.
+- **Without a mouse:** Tab goes from the header to the search box, the tree, the open blocks and the lists below; Enter or Space presses a button, Enter opens what is selected in the tree or a list, **Ctrl+F** jumps to the search box, the arrow keys choose a tab and **Ctrl+F4** (or Ctrl+W) closes it. At 125% and 150% Windows scaling the window opens inside the screen.
 - **GRAPH** opens in a **single step view like TIA Portal's**:
   - A **Navigation** pane: permanent pre-instructions, the sequence as a small clickable chart, permanent post-instructions, and alarms (steps with supervision).
   - **Click a step** to see its actions, interlock (C) and supervision (V), and the transition(s) after it with their conditions. **Click a transition** to see it together with its step.

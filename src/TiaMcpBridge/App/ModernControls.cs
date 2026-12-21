@@ -79,8 +79,29 @@ namespace TiaMcpBridge.App
             BackColor = Color.Transparent;
             Click += click;
             if (tooltip != null || IconOnly) Tips.SetToolTip(this, tooltip ?? text);
+            AccessibleRole = AccessibleRole.PushButton;
+            AccessibleName = string.IsNullOrEmpty(text) ? tooltip : text;
+            AccessibleDescription = string.IsNullOrEmpty(text) ? null : tooltip;
             UpdateWidth();
         }
+
+        // the keyboard (reviewer, 2026-12-21: a technician on a laptop at the machine): Tab reached every button, but neither Enter
+        // nor Space pressed it, and nothing showed which one had the focus
+        protected override bool IsInputKey(Keys keyData) => keyData == Keys.Enter || keyData == Keys.Space || base.IsInputKey(keyData);
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if ((e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) && e.Modifiers == Keys.None && Enabled)
+            {
+                e.Handled = e.SuppressKeyPress = true;
+                OnClick(EventArgs.Empty);
+                return;
+            }
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
 
         public void SetIcon(string icon, string tooltip = null)
         {
@@ -132,6 +153,7 @@ namespace TiaMcpBridge.App
             }
             if (!IconOnly && !string.IsNullOrEmpty(Text))
                 TextRenderer.DrawText(g, Text, Font, new Rectangle((int)x, 0, Width - (int)x - 4, Height), fore, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+            if (Focused && ShowFocusCues) Theme.DrawRounded(g, p.Accent, new RectangleF(1.5f, 3.5f, Width - 3, Height - 7), 5, 2f);
         }
     }
 
@@ -175,7 +197,7 @@ namespace TiaMcpBridge.App
     /// <summary>Thin vertical divider between groups of header buttons.</summary>
     internal sealed class VSeparator : Control, IThemed
     {
-        public VSeparator() { Width = 1; Height = 22; Margin = new Padding(8, 5, 8, 0); }
+        public VSeparator() { Width = 1; Height = 22; Margin = new Padding(8, 5, 8, 0); SetStyle(ControlStyles.Selectable, false); TabStop = false; }
         public void ApplyTheme(Palette p) { BackColor = p.Border; }
     }
 
@@ -185,6 +207,7 @@ namespace TiaMcpBridge.App
         string project;
         public Brand()
         {
+            SetStyle(ControlStyles.Selectable, false); TabStop = false;   // only shows: Tab passes it
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor | ControlStyles.ResizeRedraw, true);
             BackColor = Color.Transparent;
         }
@@ -217,6 +240,7 @@ namespace TiaMcpBridge.App
 
         public StatusPill()
         {
+            SetStyle(ControlStyles.Selectable, false); TabStop = false;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor, true);
             BackColor = Color.Transparent;
             Font = Theme.Font(8.5f);
@@ -295,7 +319,7 @@ namespace TiaMcpBridge.App
         {
             Height = 32;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            Box = new TextBox { BorderStyle = BorderStyle.None, Font = Theme.Font(9.5f), Tag = "theme:skip" };
+            Box = new TextBox { BorderStyle = BorderStyle.None, Font = Theme.Font(9.5f), Tag = "theme:skip", AccessibleName = hint };
             Box.GotFocus += (s, e) => { focused = true; Invalidate(); };
             Box.LostFocus += (s, e) => { focused = false; Invalidate(); };
             Controls.Add(Box);
@@ -377,7 +401,7 @@ namespace TiaMcpBridge.App
 
         public TabHost(bool compact = false)
         {
-            strip = new Strip(this) { Dock = DockStyle.Top, Height = compact ? 32 : 36 };
+            strip = new Strip(this) { Dock = DockStyle.Top, Height = compact ? 32 : 36, TabStop = false };   // a Tab stop once it has tabs
             body = new Panel { Dock = DockStyle.Fill };
             Controls.Add(body);
             Controls.Add(strip);
@@ -391,6 +415,7 @@ namespace TiaMcpBridge.App
             pages.Add(page);
             body.Controls.Add(page);
             page.TextChanged += (s, e) => strip.Invalidate();
+            strip.TabStop = true;
             Selected = page;
             return page;
         }
@@ -401,6 +426,7 @@ namespace TiaMcpBridge.App
             if (index < 0) return;
             pages.Remove(page);
             body.Controls.Remove(page);
+            strip.TabStop = pages.Count > 0;
             if (selected == page) Selected = pages.Count == 0 ? null : pages[Math.Min(index, pages.Count - 1)];
             strip.Invalidate();
         }
@@ -476,6 +502,7 @@ namespace TiaMcpBridge.App
                     TextRenderer.DrawText(g, page.Text, active ? Theme.Semibold(9f) : Font, textRect, active ? p.Text : p.Muted,
                         TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
                     if (active) using (var b = new SolidBrush(p.Accent)) g.FillRectangle(b, tab.X + 8, Height - 3, tab.Width - 16, 3);
+                    if (active && Focused && ShowFocusCues) Theme.DrawRounded(g, p.Accent, new RectangleF(tab.X + 1.5f, tab.Y + 2.5f, tab.Width - 3, tab.Height - 8), 5, 2f);
                     if (page.Closable && (active || i == hover))
                     {
                         if (i == hover && hoverClose) Theme.FillRounded(g, p.Hover, close, 4);
@@ -496,6 +523,29 @@ namespace TiaMcpBridge.App
             }
 
             protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = -1; hoverClose = false; Invalidate(); }
+
+            // the keyboard (2026-12-21): Tab stops on the strip, the arrow keys choose a tab, Ctrl+F4 or Ctrl+W closes it
+            protected override bool IsInputKey(Keys keyData) =>
+                keyData == Keys.Left || keyData == Keys.Right || keyData == Keys.Home || keyData == Keys.End || base.IsInputKey(keyData);
+
+            protected override void OnKeyDown(KeyEventArgs e)
+            {
+                base.OnKeyDown(e);
+                var pages = host.pages;
+                if (pages.Count == 0) return;
+                var at = Math.Max(0, pages.IndexOf(host.selected));
+                var to = e.KeyCode == Keys.Left ? Math.Max(0, at - 1) : e.KeyCode == Keys.Right ? Math.Min(pages.Count - 1, at + 1)
+                       : e.KeyCode == Keys.Home ? 0 : e.KeyCode == Keys.End ? pages.Count - 1 : -1;
+                if (to >= 0 && e.Modifiers == Keys.None) { host.Selected = pages[to]; e.Handled = true; return; }
+                if (e.Control && (e.KeyCode == Keys.F4 || e.KeyCode == Keys.W) && host.selected != null && host.selected.Closable)
+                {
+                    host.CloseRequested?.Invoke(host.selected);
+                    e.Handled = true;
+                }
+            }
+
+            protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+            protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
 
             protected override void OnMouseUp(MouseEventArgs e)
             {
@@ -638,6 +688,7 @@ namespace TiaMcpBridge.App
 
         public WelcomeView()
         {
+            SetStyle(ControlStyles.Selectable, false); TabStop = false;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             Dock = DockStyle.Fill;
         }

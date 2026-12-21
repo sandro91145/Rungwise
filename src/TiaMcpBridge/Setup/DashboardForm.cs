@@ -131,7 +131,7 @@ namespace TiaMcpBridge.Setup
             foreach (var page in tabs.Pages)
                 if (string.Equals(page.Text, SetupPaths.DashboardTab, StringComparison.OrdinalIgnoreCase)) tabs.Selected = page;
             HandleCreated += (s, e) => App.Theme.ApplyTitleBar(this);
-            Load += (s, e) => App.Theme.Apply(this);
+            Load += (s, e) => { App.Theme.Apply(this); App.Theme.FitToScreen(this); };
             Shown += (s, e) => { RefreshAll(force: true); timer.Start(); };
             FormClosed += (s, e) => timer.Stop();
         }

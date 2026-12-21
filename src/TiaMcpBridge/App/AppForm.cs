@@ -136,7 +136,7 @@ namespace TiaMcpBridge.App
             treeMenu.Items.Add("Refresh", null, (s, e) => LoadTree());
             tree.ContextMenuStrip = treeMenu;
 
-            var search = new SearchBox("Search blocks, data types, tag tables") { Dock = DockStyle.Top };
+            var search = new SearchBox("Search blocks, data types, tag tables (Ctrl+F)") { Dock = DockStyle.Top };
             treeFilter = search.Box;
             treeFilter.TextChanged += (s, e) => { filterTimer.Stop(); filterTimer.Start(); };
             treeFilter.KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) treeFilter.Clear(); };
@@ -268,6 +268,11 @@ namespace TiaMcpBridge.App
             Controls.Add(infoBar);
             Controls.Add(header);
             Controls.Add(statusBar);
+            // Tab goes the way the eye does (2026-12-21): the header, the banner, then the side panel and the documents; added in
+            // the other order for docking, the body came first
+            header.TabIndex = 0; infoBar.TabIndex = 1; body.TabIndex = 2; statusBar.TabIndex = 3;
+            search.TabIndex = 0; tree.TabIndex = 1;
+            main.TabStop = false; right.TabStop = false;   // the split bars: the mouse moves them
 
             // what Claude changes: marks in the tree, the blocks and the Changes list
             tree.MarkOf = MarkFor;
@@ -298,8 +303,10 @@ namespace TiaMcpBridge.App
 
             Load += (s, e) =>
             {
-                main.SplitterDistance = 330;
-                right.SplitterDistance = Math.Max(220, right.Height - 230);
+                Theme.FitToScreen(this);
+                var scale = CurrentAutoScaleDimensions.Width / 96f;   // 1.5 at 150%: the side panel and the bottom list keep their room
+                main.SplitterDistance = (int)(330 * scale);
+                right.SplitterDistance = Math.Max((int)(220 * scale), right.Height - (int)(230 * scale));
                 ShowWelcome();
                 UpdateButtons();
                 if (!File.Exists(SetupPaths.InstalledExe) && !SetupPaths.RunningFromInstallDir)
@@ -309,6 +316,18 @@ namespace TiaMcpBridge.App
                 if (pendingXmlFiles.Count == 0) Connect(silent: true);
             };
             FormClosing += OnClosing;
+        }
+
+        /// <summary>Ctrl+F: the tree's search box, from anywhere in the window (2026-12-21, the app without a mouse).</summary>
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == (Keys.Control | Keys.F) && treeFilter != null && treeFilter.CanFocus)
+            {
+                treeFilter.Focus();
+                treeFilter.SelectAll();
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
         }
 
         // ==================================================================== connection & tree

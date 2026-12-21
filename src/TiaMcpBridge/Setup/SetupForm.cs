@@ -138,7 +138,7 @@ namespace TiaMcpBridge.Setup
 
             FormClosed += (s, e) => { if (deleteInstallDirOnClose) SetupActions.ScheduleInstallDirDeletion(); };
             HandleCreated += (s, e) => App.Theme.ApplyTitleBar(this);
-            Load += (s, e) => App.Theme.Apply(this);
+            Load += (s, e) => { App.Theme.Apply(this); App.Theme.FitToScreen(this); };
             Shown += (s, e) => RefreshChecks();
         }
 
