@@ -707,6 +707,59 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_damaged_cross_reference_cache_is_built_again_and_one_that_cannot_be_saved_is_said()
+        {
+            // reviewer, 2026-12-21: a cache cut in half, filled with zeros, read-only or deleted must never give a wrong answer
+            // nor crash the bridge
+            ProjectWithPlc();
+            Call("tia_write_tags", new JsonObject { ["tags"] = new JsonArray(new JsonObject { ["name"] = "Part-B1:4", ["data_type"] = "Bool", ["address"] = "%I10.2" }) });
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"Use_It\" : Void\nVERSION : 0.1\nVAR_TEMP\n  x : Bool;\nEND_VAR\nBEGIN\n  #x := \"Part-B1:4\";\nEND_FUNCTION\n" });
+            JsonNode Find() => Call("tia_find_references", new JsonObject { ["operand"] = "Part-B1:4" })!;
+            var uses = Find()["count"]!.GetValue<int>();
+            Assert.True(uses > 0);
+            var file = System.IO.Directory.GetFiles(XrefIndex.Root, "PLC_1.json", System.IO.SearchOption.AllDirectories).OrderByDescending(System.IO.File.GetLastWriteTimeUtc).First();
+            var good = System.IO.File.ReadAllBytes(file);
+            var saved = JsonNode.Parse(System.Text.Encoding.UTF8.GetString(good))!;
+            var withoutUses = JsonNode.Parse(saved.ToJsonString())!;
+            foreach (var entry in withoutUses["Blocks"]!.AsObject()) entry.Value!["Usages"] = null;
+            var withoutBlocks = JsonNode.Parse(saved.ToJsonString())!;
+            withoutBlocks["Blocks"] = null;
+            var damages = new (string what, Action damage)[]
+            {
+                ("cut in half", () => System.IO.File.WriteAllBytes(file, good.Take(good.Length / 2).ToArray())),
+                ("filled with zeros", () => System.IO.File.WriteAllBytes(file, new byte[good.Length])),
+                ("no uses in its entries", () => System.IO.File.WriteAllText(file, withoutUses.ToJsonString())),
+                ("no blocks", () => System.IO.File.WriteAllText(file, withoutBlocks.ToJsonString())),
+                ("deleted", () => System.IO.File.Delete(file)),
+            };
+            foreach (var (what, damage) in damages)
+            {
+                damage();
+                var found = Find();
+                Assert.True(uses == found["count"]!.GetValue<int>(), what + ": " + found.ToJsonString());
+                Assert.True(found["index"]![0]!["read_now"]!.GetValue<int>() > 0, what + ": not read again");
+                Assert.Equal(7, JsonNode.Parse(System.IO.File.ReadAllText(file))!["Format"]!.GetValue<int>());      // written again, whole
+            }
+
+            // read-only: the answer is right and says the index could not be kept
+            System.IO.File.SetAttributes(file, System.IO.FileAttributes.ReadOnly);
+            try
+            {
+                Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"Use_It_Too\" : Void\nVERSION : 0.1\nVAR_TEMP\n  x : Bool;\nEND_VAR\nBEGIN\n  #x := \"Part-B1:4\";\nEND_FUNCTION\n" });
+                for (var i = 0; i < 2; i++)
+                {
+                    var found = Find();
+                    Assert.Equal(uses + 1, found["count"]!.GetValue<int>());
+                    Assert.Contains("could not be saved", found["index"]![0]!["not_saved"]!.GetValue<string>());
+                }
+            }
+            finally { System.IO.File.SetAttributes(file, System.IO.FileAttributes.Normal); }
+            var after = Find();
+            Assert.Equal(uses + 1, after["count"]!.GetValue<int>());
+            Assert.Null(after["index"]![0]!["not_saved"]);
+        }
+
+        [Fact]
         public void A_project_TIA_Portal_marks_as_changed_on_opening_is_not_blamed_on_someone()
         {
             ProjectWithPlc();

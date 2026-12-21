@@ -56,6 +56,7 @@ namespace TiaMcpBridge.Tia
             public PlcIndex Index;
             public int Read;          // blocks (re)read now
             public int FromCache;
+            public string NotSaved;   // why the index file could not be written, or null
             public List<string> Failed = new List<string>();
             public Dictionary<string, object> BlockItems = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);   // TIA Portal's blocks by name
             public IEnumerable<Usage> Usages => Index.Blocks.Values.SelectMany(b => b.Usages);
@@ -170,7 +171,7 @@ namespace TiaMcpBridge.Tia
             // written only when something changed: the file of a big project is ~17 MB
             var changed = old == null || result.Read > 0 || old.Blocks.Count != result.Index.Blocks.Count || old.ProjectPath != result.Index.ProjectPath;
             var beforeSave = clock.Elapsed;
-            if (changed) Save(path, result.Index);
+            if (changed) result.NotSaved = Save(path, result.Index);
             else result.Index = old;
             Log.Info(string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "Cross-reference index of {0}: {1:0.0} s, cache loaded {2:0.0} s, listing {3} objects {4:0.0} s, sources in batches {5:0.0} s, {6}, {7}",
@@ -197,10 +198,27 @@ namespace TiaMcpBridge.Tia
                     if (Loaded.TryGetValue(path, out var kept) && kept.written == file.LastWriteTimeUtc && kept.length == file.Length) return kept.index;
                 PlcIndex index;
                 using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) index = JsonSerializer.Deserialize<PlcIndex>(stream);
+                // JSON that reads but is not a whole index (written by hand, or by another program): built again, not trusted
+                // (reviewer, 2026-12-21: entries without uses made a search fail with the bridge's own error)
+                if (Damaged(index) is string why) { Log.Warn("Ignoring a damaged cross-reference cache " + path + ": " + why); return null; }
                 lock (Loaded) Loaded[path] = (file.LastWriteTimeUtc, file.Length, index);
                 return index;
             }
             catch (Exception e) { Log.Warn("Ignoring a damaged cross-reference cache " + path + ": " + e.Message); return null; }
+        }
+
+        /// <summary>What is missing from an index read from a file, or null when it is whole.</summary>
+        static string Damaged(PlcIndex index)
+        {
+            if (index == null) return "empty";
+            if (index.Blocks == null) return "no blocks";
+            foreach (var entry in index.Blocks)
+            {
+                if (entry.Value == null) return "no entry for " + entry.Key;
+                if (entry.Value.Usages == null || entry.Value.Usages.Any(u => u == null)) return "no uses for " + entry.Key;
+                if (entry.Value.Tags != null && entry.Value.Tags.Values.Any(t => t == null)) return "a tag without its place in " + entry.Key;
+            }
+            return null;
         }
 
         /// <summary>A project's cache unused this long is deleted; the next search there builds it again (about a minute for a big PLC).</summary>
@@ -239,7 +257,9 @@ namespace TiaMcpBridge.Tia
             catch (Exception e) { Log.Warn("Could not tidy the cross-reference cache: " + e.Message); }
         }
 
-        internal static void Save(string path, PlcIndex index)
+        /// <summary>Writes the index; null when it was written, else why not (the answer says it: each search then reads the changed
+        /// blocks again, reviewer 2026-12-21).</summary>
+        internal static string Save(string path, PlcIndex index)
         {
             try
             {
@@ -248,8 +268,9 @@ namespace TiaMcpBridge.Tia
                 SharedFile.WriteWhole(path, JsonSerializer.Serialize(index));
                 var file = new FileInfo(path);
                 lock (Loaded) Loaded[path] = (file.LastWriteTimeUtc, file.Length, index);
+                return null;
             }
-            catch (Exception e) { Log.Warn("Could not save the cross-reference cache: " + e.Message); }
+            catch (Exception e) { Log.Warn("Could not save the cross-reference cache: " + e.Message); return Offline.PlainWords.Said(e); }
         }
 
         static List<Usage> ReadBlock(PlcRef plc, object item, string name, string type)
@@ -392,6 +413,10 @@ namespace TiaMcpBridge.Tia
                         ["blocks_indexed"] = r.Index.Blocks.Count,
                         ["read_now"] = r.Read,
                         ["not_indexed"] = NotIndexed(r.Failed),
+                        ["not_saved"] = r.NotSaved == null ? null :
+                            "The cross-reference index could not be saved (" + r.NotSaved + "). This answer is complete; until it can be saved, each " +
+                            "search reads again the blocks changed since it was last saved. The file is " + FilePath(Backups.ProjectName(session), plc.Label) +
+                            " (a read-only file, a full disk or an antivirus can stop it).",
                     },
                 };
             }).ToList(), plcs.Count);
