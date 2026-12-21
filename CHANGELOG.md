@@ -11,6 +11,12 @@
 **A bypass left in the code.** New offline check, `offline_check what=interlocks`: every call whose interlock, release,
 enable or bypass input is wired to TRUE or FALSE, or left open, safety blocks first. `what=all` lists the first eight.
 
+**The safety program offline: what an export leaves out.** TIA Portal keeps the F-I/O DBs and the instance DBs of F-instructions
+(F_TON, ACK_GL, F_RCVDP) under *System blocks*, and an export made block by block holds none of them. `offline_check what=safety` now
+names those the safety blocks use (`used_but_not_exported`), and its count of F-DBs says "in the export". A change to them does not show
+in `offline_compare`; its "not changed" now says it covers the safety blocks and F-DBs in the exports. Checked on a real F-CPU project:
+all 67 names it gives are under *System blocks* in TIA Portal.
+
 **Comments in more than one language, offline.** The offline tools show comments and titles in the export's own language; in
 an English project with German texts beside them they showed the German ones. `offline_open` and `offline_read_networks`
 name the other languages. `offline_compare` no longer reports an object as changed when only another language's text

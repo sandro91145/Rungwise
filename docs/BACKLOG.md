@@ -90,16 +90,6 @@ archive repository.
 
 
 
-- [ ] **The safety program offline, checked against TIA Portal** (reviewer, 2026-12-20): on Line1's export, every offline
-  answer about the safety program (which blocks are F-blocks, the safety OB and its calls, uses found inside F-blocks, a
-  compare that changes one F-block) checked by hand against TIA Portal, read only. Nothing may be called safe or
-  unchanged that is not; write down every difference and fix it, with made-up tests.
-  *Progress (2026-12-20):* on V20, the Line1 copy against its export. The same 108 safety blocks and F-DBs on both sides. For 44 names (the safety
-  blocks and what they use most) TIA Portal's own cross-reference list has 841 places, and the export's search lacks none of them. One safety change
-  per export copy (constant, negation, operand, box, call, interface, language, number, F-DB, block deleted): all 10 said CHANGED; a file cut short said
-  INCOMPLETE; only a comment, or nothing: not changed. Left: the places only the export's search lists, for 33 of the 44 names (most are inside the FB
-  itself; 6 F-I/O DBs the probe did not find; one block, that only the export search names, perhaps not in this copy any
-  more: 936 objects in the export, 923 blocks and types listed in the copy); the safety OB and its calls by hand; a changed start value in an instance F-DB.
 - [ ] **Every `offline_check` kind on Project B, false alarms counted** (reviewer, 2026-12-20): run each kind (`all`,
   written twice, never used, GRAPH, interlocks, timers and limits, why_off, call_tree, safety) on Project B's export and
   check 10 findings of each by hand in TIA Portal, read only. Count true and false findings per kind; fix the false ones
@@ -107,6 +97,11 @@ archive repository.
 - [ ] **Release notes for a second release candidate** (reviewer, 2026-12-20): gather everything since `v0.15.0-rc.1` in
   CHANGELOG.md under a heading for `0.15.0-rc.2`, in plain words for a technician (what you will notice, what is now
   refused), so the owner can approve a second release candidate when they want. No tag: the owner decides.
+- [ ] **Online: blocks under System blocks are not seen** (found 2026-12-21, *The safety program offline*): the bridge walks only the
+  user's block folders, so `tia_list_blocks`, `tia_read_block` and the safety counts never show the 379 blocks TIA Portal keeps under
+  *System blocks* on the Line1 copy (60 F-I/O DBs, the instance DBs of F_TON, ACK_GL and F_RCVDP, the safety compiler's blocks). Check
+  what each read tool answers for an F-I/O DB and for `ACK_GL_DB` (a plain "not found" would mislead), and whether a VCI export holds
+  them (with the owner's export). Read only; nothing may ever write there.
 
 - [ ] **Names and comments with accents, spaces and odd signs** (reviewer, 2026-12-21): plants use German, Portuguese
   and French comments and names (umlauts, `ç`, `é`, spaces, `/`, `"` quoted names) and export folders with spaces in the
@@ -241,6 +236,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-20 14:45 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 9de7562 (v0.15.0-rc.1-20-g9de7562)
 - 2026-12-20 14:50 · V20 Whitelist added, V21 AllowList added · `C:\dev\Rungwise\tools\XrefProbe\bin\Release\net48\XrefProbe.exe` · commit 9de7562 (v0.15.0-rc.1-20-g9de7562)
 - 2026-12-20 15:01 · V20 Whitelist **removed** Entry (hash 9BJAJsaq...), V21 AllowList **removed** Entry (hash 9BJAJsaq...) · `C:\dev\Rungwise\tools\XrefProbe\bin\Release\net48\XrefProbe.exe`
+- 2026-12-21 02:57 · V20 Whitelist added, V21 AllowList added · `C:\dev\Rungwise\tools\XrefProbe\bin\Release\net48\XrefProbe.exe` · commit 6c5d3e0 (v0.15.0-rc.1-24-g6c5d3e0)
+- 2026-12-21 03:17 · V20 Whitelist **removed** Entry (hash f02eA9H6...), V21 AllowList **removed** Entry (hash f02eA9H6...) · `C:\dev\Rungwise\tools\XrefProbe\bin\Release\net48\XrefProbe.exe`
 
 ## Questions for the reviewer
 
@@ -307,6 +304,17 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **The safety program offline, checked against TIA Portal** (reviewer, 2026-12-20; done 2026-12-21): on V20, the Line1 copy against its
+  export, read only. The same 108 safety blocks and F-DBs in both; for 44 names TIA Portal's cross-reference has 841 places and the export's search
+  lacks none (its extra places are mostly inside the FB itself). The safety OB and its calls: the same five calls of the main safety block, in the
+  same order, and the same 60 FB calls with their F-DBs; online the F-OB is named, offline "called by the safety runtime group". Eleven changes per
+  export copy (constant, negation, operand, box, call, interface, language, number, F-DB, block deleted, and a first start value in an instance
+  F-DB, both ways): all CHANGED, the start value named; a cut file INCOMPLETE; a comment or nothing: not changed. **Found:** TIA Portal keeps 379
+  blocks under *System blocks*, which neither the bridge nor a block-by-block export sees: 60 F-I/O DBs, 9 F-DBs of F-instructions and the
+  runtime group, 8 F-instructions, 255 blocks of the safety compiler and 47 program resources. The safety check now names the DBs
+  its blocks use that the export lacks (67 here, all under System blocks in TIA Portal; the 6 F-I/O DBs the probe missed were there), and its texts and the compare's "not changed" say what they cover. For those
+  67 DBs the export's search and TIA Portal's cross-reference give the same 135 places. Made-up test. The export's 922 blocks and types plus the
+  F-OB are the copy's 923. The probe searches System blocks too (`6c5d3e0`).
 - [x] **A review day, read only** (reviewer, 2026-12-19; done 2026-12-20): 26 questions on the `ProjectA` copy and its export with read-only on, most
   answers read for mistakes. TIA Portal just started: open 58 s, first PLC list 40 s, block list 13.5 s; open for a while: 0 s and 5.8 s. Where used
   4 to 9 s, reading a block 0.2 to 3 s, offline checks 0.1 to 6.4 s. The first compare with a second export took 25 s beside TIA Portal, 2.7 s later

@@ -41,7 +41,7 @@ namespace TiaMcpBridge.Offline
             // a library block is only a link in an export: it does not say whether the block behind it is a safety block
             var links = both.Count(k => kind(k) == 2 && (left[k].IsLibraryLink || right[k].IsLibraryLink));
             return (parts.Count > 0 ? "CHANGED. " + string.Join("; ", parts) + (texts == null ? "" : "; " + texts)
-                                    : "not changed: all " + safe.Count + " safety blocks and F-DBs hold the same code and values on both sides" + (texts == null ? "" : " (" + texts + ")")) +
+                                    : "not changed: all " + safe.Count + " safety blocks and F-DBs in the exports hold the same code and values on both sides" + (texts == null ? "" : " (" + texts + ")")) +
                    (links > 0 ? ". " + links + " library blocks have another version, and an export does not say whether they are safety blocks" : "") +
                    ". Compared by content: " + NoSignature;
         }
@@ -98,6 +98,16 @@ namespace TiaMcpBridge.Offline
             if (apart.Count > 0)
                 answer["not_in_the_calls"] = string.Join(", ", apart) + ": no OB or safety main block of the export calls " + (apart.Count == 1 ? "it" : "them") +
                                              " (called by a block outside the export, or not used).";
+            var outside = UsedButNotExported(export, plc, blocks);
+            if (outside.Count > 0)
+            {
+                answer["result"] = blocks.Count + " safety blocks and " + dbs.Count + " F-DBs in the export; the safety blocks also use " + outside.Count +
+                                   (outside.Count == 1 ? " DB that is" : " DBs that are") + " not in it (used_but_not_exported).";
+                answer["used_but_not_exported"] = outside.Take(rows).ToList();
+                answer["used_but_not_exported_why"] = "TIA Portal keeps the F-I/O DBs and the instance DBs of F-instructions under System blocks, which an export made " +
+                                                      "block by block does not hold (or the export lacks them): a change to them does not show in a compare. Check them in TIA Portal.";
+                if (outside.Count > rows) answer["used_but_not_exported_left_out"] = (outside.Count - rows) + " more: limit=" + outside.Count + " lists all.";
+            }
             answer["runtime_group"] = "The F-runtime group (which OB calls the safety main block, its cycle time and F-DBs) is in TIA Portal's Safety Administration, not in an export.";
 
             // the safety boxes, block by block, with the tags on their pins
@@ -147,6 +157,33 @@ namespace TiaMcpBridge.Offline
             answer["not_in_export"] = OfflineExports.SafetyNote;
             answer["seconds"] = Math.Round(watch.Elapsed.TotalSeconds, 1);
             return answer;
+        }
+
+        /// <summary>
+        /// DBs the safety blocks use that the export lacks: an F-instruction's instance DB (F_TON, ACK_GL, RCVDP) or a DB whose members they read or
+        /// write (an F-I/O DB's QBAD, ACK_REQ). TIA Portal keeps both under System blocks (Line1, V20, 2026-12-21). A whole tag is not a DB.
+        /// </summary>
+        static List<string> UsedButNotExported(OfflineExport export, string plc, List<OfflineItem> blocks)
+        {
+            var safety = new HashSet<string>(blocks.Select(b => b.Name), StringComparer.OrdinalIgnoreCase);
+            var there = new HashSet<string>(export.Items.Where(i => i.Plc == plc && !i.IsTagTable).Select(i => i.Name), StringComparer.OrdinalIgnoreCase);
+            var tags = TagAddresses(export, plc);
+            var found = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var u in OfflineExports.AllUsages(export, plc))
+            {
+                if (u.Block == null || !safety.Contains(u.Block)) continue;
+                var op = (u.Operand ?? "").Trim();
+                var end = op.StartsWith("\"", StringComparison.Ordinal) ? op.IndexOf('"', 1) : -1;
+                if (end <= 1) continue;
+                var name = op.Substring(1, end - 1);
+                var context = u.Context ?? "";
+                var instance = context.EndsWith(" (instance)", StringComparison.Ordinal);
+                if (!instance && (end + 1 >= op.Length || op[end + 1] != '.')) continue;
+                if (there.Contains(name) || tags.ContainsKey(name)) continue;
+                if (instance) found[name] = "instance DB of " + context.Substring(0, context.Length - " (instance)".Length);
+                else if (!found.ContainsKey(name)) found[name] = null;
+            }
+            return found.Select(f => f.Key + (f.Value == null ? "" : " (" + f.Value + ")")).ToList();
         }
 
         static Dictionary<string, string> TagAddresses(OfflineExport export, string plc)

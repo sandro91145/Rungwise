@@ -974,7 +974,7 @@ namespace TiaMcpBridge.Tests
             foreach (var brief in new[] { false, true })
             {
                 var answer = Compare(brief);
-                Assert.StartsWith("not changed: all 3 safety blocks and F-DBs hold the same code and values on both sides", answer["safety_program"]!.GetValue<string>());
+                Assert.StartsWith("not changed: all 3 safety blocks and F-DBs in the exports hold the same code and values on both sides", answer["safety_program"]!.GetValue<string>());
                 Assert.Equal(new[] { "left", "right", "safety_program" }, answer.AsObject().Take(3).Select(p => p.Key));      // first after what was compared
             }
             File.Copy(Path.Combine(Fixture, "..", "Fbd", "F_Stop.xml"), Path.Combine(Blocks(right), "Safety", "F_Stop.xml"));
@@ -1513,7 +1513,7 @@ namespace TiaMcpBridge.Tests
             var answer = Call("offline_check", new JsonObject { ["what"] = "safety" });
             string[] All(JsonNode n) => n.AsArray().Select(l => l!.GetValue<string>()).ToArray();
             Assert.StartsWith("For review only; the bridge never changes safety blocks.", answer["review_only"]!.GetValue<string>());
-            Assert.Equal("3 safety blocks and 1 F-DBs.", answer["result"]!.GetValue<string>());
+            Assert.Equal("3 safety blocks and 1 F-DBs in the export; the safety blocks also use 1 DB that is not in it (used_but_not_exported).", answer["result"]!.GetValue<string>());
             Assert.StartsWith("Not in the export: an export holds no safety signature or checksum", answer["signature"]!.GetValue<string>());
             Assert.Equal(new[] { "FOB_RTG1 (OB 123, F_FBD)", "F_Guard (FC 300, F_FBD)", "F_Stop (FB 420, F_FBD)" }, All(answer["safety_blocks"]!));
             Assert.Equal("F_Guard_Data (DB 301, F_DB)", Assert.Single(All(answer["f_dbs"]!)));
@@ -1531,6 +1531,30 @@ namespace TiaMcpBridge.Tests
                 "\"Global_Ack\" (F_Stop, network 2, ACK_GL ACK_GLOB): not written by the PLC program here (the HMI, another PLC, or online)",
             }, All(answer["acknowledgement"]!));
             Assert.Contains("signatures", answer["not_in_export"]!.GetValue<string>());
+            Assert.Equal("Belt_Calc_DB (instance DB of Belt_Calc)", Assert.Single(All(answer["used_but_not_exported"]!)));   // missing from the made-up export
+        }
+
+        [Fact]
+        public void The_safety_check_names_the_DBs_it_uses_that_TIA_Portal_keeps_under_System_blocks()
+        {
+            // Line1, V20, 2026-12-21: the instance DBs of F-instructions (TON, ACK_GL, RCVDP) and the 60 F-I/O DBs live under System blocks,
+            // which a block-by-block export does not hold; the check said "89 F-DBs" as if that were all. Written as in the real export.
+            var export = CopyFixture();
+            var stop = File.ReadAllText(Path.Combine(Fixture, "..", "Fbd", "F_Stop.xml"))
+                .Replace("<Instance Scope=\"LocalVariable\" UId=\"23\"><Component Name=\"Ack1\" /></Instance>",
+                         "<Instance Scope=\"GlobalVariable\" UId=\"23\"><Component Name=\"ACK_GL_DB\" /></Instance>")
+                .Replace("<Symbol><Component Name=\"EStop_Channel\" /></Symbol>", "<Symbol><Component Name=\"F00010_F-DI_1\" /><Component Name=\"QBAD\" /></Symbol>");
+            File.WriteAllText(Path.Combine(export, "PLC_Line_A", "Program blocks", "Safety", "F_Stop.xml"), stop);
+            Call("offline_open", new JsonObject { ["folder"] = export });
+
+            var answer = Call("offline_check", new JsonObject { ["what"] = "safety" });
+            Assert.Equal("3 safety blocks and 1 F-DBs in the export; the safety blocks also use 3 DBs that are not in it (used_but_not_exported).",
+                         answer["result"]!.GetValue<string>());
+            Assert.Equal(new[] { "ACK_GL_DB (instance DB of ACK_GL)", "Belt_Calc_DB (instance DB of Belt_Calc)", "F00010_F-DI_1" },
+                         answer["used_but_not_exported"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray());
+            Assert.Contains("under System blocks", answer["used_but_not_exported_why"]!.GetValue<string>());
+            Assert.Contains("does not show in a compare", answer["used_but_not_exported_why"]!.GetValue<string>());
+            Assert.Contains("under System blocks (the F-I/O DBs and the instance DBs of F-instructions", answer["not_in_export"]!.GetValue<string>());
         }
 
         [Fact]
