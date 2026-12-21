@@ -190,7 +190,9 @@ namespace TiaMcpBridge.Tia
             try
             {
                 var file = new FileInfo(path);
+                Tidy(path);
                 if (!file.Exists) return null;
+                MarkUsed(file);
                 lock (Loaded)
                     if (Loaded.TryGetValue(path, out var kept) && kept.written == file.LastWriteTimeUtc && kept.length == file.Length) return kept.index;
                 PlcIndex index;
@@ -199,6 +201,42 @@ namespace TiaMcpBridge.Tia
                 return index;
             }
             catch (Exception e) { Log.Warn("Ignoring a damaged cross-reference cache " + path + ": " + e.Message); return null; }
+        }
+
+        /// <summary>A project's cache unused this long is deleted; the next search there builds it again (about a minute for a big PLC).</summary>
+        internal static TimeSpan KeepUnused { get; set; } = TimeSpan.FromDays(60);
+        static readonly HashSet<string> Marked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        static bool tidied;
+
+        /// <summary>Notes that a cache file was used, once per bridge and file: Windows often does not keep the time of a read itself.</summary>
+        static void MarkUsed(FileInfo file)
+        {
+            lock (Marked) if (!Marked.Add(file.FullName)) return;
+            try { File.SetLastAccessTimeUtc(file.FullName, DateTime.UtcNow); } catch (Exception e) { Log.Warn("Could not mark the cross-reference cache as used: " + e.Message); }
+        }
+
+        /// <summary>
+        /// Once per bridge: deletes the cache of each project whose files were neither written nor used for KeepUnused (a week of tests
+        /// left 147 MB of caches for project copies long gone, 2026-12-21). Only a cache: nothing a user needs to undo a change is in it.
+        /// </summary>
+        internal static void Tidy(string inUse, bool always = false)
+        {
+            lock (Marked) { if (tidied && !always) return; tidied = true; }
+            try
+            {
+                if (!Directory.Exists(Root)) return;
+                var limit = DateTime.UtcNow - KeepUnused;
+                var keep = inUse == null ? null : Path.GetDirectoryName(Path.GetFullPath(inUse));
+                foreach (var dir in Directory.GetDirectories(Root))
+                {
+                    if (keep != null && string.Equals(Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar), keep.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)) continue;
+                    var files = Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Select(f => new FileInfo(f)).ToList();
+                    if (files.Count > 0 && files.Any(f => f.LastWriteTimeUtc > limit || f.LastAccessTimeUtc > limit)) continue;
+                    try { Directory.Delete(dir, true); Log.Info("Deleted the cross-reference cache " + Path.GetFileName(dir) + ", unused for " + (int)KeepUnused.TotalDays + " days."); }
+                    catch (Exception e) { Log.Warn("Could not delete the old cross-reference cache " + dir + ": " + e.Message); }
+                }
+            }
+            catch (Exception e) { Log.Warn("Could not tidy the cross-reference cache: " + e.Message); }
         }
 
         internal static void Save(string path, PlcIndex index)

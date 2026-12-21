@@ -39,6 +39,29 @@ namespace TiaMcpBridge.Tests
             return JsonNode.Parse(response["result"]!["content"]![0]!["text"]!.GetValue<string>());
         }
 
+        [Fact]
+        public void A_project_cache_unused_for_60_days_is_deleted_the_one_in_use_and_recent_ones_stay()
+        {
+            // reviewer, 2026-12-21: two weeks of tests left 147 MB of caches, one per project copy, never cleaned
+            string Cache(string project, int daysAgo)
+            {
+                var file = Path.Combine(XrefIndex.Root, project, "PLC_1.json");
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, "{}");
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddDays(-daysAgo));
+                File.SetLastAccessTimeUtc(file, DateTime.UtcNow.AddDays(-daysAgo));
+                return file;
+            }
+            var old = Cache("Old_Copy", 61);
+            var recent = Cache("Recent", 59);
+            var inUse = Cache("In_Use", 400);
+            var readLately = Cache("Read_Lately", 90);
+            File.SetLastAccessTimeUtc(readLately, DateTime.UtcNow.AddDays(-2));    // only read, as Load marks it
+            XrefIndex.Tidy(inUse, always: true);
+            Assert.False(Directory.Exists(Path.GetDirectoryName(old)));
+            Assert.True(File.Exists(recent) && File.Exists(inUse) && File.Exists(readLately));
+        }
+
         const string Motor = "FUNCTION_BLOCK \"Motor\"\nVAR_INPUT\nStart : Bool;\nEND_VAR\nBEGIN\nIF #Start AND NOT \"Alarms\".Active THEN\n#Running := TRUE;\nEND_IF;\nEND_FUNCTION_BLOCK\n";
         const string Pump = "FUNCTION_BLOCK \"Pump\"\nBEGIN\n\"Alarms\".Active := \"DI_PumpFault\";\nEND_FUNCTION_BLOCK\n";
 

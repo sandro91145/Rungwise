@@ -97,9 +97,6 @@ archive repository.
 
 
 
-- [ ] **A week of use does not fill the disk** (reviewer, 2026-12-21): measure what the log, the activity journal, the
-  backups, the cross-reference cache and the review builds grow to in a busy day on the VM, and make sure each is kept
-  to a stated size or age, said in the README. Nothing a user needs to undo a change may be removed early.
 - [ ] **The app without a mouse** (reviewer, 2026-12-21): a technician on a laptop at the machine. Every button, the
   export tree and the compare work with the keyboard alone (Tab order, Enter, arrows, a search box reachable by a key),
   and the window is usable at 125% and 150% Windows scaling on a small screen. Fix what is not.
@@ -321,6 +318,12 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **A week of use does not fill the disk** (reviewer, 2026-12-21; done 2026-12-21): measured on the VM after 17 days of
+  unattended tests: log and activity journal capped (5 MB plus one old file each, change log 2 MB), cross-reference cache 147 MB
+  (seven project copies, never cleaned), finished pending changes 20 MB (about 1,700, all read on every refresh of the app), backups
+  15 MB (kept, see *Needs the owner*), review builds kept to the newest by `Build-Review.ps1`. Fixed with made-up tests: a project's cache
+  unused for 60 days is deleted (the one in use never), applied or discarded changes 30 days after they finished (pending and failed
+  stay). README *Where files are* states each limit and the measurement. Nothing on the VM was old enough to be deleted yet.
 - [x] **Names and comments with accents, spaces and odd signs** (reviewer, 2026-12-21; done 2026-12-21): a made-up export with
   spaces, `/`, `ç`, `é` and umlauts in names, quotes in a comment and folders with spaces, through read, search in three letter cases,
   why_off and compare (the long-path test already covered other alphabets). Two answers named a tag as typed, not as written

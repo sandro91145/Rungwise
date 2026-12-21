@@ -26,6 +26,30 @@ namespace TiaMcpBridge.Tests
             try { Directory.Delete(root, true); } catch { }
         }
 
+        [Fact]
+        public void A_finished_change_is_deleted_a_month_after_it_finished_a_pending_or_failed_one_stays()
+        {
+            // reviewer, 2026-12-21: a week of tests left 1,700 finished changes, read on every refresh of the app
+            Staging.Item Aged(string status, int daysAgo)
+            {
+                var item = NewChange();
+                var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(item.JsonPath))!;
+                json["status"] = status;
+                json["done"] = status == Staging.States.Pending ? null : DateTime.Now.AddDays(-daysAgo);
+                File.WriteAllText(item.JsonPath, json.ToJsonString());
+                return item;
+            }
+            var applied = Aged(Staging.States.Applied, 31);
+            var discarded = Aged(Staging.States.Discarded, 31);
+            var recent = Aged(Staging.States.Applied, 29);
+            var failed = Aged(Staging.States.Failed, 200);
+            var pending = Aged(Staging.States.Pending, 0);
+            var left = Staging.List().Select(i => i.Id).ToList();
+            Assert.Equal(new[] { recent.Id, failed.Id, pending.Id }.OrderBy(x => x), left.OrderBy(x => x));
+            Assert.False(File.Exists(applied.JsonPath) || File.Exists(applied.PayloadPath) || File.Exists(discarded.PayloadPath));
+            Assert.True(File.Exists(failed.PayloadPath) && File.Exists(recent.PayloadPath) && File.Exists(pending.PayloadPath));
+        }
+
         static Staging.Item NewChange(string payload = "[]") =>
             Staging.Stage(null, null, "tia_write_tags", Staging.Kinds.Tags, payload, i => { i.Targets.Add("Table_" + i.Id); i.Table = "Table_" + i.Id; });
 

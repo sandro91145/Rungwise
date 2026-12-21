@@ -58,6 +58,10 @@ differs; it lists such objects under `same_but_another_language`. Files the app 
 
 ### With TIA Portal
 
+**A week of use does not fill the disk.** The cross-reference cache of a project not searched for 60 days is deleted (two weeks of tests
+left 147 MB of caches for project copies long gone), and an applied or discarded pending change 30 days after it finished; pending
+and failed ones stay, and so do backups and the change log. The README says how big each file gets.
+
 **Blocks under System blocks.** TIA Portal keeps the F-I/O DBs, the instance DBs of F-instructions (ACK_GL, F_TON) and the safety
 compiler's blocks under *System blocks*, which the bridge does not read. Asking for one answered "no block named … Use tia_list_blocks",
 although `tia_list_blocks` lists none of them. The answer now names the folder (`System blocks/STEP 7 Safety/F-I/O data blocks`) and

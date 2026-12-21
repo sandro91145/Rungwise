@@ -374,9 +374,11 @@ claude mcp add --scope user tia-portal -- C:\Tools\TiaMcpBridge\TiaMcpBridge.exe
 How big they get: the log (`bridge.log`, written only with `--log`) and the activity list start a new file at 5 MB, the change
 log at 2 MB, and each keeps one old file (`.1`), so together they stay under about 25 MB. The cross-reference cache is
 one file per project and PLC in `xref\<project>\<PLC>.json`, as big as that PLC's program needs: measured 17 MB for a PLC of
-500 blocks and 1000 devices (938 objects), 4 to 9 KB for test projects of a few blocks and one tag table. It is never cleaned. To free the space of a project you no longer use, delete its folder under `xref`;
-the next search for references in that project builds it again (about a minute for the big PLC). Backups and finished pending changes are kept until
-you delete them (*Safety* says how).
+500 blocks and 1000 devices (938 objects), 4 to 9 KB for test projects of a few blocks and one tag table. The cache of a project not searched for 60 days is deleted at the
+first search for references after the bridge starts; the next search there builds it again (about a minute for the big PLC). To free the space sooner, delete the project's folder
+under `xref`. An applied or discarded pending change is deleted 30 days after it finished; pending and failed ones stay until someone
+applies or discards them. Backups are kept until you delete them (*Safety* says how). Measured on the test PC after two weeks of
+unattended tests on seven project copies: 147 MB of cross-reference caches, 20 MB of finished changes, 15 MB of backups.
 
 So the extension, Claude Code and the TIA MCP Bridge app share one review mode and one list of pending changes. Older Microsoft Store versions of Claude Desktop ran the extension inside the app's container, and Windows redirected its files to `%LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Local\TiaMcpBridge`; version 18.35363 (December 2026) no longer does. The dashboard and the setup's *Forget saved logons* look in both places.
 

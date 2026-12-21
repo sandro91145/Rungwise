@@ -328,6 +328,7 @@ namespace TiaMcpBridge.Tia
                     catch { continue; }
                     if (item == null || string.IsNullOrEmpty(item.Id) || !seen.Add(item.Id)) continue;
                     item.Dir = dir;
+                    if (TooOld(item)) { Forget(item); continue; }
                     if (item.Status == States.Pending) MarkIfInterrupted(item);
                     if (item.Status == States.Pending && IsBroken(item)) item.Result = BrokenText(item);
                     if (pendingOnly && item.Status != States.Pending) continue;
@@ -336,6 +337,26 @@ namespace TiaMcpBridge.Tia
                     list.Add(item);
                 }
             return list.OrderBy(i => i.Time).ToList();
+        }
+
+        /// <summary>
+        /// An applied or discarded change is kept this long after it finished, then deleted (a week of tests left 1,700 of them, and the
+        /// app read them all on every refresh, 2026-12-21). Pending and failed changes stay until someone applies or discards them; the
+        /// backups and the change log, which undo and the history use, are not touched.
+        /// </summary>
+        internal static TimeSpan KeepFinished { get; set; } = TimeSpan.FromDays(30);
+
+        static bool TooOld(Item item) =>
+            (item.Status == States.Applied || item.Status == States.Discarded) && item.Done.HasValue && item.Done.Value < DateTime.Now - KeepFinished;
+
+        static void Forget(Item item)
+        {
+            try
+            {
+                if (File.Exists(item.PayloadPath)) File.Delete(item.PayloadPath);
+                File.Delete(item.JsonPath);
+            }
+            catch (Exception e) { Log.Warn("Could not delete the finished change " + item.Id + ": " + e.Message); }
         }
 
         // ------------------------------------------------------------- an apply that was cut off
