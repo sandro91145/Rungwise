@@ -11,19 +11,6 @@ archive repository.
 
 ## Open
 
-- [ ] **First: a guard before any program talks to TIA Portal** (the owner, 2026-12-21): at 05:30 a test program that was
-  not on TIA Portal's allowed list was started without the announcement the rules ask for, and an *Openness access*
-  window opened unannounced. Make this impossible to forget, the way the commit guard did for names:
-  1. `tools/Start-Openness.ps1` (or similar): the only way the session starts a bridge build, a probe or any program that
-     uses Openness. It computes the exe's SHA-256 and reads TIA Portal's allowed lists (V20 `Whitelist`, V21 `AllowList`),
-     read only. If the exe is allowed with that hash, it starts it. If not, it refuses, unless *Needs the owner* holds an
-     announcement whose time window covers now; then it starts it and writes a line to the allow-list log.
-  2. Add a rule to docs/DEVELOPMENT.md: never start such a program any other way; `Allow-Openness.ps1` stays the only way
-     to add an entry, and is logged as before.
-  3. Prove it once on the VM with an exe that is not allowed and no announcement: refused, no window opens. Write the
-     result here.
-  Do this item before any other.
-
 - **Note from the reviewer, 2026-12-21 12:15:** at 10:29 the loop stopped, judging every open item to need the owner.
   These can be done alone, without Claude Desktop's window or a click: *Looking at other programs, carefully* (made-up
   tests plus timing on the VM), *A tag table changed between two exports, line by line* (made-up fixtures first, then
@@ -304,7 +291,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-721a494` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-53a2e8d` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
@@ -375,6 +362,29 @@ before each item, act on the answers and delete answered questions once done. Cl
 ## Done
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
+
+- [x] **First: a guard before any program talks to TIA Portal** (the owner, 2026-12-21; done 2026-12-21): at 05:30 a test program that was
+  not on TIA Portal's allowed list was started without the announcement the rules ask for, and an *Openness access*
+  window opened unannounced. Make this impossible to forget, the way the commit guard did for names:
+  1. `tools/Start-Openness.ps1` (or similar): the only way the session starts a bridge build, a probe or any program that
+     uses Openness. It computes the exe's SHA-256 and reads TIA Portal's allowed lists (V20 `Whitelist`, V21 `AllowList`),
+     read only. If the exe is allowed with that hash, it starts it. If not, it refuses, unless *Needs the owner* holds an
+     announcement whose time window covers now; then it starts it and writes a line to the allow-list log.
+  2. Add a rule to docs/DEVELOPMENT.md: never start such a program any other way; `Allow-Openness.ps1` stays the only way
+     to add an entry, and is logged as before.
+  3. Prove it once on the VM with an exe that is not allowed and no announcement: refused, no window opens. Write the
+     result here.
+  Do this item before any other.
+  Result: `tools/Start-Openness.ps1` (53a2e8d) does 1 as asked; the announcement counts only from the *pushed* backlog
+  (`origin/main`), only under *Needs the owner*, only in the form `- **Do not answer an Openness prompt on the VM,
+  yyyy-MM-dd HH:mm to HH:mm**`, and only for an hour at most (checked on sample text: before, inside, after, too long,
+  in another section). One exception, written into the script: `TiaMcpBridge.exe --check` and `--build-mcpb`, which never
+  attach (only TiaSession calls Attach); Build-Review.ps1 runs those on the review build in its temp folder.
+  `Call-Bridge.ps1` and `Build-Review.ps1` now start their programs through it. 2: the rule is in DEVELOPMENT.md. 3, on
+  the VM at about 14:30: a copy of the dist build in the scratchpad (not on the list), no announcement: refused when started
+  directly and when started through Call-Bridge with TIA Portal's process id; the bridge processes before and after were
+  the same three (not the session's), and TIA Portal showed no window waiting for an answer. The copy is deleted. The
+  allowed dist build started through the guard and attached; Build-Review ran through it.
 
 - [x] **A folder compared again after a new export into it** (finding, 2026-12-21; done 2026-12-21): a folder read once
   kept its first reading, so after a new export into it a deleted block still counted and a moved tag did not show. Each
