@@ -1,53 +1,19 @@
-# After 0.15.0-rc.1 (not released yet)
+# 0.15.0-rc.2 (release candidate, not released yet: the owner decides when)
 
-**Why is it off, offline.** Five things `offline_check what=why_off` got wrong or left out, found on ten real outputs:
-- The output of a timer or counter box says what starts it, and the trace goes on from there. Before, it said the timer
-  was not in the export.
-- An input that a simulation or test block writes too is still named as an input from the plant.
-- A network that a jump passes over says when it is skipped: the bit then keeps its last value.
-- A condition with a fixed FALSE wired in says that it is never true, and a bit the program only resets says so.
-- `called` names where the writing block is called, and under what condition. A block nothing calls never runs.
+The second release candidate gathers what testing on real projects with read-only mode on, and a check of the safety
+program against TIA Portal, found after 0.15.0-rc.1. No tool is new but one offline check (`what=interlocks`); most changes
+make an answer right where it was wrong or incomplete. Update as before: install the new `.mcpb` (or run the new exe →
+*Install / Update*) and restart Claude Desktop; TIA Portal asks once more for Openness access.
 
-**A bypass left in the code.** New offline check, `offline_check what=interlocks`: every call whose interlock, release,
-enable or bypass input is wired to TRUE or FALSE, or left open, safety blocks first. `what=all` lists the first eight.
+## What you will notice
+
+### Offline, with an export folder
 
 **The safety program offline: what an export leaves out.** TIA Portal keeps the F-I/O DBs and the instance DBs of F-instructions
 (F_TON, ACK_GL, F_RCVDP) under *System blocks*, and an export made block by block holds none of them. `offline_check what=safety` now
 names those the safety blocks use (`used_but_not_exported`), and its count of F-DBs says "in the export". A change to them does not show
 in `offline_compare`; its "not changed" now says it covers the safety blocks and F-DBs in the exports. Checked on a real F-CPU project:
 all 67 names it gives are under *System blocks* in TIA Portal.
-
-**Comments in more than one language, offline.** The offline tools show comments and titles in the export's own language; in
-an English project with German texts beside them they showed the German ones. `offline_open` and `offline_read_networks`
-name the other languages. `offline_compare` no longer reports an object as changed when only another language's text
-differs; it lists such objects under `same_but_another_language`. Files the app opens from an export follow the same rule.
-
-**Every build says which one it is.** `tia_status`, `--check`, the app's title, the setup window, the log and the extension's description
-show the full version: `0.15.0-rc.1` for a release candidate (it said `0.15.0`, like the final version) and `0.14.2+b1c678b` for a build
-of `main`. The extension's own version in Claude Desktop stays three numbers.
-
-**A slow TIA Portal or a slow bridge?** `tia_status` times one small read that is always the same (`tia_portal_speed`), and the log gets
-a line with it for each opened project, so days can be compared.
-
-**Where is this address used?** A search for an address (`%I5862.2`, `E 5862.2`) also finds the uses of the tag that has it, with and
-without TIA Portal and in the app. Before, it said "0 uses" unless a block used the address itself, so an input in use looked unused. The answer
-names the tag, and other tags on the same bits. The first search after the update reads the tag tables once more.
-
-**A project nobody edited.** TIA Portal marks some projects as changed as soon as they are opened. `tia_close_project` now says so, and in
-read-only mode it no longer names two options that read-only mode refuses.
-
-**Two PLCs in one project, in the app.** With more than one PLC, the rows under *Cross-references* and the tabs of opened blocks name the
-PLC; the same block of two mirror PLCs looked alike, and counted as one block.
-
-**Refused access is said again.** When someone answered TIA Portal's *Openness access* window with No, `tia_status` left that out while an
-export was open offline.
-
-**Exports from before and after an upgrade.** One real PLC exported from V20 and, upgraded, from V21 showed 102 changed blocks and
-"safety program CHANGED", although nothing had changed. `offline_compare` now shows no change there:
-- V21 leaves out the author, family and version of some blocks. Such a block counts as the same and is named under
-  `same_but_author_missing`. Another value, or only one of the three missing, is still a change.
-- V21 writes more flags for how a call shows and prefills its pins. They are left out between versions; HMI access flags still count.
-- The answer says when the two exports come from different versions (`tia_portal_note`).
 
 **A badly copied export says so.** Exports leave a plant on a USB stick, and copies go wrong:
 - A file that is cut or cannot be read no longer counts as a removed block in `offline_compare`. It is listed under
@@ -59,6 +25,35 @@ export was open offline.
   taken for a fact when the file is just not there. The app's two export views and the report for a ticket show the line too.
 - An export without any program block says so, and so does a compare with one.
 
+**Exports from before and after an upgrade.** One real PLC exported from V20 and, upgraded, from V21 showed 102 changed blocks and
+"safety program CHANGED", although nothing had changed. `offline_compare` now shows no change there:
+- V21 leaves out the author, family and version of some blocks. Such a block counts as the same and is named under
+  `same_but_author_missing`. Another value, or only one of the three missing, is still a change.
+- V21 writes more flags for how a call shows and prefills its pins. They are left out between versions; HMI access flags still count.
+- The answer says when the two exports come from different versions (`tia_portal_note`).
+
+**Where is this address used?** A search for an address (`%I5862.2`, `E 5862.2`) also finds the uses of the tag that has it, with and
+without TIA Portal and in the app. Before, it said "0 uses" unless a block used the address itself, so an input in use looked unused. The answer
+names the tag, and other tags on the same bits. The first search after the update reads the tag tables once more.
+
+**A bypass left in the code.** New offline check, `offline_check what=interlocks`: every call whose interlock, release,
+enable or bypass input is wired to TRUE or FALSE, or left open, safety blocks first. `what=all` lists the first eight.
+
+**Why is it off, offline.** Five things `offline_check what=why_off` got wrong or left out, found on ten real outputs:
+- The output of a timer or counter box says what starts it, and the trace goes on from there. Before, it said the timer
+  was not in the export.
+- An input that a simulation or test block writes too is still named as an input from the plant.
+- A network that a jump passes over says when it is skipped: the bit then keeps its last value.
+- A condition with a fixed FALSE wired in says that it is never true, and a bit the program only resets says so.
+- `called` names where the writing block is called, and under what condition. A block nothing calls never runs.
+
+**Comments in more than one language, offline.** The offline tools show comments and titles in the export's own language; in
+an English project with German texts beside them they showed the German ones. `offline_open` and `offline_read_networks`
+name the other languages. `offline_compare` no longer reports an object as changed when only another language's text
+differs; it lists such objects under `same_but_another_language`. Files the app opens from an export follow the same rule.
+
+### With TIA Portal
+
 **Big blocks in one answer.** `tia_read_block` returns a big SCL, DB or data type source in parts of whole lines: `lines`
 says which part it is, `next` how to get the following one (`from_line`). Before, one answer could be over 90 KB, more
 than Claude Desktop takes. A LAD, FBD or DB block that gets too big once its XML is sent points to
@@ -67,10 +62,39 @@ than Claude Desktop takes. A LAD, FBD or DB block that gets too big once its XML
 **A faster block list.** `tia_list_blocks` goes through the folders once instead of twice: 5.2 s instead of 7.8 on a project with
 921 blocks. The answer is the same.
 
-**In the app.** A big STL block opens with its code; it came up without it.
+**A project nobody edited.** TIA Portal marks some projects as changed as soon as they are opened. `tia_close_project` now says so, and in
+read-only mode it no longer names two options that read-only mode refuses.
+
+**Refused access is said again.** When someone answered TIA Portal's *Openness access* window with No, `tia_status` left that out while an
+export was open offline.
+
+**A slow TIA Portal or a slow bridge?** `tia_status` times one small read that is always the same (`tia_portal_speed`), and the log gets
+a line with it for each opened project, so days can be compared.
+
+**Every build says which one it is.** `tia_status`, `--check`, the app's title, the setup window, the log and the extension's description
+show the full version: `0.15.0-rc.1` for a release candidate (it said `0.15.0`, like the final version) and `0.14.2+b1c678b` for a build
+of `main`. The extension's own version in Claude Desktop stays three numbers.
 
 **The tool list is smaller.** Claude Desktop sends the descriptions of all tools along with every message: 43.9 KB instead
 of 50.6, with read-only mode 26.8 KB instead of 30.6. No tool, argument or rule is gone.
+
+### In the app
+
+**Two PLCs in one project, in the app.** With more than one PLC, the rows under *Cross-references* and the tabs of opened blocks name the
+PLC; the same block of two mirror PLCs looked alike, and counted as one block.
+
+**In the app.** A big STL block opens with its code; it came up without it.
+
+## What is refused now
+
+Nothing new is refused. In read-only mode, `tia_close_project` no longer suggests closing with `save=true` or
+`save=false`, which read-only mode refuses: a project with unsaved changes stays open for you to close in TIA Portal, and the
+answer says when TIA Portal itself marked it as changed on opening.
+
+## Before you update
+
+Nothing to do by hand: pending changes, backups and settings stay. The first *where is X used* after the update
+reads the project or export again and takes longer once.
 
 # 0.15.0-rc.1 (release candidate, 2026-12-20)
 

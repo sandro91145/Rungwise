@@ -97,9 +97,6 @@ archive repository.
 
 
 
-- [ ] **Release notes for a second release candidate** (reviewer, 2026-12-20): gather everything since `v0.15.0-rc.1` in
-  CHANGELOG.md under a heading for `0.15.0-rc.2`, in plain words for a technician (what you will notice, what is now
-  refused), so the owner can approve a second release candidate when they want. No tag: the owner decides.
 - [ ] **Online: blocks under System blocks are not seen** (found 2026-12-21, *The safety program offline*): the bridge walks only the
   user's block folders, so `tia_list_blocks`, `tia_read_block` and the safety counts never show the 379 blocks TIA Portal keeps under
   *System blocks* on the Line1 copy (60 F-I/O DBs, the instance DBs of F_TON, ACK_GL and F_RCVDP, the safety compiler's blocks). Check
@@ -263,6 +260,8 @@ before each item, act on the answers and delete answered questions once done. Cl
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
       and `.liblink` files, and those are checked against a made-up imitation so far.
+- **A second release candidate, when you want one** (2026-12-21): the notes are in CHANGELOG.md under *0.15.0-rc.2*. Say the word
+      (and the version) here, and the session makes the release as DEVELOPMENT.md describes; nothing is tagged until then.
 - [ ] **A first hour, timed, about 15 minutes** (2026-12-21, *A technician's first hour*): with a clock, follow the README's *Quick
       start* with the `.mcpb` of the newest build in `C:\TIA-MCP-builds` (read-only on), up to the answer to "Connect to TIA Portal
       and list the blocks of my PLC" on a `_Test` copy. Note the time of each step and every sentence that made you stop. Then
@@ -315,6 +314,10 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Release notes for a second release candidate** (reviewer, 2026-12-20; done 2026-12-21): CHANGELOG.md has a heading
+  `0.15.0-rc.2 (release candidate, not released yet: the owner decides when)` with a short opening, *What you will notice* (offline,
+  with TIA Portal, in the app), *What is refused now* (nothing new; read-only close no longer suggests `save`) and *Before you update*.
+  Every source commit since `v0.15.0-rc.1` has its paragraph. No version changed, no tag.
 - [x] **Every `offline_check` kind on Project B, false alarms counted** (reviewer, 2026-12-20; done 2026-12-21): on V20, Project B's copy
   against its export, read only; each finding checked against TIA Portal's own cross-reference list (the probe) or the network TIA Portal
   returns. `all` 7.6 s the first time, the rest 0.0 to 0.6 s. True / false of 10 checked per kind: written twice 10 / 0 (27 found; 8 of

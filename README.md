@@ -23,7 +23,7 @@ Connects **Claude** (Claude Desktop, Claude Code or any MCP client) to **Siemens
 
 > **Latest version: see [Releases](https://github.com/sandro91145/Rungwise/releases).** Download `TiaMcpBridge.mcpb` (Claude Desktop extension) or `TiaMcpBridge-win-x64.zip` (program with setup).
 >
-> **Now: release candidate [0.15.0-rc.1](https://github.com/sandro91145/Rungwise/releases/tag/v0.15.0-rc.1)** (pre-release). Start with **Read-only mode** on (see [Review only](#review-only-claude-reads-never-changes)). The files are not code-signed yet, so Windows may warn when you install them. Version 1.0 follows after two weeks of real use without a serious bug. This page describes the newest code on `main`: what came after the release candidate (for example `offline_check what=interlocks`) is listed in [CHANGELOG.md](CHANGELOG.md) under *After 0.15.0-rc.1* and is not in rc.1 yet.
+> **Now: release candidate [0.15.0-rc.1](https://github.com/sandro91145/Rungwise/releases/tag/v0.15.0-rc.1)** (pre-release). Start with **Read-only mode** on (see [Review only](#review-only-claude-reads-never-changes)). The files are not code-signed yet, so Windows may warn when you install them. Version 1.0 follows after two weeks of real use without a serious bug. This page describes the newest code on `main`: what came after the release candidate (for example `offline_check what=interlocks`) is listed in [CHANGELOG.md](CHANGELOG.md) under *0.15.0-rc.2* (not released yet) and is not in rc.1.
 
 ---
 
