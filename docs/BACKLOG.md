@@ -283,7 +283,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-b50376a` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-8d63f17` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
@@ -361,7 +361,7 @@ Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE
   the new rule; `offline_open`'s description and OFFLINE-MODE.md say so (7d4239c). On a copy of Project A's export:
   unchanged questions 0.06-0.23 s with the check; after a file changed, 3.8 s (1,556 objects read again in 1.3 s, then
   the cross-reference), and the next answer without the line. Copy deleted. Also fixed: the tests did not build on
-  .NET Framework 4.8 since 3fbaedd (`OperatingSystem.IsWindows()`), d5add50. Build 7d4239c.
+  .NET Framework 4.8 since 3fbaedd (`OperatingSystem.IsWindows()`), d5add50. Build 8d63f17.
 - [x] **The guard's times in UTC** (reviewer, 2026-12-21, from the review of 53a2e8d; done 2026-12-21): `Start-Openness.ps1` compares
   the announcement with `Get-Date`, the VM's local time, and `Allow-Openness.ps1` / `Start-Openness.ps1` log local times
   too. In December Lisbon is UTC, so today it is right; from the end of March it is an hour off, and an announcement
