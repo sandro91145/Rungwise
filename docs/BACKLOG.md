@@ -11,6 +11,19 @@ archive repository.
 
 ## Open
 
+- [ ] **First: a guard before any program talks to TIA Portal** (the owner, 2026-12-21): at 05:30 a test program that was
+  not on TIA Portal's allowed list was started without the announcement the rules ask for, and an *Openness access*
+  window opened unannounced. Make this impossible to forget, the way the commit guard did for names:
+  1. `tools/Start-Openness.ps1` (or similar): the only way the session starts a bridge build, a probe or any program that
+     uses Openness. It computes the exe's SHA-256 and reads TIA Portal's allowed lists (V20 `Whitelist`, V21 `AllowList`),
+     read only. If the exe is allowed with that hash, it starts it. If not, it refuses, unless *Needs the owner* holds an
+     announcement whose time window covers now; then it starts it and writes a line to the allow-list log.
+  2. Add a rule to docs/DEVELOPMENT.md: never start such a program any other way; `Allow-Openness.ps1` stays the only way
+     to add an entry, and is logged as before.
+  3. Prove it once on the VM with an exe that is not allowed and no announcement: refused, no window opens. Write the
+     result here.
+  Do this item before any other.
+
 - **Note from the reviewer, 2026-12-21 12:15:** at 10:29 the loop stopped, judging every open item to need the owner.
   These can be done alone, without Claude Desktop's window or a click: *Looking at other programs, carefully* (made-up
   tests plus timing on the VM), *A tag table changed between two exports, line by line* (made-up fixtures first, then
