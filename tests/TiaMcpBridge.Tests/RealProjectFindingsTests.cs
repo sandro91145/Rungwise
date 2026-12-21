@@ -658,7 +658,11 @@ namespace TiaMcpBridge.Tests
             try
             {
                 Siemens.Engineering.FakeHooks.ChangedWhenOpened = true;
-                Call("tia_open_project", new JsonObject { ["path"] = file });
+                var opened = Call("tia_open_project", new JsonObject { ["path"] = file });
+                // Project B, V20, 2026-12-21: the open answer itself said only "modified": true
+                Assert.True(opened["modified"]!.GetValue<bool>());
+                Assert.Contains("as soon as it was opened, before the bridge did anything with it", opened["modified_note"]!.GetValue<string>());
+                Assert.Contains("as soon as it was opened", Call("tia_project_info", new JsonObject())["project"]!["modified_note"]!.GetValue<string>());
                 var (refused, why) = CallRaw("tia_close_project", new JsonObject());
                 Assert.True(refused);
                 Assert.Contains("as soon as it was opened", why);

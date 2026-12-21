@@ -513,6 +513,10 @@ namespace TiaMcpBridge.Tia
                 ["path"] = path,
                 ["modified"] = Late.TryGet(p, "IsModified"),   // unsaved changes in TIA Portal
             };
+            // Project B, V20, 2026-12-21: "modified": true right after opening, read only; Openness' own Open set it
+            if (p.Equals(changedWhenOpened) && Late.TryGet(p, "IsModified") is bool marked && marked)
+                d["modified_note"] = "TIA Portal marked the project as changed as soon as it was opened, before the bridge did anything with it; " +
+                                     "this mark alone does not mean that someone edited it (changes made since then show in it too).";
             // tells a copy from the original: where the file is and when it was last saved
             try
             {
