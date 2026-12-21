@@ -793,6 +793,16 @@ namespace TiaMcpBridge.Tests
                 Assert.True(refused);
                 Assert.Contains("the user closes the project in TIA Portal", why);
                 Assert.DoesNotContain("save=", why);
+                Switches.ReadOnly = false;
+
+                // a bridge that attaches later (Claude Desktop restarted) finds it open: it cannot tell, and says why (2026-12-21)
+                foreach (var field in new[] { "changedWhenOpened", "openedHere" })   // as a new session that attached to it would know it
+                    typeof(TiaSession).GetField(field, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(session, null);
+                (refused, why) = CallRaw("tia_close_project", new JsonObject());
+                Assert.True(refused);
+                Assert.Contains("found it already open, so it cannot tell whether someone edited it", why);
+                Assert.Contains("an earlier bridge, for example", why);
+                Assert.DoesNotContain("as soon as it was opened", why);
             }
             finally { Switches.ReadOnly = false; Siemens.Engineering.FakeHooks.ChangedWhenOpened = false; }
         }

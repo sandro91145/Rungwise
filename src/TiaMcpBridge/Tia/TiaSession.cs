@@ -317,6 +317,7 @@ namespace TiaMcpBridge.Tia
             catch (Exception e) { Log.Warn("Error while disconnecting from TIA Portal: " + e.Message); }
             portal = null;
             project = null;
+            changedWhenOpened = openedHere = null;   // attached again, the open project is one found open
             plcs = null;
             processId = null;
             startedByUs = false;
@@ -458,10 +459,12 @@ namespace TiaMcpBridge.Tia
         }
 
         object changedWhenOpened;   // the project TIA Portal marked as changed on opening, before anyone edited it
+        object openedHere;          // the project this bridge opened (not one it found open, perhaps opened by an earlier bridge)
 
         object NoteOpened(object opened)
         {
             changedWhenOpened = opened != null && Late.TryGet(opened, "IsModified") is bool modified && modified ? opened : null;
+            openedHere = opened;
             return opened;
         }
 
@@ -473,6 +476,7 @@ namespace TiaMcpBridge.Tia
             Directory.CreateDirectory(directory);
             var projects = Late.Get(Portal, "Projects");
             SetProject(Late.Call(projects, "Create", new DirectoryInfo(directory), name));
+            openedHere = project;   // made here: its unsaved changes are this session's
             return project;
         }
 
@@ -492,7 +496,11 @@ namespace TiaMcpBridge.Tia
             if (save == null && Late.TryGet(p, "IsModified") is bool modified && modified)
                 throw new UserError("Project '" + Late.Str(p, "Name") + "' has unsaved changes, so it was not closed. " +
                                     // a real V20 project, only read (2026-12-20): the mark was there right after opening
-                                    (p.Equals(changedWhenOpened) ? "TIA Portal marked it as changed as soon as it was opened, so this mark alone does not mean that someone edited it. " : "") +
+                                    (p.Equals(changedWhenOpened) ? "TIA Portal marked it as changed as soon as it was opened, so this mark alone does not mean that someone edited it. "
+                                     // found open (an earlier bridge, Claude Desktop restarted; 2026-12-21): the mark may come from that opening alone
+                                     : !p.Equals(openedHere) ? "This bridge found it already open, so it cannot tell whether someone edited it: TIA Portal also sets this mark " +
+                                                               "when a program opens a project through Openness (an earlier bridge, for example), without any edit. "
+                                     : "") +
                                     (Switches.ReadOnly
                                         ? "The bridge is read-only, so it neither saves nor discards them: the user closes the project in TIA Portal."
                                         : "Ask the user: tia_close_project with save=true saves them first, save=false discards them."));
