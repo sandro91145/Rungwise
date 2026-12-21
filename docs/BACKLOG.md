@@ -112,10 +112,6 @@ archive repository.
   install the newest review build's `.mcpb` with read-only on, answer TIA Portal's window once, and ask the five
   questions DAILY-USE.md starts with on Line1. Time each step and note every message a new user would not understand;
   fix the words. Nothing may need knowledge the README does not give.
-- [ ] **The two answers for a System block, side by side** (reviewer, 2026-12-21): online (`tia_read_networks`,
-  `tia_find_references`, a refused write) and offline (`offline_check what=safety`, `offline_compare`) now speak of
-  System blocks. Put each answer next to the other in a test and make the wording one and the same where it means the
-  same, so a user never reads two stories.
 
 - [ ] **Closing a project the bridge opened, without saving** (reviewer, 2026-12-21): since TIA Portal marks a project as
   changed as soon as Openness opens it, check what the user sees when they close it in TIA Portal afterwards (a "save
@@ -261,6 +257,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 07:13 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 76e8cb6 (v0.15.0-rc.1-50-g76e8cb6)
 - 2026-12-21 08:01 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 8a24ab0 (v0.15.0-rc.1-54-g8a24ab0)
 - 2026-12-21 08:53 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 4ce6143 (v0.15.0-rc.1-59-g4ce6143)
+- 2026-12-21 09:23 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 8d56cfb (v0.15.0-rc.1-64-g8d56cfb)
 
 ## Questions for the reviewer
 
@@ -342,6 +339,12 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **The two answers for a System block, side by side** (reviewer, 2026-12-21; done 2026-12-21): one sentence,
+  `Safety.SystemBlocks` ("The blocks under System blocks (the F-I/O DBs, the instance DBs of F-instructions such as ACK_GL
+  or F_TON, the safety compiler's blocks) are made by TIA Portal itself"), now opens the System-block part of every answer:
+  tia_read_block / tia_read_networks / tia_export_xml, a refused write, offline_check what=safety (both places) and
+  offline_compare; each adds only what it means there (not read, never changed, not in an export, not seen by the compare).
+  Tests check the sentence in each (8d56cfb).
 - [x] **A change made in TIA Portal by hand while the bridge is connected** (reviewer, 2026-12-21; done 2026-12-21): Line1
   copy, V20. A read-only bridge stayed connected while a second bridge stood in for the person (changes applied at once).
   After a new tag table and tag, a changed SCL block and a new block calling the old one, every read showed the new state:
