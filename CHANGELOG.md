@@ -54,6 +54,11 @@ differs; it lists such objects under `same_but_another_language`. Files the app 
 
 ### With TIA Portal
 
+**Blocks under System blocks.** TIA Portal keeps the F-I/O DBs, the instance DBs of F-instructions (ACK_GL, F_TON) and the safety
+compiler's blocks under *System blocks*, which the bridge does not read. Asking for one answered "no block named … Use tia_list_blocks",
+although `tia_list_blocks` lists none of them. The answer now names the folder (`System blocks/STEP 7 Safety/F-I/O data blocks`) and
+points to TIA Portal and `tia_find_references`, which already found their uses. A write under such a name is refused.
+
 **Big blocks in one answer.** `tia_read_block` returns a big SCL, DB or data type source in parts of whole lines: `lines`
 says which part it is, `next` how to get the following one (`from_line`). Before, one answer could be over 90 KB, more
 than Claude Desktop takes. A LAD, FBD or DB block that gets too big once its XML is sent points to
