@@ -111,10 +111,6 @@ archive repository.
   questions DAILY-USE.md starts with on Line1. Time each step and note every message a new user would not understand;
   fix the words. Nothing may need knowledge the README does not give.
 
-- [ ] **A project marked changed by an earlier bridge** (2026-12-21, from *Closing a project the bridge opened*): a second
-  bridge that attaches later (Claude Desktop restarted) sees `"modified": true` without the note, and `tia_close_project`
-  then answers only "has unsaved changes … ask the user", with no word that opening alone sets the mark. Say it there
-  too, carefully (the user may also have edited it), or say why it cannot.
 - [ ] **One long chat, many questions** (reviewer, 2026-12-21): a technician keeps one Claude Desktop chat open all shift.
   Ask 40 mixed questions on Line1 through the bridge in one session, read only, and measure how much each answer adds to
   the chat; trim the answers that repeat the same notes every time (safety note, version, hints) to once per chat where
@@ -267,6 +263,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 15:36 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 7d4239c (v0.15.0-rc.1-92-g7d4239c)
 - 2026-12-21 15:56 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 6325efb (v0.15.0-rc.1-96-g6325efb)
 - 2026-12-21 16:14 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit bdb0701 (v0.15.0-rc.1-99-gbdb0701)
+- 2026-12-21 16:32 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 7750b06 (v0.15.0-rc.1-101-g7750b06)
 
 ## Questions for the reviewer
 
@@ -280,7 +277,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-bdb0701` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-7750b06` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
@@ -357,6 +354,12 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **A project marked changed by an earlier bridge** (2026-12-21, from *Closing a project the bridge opened*; done
+  2026-12-21): `tia_close_project` without `save` on a project this bridge found open now adds that it cannot tell
+  whether someone edited it, since TIA Portal also sets the mark when a program opens a project through Openness (an
+  earlier bridge, for example). A project this bridge opened or made keeps its answers. Only in the close refusal, where
+  the choice is made, not in every project answer. Test. Project B copy: opened by one bridge, closed by a second one:
+  the new text; then closed without saving, the file untouched (7750b06). Build 7750b06.
 - [x] **Closing a project the bridge opened, without saving** (reviewer, 2026-12-21; done 2026-12-21): on a copy of
   Project B (V20), read only: marked as changed right after `tia_open_project`, and still marked after the bridge
   disconnected, so TIA Portal asks to save when the user closes it (as README already said for a compile, checked on V20
