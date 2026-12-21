@@ -36,6 +36,13 @@ namespace TiaMcpBridge.Tia
             catch { return null; }
             if (open == null || open.Count == 0) return null;
             var access = open.Where(w => IsAccessWindow(w.title)).ToList();
+            // 2026-12-21: another program's window blocked an allowed bridge, and this answer had the user allow "TiaMcpBridge"
+            if (access.Count > 0 && SelfAllowed())
+                return "TIA Portal (process " + string.Join(", ", access.Select(w => w.pid).Distinct()) + ") shows its '" + access[0].title +
+                       "' window for ANOTHER program: this bridge is already allowed. Until someone answers that window, TIA Portal does not " +
+                       "answer any program, this one included. Ask the user to look at the TIA Portal window (it may be behind others): " +
+                       "allow only a program they know and want to use with TIA Portal; otherwise No (or the window's X) closes it. " +
+                       "Then this bridge goes on by itself.";
             if (access.Count > 0)
                 return "TIA Portal (process " + string.Join(", ", access.Select(w => w.pid).Distinct()) + ") shows its '" + access[0].title +
                        "' window: it asks whether a program may use TIA Portal (TiaMcpBridge, or another copy of it such as the Claude " +
@@ -50,6 +57,47 @@ namespace TiaMcpBridge.Tia
             return "TIA Portal (process " + string.Join(", ", open.Select(w => w.pid).Distinct()) + ") shows the window '" +
                    string.Join("', '", open.Select(w => w.title).Distinct()) + "' and waits for an answer: while it is open, TIA Portal " +
                    "may not answer the bridge. Ask the user to answer it in TIA Portal (the window may be behind others).";
+        }
+
+        /// <summary>Tests: the answer of SelfAllowed instead of the registry.</summary>
+        internal static bool? SelfAllowedForTests;
+        static bool? selfAllowed;
+
+        /// <summary>
+        /// Whether TIA Portal's own list names this exe with its present hash (V20 and older: Openness\&lt;version&gt;\Whitelist,
+        /// V21: Openness\AllowList; the values Path and FileHash, SHA-256 in Base64). Then an 'Openness access' window asks about
+        /// another program. Read once per bridge; false when the list cannot be read.
+        /// </summary>
+        internal static bool SelfAllowed()
+        {
+            if (SelfAllowedForTests.HasValue) return SelfAllowedForTests.Value;
+            if (selfAllowed.HasValue) return selfAllowed.Value;
+            var found = false;
+            try
+            {
+                var exe = Process.GetCurrentProcess().MainModule?.FileName;
+                if (exe != null && System.IO.File.Exists(exe))
+                {
+                    string hash;
+                    using (var sha = System.Security.Cryptography.SHA256.Create())
+                    using (var file = System.IO.File.OpenRead(exe)) hash = Convert.ToBase64String(sha.ComputeHash(file));
+                    using (var root = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64)
+                                                                  .OpenSubKey(@"SOFTWARE\Siemens\Automation\Openness"))
+                    {
+                        var lists = new List<string> { @"AllowList\" + System.IO.Path.GetFileName(exe) };
+                        if (root != null) lists.AddRange(root.GetSubKeyNames().Select(v => v + @"\Whitelist\" + System.IO.Path.GetFileName(exe)));
+                        foreach (var list in lists)
+                            using (var key = root?.OpenSubKey(list))
+                                foreach (var entry in key?.GetSubKeyNames() ?? new string[0])
+                                    using (var e = key.OpenSubKey(entry))
+                                        if (string.Equals(e?.GetValue("Path") as string, exe, StringComparison.OrdinalIgnoreCase) &&
+                                            string.Equals(e?.GetValue("FileHash") as string, hash, StringComparison.Ordinal)) found = true;
+                    }
+                }
+            }
+            catch (Exception e) { Log.Warn("Could not read TIA Portal's Openness list: " + e.Message); }
+            selfAllowed = found;
+            return found;
         }
 
         /// <summary>

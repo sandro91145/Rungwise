@@ -294,7 +294,7 @@ namespace TiaMcpBridge.Tia
             else process = processes[0];
 
             var attachId = Convert.ToInt32(Late.Get(process, "Id"));
-            JobProgress.Set("Attaching to TIA Portal process " + attachId + ". If TIA Portal shows an 'Openness access' window: " + OpennessPrompt.HowToAnswer + ".");
+            JobProgress.Set("Attaching to TIA Portal process " + attachId + (OpennessPrompt.SelfAllowed() ? " (this bridge is allowed to use it)." : ". If TIA Portal shows an 'Openness access' window: " + OpennessPrompt.HowToAnswer + "."));
             try { portal = Late.Call(process, "Attach"); }
             catch (Exception e) when (OpennessPrompt.IsTimeout(e)) { throw OpennessPrompt.TimeoutError(attachId, e); }
             startedByUs = false;

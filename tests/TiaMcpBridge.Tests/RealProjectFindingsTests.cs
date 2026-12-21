@@ -155,8 +155,14 @@ namespace TiaMcpBridge.Tests
                 Assert.Contains("process 5644", hint);
                 Assert.Contains("'Openness access (0033:000666)' window", hint);
                 Assert.Contains("click Yes to allow it, or No or the window's X to refuse.", hint);
+                // 2026-12-21: another program's window blocked an allowed bridge, and the hint had the user allow "TiaMcpBridge"
+                OpennessPrompt.SelfAllowedForTests = true;
+                hint = OpennessPrompt.Hint();
+                Assert.Contains("window for ANOTHER program: this bridge is already allowed", hint);
+                Assert.Contains("allow only a program they know", hint);
+                Assert.DoesNotContain("click Yes", hint);
             }
-            finally { OpennessPrompt.OpenWindows = before; }
+            finally { OpennessPrompt.OpenWindows = before; OpennessPrompt.SelfAllowedForTests = false; }
         }
 
         [Fact]
