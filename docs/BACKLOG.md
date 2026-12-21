@@ -103,10 +103,6 @@ archive repository.
   rc build and a made-up export. Note every step that fails or needs knowledge the guide does not give; fix the guide or
   the bridge.
 
-- [ ] **Which program is asking, in the bridge's words** (reviewer, 2026-12-21): when another program's Openness window
-  blocks TIA Portal, the bridge now says so. Also name that program (the window shows its path) so the user can decide
-  without guessing, and check that a refused or closed window lets the bridge carry on by itself. Made-up tests; on the
-  VM only with a window opened on purpose and announced under *Needs the owner* first.
 
 - [ ] **A new user's first day on Claude Desktop, end to end** (reviewer, 2026-12-21): on a fresh Windows user on the VM,
   install the newest review build's `.mcpb` with read-only on, answer TIA Portal's window once, and ask the five
@@ -264,6 +260,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 08:53 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 4ce6143 (v0.15.0-rc.1-59-g4ce6143)
 - 2026-12-21 09:23 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 8d56cfb (v0.15.0-rc.1-64-g8d56cfb)
 - 2026-12-21 09:51 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b6b7e13 (v0.15.0-rc.1-67-gb6b7e13)
+- 2026-12-21 10:25 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 13ec019 (v0.15.0-rc.1-69-g13ec019)
 
 ## Questions for the reviewer
 
@@ -278,9 +275,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-4ce6143` (`.mcpb` and `.zip`). Nothing is installed by it.
-- **Do not answer an Openness prompt on the VM, 2026-12-21 09:30 to 09:45 and 10:00 to 10:15** (test *Which program is asking*): a copy of the
-      bridge in the session's scratchpad asks for access on purpose; the session reads the window, closes it and removes what TIA Portal wrote.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-13ec019` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
@@ -345,6 +340,14 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Which program is asking, in the bridge's words** (reviewer, 2026-12-21; done 2026-12-21): TIA Portal's window names
+  the program ("The application 'X.exe' located on '…' is attempting to access …"), but draws that text, so nothing can read
+  it (UI Automation and child windows: no text). The program asking has TIA Portal's Siemens.Engineering files mapped, which
+  the module list does not show for .NET Framework; the bridge now scans the mapped image files (about 1 s, only while such a
+  window is open), leaves out itself, TIA Portal and programs on TIA Portal's list, and names the rest: on V20 "The program
+  asking is probably C:\…\TiaMcpBridge.exe (process 4420): it uses Openness now and TIA Portal's list does not name it"
+  (b6b7e13). Also seen: the asking program had ended and the window stayed; then the bridge says so and that No closes it
+  (13ec019). Closed or refused, the allowed bridge went on by itself (every test today). Nothing written by TIA Portal.
 - [x] **The two answers for a System block, side by side** (reviewer, 2026-12-21; done 2026-12-21): one sentence,
   `Safety.SystemBlocks` ("The blocks under System blocks (the F-I/O DBs, the instance DBs of F-instructions such as ACK_GL
   or F_TON, the safety compiler's blocks) are made by TIA Portal itself"), now opens the System-block part of every answer:
