@@ -200,12 +200,12 @@ namespace TiaMcpBridge.Tests
             software.AddSystemBlock("System blocks/STEP 7 Safety", "ACK_GL_DB");
             software.AddSystemBlock("System blocks/STEP 7 Safety/F-I/O data blocks", "F00010_F-DI_1");
             foreach (var tool in new[] { "tia_read_block", "tia_read_networks", "tia_export_xml" })
-                Assert.Contains("'F00010_F-DI_1' is in " + Plc.Label + " under System blocks/STEP 7 Safety/F-I/O data blocks. TIA Portal makes the blocks there itself",
+                Assert.Contains("'F00010_F-DI_1' is in " + Plc.Label + " under System blocks/STEP 7 Safety/F-I/O data blocks. " + Safety.SystemBlocks + ", and the bridge does not read",
                                 Refused(tool, new JsonObject { ["name"] = "F00010_F-DI_1" }, "tia_find_references shows where"));
             Assert.Contains("under System blocks/STEP 7 Safety.", Refused("tia_read_block", new JsonObject { ["name"] = "ACK_GL_DB" }, "does not read or list"));
             Assert.Contains("No block or PLC data type named 'Nothing_Here'", Refused("tia_read_block", new JsonObject { ["name"] = "Nothing_Here" }, "tia_list_blocks"));
             Refused("tia_write_source", new JsonObject { ["source"] = "DATA_BLOCK \"ACK_GL_DB\"\nVERSION : 0.1\nSTRUCT\n x : Bool;\nEND_STRUCT;\nBEGIN\nEND_DATA_BLOCK\n" },
-                                  "Nothing was changed: 'ACK_GL_DB' is a block under System blocks/STEP 7 Safety");
+                                  "Nothing was changed: 'ACK_GL_DB' is a block under System blocks/STEP 7 Safety. " + Safety.SystemBlocks + ", and the bridge never creates");
             Assert.Null(PlcOps.FindBlockOrType(Plc, "ACK_GL_DB"));
         }
 

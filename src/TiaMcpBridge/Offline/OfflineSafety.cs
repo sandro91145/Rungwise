@@ -104,8 +104,8 @@ namespace TiaMcpBridge.Offline
                 answer["result"] = blocks.Count + " safety blocks and " + dbs.Count + " F-DBs in the export; the safety blocks also use " + outside.Count +
                                    (outside.Count == 1 ? " DB that is" : " DBs that are") + " not in it (used_but_not_exported).";
                 answer["used_but_not_exported"] = outside.Take(rows).ToList();
-                answer["used_but_not_exported_why"] = "TIA Portal keeps the F-I/O DBs and the instance DBs of F-instructions under System blocks, which an export made " +
-                                                      "block by block does not hold (or the export lacks them): a change to them does not show in a compare. Check them in TIA Portal.";
+                answer["used_but_not_exported_why"] = Tia.Safety.SystemBlocks + ", and an export made block by block does not hold them (or the export " +
+                                                      "lacks a block): a change to them does not show in a compare. Check them in TIA Portal.";
                 if (outside.Count > rows) answer["used_but_not_exported_left_out"] = (outside.Count - rows) + " more: limit=" + outside.Count + " lists all.";
             }
             answer["runtime_group"] = "The F-runtime group (which OB calls the safety main block, its cycle time and F-DBs) is in TIA Portal's Safety Administration, not in an export.";
@@ -200,9 +200,8 @@ namespace TiaMcpBridge.Offline
         /// <summary>The words for SystemBlockDbs in a compare; the same as the online answer for a block there.</summary>
         internal static string NotSeen(List<string> dbs) =>
             "Not seen by this compare: " + dbs.Count + (dbs.Count == 1 ? " DB" : " DBs") + " the safety blocks use that the exports do not hold (" +
-            string.Join(", ", dbs.Take(5)) + (dbs.Count > 5 ? " and " + (dbs.Count - 5) + " more" : "") + "). The F-I/O DBs and the instance DBs of " +
-            "F-instructions are among them: TIA Portal makes those itself under System blocks, and a change to them (an F-parameter, " +
-            "a module's F-address) does not show here; check them in TIA Portal";
+            string.Join(", ", dbs.Take(5)) + (dbs.Count > 5 ? " and " + (dbs.Count - 5) + " more" : "") + "). " + Tia.Safety.SystemBlocks + ", and an export does not hold them: a change to them " +
+            "(an F-parameter, a module's F-address) does not show here; check them in TIA Portal";
 
         static Dictionary<string, string> TagAddresses(OfflineExport export, string plc)
         {

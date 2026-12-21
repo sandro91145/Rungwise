@@ -13,6 +13,10 @@ namespace TiaMcpBridge.Tia
     /// </summary>
     internal static class Safety
     {
+        /// <summary>What every answer about a block under System blocks says, online and offline, in the same words (reviewer, 2026-12-21).</summary>
+        internal const string SystemBlocks = "The blocks under System blocks (the F-I/O DBs, the instance DBs of F-instructions such as ACK_GL or F_TON, " +
+                                             "the safety compiler's blocks) are made by TIA Portal itself";
+
         /// <summary>TIA Portal V20's fail-safe programming languages (Siemens.Engineering.SW.Blocks.ProgrammingLanguage).</summary>
         static readonly string[] FLanguages = { "F_STL", "F_LAD", "F_FBD", "F_DB", "F_LAD_LIB", "F_FBD_LIB", "F_CALL" };
 
@@ -228,8 +232,8 @@ namespace TiaMcpBridge.Tia
                     throw new UserError(Refusal(name.Trim(), "the name of the " + role, what == "changes" ? "creates or changes" : what));
                 // 2026-12-21: TIA Portal keeps the F-I/O DBs and the F-instructions' instance DBs under System blocks, where the bridge never looks for a block
                 if (what != "copies" && PlcOps.SystemBlockFolder(plc, name.Trim()) is string folder)
-                    throw new UserError("Nothing was changed: '" + name.Trim() + "' is a block under " + folder + ", which TIA Portal makes itself for the " +
-                                        "safety program and the hardware. The bridge never creates or changes a block there. Ask the user to make this change in TIA Portal.");
+                    throw new UserError("Nothing was changed: '" + name.Trim() + "' is a block under " + folder + ". " + SystemBlocks +
+                                        ", and the bridge never creates or changes one. Ask the user to make this change in TIA Portal.");
                 return;
             }
             if (what != "copies") Phases.Timed("safety: library type", () => RefuseLibraryTypeInstance(found.Item, what));   // a copy only reads the block

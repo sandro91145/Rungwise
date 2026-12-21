@@ -1006,7 +1006,7 @@ namespace TiaMcpBridge.Tests
                 var program = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["brief"] = brief })["safety_program"]!.GetValue<string>();
                 Assert.StartsWith("not changed: all 4 safety blocks and F-DBs in the exports hold the same code and values on both sides. Not seen by this compare: " +
                                   "3 DBs the safety blocks use that the exports do not hold (ACK_GL_DB, Belt_Calc_DB, F00010_F-DI_1).", program);
-                Assert.Contains("TIA Portal makes those itself under System blocks", program);
+                Assert.Contains(Safety.SystemBlocks + ", and an export does not hold them: a change to them", program);      // the online words too
                 Assert.Contains(". Compared by content: an export holds no safety signature", program);
             }
             // the shift report keeps it: it cuts only the paragraph on signatures
@@ -1584,8 +1584,10 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(new[] { "ACK_GL_DB (instance DB of ACK_GL)", "Belt_Calc_DB (instance DB of Belt_Calc)", "F00010_F-DI_1" },
                          answer["used_but_not_exported"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray());
             Assert.Contains("under System blocks", answer["used_but_not_exported_why"]!.GetValue<string>());
+            // the same words as online (tia_read_block, a refused write) and offline_compare: one story (reviewer, 2026-12-21)
+            Assert.StartsWith(Safety.SystemBlocks + ", and an export made block by block does not hold them", answer["used_but_not_exported_why"]!.GetValue<string>());
             Assert.Contains("does not show in a compare", answer["used_but_not_exported_why"]!.GetValue<string>());
-            Assert.Contains("under System blocks (the F-I/O DBs and the instance DBs of F-instructions", answer["not_in_export"]!.GetValue<string>());
+            Assert.Contains(Safety.SystemBlocks + ", and an export does not hold them; check them in TIA Portal.", answer["not_in_export"]!.GetValue<string>());
         }
 
         [Fact]

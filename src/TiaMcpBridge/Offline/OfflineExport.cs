@@ -583,9 +583,8 @@ namespace TiaMcpBridge.Offline
 
         /// <summary>TIA Portal keeps the F-I/O DBs and the instance DBs of F-instructions under System blocks, which the bridge and a block-by-block
         /// export never see (Line1, V20, 2026-12-21: 60 F-I/O DBs, 8 instance DBs, 255 blocks of the safety compiler).</summary>
-        public const string SafetyNote = "Exported safety blocks show their code. Not in an export: the safety program's signatures, its F-runtime groups, the " +
-                                         "F-parameters of the modules, and the blocks TIA Portal keeps under System blocks (the F-I/O DBs and the instance DBs " +
-                                         "of F-instructions such as F_TON or ACK_GL); check them in TIA Portal.";
+        public const string SafetyNote = "Exported safety blocks show their code. Not in an export: the safety program's signatures, its F-runtime groups and the " +
+                                         "F-parameters of the modules. " + Tia.Safety.SystemBlocks + ", and an export does not hold them; check them in TIA Portal.";
 
         /// <summary>What every answer about a safety block says, in the words of tia_read_block (reviewer, 2026-12-17).</summary>
         public const string SafetyBlock = "a fail-safe block of the safety program. The bridge only reads it and never changes it; " +

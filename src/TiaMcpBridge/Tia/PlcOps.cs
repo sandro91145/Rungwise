@@ -153,8 +153,7 @@ namespace TiaMcpBridge.Tia
 
         internal static string UnderSystemBlocks(PlcRef plc, string name) =>
             SystemBlockFolder(plc, name) is string folder
-                ? "'" + name.Trim() + "' is in " + plc.Label + " under " + folder + ". TIA Portal makes the blocks there itself (the F-I/O DBs, the " +
-                  "instance DBs of F-instructions such as ACK_GL or F_TON, the safety compiler's blocks), and the bridge does not read or list " +
+                ? "'" + name.Trim() + "' is in " + plc.Label + " under " + folder + ". " + Safety.SystemBlocks + ", and the bridge does not read or list " +
                   "them. Look at it in TIA Portal; tia_find_references shows where the program uses it."
                 : null;
 
