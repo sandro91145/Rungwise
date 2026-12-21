@@ -751,7 +751,7 @@ namespace TiaMcpBridge.Tests
 
             // read-only: the answer is right and says the index could not be kept. Windows only: Linux ignores the read-only
             // attribute (and root writes anyway), so the save there succeeds (reviewer, 2026-12-21)
-            if (!OperatingSystem.IsWindows()) return;
+            if (Environment.OSVersion.Platform != PlatformID.Win32NT) return;      // OperatingSystem.IsWindows() is not in .NET Framework 4.8
             System.IO.File.SetAttributes(file, System.IO.FileAttributes.ReadOnly);
             try
             {
