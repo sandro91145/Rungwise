@@ -267,6 +267,8 @@ before each item, act on the answers and delete answered questions once done. Cl
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
 - **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-4ce6143` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Do not answer an Openness prompt on the VM, 2026-12-21 09:30 to 09:45** (test *Which program is asking*): a copy of the
+      bridge in the session's scratchpad asks for access on purpose; the session reads the window, closes it and removes what TIA Portal wrote.
 - [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
