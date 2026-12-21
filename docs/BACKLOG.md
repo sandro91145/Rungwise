@@ -105,11 +105,6 @@ archive repository.
 
 
 
-- [ ] **The offline guide followed on a PC without TIA Portal** (reviewer, 2026-12-21): on a clean Windows user on the VM
-  with TIA Portal hidden from the bridge, follow DAILY-USE.md "At the machine without TIA Portal" word for word with the
-  rc build and a made-up export. Note every step that fails or needs knowledge the guide does not give; fix the guide or
-  the bridge.
-
 
 - [ ] **A new user's first day on Claude Desktop, end to end** (reviewer, 2026-12-21): on a fresh Windows user on the VM,
   install the newest review build's `.mcpb` with read-only on, answer TIA Portal's window once, and ask the five
@@ -270,6 +265,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 14:39 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b5a2a77 (v0.15.0-rc.1-85-gb5a2a77)
 - 2026-12-21 15:01 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b50376a (v0.15.0-rc.1-86-gb50376a)
 - 2026-12-21 15:36 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 7d4239c (v0.15.0-rc.1-92-g7d4239c)
+- 2026-12-21 15:56 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 6325efb (v0.15.0-rc.1-96-g6325efb)
 
 ## Questions for the reviewer
 
@@ -283,7 +279,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-8d63f17` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-6325efb` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
@@ -308,6 +304,11 @@ before each item, act on the answers and delete answered questions once done. Cl
       and list the blocks of my PLC" on a `_Test` copy. Note the time of each step and every sentence that made you stop. Then
       put back the extension that was installed before. If you can, also make one VCI export of the Line1 `_Clean_Test` copy into
       `C:\TIA-MCP-exports` following DAILY-USE.md step 1, and note where the menu names differ.
+- [ ] **The offline guide in the app and in Claude Desktop, about 10 minutes** (2026-12-21, *The offline guide followed
+  on a PC without TIA Portal*): ideally on a PC without TIA Portal. Follow DAILY-USE.md "At the machine without TIA
+  Portal" steps 3-6 with two copies of any export, one renamed with an older date: the app's buttons *Open an export
+  folder* and *Compare two export folders*, then the same in Claude Desktop ("compare ... briefly", "give me that compare
+  as a table for a ticket"). Note any step where you had to guess.
 - [ ] **Updating from one main build to the next, with pending changes** (reviewer, 2026-12-14): the owner installs
   builds of main for review (since 2026-12-14 from the VM's `C:\TIA-MCP-builds`). Stage a change with one build, install a later one over it (as the README says), and
   check the pending change is still listed, still compares and still applies or is refused clearly.
@@ -355,6 +356,16 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **The offline guide followed on a PC without TIA Portal** (reviewer, 2026-12-21; the part without the app's buttons
+  and Claude Desktop done 2026-12-21; the rest under *Needs the owner*): DAILY-USE.md "At the machine without TIA Portal",
+  steps 2-6, with a made-up export in two dated folders (an output moved, a data type's start value changed, an FBD block
+  added), a new empty user data folder and no Openness DLL, the tools called as Claude Desktop would, with dist (the
+  rc is 96 commits old). Open, compare (brief) and the ticket table answered right, in under half a second each. Fixed
+  (6325efb): the answer can start with INCOMPLETE, which the guide did not explain (step 5 now does); the server's
+  instructions spoke only of `tia_connect` (one line now sends exported files to `offline_open`); a DLL path set with
+  `TIA_MCP_OPENNESS_DLL` was refused with "correct the path after --openness-dll" (it names the variable now; build 6325efb). Not
+  possible on this VM: hiding the installed TIA Portal from a Windows user (the install is for the whole machine;
+  `tia_status` still lists it). Made-up folders deleted.
 - [x] **Every offline tool reads a changed export folder again** (reviewer's answer, 2026-12-21 15:20; done 2026-12-21):
   each offline call checks the folder's files and reads it again when they changed; that answer says "The export changed
   since it was opened; this answer is from the new files." (`export_changed`), once. The two tests of 2026-12-18 follow
