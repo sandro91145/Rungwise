@@ -130,6 +130,11 @@ archive repository.
   type, comment) in the app and in the markdown compare, a moved address onto fail-safe I/O listed first. Nothing from
   the real exports goes in the repository; only counts and times.
 
+- [ ] **A broken or half-copied cross-reference cache** (reviewer, 2026-12-21): can be done alone. Cut a cache file in
+  half, fill one with zeros, make one read-only, and delete one while a search runs. Each time the search must rebuild
+  or say plainly why it cannot, never answer from a damaged cache, and never crash the bridge. Made-up tests, then once
+  on the VM with Line1.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
