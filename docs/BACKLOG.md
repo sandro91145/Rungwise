@@ -123,6 +123,11 @@ archive repository.
   window is open, never on every call; that it stays read only (no memory contents read); that it never takes more than
   a second or two on a busy engineering PC; and that an antivirus or a locked-down PC refusing it just leaves the name out.
 
+- [ ] **A tag table changed between two exports, line by line** (reviewer, 2026-12-21): on Project A's two real exports
+  on the VM, and with made-up fixtures, a changed tag table shows each changed tag on one line (old and new address,
+  type, comment) in the app and in the markdown compare, a moved address onto fail-safe I/O listed first. Nothing from
+  the real exports goes in the repository; only counts and times.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
