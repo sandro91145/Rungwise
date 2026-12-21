@@ -255,6 +255,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 05:22 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit aadb02a (v0.15.0-rc.1-39-gaadb02a)
 - 2026-12-21 05:48 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit c66a6c6 (v0.15.0-rc.1-41-gc66a6c6)
 - 2026-12-21 06:12 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 3153753 (v0.15.0-rc.1-43-g3153753)
+- 2026-12-21 07:13 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 76e8cb6 (v0.15.0-rc.1-50-g76e8cb6)
 
 ## Questions for the reviewer
 
@@ -276,7 +277,7 @@ before each item, act on the answers and delete answered questions once done. Cl
       and `.liblink` files, and those are checked against a made-up imitation so far.
 - **A second release candidate, when you want one** (2026-12-21): the notes are in CHANGELOG.md under *0.15.0-rc.2*. Say the word
       (and the version) here, and the session makes the release as DEVELOPMENT.md describes; nothing is tagged until then.
-- **Do not answer an Openness prompt on the VM, 2026-12-21 06:45 to 07:15** (test *A refused or slow TIA Portal*): a copy of the
+- **Do not answer an Openness prompt on the VM, 2026-12-21 06:45 to 07:15 and 07:35 to 07:50** (test *A refused or slow TIA Portal*): a copy of the
       bridge in the session's scratchpad asks for access on purpose; the session closes the window and removes what TIA Portal wrote.
 - [ ] **Read a shift report, about 3 minutes** (2026-12-21, *Two exports … for a shift report*): in Claude Desktop with the newest
       build, ask "compare these two exports for my shift report" on two exports of one of your PLCs a few days apart. Is every row
