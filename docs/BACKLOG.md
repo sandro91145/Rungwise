@@ -252,6 +252,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 04:59 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 05e5f0c (v0.15.0-rc.1-36-g05e5f0c)
 - 2026-12-21 05:22 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit aadb02a (v0.15.0-rc.1-39-gaadb02a)
 - 2026-12-21 05:48 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit c66a6c6 (v0.15.0-rc.1-41-gc66a6c6)
+- 2026-12-21 06:12 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 3153753 (v0.15.0-rc.1-43-g3153753)
 
 ## Questions for the reviewer
 
@@ -266,7 +267,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-c66a6c6` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-3153753` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
