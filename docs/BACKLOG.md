@@ -263,6 +263,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 08:01 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 8a24ab0 (v0.15.0-rc.1-54-g8a24ab0)
 - 2026-12-21 08:53 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 4ce6143 (v0.15.0-rc.1-59-g4ce6143)
 - 2026-12-21 09:23 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 8d56cfb (v0.15.0-rc.1-64-g8d56cfb)
+- 2026-12-21 09:51 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b6b7e13 (v0.15.0-rc.1-67-gb6b7e13)
 
 ## Questions for the reviewer
 

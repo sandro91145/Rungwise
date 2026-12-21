@@ -170,6 +170,11 @@ namespace TiaMcpBridge.Tia
             List<(int pid, string path)> clients;
             try { clients = OpennessClients(); } catch { return null; }
             var asking = clients.Where(c => !OnTheList(c.path)).ToList();
+            // V20, 2026-12-21: the program that asked had stopped, and TIA Portal kept its window open
+            if (clients.Count == 0)
+                return "No other program of this Windows user uses Openness now: the program that asked has probably ended (or runs as another " +
+                       "user), and TIA Portal keeps its window " +
+                       "open until someone answers it. No (or the window's X) closes it.";
             if (asking.Count == 0) return null;
             string One((int pid, string path) c) => c.path + " (process " + c.pid + ")";
             return asking.Count == 1
