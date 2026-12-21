@@ -125,11 +125,6 @@ archive repository.
   the chat; trim the answers that repeat the same notes every time (safety note, version, hints) to once per chat where
   the tool can tell.
 
-- [ ] **A broken or half-copied cross-reference cache** (reviewer, 2026-12-21): can be done alone. Cut a cache file in
-  half, fill one with zeros, make one read-only, and delete one while a search runs. Each time the search must rebuild
-  or say plainly why it cannot, never answer from a damaged cache, and never crash the bridge. Made-up tests, then once
-  on the VM with Line1.
-
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
@@ -271,6 +266,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 12:54 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 150f62d (v0.15.0-rc.1-74-g150f62d)
 - 2026-12-21 13:27 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 994d394 (v0.15.0-rc.1-77-g994d394)
 - 2026-12-21 14:09 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 4a5136a (v0.15.0-rc.1-79-g4a5136a)
+- 2026-12-21 14:39 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b5a2a77 (v0.15.0-rc.1-85-gb5a2a77)
+- 2026-12-21 15:01 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b50376a (v0.15.0-rc.1-86-gb50376a)
 
 ## Questions for the reviewer
 
@@ -291,7 +288,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-53a2e8d` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-b50376a` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
@@ -363,6 +360,17 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **A broken or half-copied cross-reference cache** (reviewer, 2026-12-21; done 2026-12-21): a cache cut in half or
+  filled with zeros was already ignored and built again. Fixed: a file that reads as JSON but is not a whole index
+  (entries without their uses, no blocks) made `tia_find_references` fail with the bridge's own error; it is now built
+  again too (b5a2a77). A cache deleted while a search runs stayed gone, and the next search read every block again; it is
+  written again now (b50376a). When the index cannot be saved (read-only, a full disk, an antivirus), the answer stays
+  complete and its index part says so, why, and where the file is. Tests for each. Line1 on V20, `Pulse_3s` (72 uses) every
+  time: healthy 20.5 s (1 block read); cut in half, zeros, deleted before: 48-57 s, all 937 blocks read again, 72 uses;
+  deleted while searching: 72 uses, written again, the next search 3.8 s; zeros and read-only: 72 uses, about 53 s each
+  time with `not_saved` ("Acesso negado"); writable again: saved, then 4.2 s. Never a wrong count, never a crash. A
+  damaged cache that also cannot be written costs a full read on every search (53 s); the answer says why. Project
+  closed without saving. Build b50376a.
 - [x] **First: a guard before any program talks to TIA Portal** (the owner, 2026-12-21; done 2026-12-21): at 05:30 a test program that was
   not on TIA Portal's allowed list was started without the announcement the rules ask for, and an *Openness access*
   window opened unannounced. Make this impossible to forget, the way the commit guard did for names:
@@ -385,7 +393,6 @@ Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE
   directly and when started through Call-Bridge with TIA Portal's process id; the bridge processes before and after were
   the same three (not the session's), and TIA Portal showed no window waiting for an answer. The copy is deleted. The
   allowed dist build started through the guard and attached; Build-Review ran through it.
-
 - [x] **A folder compared again after a new export into it** (finding, 2026-12-21; done 2026-12-21): a folder read once
   kept its first reading, so after a new export into it a deleted block still counted and a moved tag did not show. Each
   reading now keeps the folder's fingerprint (file count, sizes, newest write time, names); `offline_compare` and the
