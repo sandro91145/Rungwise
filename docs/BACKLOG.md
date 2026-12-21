@@ -78,10 +78,6 @@ archive repository.
   only after 40 s. On the F-CPU copy with TIA Portal freshly started, ask Claude Desktop for the block list and note
   what the user sees during the 34 s; if it looks hung, make the first answer (or `tia_status`) say what to expect.
 
-
-
-
-
 - [ ] **The release candidate installed from GitHub, as a user would** (reviewer, 2026-12-20): download `TiaMcpBridge.mcpb`
   and the zip of `v0.15.0-rc.1` from the Rungwise release page into `C:\Rel`, check they match a build of `763d7e6`
   (`--check`, the manifest, the version shown), install the `.mcpb` in a test that snapshots Claude's settings first, ask
@@ -100,11 +96,6 @@ archive repository.
   someone with only the `.mcpb`, who has no setup window; "a compare in under 10 s the first time" (25 s seen beside a busy TIA
   Portal); the offline guides did not say that F-I/O DBs and F-instruction DBs are not in an export. Left: the install and the
   first answer in Claude Desktop, timed: under *Needs the owner*. The VCI menu steps in DAILY-USE.md need someone to click too.
-
-
-
-
-
 
 - [ ] **A new user's first day on Claude Desktop, end to end** (reviewer, 2026-12-21): on a fresh Windows user on the VM,
   install the newest review build's `.mcpb` with read-only on, answer TIA Portal's window once, and ask the five
