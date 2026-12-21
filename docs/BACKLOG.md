@@ -274,6 +274,8 @@ before each item, act on the answers and delete answered questions once done. Cl
       and `.liblink` files, and those are checked against a made-up imitation so far.
 - **A second release candidate, when you want one** (2026-12-21): the notes are in CHANGELOG.md under *0.15.0-rc.2*. Say the word
       (and the version) here, and the session makes the release as DEVELOPMENT.md describes; nothing is tagged until then.
+- **Do not answer an Openness prompt on the VM, 2026-12-21 06:45 to 07:15** (test *A refused or slow TIA Portal*): a copy of the
+      bridge in the session's scratchpad asks for access on purpose; the session closes the window and removes what TIA Portal wrote.
 - [ ] **Read a shift report, about 3 minutes** (2026-12-21, *Two exports … for a shift report*): in Claude Desktop with the newest
       build, ask "compare these two exports for my shift report" on two exports of one of your PLCs a few days apart. Is every row
       something a technician on the shift understands? Write down the words that are not.
