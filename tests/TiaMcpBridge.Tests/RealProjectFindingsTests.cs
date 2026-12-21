@@ -178,6 +178,51 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void The_bridge_looks_at_other_programs_only_while_an_access_window_is_open_once_per_half_minute_and_leaves_out_what_it_may_not_see()
+        {
+            // reviewer, 2026-12-21: listing the processes and the files they have mapped must not run on every call, must not
+            // slow a busy engineering PC, and a PC that refuses the look must not get a wrong name
+            var before = OpennessPrompt.OpenWindows;
+            var looks = 0;
+            List<(int, string)> found = new List<(int, string)> { (7100, @"C:\Tools\Other\Exporter.exe") };
+            OpennessPrompt.OpennessClients = () => { looks++; return found; };
+            OpennessPrompt.SelfAllowedForTests = true;
+            OpennessPrompt.ForgetLastLook();
+            try
+            {
+                // no window: status, progress and attach never look
+                Assert.Null(OpennessPrompt.Hint());
+                Call("tia_status");
+                Assert.Equal(0, looks);
+                // another program's window: one look, used again by every status and progress message within the half minute
+                OpennessPrompt.OpenWindows = () => new List<(int, string)> { (5644, "Openness access (0033:000666)") };
+                for (var i = 0; i < 5; i++) Assert.Contains("probably C:\\Tools\\Other\\Exporter.exe (process 7100)", OpennessPrompt.Hint());
+                Assert.Contains("Exporter.exe (process 7100)", Call("tia_status")!.ToJsonString());
+                Assert.Equal(1, looks);
+                // Windows refused the look, or it took too long: no name, and not "it has ended" either, which could be wrong
+                found = null;
+                OpennessPrompt.ForgetLastLook();
+                var hint = OpennessPrompt.Hint();
+                Assert.Contains("window for ANOTHER program: this bridge is already allowed", hint);
+                Assert.DoesNotContain("probably", hint);
+                Assert.Equal(2, looks);
+                // a look that fails outright: the same
+                OpennessPrompt.OpennessClients = () => { looks++; throw new UnauthorizedAccessException("Access is denied"); };
+                hint = OpennessPrompt.Hint();
+                Assert.Contains("window for ANOTHER program", hint);
+                Assert.DoesNotContain("probably", hint);
+                Assert.Equal(3, looks);
+                Assert.True(OpennessPrompt.ScanBudget <= TimeSpan.FromSeconds(2));
+            }
+            finally
+            {
+                OpennessPrompt.OpenWindows = before; OpennessPrompt.SelfAllowedForTests = false;
+                OpennessPrompt.OpennessClients = () => new List<(int, string)>(); OpennessPrompt.OnTheList = exe => false;
+                OpennessPrompt.ForgetLastLook();
+            }
+        }
+
+        [Fact]
         public void TIA_Portals_own_background_helper_is_not_listed_as_a_second_TIA_Portal()
         {
             // as seen on V20: 5644 is the TIA Portal with the project, 9872 its SearchReplaceBackgroundProcess, 7000 another TIA Portal

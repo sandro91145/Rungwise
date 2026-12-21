@@ -109,26 +109,54 @@ namespace TiaMcpBridge.Tia
 
         /// <summary>
         /// The programs that use Openness now (they have TIA Portal's Siemens.Engineering files mapped), except this bridge and TIA
-        /// Portal itself: (process id, exe path). The 'Openness access' window names the program asking, but TIA Portal draws that text, so
-        /// it cannot be read (V20, 2026-12-21); the program asking is among these. About 1 s for 200 processes.
+        /// Portal itself: (process id, exe path); null when the look could not be finished: no process could be looked at (a
+        /// locked-down PC, an antivirus refusing it), or it took longer than <see cref="ScanBudget"/>. The 'Openness access' window
+        /// names the program asking, but TIA Portal draws that text, so it cannot be read (V20, 2026-12-21); the program asking is
+        /// among these. Run only while such a window is open (from <see cref="WhoAsks"/>); it asks Windows for each process's name
+        /// and the names of the files it has mapped, never for its memory. 0.55 s for 192 processes on the VM (2026-12-21).
         /// </summary>
         internal static Func<List<(int pid, string path)>> OpennessClients = FindOpennessClients;
+
+        /// <summary>The longest one look at the other programs may take; past it the program's name is left out.</summary>
+        internal static TimeSpan ScanBudget = TimeSpan.FromSeconds(2);
+
+        /// <summary>How long one answer of WhoAsks is used again: Hint runs on every progress message and status call while the window is open.</summary>
+        internal static readonly TimeSpan ScanReuse = TimeSpan.FromSeconds(30);
+        static (object by, DateTime at, string answer)? lastAnswer;
+
+        /// <summary>Tests: the next WhoAsks looks again.</summary>
+        internal static void ForgetLastLook() => lastAnswer = null;
 
         static List<(int pid, string path)> FindOpennessClients()
         {
             var found = new List<(int, string)>();
             var self = Process.GetCurrentProcess().Id;
+            var clock = Stopwatch.StartNew();
+            var opened = 0;
             foreach (var p in Process.GetProcesses())
                 using (p)
                     try
                     {
+                        if (clock.Elapsed > ScanBudget)
+                        {
+                            Log.Warn("Looking for the program behind TIA Portal's Openness window took over " + ScanBudget.TotalSeconds + " s: its name is left out.");
+                            return null;
+                        }
                         if (p.Id == self || p.Id <= 4 || p.ProcessName.StartsWith("Siemens.", StringComparison.OrdinalIgnoreCase)) continue;
-                        if (!MapsFile(p.Id, "Siemens.Engineering")) continue;
+                        var maps = MapsFile(p.Id, "Siemens.Engineering", clock);
+                        if (maps == null) continue;          // not ours to look at (csrss, dwm, winlogon refuse even in the user's own session)
+                        opened++;
+                        if (maps == false) continue;
                         string path = null;
                         try { path = p.MainModule?.FileName; } catch { /* another user's process */ }
                         found.Add((p.Id, path ?? p.ProcessName));
                     }
                     catch { /* gone, or not ours to look at */ }
+            if (opened == 0)
+            {
+                Log.Warn("Windows let the bridge look at no other program: the name of the program behind TIA Portal's Openness window is left out.");
+                return null;
+            }
             return found;
         }
 
@@ -139,11 +167,15 @@ namespace TiaMcpBridge.Tia
         [DllImport("kernel32.dll")] static extern IntPtr VirtualQueryEx(IntPtr process, IntPtr address, out MemoryInfo info, IntPtr length);
         [DllImport("psapi.dll", CharSet = CharSet.Unicode)] static extern uint GetMappedFileNameW(IntPtr process, IntPtr address, StringBuilder name, uint size);
 
-        /// <summary>Whether a process has a file mapped as an image whose name contains part (.NET Framework maps assemblies so: they are not in its module list).</summary>
-        static bool MapsFile(int pid, string part)
+        /// <summary>
+        /// Whether a process has a file mapped as an image whose name contains part (.NET Framework maps assemblies so: they are not
+        /// in its module list); null when Windows does not let the bridge look. Opened with the right to query information only,
+        /// never to read memory: VirtualQueryEx and GetMappedFileName need no more (VM, 2026-12-21).
+        /// </summary>
+        static bool? MapsFile(int pid, string part, Stopwatch clock)
         {
-            var h = OpenProcess(0x0400 | 0x0010, false, pid);      // query information, read memory
-            if (h == IntPtr.Zero) return false;
+            var h = OpenProcess(0x0400, false, pid);      // PROCESS_QUERY_INFORMATION
+            if (h == IntPtr.Zero) return null;
             try
             {
                 long at = 0;
@@ -156,7 +188,7 @@ namespace TiaMcpBridge.Tia
                         if (GetMappedFileNameW(h, m.Base, name, (uint)name.Capacity) > 0 && name.ToString().IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0) return true;
                     }
                     var next = m.Base.ToInt64() + m.Size.ToInt64();
-                    if (next <= at) break;
+                    if (next <= at || clock.Elapsed > ScanBudget) break;
                     at = next;
                 }
                 return false;
@@ -167,13 +199,25 @@ namespace TiaMcpBridge.Tia
         /// <summary>"probably C:\...\x.exe (process 1234): ..." for the programs using Openness that TIA Portal's list does not name; null if none is found.</summary>
         internal static string WhoAsks()
         {
+            // the same look for a while: Hint runs on every progress message and status call while the window is open
+            var by = (OpennessClients, OnTheList);
+            if (lastAnswer is var last && last.HasValue && Equals(last.Value.by, by) && DateTime.UtcNow - last.Value.at < ScanReuse)
+                return last.Value.answer;
+            var answer = Asking();
+            lastAnswer = (by, DateTime.UtcNow, answer);
+            return answer;
+        }
+
+        static string Asking()
+        {
             List<(int pid, string path)> clients;
             try { clients = OpennessClients(); } catch { return null; }
+            if (clients == null) return null;       // the look was refused or too slow: no name rather than a wrong one
             var asking = clients.Where(c => !OnTheList(c.path)).ToList();
             // V20, 2026-12-21: the program that asked had stopped, and TIA Portal kept its window open
             if (clients.Count == 0)
                 return "No other program of this Windows user uses Openness now: the program that asked has probably ended (or runs as another " +
-                       "user), and TIA Portal keeps its window " +
+                       "user or as administrator), and TIA Portal keeps its window " +
                        "open until someone answers it. No (or the window's X) closes it.";
             if (asking.Count == 0) return null;
             string One((int pid, string path) c) => c.path + " (process " + c.pid + ")";
