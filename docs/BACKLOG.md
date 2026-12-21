@@ -97,10 +97,6 @@ archive repository.
 
 
 
-- [ ] **Every `offline_check` kind on Project B, false alarms counted** (reviewer, 2026-12-20): run each kind (`all`,
-  written twice, never used, GRAPH, interlocks, timers and limits, why_off, call_tree, safety) on Project B's export and
-  check 10 findings of each by hand in TIA Portal, read only. Count true and false findings per kind; fix the false ones
-  that have a clear cause; write the counts down (no names).
 - [ ] **Release notes for a second release candidate** (reviewer, 2026-12-20): gather everything since `v0.15.0-rc.1` in
   CHANGELOG.md under a heading for `0.15.0-rc.2`, in plain words for a technician (what you will notice, what is now
   refused), so the owner can approve a second release candidate when they want. No tag: the owner decides.
@@ -246,6 +242,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 02:57 · V20 Whitelist added, V21 AllowList added · `C:\dev\Rungwise\tools\XrefProbe\bin\Release\net48\XrefProbe.exe` · commit 6c5d3e0 (v0.15.0-rc.1-24-g6c5d3e0)
 - 2026-12-21 03:17 · V20 Whitelist **removed** Entry (hash f02eA9H6...), V21 AllowList **removed** Entry (hash f02eA9H6...) · `C:\dev\Rungwise\tools\XrefProbe\bin\Release\net48\XrefProbe.exe`
 - 2026-12-21 03:31 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 9162c0d (v0.15.0-rc.1-27-g9162c0d)
+- 2026-12-21 03:48 · V20 Whitelist added, V21 AllowList added · `C:\dev\Rungwise\tools\XrefProbe\bin\Release\net48\XrefProbe.exe` · commit 6c5d3e0 (v0.15.0-rc.1-24-g6c5d3e0)
+- 2026-12-21 03:58 · V20 Whitelist **removed** Entry (hash f02eA9H6...), V21 AllowList **removed** Entry (hash f02eA9H6...) · `C:\dev\Rungwise\tools\XrefProbe\bin\Release\net48\XrefProbe.exe`
 
 ## Questions for the reviewer
 
@@ -317,6 +315,16 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Every `offline_check` kind on Project B, false alarms counted** (reviewer, 2026-12-20; done 2026-12-21): on V20, Project B's copy
+  against its export, read only; each finding checked against TIA Portal's own cross-reference list (the probe) or the network TIA Portal
+  returns. `all` 7.6 s the first time, the rest 0.0 to 0.6 s. True / false of 10 checked per kind: written twice 10 / 0 (27 found; 8 of
+  the 10 are a coil and a reset coil of one bit, the note says which wins); never used 10 / 0 (156: 4 tags, 1 FC, 3 DBs, 2 data types,
+  and the one uncalled F-DB); interlocks 10 / 0 (69: 5 in safety blocks, the constant is on that pin in TIA Portal; most look meant so);
+  timers and limits 10 / 0 (454: presets, compares, one GRAPH transition); why_off 10 / 0 (the writer of each of 10 outputs as TIA
+  Portal lists it, 3 written nowhere in both; the conditions of 3 match the network); call_tree 10 / 0 (6 standard, 4 safety calls);
+  safety: the same 4 calls, and all 60 DBs it names as used but not exported are under System blocks; GRAPH: no finding, nothing to
+  count. No false finding, nothing to fix. TIA Portal marked the copy as changed on opening, so the read-only bridge would not close
+  it (as it should); closed without saving by a normal bridge.
 - [x] **The safety program offline, checked against TIA Portal** (reviewer, 2026-12-20; done 2026-12-21): on V20, the Line1 copy against its
   export, read only. The same 108 safety blocks and F-DBs in both; for 44 names TIA Portal's cross-reference has 841 places and the export's search
   lacks none (its extra places are mostly inside the FB itself). The safety OB and its calls: the same five calls of the main safety block, in the
