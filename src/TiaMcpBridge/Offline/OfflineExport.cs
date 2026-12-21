@@ -694,9 +694,24 @@ namespace TiaMcpBridge.Offline
             return d;
         }
 
+        /// <summary>The exports this tool call read again because their folder changed (said once, in this call's answer).</summary>
+        [ThreadStatic] static List<string> readAgain;
+
+        /// <summary>A tool call starts: nothing read again yet.</summary>
+        internal static void StartCall() => readAgain = null;
+
+        /// <summary>One plain line when this call read an export again because its files changed (reviewer, 2026-12-21); else null.</summary>
+        internal static string ReadAgainNote()
+        {
+            var names = readAgain;
+            if (names == null || names.Count == 0) return null;
+            if (names.Count == 1) return "The export changed since it was opened; this answer is from the new files.";
+            return "The exports " + string.Join(" and ", names) + " changed since they were opened; this answer is from the new files.";
+        }
+
         /// <summary>An open export by name or path, or a folder read now and kept open (offline_compare takes folders too); fresh: read
-        /// again if its files changed since (a compare).</summary>
-        public static OfflineExport FindOrOpen(string exportOrFolder, bool fresh = false)
+        /// again if its files changed since, as every offline tool does.</summary>
+        public static OfflineExport FindOrOpen(string exportOrFolder)
         {
             if (string.IsNullOrWhiteSpace(exportOrFolder)) return Find(null);
             OfflineExport known;
@@ -705,7 +720,7 @@ namespace TiaMcpBridge.Offline
                 var wanted = Wanted(exportOrFolder);
                 known = open.LastOrDefault(e => string.Equals(e.Folder, wanted, StringComparison.OrdinalIgnoreCase) || string.Equals(e.Name, wanted, StringComparison.OrdinalIgnoreCase));
             }
-            if (known != null) return fresh ? Fresh(known) : known;      // outside the lock: reading a changed folder again takes seconds
+            if (known != null) return Fresh(known);      // outside the lock: reading a changed folder again takes seconds
             if (!Directory.Exists(OfflineExport.Io(exportOrFolder.Trim().Trim('"')))) return Find(exportOrFolder);
             Open(exportOrFolder);
             return Find(exportOrFolder);
@@ -741,14 +756,14 @@ namespace TiaMcpBridge.Offline
                             ?? throw new UserError("No open export '" + export + "'. Open: " + string.Join(", ", open.Select(e => e.Name)) + "; offline_open opens another.");
                 }
             }
-            return found;          // the export as opened, until offline_open again (reviewer, 2026-12-18); a compare reads a changed folder again
+            return Fresh(found);   // a changed folder is read again, in every offline tool (reviewer, 2026-12-21; until then the export as opened)
         }
 
         /// <summary>
         /// The export as its folder is now: read again when its files changed since it was read (a technician exports into the same
         /// folder again and compares; the first reading was kept, finding 2026-12-21). A folder that cannot be walked now keeps the
-        /// reading there is (reading its files says then what is wrong); one that cannot be read again says why. Only for a compare
-        /// (offline_compare, the app); the other offline tools keep the export as opened until offline_open (reviewer, 2026-12-18).
+        /// reading there is (reading its files says then what is wrong); one that cannot be read again says why. Every offline tool
+        /// (reviewer, 2026-12-21: an answer about an old reading is worse than a slower one); its answer says so in one line.
         /// </summary>
         static OfflineExport Fresh(OfflineExport known)
         {
@@ -758,6 +773,7 @@ namespace TiaMcpBridge.Offline
             try { again = OfflineExport.Read(known.Folder); }
             catch (Exception e) when (!(e is OutOfMemoryException) && !(e is UserError)) { Log.Warn("The export folder " + known.Folder + " changed and could not be read again: " + e.Message); return known; }
             Log.Info("The export folder " + known.Folder + " changed since it was read: read again (" + again.Items.Count + " objects, " + again.Seconds + " s)");
+            (readAgain ?? (readAgain = new List<string>())).Add(again.Name);
             lock (sync)
             {
                 var at = open.IndexOf(known);

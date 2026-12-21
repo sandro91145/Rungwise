@@ -483,12 +483,13 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(1, again["only_left"]!.GetValue<int>());
             Assert.Equal(1, again["changed"]!.GetValue<int>());
             Assert.Equal(new[] { "Lamp_Fault: %Q10.1 → %Q10.2" }, again["tag_changes"]!["Outputs Line A"]!.AsArray().Select(l => l!.GetValue<string>()));
+            Assert.Equal("The export changed since it was opened; this answer is from the new files.", again["export_changed"]!.GetValue<string>());
             Assert.DoesNotContain("\"name\":\"Conveyor_Ctrl\"", Call("offline_list_blocks", new JsonObject { ["export"] = right })!.ToJsonString());
 
             // a file renamed, nothing else: read again too (the table keeps its name from inside the file, so the compare stays the same)
             var lamp = Path.Combine(right, "PLC_Line_A", "PLC tags", "Outputs Line A.xml");
             File.Move(lamp, Path.Combine(right, "PLC_Line_A", "PLC tags", "Outputs Line B.xml"));
-            Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right });
+            Assert.NotNull(Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right })["export_changed"]);
             Assert.Contains(OfflineExports.FindOrOpen(right).Items, i => i.FullPath.EndsWith("Outputs Line B.xml", StringComparison.Ordinal));
 
             // unchanged: the same reading, not read again
@@ -1971,10 +1972,10 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
-        public void Timers_and_limits_are_read_once_per_opened_export()
+        public void Timers_and_limits_are_read_once_per_reading_of_the_export_and_again_when_its_files_change()
         {
             // reviewer, 2026-12-18: 3 to 4 s on every call on a real PLC, 7 to 9 s on one twice that size, and what='all' asks it
-            // each time; read once per offline_open, as the cross-reference is, and anew after offline_open
+            // each time; read once per reading of the export, as the cross-reference is, and anew when its files change (2026-12-21)
             var export = CopyFixture();
             var file = Path.Combine(export, "PLC_Line_A", "Program blocks", "Door_Logic.xml");
             File.WriteAllText(file, File.ReadAllText(Path.Combine(Fixture, "..", "Fbd", "Door_Logic.xml")));
@@ -1983,7 +1984,11 @@ namespace TiaMcpBridge.Tests
             Assert.Contains("T#2S", Presets());
 
             File.WriteAllText(file, File.ReadAllText(file).Replace("T#2S", "T#5S"));
-            Assert.Contains("T#2S", Presets());                                                     // the export as opened
+            var changed = Call("offline_check", new JsonObject { ["what"] = "timers_and_limits" });     // read again: the folder changed (reviewer, 2026-12-21)
+            Assert.Contains("T#5S", changed.ToJsonString());
+            Assert.DoesNotContain("T#2S", changed.ToJsonString());
+            Assert.Equal("The export changed since it was opened; this answer is from the new files.", changed["export_changed"]!.GetValue<string>());
+            Assert.Null(Call("offline_check", new JsonObject { ["what"] = "timers_and_limits" })["export_changed"]);   // said once
             Call("offline_open", new JsonObject { ["folder"] = export });
             Assert.Contains("T#5S", Presets());
             Assert.DoesNotContain("T#2S", Presets());
@@ -2097,10 +2102,10 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
-        public void An_export_opened_again_after_a_change_on_disk_is_read_again_by_every_tool()
+        public void An_export_changed_on_disk_is_read_again_by_every_tool_and_the_answer_says_so()
         {
-            // reviewer, 2026-12-18 (memory over a long day): no answer from an old cache once the export is opened again;
-            // until then, the export as it was opened. A second writer of "ZZ_Line_Data".Count added on disk.
+            // reviewer, 2026-12-18 (memory over a long day): no answer from an old cache once the export is opened again; and
+            // 2026-12-21: read again as soon as its files change. A second writer of "ZZ_Line_Data".Count added on disk.
             var source = Path.Combine(Fixture, "..", "Versions", "V21");
             var export = Path.Combine(workDir, "Line_V21");
             foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
@@ -2120,8 +2125,11 @@ namespace TiaMcpBridge.Tests
             var blocks = Path.Combine(export, "PLC_1", "Program blocks", "ZZ_Versions");
             File.WriteAllText(Path.Combine(blocks, "ZZ_Conveyor_B.xml"), File.ReadAllText(Path.Combine(blocks, "ZZ_Conveyor.xml"))
                 .Replace("<Name>ZZ_Conveyor</Name>", "<Name>ZZ_Conveyor_B</Name>").Replace("<Number>3</Number>", "<Number>30</Number>"));
-            Assert.DoesNotContain("ZZ_Conveyor_B", Uses());                                         // the export as opened
-            Assert.DoesNotContain("ZZ_Conveyor_B", Check("written_twice"));
+            var uses = Call("offline_find_references", new JsonObject { ["operand"] = "\"ZZ_Line_Data\".Count" });   // read again (reviewer, 2026-12-21)
+            Assert.Contains("ZZ_Conveyor_B", uses.ToJsonString());
+            Assert.Equal("The export changed since it was opened; this answer is from the new files.", uses["export_changed"]!.GetValue<string>());
+            Assert.Contains("ZZ_Conveyor_B", Check("written_twice"));
+            Assert.Null(Call("offline_check", new JsonObject { ["what"] = "written_twice" })["export_changed"]);   // said once
 
             for (var i = 0; i < 20; i++) Call("offline_open", new JsonObject { ["folder"] = export });   // opened again and again: still one export
             Assert.Contains("ZZ_Conveyor_B", Uses());

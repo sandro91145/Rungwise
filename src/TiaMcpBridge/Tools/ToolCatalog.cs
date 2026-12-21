@@ -678,9 +678,9 @@ Rules:
                 Name = "offline_open",
                 Title = "Open an export folder (offline)",
                 Description = "Opens a folder TIA Portal exported, so the offline_ tools can answer about that PLC program without TIA Portal; call it " +
-                              "first, and again after a new export (use the tia_ tools instead when TIA Portal has the project open). The folder is a VCI " +
+                              "first (the tia_ tools when TIA Portal has the project open); a new export into it is read again by itself. The folder is a VCI " +
                               "export for source control or holds exported SimaticML files (.xml, .scl, .liblink; one folder per PLC). The offline_ tools " +
-                              "only read it. Answers its PLCs, language and TIA Portal version, counts per kind, and the files it could not read.",
+                              "only read it. Answers its PLCs, language, TIA Portal version, counts per kind, and the files it could not read.",
                 InputSchema = new Schema().Str("folder", "The export folder (the one holding the PLC folders and '.vci'), or one PLC's folder in it.", true).Build(),
                 Handler = a => Offline.OfflineExports.Open(a.Str("folder", true)),
             });

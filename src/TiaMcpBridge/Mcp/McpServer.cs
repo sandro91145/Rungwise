@@ -447,6 +447,7 @@ namespace TiaMcpBridge.Mcp
                 toolArgs.CheckTypes(tool.InputSchema);
                 Phases.Start(name);
                 Tia.CallMemo.Start();
+                Offline.OfflineExports.StartCall();
                 object value;
                 try { value = tool.Handler(toolArgs); }
                 finally { Tia.CallMemo.Finish(); Phases.Finish(); }
@@ -493,6 +494,9 @@ namespace TiaMcpBridge.Mcp
         /// </summary>
         internal static object WithSource(string tool, object value)
         {
+            if (value is Dictionary<string, object> changed && tool.StartsWith("offline_", StringComparison.Ordinal) &&
+                global::TiaMcpBridge.Offline.OfflineExports.ReadAgainNote() is string readAgain)
+                changed["export_changed"] = readAgain;        // reviewer, 2026-12-21: one plain line when the folder was read again
             if (!(value is Dictionary<string, object> dict) || dict.ContainsKey("answer_from")) return value;
             if (tool.StartsWith("offline_", StringComparison.Ordinal))
             {

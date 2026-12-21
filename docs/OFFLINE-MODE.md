@@ -52,7 +52,7 @@ ticket: [DAILY-USE.md](DAILY-USE.md#at-the-machine-without-tia-portal-what-chang
 
 `offline_open` takes the folder. The other tools take `export` (the folder's name or path; only needed when several
 are open), `plc` (only needed when the export holds several PLCs), and the same `name`, `folder` and `name_contains`
-as the online tools. Opening a folder again reads it anew (after a new export).
+as the online tools. A new export into the same folder is read anew by the next question, and the answer says so in one line.
 
 ### Comparing
 
