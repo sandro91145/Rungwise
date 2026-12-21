@@ -98,10 +98,6 @@ archive repository.
 
 
 
-- [ ] **Two exports of one PLC a week apart, in plain words for a shift report** (reviewer, 2026-12-21): with Project A's
-  two real exports on the VM, the markdown compare reads like something a technician pastes into a shift report: what
-  changed, safety first, which network, and nothing a non-programmer cannot follow. Have it read by the owner later
-  (under *Needs the owner*); fix the wording that needs code knowledge.
 - [ ] **A refused or slow TIA Portal, from Claude Desktop** (reviewer, 2026-12-21): with TIA Portal busy (a compile
   running, a dialog open, a project still loading), each common tool answers within its time limit with a plain "TIA
   Portal is busy, try again" and never hangs Claude Desktop. Time it on V20 with Line1; fix what hangs.
@@ -265,6 +261,9 @@ before each item, act on the answers and delete answered questions once done. Cl
       and `.liblink` files, and those are checked against a made-up imitation so far.
 - **A second release candidate, when you want one** (2026-12-21): the notes are in CHANGELOG.md under *0.15.0-rc.2*. Say the word
       (and the version) here, and the session makes the release as DEVELOPMENT.md describes; nothing is tagged until then.
+- [ ] **Read a shift report, about 3 minutes** (2026-12-21, *Two exports … for a shift report*): in Claude Desktop with the newest
+      build, ask "compare these two exports for my shift report" on two exports of one of your PLCs a few days apart. Is every row
+      something a technician on the shift understands? Write down the words that are not.
 - [ ] **Two minutes with the keyboard** (2026-12-21, *The app without a mouse*): open the app from the newest build, put the mouse
       away, press Tab through the window, Enter on *Open project*, Ctrl+F and type a block name, arrows and Enter in the tree. Note what does
       not respond or where you lose track of the focus.
@@ -320,6 +319,12 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Two exports of one PLC a week apart, in plain words for a shift report** (reviewer, 2026-12-21; done 2026-12-21): Project A's two
+  real exports differ in one value only, so a copy of its export got a made-up week (a TON preset, a negation, an F-DB start value, a
+  tag moved to another input, a DB removed and one added, a network title). The markdown read like a tool: "only on the left (removed)",
+  the F-DB change under *values* and again as `Input disctime: Time → Time := T#500MS`, "1 objects", a footer about the bridge. Fixed
+  with a test: removed / added / unchanged, the F-DB value first under *safety*, "tag table …", one sentence on who changes a safety
+  block. Left as TIA Portal says it: "negation removed on en", "TON PT". Read by the owner: *Needs the owner*.
 - [x] **The app without a mouse** (reviewer, 2026-12-21; done 2026-12-21): Tab reached every button, but Enter and Space did not
   press one and no focus showed; Tab also stopped at seven controls that do nothing (logo, separators, status, welcome page, split
   bars) and ran content first, header last; six icon buttons had no name. At 150% the app opened at 1996 x 1269 and could not be made

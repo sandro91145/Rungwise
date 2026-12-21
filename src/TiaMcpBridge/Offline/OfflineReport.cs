@@ -52,11 +52,16 @@ namespace TiaMcpBridge.Offline
             var left = (string)brief["left"];
             var right = (string)brief["right"];
             var text = new StringBuilder("## " + Cell(left) + " → " + Cell(right) + "\n\nExported files dated " + Dated(leftExport, left) + " → " + Dated(string.IsNullOrWhiteSpace(rightExport) ? leftExport : rightExport, right) + ".\n" +
-                                         Incomplete(brief) + "Safety program: " + Cell((string)brief["safety_program"]) + ".\n" +
-                                         Cell((string)brief["result"]) + ".\n\n| Kind | Object | Change |\n|---|---|---|\n");
-            foreach (var line in (List<string>)brief["most_important_first"])
+                                         Incomplete(brief) + "Safety program: " + Cell(ShortSafety((string)brief["safety_program"])) + ".\n" +
+                                         Cell(ForShift((string)brief["result"])) + ".\n\n| Kind | Object | Change |\n|---|---|---|\n");
+            foreach (var row in (List<string>)brief["most_important_first"])
             {
+                // a shift report (reviewer, 2026-12-21): "removed" and "added", not left and right; a DB "with no start values of its
+                // own" explains the row above it and is left out
+                if (row.Contains(" DB has no start values of its own")) continue;
+                var line = row.Replace(": only on the left (removed)", ": removed").Replace(": only on the right (added)", ": added");
                 var parts = line.Split(new[] { ": " }, 3, StringSplitOptions.None);          // "logic: Door_Logic: network 1: …"
+                if (parts.Length == 3 && parts[1].StartsWith("tag ", StringComparison.Ordinal)) parts[1] = "tag table " + parts[1].Substring(4);
                 text.Append(parts.Length == 3 ? "| " + Cell(parts[0]) + " | " + Cell(parts[1]) + " | " + Cell(parts[2]) + " |\n"
                           : parts.Length == 2 ? "| " + Cell(parts[0]) + " | | " + Cell(parts[1]) + " |\n" : "| | | " + Cell(line) + " |\n");
             }
@@ -68,8 +73,21 @@ namespace TiaMcpBridge.Offline
             }
             if (brief.TryGetValue("different_plcs", out var two)) { var t = (string)two; text.Append("\n" + Cell(t.Substring(0, t.IndexOf(". ", StringComparison.Ordinal) + 1)) + "\n"); }
             if (brief.TryGetValue("rename", out var rename)) text.Append("\n" + Cell((string)rename) + "\n");
-            if (brief.TryGetValue("safety", out var safety)) text.Append("\n" + Cell((string)safety) + "\n");
+            if (brief.TryGetValue("safety", out var safety))
+                text.Append("\n" + Cell(((string)safety).Replace(OfflineExports.SafetyBlock, "fail-safe, so only a person with the safety password changes it, in TIA Portal.")) + "\n");
             return Answer(brief, text, "incomplete", "left", "right", "and_more");
+        }
+
+        /// <summary>The counts in a technician's words: "1 removed, 1 added, 1551 unchanged" for "only on the left / right, the same".</summary>
+        static string ForShift(string result) =>
+            result.Replace(" only comments or titles", " only in comments or titles").Replace(" only on the left", " removed")
+                  .Replace(" only on the right", " added").Replace(" the same", " unchanged");
+
+        /// <summary>"not changed" or "CHANGED …", without the paragraph on signatures: one short clause says where the signature is.</summary>
+        static string ShortSafety(string program)
+        {
+            var cut = program.IndexOf(". Compared by content", StringComparison.Ordinal);
+            return cut < 0 ? program : program.Substring(0, cut) + " (compared block by block; the F-signature itself is only in TIA Portal)";
         }
 
         static string Incomplete(Dictionary<string, object> answer) =>

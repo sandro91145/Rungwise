@@ -197,8 +197,8 @@ namespace TiaMcpBridge.Offline
                                     .Concat(right1.Keys.Except(left1.Keys).Where(k => right1[k].IsSafety).Select(k => right1[k].Name))
                                     .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
             if (safetyDiffers.Count > 0)
-                answer["safety"] = safetyDiffers.Count + " safety blocks differ (" + string.Join(", ", safetyDiffers.Take(10)) + (safetyDiffers.Count > 10 ? ", …" : "") +
-                                   "): each is " + OfflineExports.SafetyBlock + " " + OfflineExports.SafetyNote;
+                answer["safety"] = safetyDiffers.Count + (safetyDiffers.Count == 1 ? " safety block differs (" : " safety blocks differ (") + string.Join(", ", safetyDiffers.Take(10)) + (safetyDiffers.Count > 10 ? ", …" : "") +
+                                   (safetyDiffers.Count == 1 ? "): it is " : "): each is ") + OfflineExports.SafetyBlock + " " + OfflineExports.SafetyNote;
             if (firstPage && textsOnly.Count > 0) answer["texts_only_objects"] = textsOnly.Take(MaxNames).ToList();
             if (firstPage && onlyLeft.Count > 0) answer["only_left_names"] = onlyLeft.Take(MaxNames).ToList();
             if (firstPage && onlyRight.Count > 0) answer["only_right_names"] = onlyRight.Take(MaxNames).ToList();
@@ -666,7 +666,7 @@ namespace TiaMcpBridge.Offline
                 var isDb = x.Type == "GlobalDB" || x.Type == "InstanceDB";
                 // a DB's start values come once, from start_value_changes; its members added or removed stay
                 var values = full.TryGetValue("start_value_changes", out var sv) && sv is System.Collections.IDictionary byDb && byDb.Contains(x.Name);
-                if (isDb && values) found = found.Where(l => !l.StartsWith("interface", StringComparison.Ordinal) || l.Contains("(new)") || l.Contains("(removed)")).ToList();
+                if (isDb && values) found = found.Where(l => !(l.StartsWith("safety block, ", StringComparison.Ordinal) ? l.Substring(14) : l).StartsWith("interface", StringComparison.Ordinal) || l.Contains("(new)") || l.Contains("(removed)")).ToList();
                 found = found.Select(l => l.Replace(" (left out: code_only)", "")).ToList();
                 foreach (var line in found)
                     lines.Add((isDb && !safety ? Math.Max(Rank(line, false), 2) == 2 ? 2 : Rank(line, false) : Rank(line, safety), x.Name + ": " + line));
@@ -674,11 +674,20 @@ namespace TiaMcpBridge.Offline
             foreach (var name in Strings(full, "only_left_names")) lines.Add((left.Values.Any(i => i.Name == name && i.IsSafety) ? 0 : 1, name + ": only on the left (removed)"));
             foreach (var name in Strings(full, "only_right_names")) lines.Add((right.Values.Any(i => i.Name == name && i.IsSafety) ? 0 : 1, name + ": only on the right (added)"));
             foreach (var line in Flatten(full, "tag_changes")) lines.Add((1, "tag " + line));
-            foreach (var line in Flatten(full, "start_value_changes")) lines.Add((2, line));
+            // an F-DB's start value is a change to the safety program: it comes first, under safety (2026-12-21, a shift report)
+            foreach (var line in Flatten(full, "start_value_changes"))
+            {
+                var db = line.Substring(0, Math.Max(0, line.IndexOf(": ", StringComparison.Ordinal)));
+                lines.Add((left.Values.Concat(right.Values).Any(i => i.IsSafety && string.Equals(i.Name, db, StringComparison.OrdinalIgnoreCase)) ? 0 : 2, line));
+            }
             foreach (var line in Flatten(full, "data_type_changes")) lines.Add((3, "data type " + line));
             if (full.TryGetValue("library_versions_summary", out var lib)) lines.Add((3, "library versions: " + lib));
             var texts = Strings(full, "texts_only_objects").ToList();
-            if (texts.Count > 0) lines.Add((4, (full["texts_only"] is int n ? n : texts.Count) + " objects differ only in comments or titles: " + string.Join(", ", texts.Take(10)) + (texts.Count > 10 ? ", …" : "")));
+            if (texts.Count > 0)
+            {
+                var count = full["texts_only"] is int n ? n : texts.Count;
+                lines.Add((4, (count == 1 ? "1 object differs" : count + " objects differ") + " only in comments or titles: " + string.Join(", ", texts.Take(10)) + (texts.Count > 10 ? ", …" : "")));
+            }
 
             var ordered = lines.Select((l, i) => (l.rank, l.text, i)).OrderBy(l => l.rank).ThenBy(l => l.i).ToList();
             var (shown, told) = Spread(ordered.Select(l => (l.rank, l.text)).ToList(), heads.Length);

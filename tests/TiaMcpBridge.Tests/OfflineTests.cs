@@ -2431,12 +2431,40 @@ namespace TiaMcpBridge.Tests
             foreach (var f in Directory.GetFiles(twin, "*", SearchOption.AllDirectories)) File.SetLastWriteTime(f, new DateTime(2026, 12, 17, 12, 0, 0));
             var report = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = twin, ["left_plc"] = "PLC_Line_A", ["right_plc"] = "PLC_Line_A", ["brief"] = true, ["format"] = "markdown" });
             var text = report["markdown"]!.GetValue<string>();
-            Assert.StartsWith("## Line_Export/PLC_Line_A → Line_Export/PLC_Line_A\n\nExported files dated 2026-11-02 → 2026-12-17.\nSafety program: CHANGED. 1 changed: F_Stop. ", text);
-            Assert.Contains("\n4 changed, 0 only comments or titles", text);
+            Assert.StartsWith("## Line_Export/PLC_Line_A → Line_Export/PLC_Line_A\n\nExported files dated 2026-11-02 → 2026-12-17.\nSafety program: CHANGED. 1 changed: F_Stop (compared block by block; ", text);
+            Assert.Contains("\n4 changed, 0 only in comments or titles", text);
             Assert.Contains("\n| Kind | Object | Change |\n|---|---|---|\n| safety | F_Stop | safety block, network 1: ESTOP1 ACK: \"Ack_Button\" → \"Ack_Key\" |\n", text);
             Assert.Contains("\n| values | Conveyor_Ctrl_DB | Speed: 100 → 120 |\n", text);
             Assert.DoesNotContain(workDir, text);                                                      // no folder path of this PC
             Assert.Null(report["most_important_first"]);                                              // not the same thing twice
+        }
+
+        [Fact]
+        public void The_report_for_a_shift_says_removed_and_added_and_puts_an_F_DB_value_under_safety()
+        {
+            // reviewer, 2026-12-21: a week of changes on a real PLC read as a shift report: "only on the left", an F-DB's new start value
+            // under "values" twice (once as interface code), "1 objects", and a footer about the bridge
+            var left = CopyFixture();
+            var right = Path.Combine(workDir, "Friday");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(right + file.Substring(left.Length))!);
+                File.Copy(file, right + file.Substring(left.Length));
+            }
+            var blocks = Path.Combine(right, "PLC_Line_A", "Program blocks");
+            Replace(Path.Combine(blocks, "Safety", "F_Guard_Data.xml"), "<StartValue>10</StartValue>", "<StartValue>12</StartValue>");
+            File.Delete(Path.Combine(blocks, "Diagnostics", "Line_Diag.scl"));
+            File.Copy(Path.Combine(Fixture, "..", "Fbd", "Door_Logic.xml"), Path.Combine(blocks, "Door_Logic.xml"));
+            Replace(Path.Combine(right, "PLC_Line_A", "PLC tags", "Outputs Line A.xml"), "<LogicalAddress>%Q10.1</LogicalAddress>", "<LogicalAddress>%Q10.2</LogicalAddress>");
+
+            var text = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["brief"] = true, ["format"] = "markdown" })["markdown"]!.GetValue<string>();
+            Assert.Contains("\n| safety | F_Guard_Data | limit: 10 → 12 |\n| logic | Line_Diag | removed |\n| logic | Door_Logic | added |\n| logic | tag table Outputs Line A | ", text);
+            Assert.Contains("%Q10.1 → %Q10.2", text);
+            Assert.Contains(" 1 removed, 1 added, ", text);
+            Assert.Contains(" unchanged.\n", text);
+            Assert.Contains("1 safety block differs (F_Guard_Data): it is fail-safe, so only a person with the safety password changes it, in TIA Portal.", text);
+            foreach (var code in new[] { "only on the left", "only on the right", "The bridge", ":= ", "interface ", "has no start values of its own", "Compared by content" })
+                Assert.DoesNotContain(code, text);
         }
 
         [Fact]
