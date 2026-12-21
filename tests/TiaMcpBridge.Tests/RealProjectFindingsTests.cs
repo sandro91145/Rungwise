@@ -782,6 +782,7 @@ namespace TiaMcpBridge.Tests
                 // Project B, V20, 2026-12-21: the open answer itself said only "modified": true
                 Assert.True(opened["modified"]!.GetValue<bool>());
                 Assert.Contains("as soon as it was opened, before the bridge did anything with it", opened["modified_note"]!.GetValue<string>());
+                Assert.Contains("asks whether to save: if nobody edited it, No keeps the file as it was", opened["modified_note"]!.GetValue<string>());   // what to choose (2026-12-21)
                 Assert.Contains("as soon as it was opened", Call("tia_project_info", new JsonObject())["project"]!["modified_note"]!.GetValue<string>());
                 var (refused, why) = CallRaw("tia_close_project", new JsonObject());
                 Assert.True(refused);

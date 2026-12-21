@@ -216,6 +216,7 @@ Claude is then offered these 27 tools, and no other:
 - **Refused, with the reason:** every tool that changes the project (writing, deleting, saving, applying a pending change, restoring a backup) is not offered at all; if Claude calls one anyway, the answer says the bridge is read-only, why, and that nothing was changed. Opening with `upgrade=true` and closing with `save` are refused too.
 - **The app and the dashboard** opened from that bridge follow it: they do not apply pending changes or restore backups, and say so.
 - **What still touches the project:** a compile changes no code, but TIA Portal then marks the project as changed (see *Read-only mode* under [Safety](#safety)). Discarding a pending change only removes it from the app's list.
+- **"Save changes?" on a project Claude only read:** TIA Portal V20 marks a project as changed as soon as Claude opens it (`tia_open_project`), before anything is read, and asks whether to save when you close it. If nobody edited it, choose **No**: the file stays as it was. The bridge itself saves only when asked (`tia_save_project`, or closing with `save=true`).
 - **With review mode on too,** read-only wins and is said once: no change is staged or applied, `tia_status` adds
   `review_mode_effect`, the app's header button reads *Read-only*, and Claude's instructions say read-only first.
 - `tia_status` says whether the bridge is read-only and why.
