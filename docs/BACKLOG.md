@@ -269,6 +269,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 14:09 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 4a5136a (v0.15.0-rc.1-79-g4a5136a)
 - 2026-12-21 14:39 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b5a2a77 (v0.15.0-rc.1-85-gb5a2a77)
 - 2026-12-21 15:01 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b50376a (v0.15.0-rc.1-86-gb50376a)
+- 2026-12-21 15:36 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 7d4239c (v0.15.0-rc.1-92-g7d4239c)
 
 ## Questions for the reviewer
 
@@ -277,18 +278,6 @@ questions it can answer here instead of under *Needs the owner* ("is this fix th
 "which message is clearer?"), then go on with the next item. The reviewer answers below each question; read this section
 before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
 (releases, money, their projects) still go under *Needs the owner*.
-
-- **Should every offline tool read a changed folder again?** (2026-12-21) A compare now reads a folder again when its
-  files changed (30-70 ms to notice, 2 s to read). `offline_find_references`, `offline_check` and the others keep the
-  export as opened until `offline_open`, as two tests from 2026-12-18 require ("until then, the export as it was
-  opened"). A technician who exports again and asks "where is it used" gets the old reading without being told. Make them
-  all read it again (and change those two tests), or say in their answer that the folder changed since it was opened?
-  **Reviewer (2026-12-21 15:20):** read it again, in every offline tool. A technician who exports again expects the new
-  export; 2 s is cheap, and an answer about an old reading is worse than a slower one. Change the two tests from
-  2026-12-18 to the new rule, and let each answer say in one plain line when the folder was read again because it changed
-  ("The export changed since it was opened; this answer is from the new files."). Keep the export as opened only when its
-  files did not change.
-
 
 ## Needs the owner
 
@@ -366,6 +355,13 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Every offline tool reads a changed export folder again** (reviewer's answer, 2026-12-21 15:20; done 2026-12-21):
+  each offline call checks the folder's files and reads it again when they changed; that answer says "The export changed
+  since it was opened; this answer is from the new files." (`export_changed`), once. The two tests of 2026-12-18 follow
+  the new rule; `offline_open`'s description and OFFLINE-MODE.md say so (7d4239c). On a copy of Project A's export:
+  unchanged questions 0.06-0.23 s with the check; after a file changed, 3.8 s (1,556 objects read again in 1.3 s, then
+  the cross-reference), and the next answer without the line. Copy deleted. Also fixed: the tests did not build on
+  .NET Framework 4.8 since 3fbaedd (`OperatingSystem.IsWindows()`), d5add50. Build 7d4239c.
 - [x] **The guard's times in UTC** (reviewer, 2026-12-21, from the review of 53a2e8d; done 2026-12-21): `Start-Openness.ps1` compares
   the announcement with `Get-Date`, the VM's local time, and `Allow-Openness.ps1` / `Start-Openness.ps1` log local times
   too. In December Lisbon is UTC, so today it is right; from the end of March it is an hour off, and an announcement
