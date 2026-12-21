@@ -276,6 +276,13 @@ before each item, act on the answers and delete answered questions once done. Cl
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
 - **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-13ec019` (`.mcpb` and `.zip`). Nothing is installed by it.
+- [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
+      (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
+      user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
+      saving. Only counts and times go in here.
+- [ ] **A copy of your export with GRAPH networks** (2026-12-21, *A GRAPH sequence from the owner's export*): the export
+      with 52 GRAPH networks (perhaps the zip of the next item), in a folder outside the repository (e.g. `C:\TIA-MCP-exports`); only counts and times go
+      in here.
 - [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
