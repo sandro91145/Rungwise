@@ -110,11 +110,14 @@ namespace TiaMcpBridge.Tests
         [Fact]
         public void At_150_percent_the_window_fits_a_laptop_screen()
         {
-            foreach (var area in new[] { new Rectangle(0, 0, 1366, 728), new Rectangle(0, 0, 1920, 1040), new Rectangle(1920, 0, 1280, 680) })
+            foreach (var wanted in new[] { new Rectangle(0, 0, 1366, 728), new Rectangle(0, 0, 1920, 1040), new Rectangle(1920, 0, 1280, 680) })
                 OnUi(form =>
                 {
                     form.Scale(new SizeF(1.5f, 1.5f));
-                    Assert.True(form.Height > area.Height || form.MinimumSize.Height > area.Height, "the test needs a window taller than the screen");
+                    // Windows keeps a window about as tall as the real screen at most, and the app sizes itself from it: on the VM's
+                    // 1918x878 screen (2026-12-21) the window could not get taller than 1040. Then the area is 100 px shorter than it.
+                    var area = form.Height > wanted.Height || form.MinimumSize.Height > wanted.Height ? wanted
+                             : new Rectangle(wanted.X, wanted.Y, wanted.Width, Math.Max(form.MinimumSize.Height, form.Height) - 100);
                     TiaMcpBridge.App.Theme.FitToScreen(form, area);
                     Assert.True(area.Contains(form.Bounds), area + ": " + form.Bounds);
                     Assert.True(form.MinimumSize.Width <= area.Width && form.MinimumSize.Height <= area.Height, form.MinimumSize.ToString());

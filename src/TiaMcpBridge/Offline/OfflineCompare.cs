@@ -54,8 +54,8 @@ namespace TiaMcpBridge.Offline
         static Dictionary<string, object> CompareMapped(string left, string right, string leftPlc, string rightPlc, string name, string match, int? from, int? to, bool codeOnly, List<Row> objects, bool brief, OfflineExport.NameMap map)
         {
             var watch = Stopwatch.StartNew();
-            var a = OfflineExports.FindOrOpen(left);
-            var b = string.IsNullOrWhiteSpace(right) ? a : OfflineExports.FindOrOpen(right);
+            var a = OfflineExports.FindOrOpen(left, fresh: true);          // a folder exported into again since (finding, 2026-12-21)
+            var b = string.IsNullOrWhiteSpace(right) ? a : OfflineExports.FindOrOpen(right, fresh: true);
             string pa, pb;
             if (ReferenceEquals(a, b))
             {

@@ -96,7 +96,32 @@ namespace TiaMcpBridge.Offline
         internal HashSet<string> NotReadIn { get; } = new HashSet<string>(StringComparer.Ordinal);
         public double Seconds { get; private set; }
 
-        /// <summary>The cross-reference index of each PLC, built by the first offline_find_references (the files do not change while open).</summary>
+        /// <summary>The folder's files as they were when it was read (see <see cref="FingerprintOf"/>); null when it could not be taken.</summary>
+        internal string Fingerprint { get; private set; }
+
+        /// <summary>
+        /// The number of files in the folder, their newest write time, their total size and their names, as one text: it changes when
+        /// TIA Portal exports into the folder again, or a file is added, deleted, renamed or changed. Null when the folder cannot be
+        /// walked. About 30 ms for the 1,557 files of a real export.
+        /// </summary>
+        internal static string FingerprintOf(string folder)
+        {
+            try
+            {
+                long count = 0, size = 0, newest = 0, names = 0;
+                foreach (var file in new DirectoryInfo(Io(folder)).EnumerateFiles("*", SearchOption.AllDirectories))
+                {
+                    count++;
+                    size += file.Length;
+                    newest = Math.Max(newest, file.LastWriteTimeUtc.Ticks);
+                    names += StringComparer.OrdinalIgnoreCase.GetHashCode(file.FullName);
+                }
+                return count + "|" + size + "|" + newest + "|" + names;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.Security.SecurityException) { return null; }
+        }
+
+        /// <summary>The cross-reference index of each PLC, built by the first offline_find_references (kept while the folder's fingerprint stays the same).</summary>
         internal Dictionary<string, (Tia.XrefIndex.PlcIndex index, List<string> failed, double seconds)> Xref { get; } =
             new Dictionary<string, (Tia.XrefIndex.PlcIndex, List<string>, double)>(StringComparer.Ordinal);
 
@@ -114,7 +139,8 @@ namespace TiaMcpBridge.Offline
                 throw new UserError("The folder " + root + " does not exist (or this user cannot see it): check the path; a network drive must be connected.");
 
             var watch = Stopwatch.StartNew();
-            var export = new OfflineExport { Folder = root, Name = Path.GetFileName(root) };
+            // taken before the files are read: a file written while they are read makes the next look read the folder again
+            var export = new OfflineExport { Folder = root, Name = Path.GetFileName(root), Fingerprint = FingerprintOf(root) };
             export.Language = ReadLanguage(root);
 
             // the folder is one PLC when it holds the areas or files itself; otherwise every folder in it is a PLC
@@ -668,16 +694,18 @@ namespace TiaMcpBridge.Offline
             return d;
         }
 
-        /// <summary>An open export by name or path, or a folder read now and kept open (offline_compare takes folders too).</summary>
-        public static OfflineExport FindOrOpen(string exportOrFolder)
+        /// <summary>An open export by name or path, or a folder read now and kept open (offline_compare takes folders too); fresh: read
+        /// again if its files changed since (a compare).</summary>
+        public static OfflineExport FindOrOpen(string exportOrFolder, bool fresh = false)
         {
             if (string.IsNullOrWhiteSpace(exportOrFolder)) return Find(null);
+            OfflineExport known;
             lock (sync)
             {
                 var wanted = Wanted(exportOrFolder);
-                var known = open.LastOrDefault(e => string.Equals(e.Folder, wanted, StringComparison.OrdinalIgnoreCase) || string.Equals(e.Name, wanted, StringComparison.OrdinalIgnoreCase));
-                if (known != null) return known;
+                known = open.LastOrDefault(e => string.Equals(e.Folder, wanted, StringComparison.OrdinalIgnoreCase) || string.Equals(e.Name, wanted, StringComparison.OrdinalIgnoreCase));
             }
+            if (known != null) return fresh ? Fresh(known) : known;      // outside the lock: reading a changed folder again takes seconds
             if (!Directory.Exists(OfflineExport.Io(exportOrFolder.Trim().Trim('"')))) return Find(exportOrFolder);
             Open(exportOrFolder);
             return Find(exportOrFolder);
@@ -696,19 +724,46 @@ namespace TiaMcpBridge.Offline
         /// <summary>The export named (its folder name or path), or the only one open.</summary>
         public static OfflineExport Find(string export)
         {
+            OfflineExport found;
             lock (sync)
             {
                 if (open.Count == 0) throw new UserError("No export folder is open: call offline_open with the folder TIA Portal exported into first.");
                 if (string.IsNullOrWhiteSpace(export))
                 {
-                    if (open.Count == 1) return open[0];
-                    throw new UserError("Several export folders are open: name one with 'export' (" + string.Join(", ", open.Select(e => e.Name)) + ").");
+                    if (open.Count != 1) throw new UserError("Several export folders are open: name one with 'export' (" + string.Join(", ", open.Select(e => e.Name)) + ").");
+                    found = open[0];
                 }
-                var wanted = Wanted(export);
-                return open.LastOrDefault(e => string.Equals(e.Folder, wanted, StringComparison.OrdinalIgnoreCase))
-                       ?? open.LastOrDefault(e => string.Equals(e.Name, wanted, StringComparison.OrdinalIgnoreCase))
-                       ?? throw new UserError("No open export '" + export + "'. Open: " + string.Join(", ", open.Select(e => e.Name)) + "; offline_open opens another.");
+                else
+                {
+                    var wanted = Wanted(export);
+                    found = open.LastOrDefault(e => string.Equals(e.Folder, wanted, StringComparison.OrdinalIgnoreCase))
+                            ?? open.LastOrDefault(e => string.Equals(e.Name, wanted, StringComparison.OrdinalIgnoreCase))
+                            ?? throw new UserError("No open export '" + export + "'. Open: " + string.Join(", ", open.Select(e => e.Name)) + "; offline_open opens another.");
+                }
             }
+            return found;          // the export as opened, until offline_open again (reviewer, 2026-12-18); a compare reads a changed folder again
+        }
+
+        /// <summary>
+        /// The export as its folder is now: read again when its files changed since it was read (a technician exports into the same
+        /// folder again and compares; the first reading was kept, finding 2026-12-21). A folder that cannot be walked now keeps the
+        /// reading there is (reading its files says then what is wrong); one that cannot be read again says why. Only for a compare
+        /// (offline_compare, the app); the other offline tools keep the export as opened until offline_open (reviewer, 2026-12-18).
+        /// </summary>
+        static OfflineExport Fresh(OfflineExport known)
+        {
+            var now = OfflineExport.FingerprintOf(known.Folder);
+            if (now == null || now == known.Fingerprint) return known;
+            OfflineExport again;
+            try { again = OfflineExport.Read(known.Folder); }
+            catch (Exception e) when (!(e is OutOfMemoryException) && !(e is UserError)) { Log.Warn("The export folder " + known.Folder + " changed and could not be read again: " + e.Message); return known; }
+            Log.Info("The export folder " + known.Folder + " changed since it was read: read again (" + again.Items.Count + " objects, " + again.Seconds + " s)");
+            lock (sync)
+            {
+                var at = open.IndexOf(known);
+                if (at >= 0) open[at] = again;
+            }
+            return again;
         }
 
         internal static string ResolvePlc(OfflineExport export, string plc)

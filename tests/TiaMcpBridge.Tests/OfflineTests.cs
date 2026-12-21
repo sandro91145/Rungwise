@@ -446,7 +446,7 @@ namespace TiaMcpBridge.Tests
             Assert.Equal("3 tags differ; 2 on fail-safe I/O: EStop_Channel, Spare_In", first.Summary);
             Assert.False(rows.Single(r => r.Name == "Outputs Line A").Safety);
 
-            // no safety block uses a tag: no mark (new folders: a folder compared once stays open as it was read)
+            // no safety block uses a tag: no mark
             var (left2, right2) = (Path.Combine(workDir, "Plain_Left"), Path.Combine(workDir, "Plain_Right"));
             foreach (var (from, to) in new[] { (left, left2), (right, right2) })
                 foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories).Where(f => !f.EndsWith("F_Stop.xml", StringComparison.Ordinal)))
@@ -457,6 +457,43 @@ namespace TiaMcpBridge.Tests
             var plain = Call("offline_compare", new JsonObject { ["left"] = left2, ["right"] = right2 });
             Assert.DoesNotContain("fail-safe I/O", plain["tag_changes"]!.ToJsonString());
             Assert.Null(plain["tag_changes_fail_safe"]);
+        }
+
+        [Fact]
+        public void A_folder_exported_into_again_is_read_again_by_the_next_compare()
+        {
+            // finding, 2026-12-21: a folder compared once stayed as first read; a file deleted since was still counted
+            var left = CopyFixture();
+            var right = Path.Combine(workDir, "Line_Export_Again");
+            foreach (var file in Directory.GetFiles(left, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(right + file.Substring(left.Length))!);
+                File.Copy(file, right + file.Substring(left.Length));
+            }
+            var first = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right });
+            Assert.Equal(0, first["changed"]!.GetValue<int>());
+            Assert.Equal(0, first["only_left"]!.GetValue<int>());
+            var blocks = Call("offline_list_blocks", new JsonObject { ["export"] = right })!.ToJsonString();
+            Assert.Contains("\"name\":\"Conveyor_Ctrl\"", blocks);
+
+            // exported again into the same folder: a block gone, a tag moved
+            File.Delete(Directory.GetFiles(right, "Conveyor_Ctrl.xml", SearchOption.AllDirectories).Single());
+            Replace(Path.Combine(right, "PLC_Line_A", "PLC tags", "Outputs Line A.xml"), "%Q10.1", "%Q10.2");
+            var again = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right });
+            Assert.Equal(1, again["only_left"]!.GetValue<int>());
+            Assert.Equal(1, again["changed"]!.GetValue<int>());
+            Assert.Equal(new[] { "Lamp_Fault: %Q10.1 → %Q10.2" }, again["tag_changes"]!["Outputs Line A"]!.AsArray().Select(l => l!.GetValue<string>()));
+            Assert.DoesNotContain("\"name\":\"Conveyor_Ctrl\"", Call("offline_list_blocks", new JsonObject { ["export"] = right })!.ToJsonString());
+
+            // a file renamed, nothing else: read again too (the table keeps its name from inside the file, so the compare stays the same)
+            var lamp = Path.Combine(right, "PLC_Line_A", "PLC tags", "Outputs Line A.xml");
+            File.Move(lamp, Path.Combine(right, "PLC_Line_A", "PLC tags", "Outputs Line B.xml"));
+            Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right });
+            Assert.Contains(OfflineExports.FindOrOpen(right).Items, i => i.FullPath.EndsWith("Outputs Line B.xml", StringComparison.Ordinal));
+
+            // unchanged: the same reading, not read again
+            Assert.Equal(OfflineExport.FingerprintOf(right), OfflineExports.FindOrOpen(right).Fingerprint);
+            Assert.Same(OfflineExports.FindOrOpen(right), OfflineExports.FindOrOpen(right));
         }
 
         [Fact]
