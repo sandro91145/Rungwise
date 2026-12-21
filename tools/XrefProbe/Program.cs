@@ -13,10 +13,11 @@ using Siemens.Engineering.SW.Blocks;
 using Siemens.Engineering.SW.Tags;
 using Siemens.Engineering.SW.Types;
 
-// XrefProbe <name> [<name> ...] [--all]
+// XrefProbe <name> [<name> ...] [--all] [--system]
 //   Attaches to the TIA Portal V20 that has a project open and prints, for each block, PLC data type, tag table or tag
 //   of that name, what TIA Portal's own cross-reference list says (sources, the objects referring to them, locations).
-//   --all lists objects without references too. Read-only: it changes nothing in the project.
+//   --all lists objects without references too. Blocks under System blocks (F-I/O DBs, F-system blocks) are searched
+//   too; --system also lists every block there with its group, type and language. Read-only: it changes nothing.
 static class Program
 {
     const string Api = @"C:\Program Files\Siemens\Automation\Portal V20\PublicAPI\V20";
@@ -28,7 +29,7 @@ static class Program
             var file = Path.Combine(Api, new AssemblyName(e.Name).Name + ".dll");
             return File.Exists(file) ? Assembly.LoadFrom(file) : null;
         };
-        if (args.Length == 0) { Console.Error.WriteLine("XrefProbe <name> [<name> ...] [--all]"); return 2; }
+        if (args.Length == 0 || args.All(a => a == "--all")) { Console.Error.WriteLine("XrefProbe <name> [<name> ...] [--all] [--system]"); return 2; }
         try { return Probe.Run(args); }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
     }
@@ -49,6 +50,10 @@ static class Probe
             Console.WriteLine("project " + project.Path.FullName);
             var plcs = Devices(project.Devices, project.DeviceGroups).SelectMany(d => Items(d.DeviceItems))
                 .Select(i => i.GetService<SoftwareContainer>()?.Software as PlcSoftware).Where(s => s != null).ToList();
+            if (args.Contains("--system"))
+                foreach (var plc in plcs)
+                    foreach (var (path, b) in SystemBlocks(plc))
+                        Console.WriteLine($"system {plc.Name} | {path} | {b.Name} | {b.GetType().Name} | {Attr(b, "ProgrammingLanguage")} | number {Attr(b, "Number")}");
             foreach (var name in names)
             {
                 var found = plcs.SelectMany(plc => Find(plc, name)).ToList();
@@ -86,6 +91,7 @@ static class Probe
     static IEnumerable<(string, object)> Find(PlcSoftware plc, string name)
     {
         foreach (var b in Blocks(plc.BlockGroup)) if (Same(b.Name, name)) yield return (b.GetType().Name, b);
+        foreach (var (path, b) in SystemBlocks(plc)) if (Same(b.Name, name)) yield return (b.GetType().Name + " in System blocks/" + path, b);
         foreach (var t in Types(plc.TypeGroup)) if (Same(t.Name, name)) yield return ("PlcType", t);
         foreach (var table in Tables(plc.TagTableGroup))
         {
@@ -97,6 +103,11 @@ static class Probe
     static bool Same(string a, string b) => string.Equals(a, b.Trim('"'), StringComparison.OrdinalIgnoreCase);
 
     static IEnumerable<PlcBlock> Blocks(PlcBlockGroup g) => g.Blocks.Concat(g.Groups.SelectMany(Blocks));
+    static IEnumerable<(string, PlcBlock)> SystemBlocks(PlcSoftware plc) =>
+        plc.BlockGroup is PlcBlockSystemGroup root ? root.SystemBlockGroups.SelectMany(g => SystemBlocks(g, g.Name)) : Enumerable.Empty<(string, PlcBlock)>();
+    static IEnumerable<(string, PlcBlock)> SystemBlocks(PlcSystemBlockGroup g, string path) =>
+        g.Blocks.Select(b => (path, b)).Concat(g.Groups.SelectMany(s => SystemBlocks(s, path + "/" + s.Name)));
+    static string Attr(PlcBlock b, string name) { try { return Convert.ToString(b.GetAttribute(name)); } catch (Exception) { return "?"; } }
     static IEnumerable<PlcType> Types(PlcTypeGroup g) => g.Types.Concat(g.Groups.SelectMany(Types));
     static IEnumerable<PlcTagTable> Tables(PlcTagTableGroup g) => g.TagTables.Concat(g.Groups.SelectMany(Tables));
     static IEnumerable<Device> Devices(DeviceComposition devices, DeviceUserGroupComposition groups) =>
