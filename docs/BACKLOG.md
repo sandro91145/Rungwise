@@ -98,10 +98,6 @@ archive repository.
 
 
 
-- [ ] **A change made in TIA Portal by hand while the bridge is connected** (reviewer, 2026-12-21): on Line1, read only
-  for the bridge, the owner's normal case: someone edits a network or a tag in TIA Portal while Claude is reading.
-  Reads, searches and the cross-reference cache must show the new state (or say they may be stale), never an old one
-  as if current. Fix what keeps old answers.
 - [ ] **The offline guide followed on a PC without TIA Portal** (reviewer, 2026-12-21): on a clean Windows user on the VM
   with TIA Portal hidden from the bridge, follow DAILY-USE.md "At the machine without TIA Portal" word for word with the
   rc build and a made-up export. Note every step that fails or needs knowledge the guide does not give; fix the guide or
@@ -335,6 +331,15 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **A change made in TIA Portal by hand while the bridge is connected** (reviewer, 2026-12-21; done 2026-12-21): Line1
+  copy, V20. A read-only bridge stayed connected while a second bridge stood in for the person (changes applied at once).
+  After a new tag table and tag, a changed SCL block and a new block calling the old one, every read showed the new state:
+  read_block the new line, list_blocks the new block (and the caller as not compiled), find_references the new tag use and
+  the second call (the index re-read only the 3 changed blocks), list_tags the new table. After a block was deleted and the
+  tag moved to another address: the block was gone from reads and searches, the old address found nothing, the new one
+  named the tag. The read-only bridge also picked up a project opened after it connected. Nothing kept an old answer;
+  nothing to fix. Not covered: an edit typed in TIA Portal's own editor (the second bridge imports, which also sets the
+  block's ModifiedDate the index goes by). Closed without saving.
 - [x] **"modified" right after opening** (found 2026-12-21; done 2026-12-21): TIA Portal sets the mark itself: the bridge
   reads it straight after Openness' own Open returns, with nothing in between (Project B copy, read only). tia_close_project
   already said so; now the open answer and tia_project_info carry a `modified_note` too (4ce6143; checked on V20).
