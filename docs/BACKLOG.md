@@ -109,9 +109,6 @@ archive repository.
   every block's networks one after another as a long review would (about 650 blocks). Time it, watch memory and TIA
   Portal's own memory, and make sure the bridge never slows TIA Portal down for the user working in it. Fix what grows.
 
-- [ ] **No stray files in a commit** (reviewer, 2026-12-21): commit c66a6c6 added an empty
-  `src/TiaMcpBridge/App/ModernControls.cs.new` (removed by the reviewer). Extend the local pre-commit guard to refuse
-  `*.new`, `*.orig`, `*.bak`, `*.tmp` and empty source files, and prove it once.
 - [ ] **A change made in TIA Portal by hand while the bridge is connected** (reviewer, 2026-12-21): on Line1, read only
   for the bridge, the owner's normal case: someone edits a network or a tag in TIA Portal while Claude is reading.
   Reads, searches and the cross-reference cache must show the new state (or say they may be stale), never an old one
@@ -334,6 +331,10 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **No stray files in a commit** (reviewer, 2026-12-21; done 2026-12-21): the local `pre-commit` guard refuses added
+  `*.new`, `*.orig`, `*.bak`, `*.tmp`, `*.rej` files and empty source files (`.cs`, `.ps1`, `.md`, `.xml`, `.json` …). Proved once:
+  a commit with an empty `.cs`, a `.cs.new` and an `.orig` was refused with all three named, nothing committed. The stray file came
+  from a script writing `<file>.new` next to the source; such files now go to the scratchpad (DEVELOPMENT.md).
 - [x] **Two exports of one PLC a week apart, in plain words for a shift report** (reviewer, 2026-12-21; done 2026-12-21): Project A's two
   real exports differ in one value only, so a copy of its export got a made-up week (a TON preset, a negation, an F-DB start value, a
   tag moved to another input, a DB removed and one added, a network title). The markdown read like a tool: "only on the left (removed)",
