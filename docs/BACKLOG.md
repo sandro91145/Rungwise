@@ -98,9 +98,6 @@ archive repository.
 
 
 
-- [ ] **System blocks in an offline compare** (reviewer, 2026-12-21): when two exports differ only in what a System block
-  would hold (an F-I/O DB's parameters, an F-instruction's instance DB), the compare says it cannot see that, instead of
-  "not changed". Made-up fixtures; the wording matches the online refusal from today so both read the same.
 - [ ] **Reading a whole PLC in one sitting, timed** (reviewer, 2026-12-21): on Project B in TIA Portal, read only, ask for
   every block's networks one after another as a long review would (about 650 blocks). Time it, watch memory and TIA
   Portal's own memory, and make sure the bridge never slows TIA Portal down for the user working in it. Fix what grows.
