@@ -122,6 +122,11 @@ archive repository.
   the chat; trim the answers that repeat the same notes every time (safety note, version, hints) to once per chat where
   the tool can tell.
 
+- [ ] **Looking at other programs, carefully** (reviewer, 2026-12-21): to name the program behind another Openness window
+  the bridge now lists processes and asks Windows which files each has mapped. Make sure this only runs while such a
+  window is open, never on every call; that it stays read only (no memory contents read); that it never takes more than
+  a second or two on a busy engineering PC; and that an antivirus or a locked-down PC refusing it just leaves the name out.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
