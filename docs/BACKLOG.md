@@ -98,10 +98,6 @@ archive repository.
 
 
 
-- [ ] **A refused or slow TIA Portal, from Claude Desktop** (reviewer, 2026-12-21): with TIA Portal busy (a compile
-  running, a dialog open, a project still loading), each common tool answers within its time limit with a plain "TIA
-  Portal is busy, try again" and never hangs Claude Desktop. Time it on V20 with Line1; fix what hangs.
-
 - [ ] **System blocks in an offline compare** (reviewer, 2026-12-21): when two exports differ only in what a System block
   would hold (an F-I/O DB's parameters, an F-instruction's instance DB), the compare says it cannot see that, instead of
   "not changed". Made-up fixtures; the wording matches the online refusal from today so both read the same.
@@ -270,15 +266,13 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-81f8057` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-86c651b` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
       and `.liblink` files, and those are checked against a made-up imitation so far.
 - **A second release candidate, when you want one** (2026-12-21): the notes are in CHANGELOG.md under *0.15.0-rc.2*. Say the word
       (and the version) here, and the session makes the release as DEVELOPMENT.md describes; nothing is tagged until then.
-- **Do not answer an Openness prompt on the VM, 2026-12-21 06:45 to 07:15 and 07:35 to 07:50** (test *A refused or slow TIA Portal*): a copy of the
-      bridge in the session's scratchpad asks for access on purpose; the session closes the window and removes what TIA Portal wrote.
 - [ ] **Read a shift report, about 3 minutes** (2026-12-21, *Two exports … for a shift report*): in Claude Desktop with the newest
       build, ask "compare these two exports for my shift report" on two exports of one of your PLCs a few days apart. Is every row
       something a technician on the shift understands? Write down the words that are not.
@@ -337,6 +331,13 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **A refused or slow TIA Portal, from Claude Desktop** (reviewer, 2026-12-21; done 2026-12-21): V20, Line1 copy, two
+  bridges. *Compile* (35 s) in one: the other answered tia_status 0.2 s, list_blocks 17.6 s (waits for the compile),
+  read_networks 0.6 s, find_references 5.7 s, list_tags 0.2 s. *Another program's Openness window open*: TIA Portal answers
+  no program; the bridge answered every 40-50 s, named the window and after 5 min said it waits long, but asked the user
+  to allow "TiaMcpBridge" though it was allowed: fixed in 76e8cb6 (it reads TIA Portal's list for its own exe and hash and
+  says the window is for ANOTHER program; checked on V20 07:35). *Project loading*: reopening took 4 s, so a second
+  bridge found it open (list_blocks 16 s); no call hung.
 - [x] **No stray files in a commit** (reviewer, 2026-12-21; done 2026-12-21): the local `pre-commit` guard refuses added
   `*.new`, `*.orig`, `*.bak`, `*.tmp`, `*.rej` files and empty source files (`.cs`, `.ps1`, `.md`, `.xml`, `.json` …). Proved once:
   a commit with an empty `.cs`, a `.cs.new` and an `.orig` was refused with all three named, nothing committed. The stray file came
