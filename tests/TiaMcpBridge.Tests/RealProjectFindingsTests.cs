@@ -732,6 +732,14 @@ namespace TiaMcpBridge.Tests
                 ("no blocks", () => System.IO.File.WriteAllText(file, withoutBlocks.ToJsonString())),
                 ("deleted", () => System.IO.File.Delete(file)),
             };
+            // deleted while a search runs, after the search read it: written again (Line1, 2026-12-21: it stayed gone, and the next
+            // search read all 937 blocks again)
+            XrefIndex.AfterLoad = p => System.IO.File.Delete(p);
+            try { Assert.Equal(uses, Find()["count"]!.GetValue<int>()); }
+            finally { XrefIndex.AfterLoad = null; }
+            Assert.True(System.IO.File.Exists(file), "deleted while searching: not written again");
+            Assert.Equal(0, Find()["index"]![0]!["read_now"]!.GetValue<int>());
+
             foreach (var (what, damage) in damages)
             {
                 damage();

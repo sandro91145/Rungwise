@@ -73,6 +73,9 @@ namespace TiaMcpBridge.Tia
             return new string((name ?? "x").Select(c => invalid.Contains(c) || c == '/' || c == '\\' ? '_' : c).ToArray());
         }
 
+        /// <summary>Tests: runs after the cache file was read, while the search goes on (to delete it in between).</summary>
+        internal static Action<string> AfterLoad;
+
         /// <summary>How often a long read says how far it is (tests set it lower).</summary>
         internal static TimeSpan ProgressEvery = TimeSpan.FromSeconds(3);
 
@@ -83,6 +86,7 @@ namespace TiaMcpBridge.Tia
             var path = FilePath(project, plc.Label);
             var clock = System.Diagnostics.Stopwatch.StartNew();
             var old = Load(path);
+            AfterLoad?.Invoke(path);
             if (old != null && old.Format != CurrentFormat) old = null;
             var loaded = clock.Elapsed;
 
@@ -169,7 +173,10 @@ namespace TiaMcpBridge.Tia
             }
             NameDeclarations(result.Index);
             // written only when something changed: the file of a big project is ~17 MB
-            var changed = old == null || result.Read > 0 || old.Blocks.Count != result.Index.Blocks.Count || old.ProjectPath != result.Index.ProjectPath;
+            // ... or when the file went away while the search ran (Line1, 2026-12-21: deleted mid-search, it stayed gone and the
+            // next search read all 937 blocks again, 48 s)
+            var changed = old == null || result.Read > 0 || old.Blocks.Count != result.Index.Blocks.Count || old.ProjectPath != result.Index.ProjectPath ||
+                          !File.Exists(path);
             var beforeSave = clock.Elapsed;
             if (changed) result.NotSaved = Save(path, result.Index);
             else result.Index = old;
