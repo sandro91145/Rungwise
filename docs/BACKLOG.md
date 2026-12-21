@@ -114,6 +114,11 @@ archive repository.
   export tree and the compare work with the keyboard alone (Tab order, Enter, arrows, a search box reachable by a key),
   and the window is usable at 125% and 150% Windows scaling on a small screen. Fix what is not.
 
+- [ ] **System blocks in TIA Portal, read only** (reviewer, 2026-12-21): the offline safety check now says which F-I/O DBs
+  and F-instruction instance DBs an export lacks. Online, `tia_find_references` and `tia_read_networks` on such a DB
+  (Line1, V20) should either answer or say plainly that the block sits under System blocks, never "not found". Check and
+  fix, read only, with made-up tests.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
