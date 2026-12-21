@@ -102,6 +102,45 @@ archive repository.
   questions DAILY-USE.md starts with on Line1. Time each step and note every message a new user would not understand;
   fix the words. Nothing may need knowledge the README does not give.
 
+- [ ] **Every read tool's biggest answer, again** (reviewer, 2026-12-21, batch 2): after today's shortenings (PLC and
+  library note said once, compact JSON), find the biggest answer of each read tool on Project A and Line1 again. Each one
+  over 30 KB must page or point to a narrower call; write the sizes before and after here.
+- [ ] **Offline and online agree on STL and GRAPH** (reviewer, 2026-12-21, batch 2): on Project B, read 10 STL and 10
+  GRAPH blocks both ways (tia_read_networks and offline_read_networks on its export) and fix every difference in what
+  they say, as was done for 20 blocks on 2026-12-19.
+- [ ] **offline_check on Project A, counted by hand** (reviewer, 2026-12-21, batch 2): every kind on the Project A export;
+  time and memory; then check 10 findings of each kind by hand in TIA Portal and write true and false findings here. Fix
+  or narrow any kind with more than 2 of 10 false.
+- [ ] **Fail-safe check with nested data types** (reviewer, 2026-12-21, batch 2): structs of arrays of structs, arrays of
+  data types with Bool rows, a data type inside a data type inside an array, placed just before fail-safe I/O. Measure
+  10 such sizes with V20's compiler (as for the 2-D Bool arrays) and make them tests; any tag that would overlap must be
+  refused.
+- [ ] **TIA Portal killed in the middle of a write** (reviewer, 2026-12-21, batch 2): on a test copy only, in direct-write
+  mode, end TIA Portal's process during a write of a source and during a tag-table replace. Afterwards: the backup is
+  there, the log says what happened, no pending change is lost, the bridge answers in plain words, and reopening the
+  project shows either the old or the new block, never a half one. Write the result here.
+- [ ] **Backup and restore, round trip** (reviewer, 2026-12-21, batch 2): on a Project B copy, replace and restore 5
+  blocks of each language (LAD, FBD, SCL, STL, GRAPH), 3 DBs and 2 tag tables; export before and after and compare them
+  offline: nothing may differ.
+- [ ] **Read-only mode changes nothing, proven** (reviewer, 2026-12-21, batch 2): on Line1 in read-only mode, call every
+  tool that read-only offers with realistic arguments; export before and after and compare offline: no difference, and
+  no file under the bridge's data folder besides the log and the cross-reference cache.
+- [ ] **Two bridges on one project at once** (reviewer, 2026-12-21, batch 2): one stages and applies changes in review
+  mode while the other searches and reads, for 15 minutes, on a test copy. No damaged staging, log or cache; each
+  answer right; the reader is told when the project changed under it.
+- [ ] **Two hours of mixed calls** (reviewer, 2026-12-21, batch 2): a script of the 20 commonest read calls on Project A,
+  in random order, for two hours on V20. Memory, handles and threads of the bridge and of TIA Portal every 10 minutes;
+  nothing may grow without bound. Write the curve here.
+- [ ] **Every refusal and error, read once** (reviewer, 2026-12-21, batch 2): list every UserError text in src/; each must
+  say in plain words what happened and what to do next, and never name a developer term. Fix the ones that do not; a
+  test that lists them and checks for the words the offline plain-word test already bans.
+- [ ] **The app at 150 % and 200 % scaling** (reviewer, 2026-12-21, batch 2): set the VM user's display scaling to 150 %
+  and 200 %, open every window and view of the app (tree, compare, pending changes, activity, export views): nothing cut
+  off or overlapping, keyboard still works. Fix what is wrong; set the scaling back.
+- [ ] **A big DB, read and staged** (reviewer, 2026-12-21, batch 2): a made-up global DB of 10,000 members (arrays and
+  structs) on a test project: read it, page through it, stage start-value changes to 50 members in review mode, compare
+  in the app, apply. Time each step and keep every answer under the size limit.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
@@ -264,6 +303,10 @@ before each item, act on the answers and delete answered questions once done. Cl
   indentation is 36 of 241 KB (15%) in 40 questions on Line1, more in long lists (6 of 38 KB in one where-used answer).
   Compact JSON is as clear to Claude and would save that in every chat, but a user who opens a tool call in Claude
   Desktop then sees one long line. Make answers compact (tests compare values, not layout), or keep them indented?
+  **Reviewer (2026-12-21 17:15):** compact, for every tool and the offline tools too. The owner asked about tokens, and
+  15% of every chat is worth more than a pretty tool view that users rarely open. Keep the app's own views and any file
+  the user saves (reports, the ticket table) as they are. One test that a whole answer has no indentation; measure the 40
+  questions on Line1 again and write the saving here.
 
 ## Needs the owner
 
