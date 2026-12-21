@@ -98,11 +98,6 @@ archive repository.
 
 
 
-- [ ] **"modified" right after opening** (found 2026-12-21): tia_open_project of the Project B copy answered
-  `"modified": true` before any call that changes anything (read-only bridge). Find out whether TIA Portal does that itself
-  for this project (open it by hand and look at the title bar's asterisk) or something the bridge does on opening. If it is
-  TIA Portal, say so in the answer, so that nobody thinks the bridge changed the project; if it is the bridge, stop it.
-
 - [ ] **A change made in TIA Portal by hand while the bridge is connected** (reviewer, 2026-12-21): on Line1, read only
   for the bridge, the owner's normal case: someone edits a network or a tag in TIA Portal while Claude is reading.
   Reads, searches and the cross-reference cache must show the new state (or say they may be stale), never an old one
@@ -260,6 +255,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 06:12 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 3153753 (v0.15.0-rc.1-43-g3153753)
 - 2026-12-21 07:13 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 76e8cb6 (v0.15.0-rc.1-50-g76e8cb6)
 - 2026-12-21 08:01 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 8a24ab0 (v0.15.0-rc.1-54-g8a24ab0)
+- 2026-12-21 08:53 · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 4ce6143 (v0.15.0-rc.1-59-g4ce6143)
 
 ## Questions for the reviewer
 
@@ -274,7 +270,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-8a24ab0` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-4ce6143` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
       or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
       `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
@@ -339,6 +335,9 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **"modified" right after opening** (found 2026-12-21; done 2026-12-21): TIA Portal sets the mark itself: the bridge
+  reads it straight after Openness' own Open returns, with nothing in between (Project B copy, read only). tia_close_project
+  already said so; now the open answer and tia_project_info carry a `modified_note` too (4ce6143; checked on V20).
 - [x] **Reading a whole PLC in one sitting, timed** (reviewer, 2026-12-21; done 2026-12-21): Project B copy, V20, read only,
   tia_read_networks for all 351 code blocks (the ~650 included the DBs), GRAPH blocks as XML; 6 passes, 1 + 2 + 3 in three
   bridges. 0.6-0.74 s a block (median), at most 1.9 s; a pass 4-4.5 min; only the expected refusals (17 GRAPH, the F-OB).
