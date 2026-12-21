@@ -274,6 +274,8 @@ END_FUNCTION_BLOCK
             Assert.Equal("tia-portal", result["serverInfo"]!["name"]!.GetValue<string>());
             Assert.Equal(BridgeVersion.Text, result["serverInfo"]!["version"]!.GetValue<string>());
             Assert.Contains("tia_write_source", result["instructions"]!.GetValue<string>());
+            // a PC without TIA Portal: Claude starts with the export, not tia_connect (offline guide walk-through, 2026-12-21)
+            Assert.Contains("offline_open with the export folder", result["instructions"]!.GetValue<string>());
 
             var old = Rpc("initialize", new JsonObject { ["protocolVersion"] = "1999-01-01" });
             Assert.Equal("2025-06-18", old["result"]!["protocolVersion"]!.GetValue<string>());

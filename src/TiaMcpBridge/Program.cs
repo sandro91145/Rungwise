@@ -49,6 +49,7 @@ The server talks MCP over stdin/stdout; configure it as a stdio server in your M
 #endif
             string tiaVersion = Environment.GetEnvironmentVariable("TIA_MCP_VERSION");
             string dll = Environment.GetEnvironmentVariable("TIA_MCP_OPENNESS_DLL");
+            var dllFrom = "the variable TIA_MCP_OPENNESS_DLL";
             string logFile = Environment.GetEnvironmentVariable("TIA_MCP_LOG");
             bool readOnly = Switches.On(Environment.GetEnvironmentVariable("TIA_MCP_READ_ONLY"), "TIA_MCP_READ_ONLY");
             bool readOnlyFlag = false;
@@ -71,7 +72,7 @@ The server talks MCP over stdin/stdout; configure it as a stdio server in your M
                 switch (args[i].ToLowerInvariant())
                 {
                     case "--tia-version": tiaVersion = Next(); break;
-                    case "--openness-dll": dll = Next(); break;
+                    case "--openness-dll": dll = Next(); dllFrom = "--openness-dll"; break;
                     case "--log": logFile = Next(); break;
                     case "--read-only": readOnly = true; readOnlyFlag = true; break;
                     case "--check": check = true; break;
@@ -126,6 +127,7 @@ The server talks MCP over stdin/stdout; configure it as a stdio server in your M
             Log.Init(logFile);
             WatchForCrashes();
             OpennessRuntime.ConfiguredDll = string.IsNullOrWhiteSpace(dll) ? null : dll.Trim('"');
+            OpennessRuntime.ConfiguredDllFrom = dllFrom;
             OpennessRuntime.ConfiguredMajor = OpennessLocator.ParseMajor(tiaVersion);
             // the app and the dashboard too: opened by a read-only bridge (tia_open_app), they inherit TIA_MCP_READ_ONLY and must not
             // apply pending changes or restore backups either (reviewer, 2026-12-10)

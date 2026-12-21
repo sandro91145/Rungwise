@@ -114,7 +114,10 @@ that works without it. Nothing here changes the PLC, the project or the export.
    one; a double-click shows one block side by side. Or ask Claude: "compare C:\Exports\Line_A_2026-12-11 with
    C:\Exports\Line_A_2026-12-18, briefly".
 5. **Read the answer from the top.**
-   - *Safety program* comes first: "not changed", or "CHANGED" with the blocks. If it changed and nobody planned that, stop
+   - If it starts with **INCOMPLETE**, one export lacks a block or data type that its code names: it was not exported
+     along (add it to the workspace and *Synchronize* again), or it was deleted in the project and is still named. Until
+     then something can look unused or removed only because it is missing from that folder.
+   - *Safety program* comes next: "not changed", or "CHANGED" with the blocks. If it changed and nobody planned that, stop
      here and ask the person responsible for safety. An export holds no safety signature, nor the F-I/O DBs and the F-instructions' instance DBs
      (TIA Portal keeps them under *System blocks*): compare the signature in TIA
      Portal too (*Safety Administration*).

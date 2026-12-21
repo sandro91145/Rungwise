@@ -24,6 +24,9 @@ namespace TiaMcpBridge.Tia
         static bool resolverInstalled;
 
         public static string ConfiguredDll { get; set; }
+
+        /// <summary>Where ConfiguredDll came from, as the user set it: "--openness-dll" or the variable TIA_MCP_OPENNESS_DLL.</summary>
+        public static string ConfiguredDllFrom { get; set; } = "--openness-dll";
         public static int? ConfiguredMajor { get; set; }
 
         public static Assembly Engineering { get; private set; }
@@ -58,9 +61,10 @@ namespace TiaMcpBridge.Tia
             if (!string.IsNullOrEmpty(ConfiguredDll))
             {
                 if (!File.Exists(ConfiguredDll))
-                    throw new UserError("The configured Openness DLL does not exist: " + ConfiguredDll + ". Correct the path after --openness-dll, or remove " +
-                                        "that option: the bridge then finds the installed TIA Portal by itself.");
-                reason = "path given with --openness-dll";
+                    throw new UserError("The configured Openness DLL does not exist: " + ConfiguredDll + ". Correct the path " +
+                                        (ConfiguredDllFrom == "--openness-dll" ? "after --openness-dll, or remove that option" : "in " + ConfiguredDllFrom + ", or remove it") +
+                                        ": the bridge then finds the installed TIA Portal by itself.");
+                reason = "path given with " + ConfiguredDllFrom;
                 var major = OpennessLocator.ParseMajor(System.Text.RegularExpressions.Regex.Match(ConfiguredDll, @"V(\d+)").Value) ?? 0;
                 return new OpennessInstall { Major = major, DllPath = ConfiguredDll, Source = "configured" };
             }

@@ -26,6 +26,7 @@ Typical workflow:
 4. tia_list_blocks / tia_read_block / tia_list_tags to understand the existing program BEFORE changing it.
 5. tia_write_source to create or update SCL blocks, DBs and UDTs (use 'folder' to keep new blocks together). It compiles the written blocks and returns errors; fix them and call it again until there are no errors. Compile the whole PLC (tia_compile) at the end of bigger changes.
 6. tia_save_project only when the user asks for it.
+Exported files (no TIA Portal needed): offline_open with the export folder, then the offline_ tools (offline_compare for two exports); never tia_connect for them.
 
 Rules:
 - tia_write_source REPLACES existing blocks with the same name. Read a block first if you are modifying it, and keep everything you were not asked to change.

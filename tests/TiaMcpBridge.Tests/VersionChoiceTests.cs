@@ -156,7 +156,7 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
-        public void A_given_dll_path_comes_before_everything_and_must_exist()
+        public void A_given_dll_path_comes_before_everything_must_exist_and_is_named_as_it_was_given()
         {
             Installed(20, 21);
             Running(21);
@@ -168,6 +168,16 @@ namespace TiaMcpBridge.Tests
             var e = Assert.Throws<UserError>(() => OpennessRuntime.Choose(out _));
             Assert.StartsWith("The configured Openness DLL does not exist: ", e.Message);
             Assert.Contains("remove that option", e.Message);
+
+            // set with the variable, not the option: the answer names the variable (seen 2026-12-21, offline guide walk-through)
+            OpennessRuntime.ConfiguredDllFrom = "the variable TIA_MCP_OPENNESS_DLL";
+            try
+            {
+                var byVariable = Assert.Throws<UserError>(() => OpennessRuntime.Choose(out _)).Message;
+                Assert.Contains("Correct the path in the variable TIA_MCP_OPENNESS_DLL, or remove it: the bridge then finds", byVariable);
+                Assert.DoesNotContain("--openness-dll", byVariable);
+            }
+            finally { OpennessRuntime.ConfiguredDllFrom = "--openness-dll"; }
         }
 
         [Fact]
