@@ -112,6 +112,13 @@ archive repository.
   running, a dialog open, a project still loading), each common tool answers within its time limit with a plain "TIA
   Portal is busy, try again" and never hangs Claude Desktop. Time it on V20 with Line1; fix what hangs.
 
+- [ ] **System blocks in an offline compare** (reviewer, 2026-12-21): when two exports differ only in what a System block
+  would hold (an F-I/O DB's parameters, an F-instruction's instance DB), the compare says it cannot see that, instead of
+  "not changed". Made-up fixtures; the wording matches the online refusal from today so both read the same.
+- [ ] **Reading a whole PLC in one sitting, timed** (reviewer, 2026-12-21): on Project B in TIA Portal, read only, ask for
+  every block's networks one after another as a long review would (about 650 blocks). Time it, watch memory and TIA
+  Portal's own memory, and make sure the bridge never slows TIA Portal down for the user working in it. Fix what grows.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
