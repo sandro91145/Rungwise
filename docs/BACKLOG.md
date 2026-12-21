@@ -111,11 +111,6 @@ archive repository.
   questions DAILY-USE.md starts with on Line1. Time each step and note every message a new user would not understand;
   fix the words. Nothing may need knowledge the README does not give.
 
-- [ ] **One long chat, many questions** (reviewer, 2026-12-21): a technician keeps one Claude Desktop chat open all shift.
-  Ask 40 mixed questions on Line1 through the bridge in one session, read only, and measure how much each answer adds to
-  the chat; trim the answers that repeat the same notes every time (safety note, version, hints) to once per chat where
-  the tool can tell.
-
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
@@ -264,6 +259,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 15:56 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 6325efb (v0.15.0-rc.1-96-g6325efb)
 - 2026-12-21 16:14 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit bdb0701 (v0.15.0-rc.1-99-gbdb0701)
 - 2026-12-21 16:32 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 7750b06 (v0.15.0-rc.1-101-g7750b06)
+- 2026-12-21 17:01 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit ce87ed1 (v0.15.0-rc.1-103-gce87ed1)
 
 ## Questions for the reviewer
 
@@ -273,11 +269,16 @@ questions it can answer here instead of under *Needs the owner* ("is this fix th
 before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
 (releases, money, their projects) still go under *Needs the owner*.
 
+- **Answers without indentation?** (2026-12-21, *One long chat, many questions*) Every answer is indented JSON; the
+  indentation is 36 of 241 KB (15%) in 40 questions on Line1, more in long lists (6 of 38 KB in one where-used answer).
+  Compact JSON is as clear to Claude and would save that in every chat, but a user who opens a tool call in Claude
+  Desktop then sees one long line. Make answers compact (tests compare values, not layout), or keep them indented?
+
 ## Needs the owner
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-7750b06` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-ce87ed1` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
@@ -354,6 +355,15 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **One long chat, many questions** (reviewer, 2026-12-21; done 2026-12-21): one read-only bridge session on Line1
+  (V20), 40 mixed questions (blocks, networks, where used, tags, project info, pending changes, status): 241 KB of
+  answers. Notes repeated across answers are small (`tia_status`'s speed note and DLL paths, a safety block's note: a few
+  hundred characters each, about 4 KB in all); they stay: Claude Desktop runs one bridge for all its chats, so the bridge
+  cannot tell a new chat, and "once per session" would hide them from the next chat. The waste was inside answers: where
+  used named the same PLC on each of 122 rows, the block list ended 34 rows with "(changes only through the type, in TIA
+  Portal)". Both said once now (ce87ed1). Same 40 questions again: 226 KB (-6%); where used 38.0 → 31.8 KB with the
+  same 122 rows, the block list 19.0 → 17.5 KB with the same 40. JSON indentation is 15% of all answers: question below.
+  Closed without saving. Build ce87ed1.
 - [x] **A project marked changed by an earlier bridge** (2026-12-21, from *Closing a project the bridge opened*; done
   2026-12-21): `tia_close_project` without `save` on a project this bridge found open now adds that it cannot tell
   whether someone edited it, since TIA Portal also sets the mark when a program opens a project through Openness (an
