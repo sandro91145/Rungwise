@@ -109,6 +109,18 @@ archive repository.
   every block's networks one after another as a long review would (about 650 blocks). Time it, watch memory and TIA
   Portal's own memory, and make sure the bridge never slows TIA Portal down for the user working in it. Fix what grows.
 
+- [ ] **No stray files in a commit** (reviewer, 2026-12-21): commit c66a6c6 added an empty
+  `src/TiaMcpBridge/App/ModernControls.cs.new` (removed by the reviewer). Extend the local pre-commit guard to refuse
+  `*.new`, `*.orig`, `*.bak`, `*.tmp` and empty source files, and prove it once.
+- [ ] **A change made in TIA Portal by hand while the bridge is connected** (reviewer, 2026-12-21): on Line1, read only
+  for the bridge, the owner's normal case: someone edits a network or a tag in TIA Portal while Claude is reading.
+  Reads, searches and the cross-reference cache must show the new state (or say they may be stale), never an old one
+  as if current. Fix what keeps old answers.
+- [ ] **The offline guide followed on a PC without TIA Portal** (reviewer, 2026-12-21): on a clean Windows user on the VM
+  with TIA Portal hidden from the bridge, follow DAILY-USE.md "At the machine without TIA Portal" word for word with the
+  rc build and a made-up export. Note every step that fails or needs knowledge the guide does not give; fix the guide or
+  the bridge.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
