@@ -65,6 +65,8 @@ li.done .who{color:var(--tick);font-weight:600}
 .card.you{border:2px solid var(--you)}
 .card h2{font-size:19px}
 .card .sub{font-size:13px;color:var(--mute);margin-bottom:6px}
+.card h3.yg{font-size:14px;margin:12px 0 2px;color:var(--you)}
+.card .unl{display:block;font-size:12px;color:var(--mute);font-weight:400}
 .card li .where{margin-left:auto;font-size:12px;color:var(--mute);white-space:nowrap;padding-left:6px}
 details.fin{margin-top:12px}
 details.fin summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--mute);padding:6px 0;list-style:none}
@@ -144,6 +146,28 @@ const COLS=[
  {stop:4,t:"Stops 4 and 5: daily use, 1.0",sub:"1 decision for you, 8 small tests that need your hands",groups:[
   ["Held up by you",[["Code signing: choose a certificate","you",""]]],
   ["Tests that need your hands, any time",[["Click through the app on V21","you","14 Dec"],["Kill the app while it applies","you","14 Dec"],["A block open in the editor, unsaved","you","14 Dec"],["Library type instances on V20","you",""],["Three project languages","you",""],["Pending changes list with many entries","you","14 Dec"],["A hand-drawn network to compare","you","14 Dec"],["Real library blocks as test files? (decide)","you",""]]]]}];
+/* Your list: the open items under "Needs the owner" in docs/BACKLOG.md, in plain words.
+   [what to do, how long, group, what it unlocks for the VM ("" when nothing)] */
+const YOU=[
+ ["Log on to Project C once in TIA Portal V20 and leave it open","2 min","1","the third real project"],
+ ["Copy your export with the GRAPH networks to C:\\TIA-MCP-exports","2 min","1","GRAPH read from a real export"],
+ ["Put the zip of your 9 Dec PLC export (VCI) in C:\\TIA-MCP-exports","2 min","1","offline mode on a real export"],
+ ["Add two project languages (de-DE, pt-PT) to ZZ_Lang_Scratch_Test, save, close","3 min","1","the three-language test"],
+ ["Make two library types in the test copy (ZZ_Callee and a UDT), release them","5 min","1","the library-type guard on V20"],
+ ["Click test: the app opens an export folder","2 min","2",""],
+ ["Click test: the app compares two exported files","2 min","2",""],
+ ["Click test: the app compares two export folders","2 min","2",""],
+ ["Use the app two minutes with the keyboard only","2 min","2",""],
+ ["Read a shift report in Claude Desktop","3 min","2",""],
+ ["Install the newest build over the old one, with pending changes waiting","3 min","2",""],
+ ["The offline guide in the app and in Claude Desktop","10 min","2",""],
+ ["A first hour, timed, following the README","15 min","2",""],
+ ["Code signing for 1.0: choose a certificate","decision","3",""],
+ ["A second release candidate (0.15.0-rc.2): say when","decision","3",""],
+];
+const YOU_GROUPS={"1":"On the VM: unblocks the VM's work","2":"Short tests with the newest build (C:\\TIA-MCP-builds, the newest folder)","3":"Decisions"};
+/* VM items that cannot finish before one of yours */
+const WAITS=["Offline 5: a real export, on the VM only","A GRAPH sequence from the export, offline","The owner’s three new projects","What a long wait looks like in Claude Desktop","The release candidate installed from GitHub, as a user would","A technician’s first hour, from the README","A new user’s first day on Claude Desktop, end to end"];
 /* ===== end of DATA ===== */
 
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -157,9 +181,10 @@ document.getElementById('headline').textContent=`Stop 3 of 5: the release candid
 const clean=t=>esc(t.replace(/ \(new\)$/,''));
 const li=(t,where,you)=>`<li class="${you?'you':''}"><span class="box"></span><span class="txt">${you?`<b>${clean(t)}</b>`:clean(t)}</span><span class="where">${where}</span></li>`;
 document.getElementById('now').innerHTML=
- `<div class="card you"><h2>Waiting on you (${openYou.length})</h2><div class="sub">Each a few minutes, or a decision</div><ul>${openYou.map(([t,st])=>li(t,st===3?'for the RC':'for 1.0',1)).join('')||'<div class="none">Nothing</div>'}</ul></div>`+
- `<div class="card"><h2>The VM's open list (${openVm.length})</h2><div class="sub">Worked through in order; it finishes several an hour</div><ul>${openVm.map(([t,g])=>li(t,'',0)).join('')||'<div class="none">Nothing</div>'}</ul></div>`;
-FIGS.forEach(f=>{if(f[1]==='open for the VM')f[0]=String(openVm.length);if(f[1].startsWith('of your tasks'))f[0]=String(openYou.length)});
+ `<div class="card you"><h2>Your list (${YOU.length})</h2><div class="sub">Everything that waits on you. Nothing else on this page is yours.</div>`+
+ Object.keys(YOU_GROUPS).map(k=>{const items=YOU.filter(y=>y[2]===k);return items.length?`<h3 class="yg">${esc(YOU_GROUPS[k])}</h3><ul>${items.map(y=>`<li class="you"><span class="box"></span><span class="txt"><b>${esc(y[0])}</b>${y[3]?`<span class="unl">lets the VM do: ${esc(y[3])}</span>`:''}</span><span class="where">${esc(y[1])}</span></li>`).join('')}</ul>`:''}).join('')+`</div>`+
+ `<div class="card"><h2>The VM's open list (${openVm.length})</h2><div class="sub">Worked through in order; it finishes several an hour</div><ul>${openVm.map(([t,g])=>li(t,WAITS.includes(t.replace(/ \(new\)$/,''))?'waits on you':'',0)).join('')||'<div class="none">Nothing</div>'}</ul></div>`;
+FIGS.forEach(f=>{if(f[1]==='open for the VM')f[0]=String(openVm.length);if(f[1].startsWith('of your tasks'))f[0]=String(YOU.length)});
 FIGS.forEach(f=>{if(f[1].startsWith('of your tasks'))f[1]='waiting on you'});
 document.getElementById('figs').innerHTML=FIGS.map(f=>`<div class="fg"><div class="num">${f[0]}</div><span>${f[1]}</span></div>`).join('');
 
