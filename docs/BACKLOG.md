@@ -108,6 +108,17 @@ archive repository.
   CHANGELOG.md under a heading for `0.15.0-rc.2`, in plain words for a technician (what you will notice, what is now
   refused), so the owner can approve a second release candidate when they want. No tag: the owner decides.
 
+- [ ] **Names and comments with accents, spaces and odd signs** (reviewer, 2026-12-21): plants use German, Portuguese
+  and French comments and names (umlauts, `ç`, `é`, spaces, `/`, `"` quoted names) and export folders with spaces in the
+  path. Made-up fixtures with all of these; every online and offline read, search, compare and the app show them
+  unchanged, and a search finds them however the user types the letter case.
+- [ ] **A week of use does not fill the disk** (reviewer, 2026-12-21): measure what the log, the activity journal, the
+  backups, the cross-reference cache and the review builds grow to in a busy day on the VM, and make sure each is kept
+  to a stated size or age, said in the README. Nothing a user needs to undo a change may be removed early.
+- [ ] **The app without a mouse** (reviewer, 2026-12-21): a technician on a laptop at the machine. Every button, the
+  export tree and the compare work with the keyboard alone (Tab order, Enter, arrows, a search box reachable by a key),
+  and the window is usable at 125% and 150% Windows scaling on a small screen. Fix what is not.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
