@@ -96,7 +96,6 @@ namespace TiaMcpBridge.Tia
         /// </summary>
         public static string ByOthers(string projectPath)
         {
-            if (string.IsNullOrEmpty(projectPath)) return null;
             var names = new List<string>();
             string last = null;
             lock (Seen)
@@ -105,7 +104,7 @@ namespace TiaMcpBridge.Tia
                     {
                         var length = File.Exists(file) ? new FileInfo(file).Length : 0;
                         if (!Seen.TryGetValue(file, out var from)) { Seen[file] = length; continue; }
-                        if (length == from) continue;
+                        if (length == from || string.IsNullOrEmpty(projectPath)) continue;                // no project yet: from here on is watched
                         if (length < from) from = 0;                                                       // it became the .1 file; a new one began
                         using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                         {

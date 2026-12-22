@@ -860,6 +860,8 @@ Rules:
                     }                    catch (Exception e)
                     {
                         if (s?.LostDuring(e) is string lost) throw new UserError(lost + AfterLosing(tool)) { ProjectChecked = true };
+                        // "No block named X" while another bridge replaces X
+                        if (!tool.Writes && e is UserError u && ChangeLog.ByOthers(s?.ProjectFile) is string changed) throw new UserError(u.Message + " " + changed, u.Details) { ProjectChecked = u.ProjectChecked };
                         throw;
                     }
                 };

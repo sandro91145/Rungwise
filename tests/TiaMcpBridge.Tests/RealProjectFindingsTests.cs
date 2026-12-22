@@ -150,8 +150,14 @@ namespace TiaMcpBridge.Tests
                 Assert.Contains("1 block being replaced right now: search again in a moment", Find()["index"]!.ToJsonString());
                 name.SetValue(block, "Swapped");
                 Assert.Equal(1, Find()["count"]!.GetValue<int>());
-            }
-            finally { XrefIndex.ListAgainAfter = pause; name.SetValue(block, "Swapped"); }
+
+                // in no folder at all for a moment: between its creation and the move to its folder
+                XrefIndex.ListAgainAfter = 400;
+                name.SetValue(block, "Moving_Now");
+                back = System.Threading.Tasks.Task.Run(async () => { await System.Threading.Tasks.Task.Delay(150); name.SetValue(block, "Swapped"); });
+                Assert.Contains("\"block\":\"Swapped\"", Find()["usages"]!.ToJsonString());
+                await back;
+            }            finally { XrefIndex.ListAgainAfter = pause; name.SetValue(block, "Swapped"); }
         }
 
         [Fact]
@@ -187,6 +193,14 @@ namespace TiaMcpBridge.Tests
                 Assert.Null(Told());                                                // once
                 File.AppendAllText(ChangeLog.FilePath, "2:00.000\",\"project_path\":" + JsonValue.Create(mine)!.ToJsonString() + ",\"block\":\"Pump_4\"}\n");
                 Assert.Contains("'Pump_4' (last at 15:22:00)", Told());             // the line that was half there
+                Other("Pump_6", mine);
+                Assert.Contains("Since your last call another bridge or the app changed 'Pump_6'", CallRaw("tia_read_block", new JsonObject { ["name"] = "Not_There" }).text);
+
+                // watched from the first call on, before a project is open
+                ChangeLog.ForgetSeen();
+                Assert.Null(ChangeLog.ByOthers(null));
+                Other("Pump_7", mine);
+                Assert.Contains("'Pump_7'", Told());
                 File.Delete(ChangeLog.FilePath);                                    // rolled over: a new, shorter file
                 Other("Pump_5", mine);
                 Assert.Contains("'Pump_5'", Told());

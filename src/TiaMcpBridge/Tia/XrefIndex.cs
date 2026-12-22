@@ -109,8 +109,14 @@ namespace TiaMcpBridge.Tia
             // a block that another bridge, the app or the user replaces during this walk has no name any more: list again, or it would be missing
             // from the answer without a word (two bridges on V20, 2026-12-22: "The bridge made an error of its own")
             var items = Listed();
-            for (var again = 0; again < 3 && items.Any(x => x.name == null); again++) { System.Threading.Thread.Sleep(ListAgainAfter); items = Listed(); }
-            var gone = items.RemoveAll(x => x.name == null);
+            // and one that is moved to its folder just now is in neither of the two: a block of the last index that is not there is looked for once more
+            bool Missing()
+            {
+                if (old == null) return false;
+                var now = new HashSet<string>(items.Where(x => x.name != null).Select(x => x.kind == "PlcTagTable" ? "tag table " + x.name : x.name), StringComparer.OrdinalIgnoreCase);
+                return old.Blocks.Keys.Any(k => !now.Contains(k));
+            }
+            for (var again = 0; again < 3 && (items.Any(x => x.name == null) || (again == 0 && Missing())); again++) { System.Threading.Thread.Sleep(ListAgainAfter); items = Listed(); }            var gone = items.RemoveAll(x => x.name == null);
             if (gone > 0) result.Failed.Add(gone + (gone == 1 ? " block" : " blocks") + " being replaced right now: search again in a moment");            Say(what + ": " + items.Count + " objects, comparing them with the last time");
             var toRead = new List<(object item, string folder, string type, string name, string key, string modified)>();
             foreach (var (item, folder, type, name) in items)
