@@ -110,9 +110,6 @@ archive repository.
   questions DAILY-USE.md starts with on Line1. Time each step and note every message a new user would not understand;
   fix the words. Nothing may need knowledge the README does not give.
 
-- [ ] **Backup and restore, round trip** (reviewer, 2026-12-21, batch 2): on a Project B copy, replace and restore 5
-  blocks of each language (LAD, FBD, SCL, STL, GRAPH), 3 DBs and 2 tag tables; export before and after and compare them
-  offline: nothing may differ.
 - [ ] **Read-only mode changes nothing, proven** (reviewer, 2026-12-21, batch 2): on Line1 in read-only mode, call every
   tool that read-only offers with realistic arguments; export before and after and compare offline: no difference, and
   no file under the bridge's data folder besides the log and the cross-reference cache.
@@ -131,6 +128,10 @@ archive repository.
 - [ ] **A big DB, read and staged** (reviewer, 2026-12-21, batch 2): a made-up global DB of 10,000 members (arrays and
   structs) on a test project: read it, page through it, stage start-value changes to 50 members in review mode, compare
   in the app, apply. Time each step and keep every answer under the size limit.
+- [ ] **A write on a big project looks for a free block number twice** (2026-12-22, from *Backup and restore, round trip*): on Project B an
+  import takes 7 s to stage and 9 s to apply; about 3 s of each is the phase `import: number free`, and 1 to 2 s `safety: find block`.
+  See whether one walk through the blocks can serve both, or whether staging can leave the number to the apply. Do not weaken
+  either check; measure before and after.
 
 ## After 1.0 (feature freeze until then)
 
@@ -385,6 +386,13 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Backup and restore, round trip** (reviewer, 2026-12-21, batch 2; done 2026-12-22): on the Project B copy (V20), in review mode
+  (each step staged and applied): 5 blocks each of LAD, FBD, SCL, STL and GRAPH, 3 DBs and 2 tag tables, all `ZZ_` copies as the rules
+  ask. Each exported, replaced with a changed version (networks removed, a constant, a step's name, a start value, a tag's address and
+  a tag less; the export showed the change), restored from the backup the replacement made, exported again: **30 of 30 the same
+  character for character**, but for the export's date; `offline_compare`: 0 changed. Project B has no LAD and only 3 STL blocks:
+  the 5 LAD blocks (2 to 25 networks, two with German and English titles and comments) and 2 of the STL are made up. A block that
+  does not compile cannot be exported, so it was not part of this. Nothing changed in the bridge. Closed without saving.
 - [x] **TIA Portal killed in the middle of a write** (reviewer, 2026-12-21, batch 2; done 2026-12-22): V20's process ended on a test
   copy (an SCL block of 1,500 lines and a table of 600 tags, saved as version 1) 4.0 and 7.5 s into a source write of version 2,
   3 s into a tag table replace, and while a pending change was being applied; fourteen kills in all, before and after the fixes.
