@@ -22,10 +22,11 @@ namespace TiaMcpBridge.Offline
 
         // a message or communication block that is always enabled is only switched on: counted, not listed. Switched off, it is listed.
         // (a real PLC, 2026-12-22: 51 of 114 rows were the enable of one alarm block, wired to a tag in its 68 other calls)
-        static readonly Regex Message = new Regex("alarm|messag|meldung|diagnos|mqtt|iot|publish|logg(er|ing)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        static readonly Regex Message = new Regex("alarm|messag|(?<!r(ü|ue)ck)meldung|diagnos|mqtt|(?<![a-z])iot|publish|logg(er|ing)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         static readonly Regex Enable = new Regex("enabl|freigabe|(?<![a-z])frg(?![a-z])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        internal sealed class Finding        {
+        internal sealed class Finding
+        {
             public OfflineItem Block;
             public string Called, Pin, Text;      // Text: the whole line, for a constant; null for an open pin
             public bool Off;                      // a bypass that is always FALSE
@@ -60,7 +61,8 @@ namespace TiaMcpBridge.Offline
             if (on.Count > 0)
                 answer["messages_on"] = Count(on.Sum(g => g.Count()), "enable input") + " of message or communication blocks always TRUE, so switched on: not listed (" +
                                         string.Join(", ", on.Take(5).Select(g => g.Key + " in " + Count(g.Count(), "call"))) + (on.Count > 5 ? ", …" : "") + ").";
-            if (open.Count > 0)            {
+            if (open.Count > 0)
+            {
                 answer["left_open"] = open.Take(max).Select(g => g.First().Called + ": " + g.First().Pin + " not wired in " + Count(g.Count(), "call") + " (" +
                     string.Join(", ", g.Select(f => f.Block.Name).Distinct().Take(3)) + (g.Select(f => f.Block.Name).Distinct().Count() > 3 ? ", …" : "") + ")").ToList();
                 answer["left_open_note"] = "An FB input left open keeps the value in its instance DB: offline_instances shows the start values.";

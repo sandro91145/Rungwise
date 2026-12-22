@@ -2102,8 +2102,9 @@ namespace TiaMcpBridge.Tests
             File.WriteAllText(Path.Combine(blocks, "F_Valves.xml"), Document("F_Valves", "F_FBD", "FC", "",
                 Network("F_FBD", Bool(21, "TRUE") + Global(22, "Door_Closed") + ValveCall("F_Valve_DB"), Wire(21, "Interlock") + Wire(22, "Release_Open") + Wire(22, "In7"))));
             // a message block's enable: TRUE only switches it on (counted, not listed); FALSE switches it off (listed); a release of it stays
-            string Alarm(string pin, string value) => Network("FBD", Bool(21, value) + "<Call UId=\"50\"><CallInfo Name=\"Send_Alarm\" BlockType=\"FC\">" + Pin(pin) + "</CallInfo></Call>", Wire(21, pin));
-            if (messages) File.WriteAllText(Path.Combine(blocks, "Messages.xml"), Document("Messages", "FBD", "FC", "", Alarm("enableIn", "TRUE") + Alarm("enableIn", "TRUE") + Alarm("enableIn", "FALSE") + Alarm("Release", "TRUE")));
+            string Alarm(string pin, string value, string called = "Send_Alarm") => Network("FBD", Bool(21, value) + "<Call UId=\"50\"><CallInfo Name=\"" + called + "\" BlockType=\"FC\">" + Pin(pin) + "</CallInfo></Call>", Wire(21, pin));
+            if (messages) File.WriteAllText(Path.Combine(blocks, "Messages.xml"), Document("Messages", "FBD", "FC", "", Alarm("enableIn", "TRUE") + Alarm("enableIn", "TRUE") + Alarm("enableIn", "FALSE") + Alarm("Release", "TRUE") +
+                Alarm("enableIn", "TRUE", "Pilot_Valve") + Alarm("enableIn", "TRUE", "Rückmeldung_Ventil")));     // "iot" and "Meldung" inside a word: no message blocks
             File.WriteAllText(Path.Combine(blocks, "Valves_Text.scl"),
                 "FUNCTION \"Valves_Text\" : Void\nVERSION : 0.1\nBEGIN\n   // \"Valve_Box\"(Interlock := TRUE);\n   #Enable := TRUE;\n   \"Valve_5_DB\"(Start := (#a AND #b),\n" +
                 "                Interlock := TRUE,   // until the sensor is there\n                Release_Open := \"Door_Closed\");\nEND_FUNCTION\n");
@@ -2112,9 +2113,10 @@ namespace TiaMcpBridge.Tests
             var answer = Call("offline_check", new JsonObject { ["what"] = "interlocks" });
             if (messages)
             {
-                Assert.StartsWith("8 inputs that look", answer["result"]!.GetValue<string>());
+                Assert.StartsWith("10 inputs that look", answer["result"]!.GetValue<string>());
                 Assert.Equal("2 enable inputs of message or communication blocks always TRUE, so switched on: not listed (Send_Alarm: enableIn in 2 calls).", answer["messages_on"]!.GetValue<string>());
-                Assert.Equal(new[] { "network 3, Send_Alarm: the input enableIn is always FALSE", "network 4, Send_Alarm: the input Release is always TRUE" },
+                Assert.Equal(new[] { "network 3, Send_Alarm: the input enableIn is always FALSE", "network 4, Send_Alarm: the input Release is always TRUE",
+                                     "network 5, Pilot_Valve: the input enableIn is always TRUE", "network 6, Rückmeldung_Ventil: the input enableIn is always TRUE" },
                              answer["by_block"]!["Messages"]!.AsArray().Select(l => l!.GetValue<string>()));
                 return;
             }
