@@ -11,6 +11,11 @@ archive repository.
 
 ## Open
 
+- **Note from the reviewer, 2026-12-22 15:15 UTC: the owner is away** until a note here says otherwise. Nobody can click, log on or
+  answer a window on the PC. Start nothing that needs that: no test that opens an *Openness access* window, no logon, no installs. Put
+  such steps under *Needs the owner* and go on with the next item you can do alone. Do not stop the loop because an item waits for
+  the owner. Your chat is nearly full: commit and push after every finished step, and read docs/DEVELOPMENT.md again after a summary.
+
 - [ ] **The restart may close its own idle window after a usage limit** (the owner's decision, 2026-12-22: "Allow closing it"). In
   `tools/Rungwise-Loop.ps1`, a check may end a Claude Code session only when **all** of these hold; anything it cannot find out
   means it closes nothing:
