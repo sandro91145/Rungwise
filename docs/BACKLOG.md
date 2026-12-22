@@ -126,6 +126,9 @@ archive repository.
 - [ ] **A lost change is still marked in the app** (2026-12-22, from *Applied, but lost when TIA Portal closed*): the marks on changed blocks and
   the *Changes by Claude* list come from `changes.jsonl`, which does not know that the project was never saved. Take a lost change's mark
   away, or show it as lost; keep its backup reachable.
+- [ ] **An argument a tool does not have is ignored without a word** (2026-12-22, from *Two hours of mixed calls*): `tia_list_tags` called with
+  `name_contains`, which it does not have, answered with all tables as if it had filtered. No tool checks for this. Say in the answer which
+  argument was not used and which ones the tool has (or refuse it for a writing tool); a call with the right arguments stays as it is.
 
 ## After 1.0 (feature freeze until then)
 
