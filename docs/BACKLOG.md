@@ -11,6 +11,30 @@ archive repository.
 
 ## Open
 
+- [ ] **Restart the VM's loop by itself, with an off switch** (the owner's request, 2026-12-22). The loop stops at a usage limit or
+      when the session ends, and then waits for the owner for hours. Write it as small PowerShell scripts in `tools/`, plus a
+      short how-to in `docs/DEVELOPMENT.md`:
+  1. **A check every 15 minutes** (a Windows scheduled task of the logged-on user, not elevated, only while that user is logged
+     on, because TIA Portal needs the desktop). It starts Claude Code in the Rungwise folder with the `/loop` line only when all
+     of these hold: the switch is on; no Claude Code session is running for this folder (never two loops); the last start was
+     over an hour ago; the checkout is on `main`. Changes not committed yet are left alone: the new session looks at them first.
+  2. **The off switch, off by default.** Two shortcuts for the owner, "Rungwise loop ON" and "Rungwise loop OFF", that write one
+     small state file outside the repository. OFF means no new start. It never kills a running session: it says in plain words
+     whether one is still working and how to stop it. No state file, or one that cannot be read, counts as OFF.
+  3. **No useless restarts.** After a usage limit, wait until the limit resets. When the loop ended because nothing was left to
+     do alone, start again only after a new commit on `origin/main` changed `docs/BACKLOG.md`. After 3 starts in a row that end
+     within 5 minutes, switch itself OFF and say why.
+  4. **Visible:** a log line for each check that starts something or refuses to, with the reason, outside the repository. The
+     session opens in a normal window, and with Remote Control if the installed Claude Code can do that at start (check its
+     `--help`, do not guess).
+  5. **Same rules as today:** the permission mode the owner uses now, no password or key in any file, and
+     `tools/Start-Openness.ps1` still guards every program that talks to TIA Portal.
+  6. **Proof without starting a real loop:** a dry-run mode that only prints the decision, tried for each case above (off, no
+     file, session running, started recently, usage limit, nothing to do, 3 short runs).
+
+  **Do not register the scheduled task yourself.** Write one install and one uninstall command, and put the install under "Needs
+  the owner" (about 5 minutes: read it, run it, switch ON, check that OFF works). Tick this item when the scripts and the dry
+  runs are done.
 - **Note from the reviewer, 2026-12-21 12:15:** at 10:29 the loop stopped, judging every open item to need the owner.
   These can be done alone, without Claude Desktop's window or a click: *Looking at other programs, carefully* (made-up
   tests plus timing on the VM), *A tag table changed between two exports, line by line* (made-up fixtures first, then
