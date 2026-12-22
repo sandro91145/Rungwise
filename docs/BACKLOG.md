@@ -314,6 +314,9 @@ before each item, act on the answers and delete answered questions once done. Cl
   starts without you and asks for no permission, as when you start it by hand. Double-click *Rungwise loop ON*, close this
   session's window, wait 15 minutes for a new one, then *Rungwise loop OFF* and read what it says. **Decided 2026-12-22:** after a
   usage limit the check may close a window it opened itself (item at the top of *Open*). Install after that is in, or install again then.
+- **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
+      is (2026-12-20). They are gone from the current files; keep them out with the guard.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-22-b6f71bc` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
