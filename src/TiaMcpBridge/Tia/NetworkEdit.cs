@@ -16,6 +16,8 @@ namespace TiaMcpBridge.Tia
     internal static class NetworkEdit
     {
         public const int MaxNetworksPerRead = 10;
+        /// <summary>One network's SimaticML above this is not sent: a client takes about 60 KB in one answer.</summary>
+        public const int MaxNetworkBytes = 60000;
         const int MaxOperandsInOverview = 40;
         public const int MaxOverviewRows = 150;
 
@@ -203,11 +205,25 @@ namespace TiaMcpBridge.Tia
                 read[0]["lines_shown"] = (skip + 1) + "–" + end + " of " + count;
                 if (end < count) rest = "Lines " + (end + 1) + "–" + count + " of network " + first + " are not in this answer: go on with from=" + first + " and from_line=" + (end + 1) + ". ";
             }
-            else if (read.Count == 1 && PlcOps.MaxListChars < Mcp.McpServer.AnswerChars(result))   // SimaticML goes back whole, so it is never cut
-                rest = "This network is long. To only look at it: " +
-                       ((read[0]["language"] as string)?.EndsWith("STL", StringComparison.OrdinalIgnoreCase) == true && !codeLines
-                           ? "tia_read_block with from_line=1 returns the block's source as text, in parts. "
-                           : "overview=true with from=" + first + " and to=" + first + " lists its operands and calls. ");
+            else if (read.Count == 1 && PlcOps.MaxListChars < Mcp.McpServer.AnswerChars(result))
+            {
+                // SimaticML goes back whole, so it is never cut: sent whole while a client takes it, else not at all. An SCL block is
+                // one network and is written as source: 907 KB of SimaticML in one answer on a real project (V20, 2026-12-22)
+                var size = Mcp.McpServer.AnswerBytes(result);
+                bool Is(string text, string language) => text != null && text.EndsWith(language, StringComparison.OrdinalIgnoreCase);
+                var scl = !codeLines && result.TryGetValue("language", out var blockLanguage) && Is(blockLanguage as string, "SCL");
+                var instead = scl ? "tia_read_block returns the block's source, in parts. "
+                    : !codeLines && Is(read[0]["language"] as string, "STL") ? "tia_read_block with from_line=1 returns the block's source as text, in parts. "
+                    : "overview=true with from=" + first + " and to=" + first + " lists its operands and calls. ";
+                if (scl || size > MaxNetworkBytes)
+                {
+                    read[0].Remove("xml");
+                    result["content_left_out"] = "Network " + first + " is too big for one answer (" + size / 1000 + " KB), so it is not here: " + instead.TrimEnd() +
+                                                 (scl || readOnly ? "" : " A change in this network is made in TIA Portal.");
+                    return result;
+                }
+                rest = "This network is long. To only look at it: " + instead;
+            }
             result["hint"] = rest + (wanted > last ? "Networks " + (last + 1) + "–" + wanted + " are not in this answer (" + (tooLong ? "too long for one answer" : "at most " + MaxNetworksPerRead + " at a time") + "): go on with from=" + (last + 1) + ". " : "") +
                              (readOnly ? onlyRead :
                              "To change a network, send its whole <SW.Blocks.CompileUnit> element (changed) to tia_edit_networks. Keep the xmlns of the network source; " +

@@ -120,6 +120,25 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(true, Late.TryGet(item, "IsConsistent"));
         }
 
+        [Theory]
+        [InlineData("SCL", 40000, false, "tia_read_block returns the block's source, in parts.")]
+        [InlineData("FBD", 40000, true, "overview=true with from=1 and to=1")]
+        [InlineData("STL", 40000, true, "tia_read_block with from_line=1")]
+        [InlineData("FBD", 150000, false, "A change in this network is made in TIA Portal.")]
+        [InlineData("STL", 150000, false, "tia_read_block with from_line=1")]
+        public void One_network_too_big_for_an_answer_says_what_to_read_instead(string language, int size, bool sent, string says)
+        {
+            // V20, a real project, 2026-12-22: an SCL block is one network, and its SimaticML came as 907 KB in one answer
+            var xml = "<Document><SW.Blocks.FC ID=\"0\"><AttributeList><Name>Big</Name></AttributeList><ObjectList><SW.Blocks.CompileUnit ID=\"1\"><AttributeList><NetworkSource>" +
+                      "<Part Name=\"" + new string('x', size) + "\"/>" + "</NetworkSource><ProgrammingLanguage>" + language + "</ProgrammingLanguage></AttributeList></SW.Blocks.CompileUnit></ObjectList></SW.Blocks.FC></Document>";
+            var answer = NetworkEdit.ReadUnits(new System.Collections.Generic.Dictionary<string, object> { ["name"] = "Big", ["language"] = language }, xml,
+                                               System.Xml.Linq.XDocument.Parse(xml), "Big", 1, 999, false, null);
+            var network = ((System.Collections.Generic.List<System.Collections.Generic.Dictionary<string, object>>)answer["networks"]).Single();
+            Assert.Equal(sent, network.ContainsKey("xml"));
+            Assert.Contains(says, (string)answer[sent ? "hint" : "content_left_out"]);
+            Assert.True(sent || Mcp.McpServer.AnswerBytes(answer) < 2000);
+        }
+
         [Fact]
         public void The_overview_of_a_block_with_hundreds_of_networks_comes_in_pages()
         {
