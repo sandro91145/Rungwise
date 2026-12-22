@@ -10,7 +10,13 @@
   A check starts Claude Code only when all of these hold: the switch is ON; no Claude Code session is open for the checkout;
   the last start was over an hour ago; a usage limit has reset; when the loop stopped by itself, docs/BACKLOG.md has a newer
   commit on origin/main; the checkout is on 'main'. What it cannot find out counts as "do not start". Three starts in a row
-  that end within 5 minutes switch it OFF. It never ends a session.
+  that end within 5 minutes switch it OFF.
+
+  After a usage limit the window stays open, so a check may close one session and start a new one (the owner's decision,
+  2026-12-22), only when all of these hold: this script opened that session itself (it runs in the window noted in starts.json,
+  both told by process id and start time); Claude Code lists it as idle, for at least 10 minutes; its transcript ends at a usage
+  limit whose reset time could be read and has passed; it is the only session open for the checkout. It looks again right before
+  closing. A session the owner started is never closed, nor any other program. OFF closes nothing.
 
   The session it starts has the permission mode the owner uses on this VM (--dangerously-skip-permissions: nothing is asked)
   and Remote Control. Install copies this file to the state folder, so the version the owner read is the one that runs; after
@@ -26,6 +32,8 @@ param(
     # for trying the check on made-up files
     [string]$State = (Join-Path $env:LOCALAPPDATA 'RungwiseLoop'),
     [string]$ClaudeHome = (Join-Path $env:USERPROFILE '.claude'),
+    [string]$ClaudeExe = 'claude',
+    [string]$StartedAt,                            # run: which entry of starts.json it is
     [string]$BacklogChanged,                       # instead of asking git: when docs/BACKLOG.md last changed on origin/main
     [datetime]$Now = (Get-Date)
 )
@@ -74,10 +82,11 @@ function Get-OpenSessions {
         $process = Get-Process -Id $s.pid -ErrorAction SilentlyContinue
         if (-not $process -or $process.ProcessName -notin 'claude', 'node') { continue }                        # left over from an ended session
         $listed[[int]$s.pid] = $true
+        $began = try { "$($process.StartTime.ToFileTimeUtc())" } catch { $null }
         $cwd = "$($s.cwd)".Replace('/', '\').TrimEnd('\')
         if ($cwd -ne $root -and -not $cwd.StartsWith($root + '\', [StringComparison]::OrdinalIgnoreCase)) { continue }
         $since = if ($s.statusUpdatedAt) { [DateTimeOffset]::FromUnixTimeMilliseconds([long]$s.statusUpdatedAt).LocalDateTime } else { $null }
-        $found += [pscustomobject]@{ Id = $s.pid; Status = "$($s.status)"; Since = $since }
+        $found += [pscustomobject]@{ Id = [int]$s.pid; Status = "$($s.status)"; Since = $since; Began = $began; Same = ($began -and $began -eq "$($s.procStart)"); Session = "$($s.sessionId)" }
     }
     foreach ($p in Get-Process claude -ErrorAction SilentlyContinue) {
         if ($listed[$p.Id]) { continue }
@@ -88,11 +97,11 @@ function Get-OpenSessions {
     return $found
 }
 
-# How the last session ended, from the end of its transcript: at a usage limit, stopped by itself, or neither.
-function Get-LastEnd {
+# How a session ended, from the end of its transcript: at a usage limit, stopped by itself, or neither. Without an id, the last one.
+function Get-LastEnd([string]$session) {
     $folder = Join-Path (Join-Path $ClaudeHome 'projects') ($Repo.TrimEnd('\') -replace '[^A-Za-z0-9]', '-')
-    $last = Get-ChildItem $folder -Filter *.jsonl -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
-    $end = [pscustomobject]@{ Written = $null; LimitAt = $null; LimitText = $null; StoppedAt = $null }
+    $last = Get-ChildItem $folder -Filter $(if ($session) { "$session.jsonl" } else { '*.jsonl' }) -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+    $end = [pscustomobject]@{ Written = $null; LimitAt = $null; LimitText = $null; StoppedAt = $null; AtLimit = $false }
     if (-not $last) { return $end }
     $end.Written = $last.LastWriteTime
     $stream = [IO.File]::Open($last.FullName, 'Open', 'Read', 'ReadWrite, Delete')
@@ -102,10 +111,12 @@ function Get-LastEnd {
         $text = (New-Object IO.StreamReader($stream, [Text.Encoding]::UTF8)).ReadToEnd()
     } finally { $stream.Dispose() }
     foreach ($line in $text.Split("`n")) {
+        if ($line -like '*"type":"user"*') { $end.AtLimit = $false }                                            # someone went on after the limit
         if ($line -notlike '*"type":"assistant"*') { continue }
         try { $entry = $line | ConvertFrom-Json } catch { continue }                                              # the first line is cut
         if ($entry.type -ne 'assistant') { continue }
         $at = ([datetime]$entry.timestamp).ToLocalTime()
+        $end.AtLimit = [bool]($entry.isApiErrorMessage -and $entry.error -eq 'rate_limit')
         if ($entry.isApiErrorMessage) {
             if ($entry.error -eq 'rate_limit') { $end.LimitAt = $at; $end.LimitText = "$(@($entry.message.content)[0].text)" }
             continue
@@ -119,16 +130,16 @@ function Get-LastEnd {
 }
 
 # "... resets 1pm (Europe/Lisbon)", "... resets 3:30pm", "... resets Dec 25, 1pm": the first such time after the limit was hit.
-# The time is read as this PC's. A text it cannot read: 5 hours after the limit.
-function Get-LimitReset([datetime]$hit, [string]$text) {
+# The time is read as this PC's. A text it cannot read: 5 hours after the limit, or nothing with -Known.
+function Get-LimitReset([datetime]$hit, [string]$text, [switch]$Known) {
     $m = [regex]::Match($text, 'resets\s+(?:at\s+)?(?:(?<month>[A-Z][a-z]{2})[a-z]*\s+(?<day>\d{1,2}),?\s+(?:at\s+)?)?(?<hour>\d{1,2})(?::(?<minute>\d{2}))?\s*(?<half>am|pm)', 'IgnoreCase')
-    if (-not $m.Success) { return $hit.AddHours(5) }
+    if (-not $m.Success) { if ($Known) { return $null }; return $hit.AddHours(5) }
     $hour = [int]$m.Groups['hour'].Value % 12
     if ($m.Groups['half'].Value -eq 'pm') { $hour += 12 }
     $minute = if ($m.Groups['minute'].Success) { [int]$m.Groups['minute'].Value } else { 0 }
     if ($m.Groups['month'].Success) {
         $month = [array]::IndexOf(@('jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'), $m.Groups['month'].Value.ToLowerInvariant()) + 1
-        if ($month -eq 0) { return $hit.AddHours(5) }
+        if ($month -eq 0) { if ($Known) { return $null }; return $hit.AddHours(5) }
         $reset = Get-Date -Year $hit.Year -Month $month -Day ([int]$m.Groups['day'].Value) -Hour $hour -Minute $minute -Second 0
         if ($reset -lt $hit.AddDays(-1)) { $reset = $reset.AddYears(1) }
         return $reset
@@ -147,26 +158,80 @@ function Get-BacklogChange {
     return ([DateTimeOffset]::Parse($when, [Globalization.CultureInfo]::InvariantCulture)).LocalDateTime
 }
 
+# Does this session run in a window that this script opened and noted? The window is told by its process id and start time; the
+# session by its parent, which must have started before it.
+function Test-OwnSession($session) {
+    if (-not $session.Same) { return $false }                                                                     # another program has that id now
+    $mine = @(Get-Starts | Where-Object { $_.window -and $_.windowBegan })
+    $id = $session.Id
+    foreach ($step in 1..3) {
+        $process = Get-CimInstance Win32_Process -Filter "ProcessId=$id" -ErrorAction SilentlyContinue
+        $parent = if ($process) { Get-Process -Id $process.ParentProcessId -ErrorAction SilentlyContinue } else { $null }
+        if (-not $parent) { return $false }
+        $began = "$($parent.StartTime.ToFileTimeUtc())"
+        if ([long]$began -gt [long]$session.Began) { return $false }                                              # the parent ended, its id was used again
+        $entry = $mine | Where-Object { [int]$_.window -eq $parent.Id -and "$($_.windowBegan)" -eq $began } | Select-Object -Last 1
+        if ($entry) { return $entry }
+        $id = $parent.Id
+    }
+    return $false
+}
+
+# May this check close the open session? Why not, or $null and the session with how it ended.
+function Get-Closable($open) {
+    function Not([string]$why) { [pscustomobject]@{ Session = $null; End = $null; Entry = $null; Why = $why } }
+    if ($open.Count -ne 1) { return Not "$($open.Count) sessions are open" }
+    $s = $open[0]
+    if ($s.Status -ne 'idle' -or -not $s.Since) { return Not 'it is not idle' }
+    if (($Now - $s.Since).TotalMinutes -lt 10) { return Not "idle for only $([int]($Now - $s.Since).TotalMinutes) minutes (at least 10)" }
+    $entry = Test-OwnSession $s
+    if (-not $entry) { return Not 'not opened by this script, so it is never closed' }
+    if (-not $s.Session) { return Not 'its transcript is not known' }
+    $end = Get-LastEnd $s.Session
+    if (-not $end.LimitAt -or -not $end.AtLimit) { return Not 'its transcript does not end at a usage limit' }
+    $reset = Get-LimitReset $end.LimitAt $end.LimitText -Known
+    if (-not $reset) { return Not 'when the usage limit resets cannot be read' }
+    if ($Now -lt $reset.AddMinutes(2)) { return Not "the usage limit resets at $($reset.ToString('yyyy-MM-dd HH:mm'))" }
+    if ($end.LimitAt -le [datetime]$entry.started) { return Not 'the usage limit is older than the session' }
+    return [pscustomobject]@{ Session = $s; End = $end; Entry = $entry; Why = $null }
+}
+
+# Ends that one session. Its window closes by itself then: nothing else runs in it.
+function Close-Session($closable) {
+    $s = $closable.Session
+    $process = Get-Process -Id $s.Id
+    if ("$($process.StartTime.ToFileTimeUtc())" -ne $s.Began) { throw "process $($s.Id) is another program now; nothing was closed" }
+    Stop-Process -InputObject $process -Force
+    $window = Get-Process -Id $closable.Entry.window -ErrorAction SilentlyContinue
+    if ($window -and "$($window.StartTime.ToFileTimeUtc())" -eq "$($closable.Entry.windowBegan)" -and -not $window.WaitForExit(20000)) { Stop-Process -InputObject $window -Force }
+}
+
 # The decision, and why. Nothing is started or written here.
 function Get-Decision {
-    function No([string]$why, [switch]$Off) { [pscustomobject]@{ Start = $false; SwitchOff = [bool]$Off; Why = $why } }
+    function No([string]$why, [switch]$Off) { [pscustomobject]@{ Start = $false; SwitchOff = [bool]$Off; Close = $null; Why = $why } }
     $switch = Get-Switch
     if (-not $switch) { return No "the switch is OFF (no switch file, or it cannot be read)" }
     if ($switch.switch -ne 'on') { return No ("the switch is OFF" + $(if ($switch.why) { " ($($switch.why))" })) }
 
     $open = @(Get-OpenSessions)
     $end = Get-LastEnd
+    $close = $null
     if ($open.Count -gt 0) {
+        $close = Get-Closable $open
+        if ($close.Session) { $end = $close.End }
+    }
+    if ($open.Count -gt 0 -and -not $close.Session) {
         $s = $open[0]
         if ($s.Status -eq 'busy' -or -not $s.Since) { return No "a Claude Code session is open (process $($s.Id), $($s.Status))" }
         $why = if ($end.LimitAt) { ", after a usage limit" } elseif ($end.StoppedAt) { ", its loop stopped" } else { "" }
-        return No "a Claude Code session is open (process $($s.Id), $($s.Status) since $($s.Since.ToString('yyyy-MM-dd HH:mm'))$why): close its window if the loop should start again"
+        return No "a Claude Code session is open (process $($s.Id), $($s.Status) since $($s.Since.ToString('yyyy-MM-dd HH:mm'))$why): $($close.Why). Close its window if the loop should start again"
     }
 
     $starts = @(Get-Starts)
     if ($starts.Count -gt 0) {
         $since = $Now - [datetime]$starts[-1].started
-        if ($since.TotalMinutes -lt 60) { return No "the last start was $([int]$since.TotalMinutes) minutes ago (at least 60 between two)" }
+        # a limit hit after that start explains why it is over so soon
+        if ($since.TotalMinutes -lt 60 -and -not ($close -and $close.Session)) { return No "the last start was $([int]$since.TotalMinutes) minutes ago (at least 60 between two)" }
         # only those since the switch was last set to ON
         $recent = @($starts | Where-Object { [datetime]$_.started -ge [datetime]$switch.since } | Select-Object -Last 3)
         $short = @($recent | Where-Object { $_.ended -and ([datetime]$_.ended - [datetime]$_.started).TotalMinutes -lt 5 })
@@ -184,36 +249,52 @@ function Get-Decision {
     if ($end.StoppedAt -and -not $end.LimitAt) {
         $changed = Get-BacklogChange
         if ($changed -le $end.StoppedAt) { return No "the loop stopped at $($end.StoppedAt.ToString('yyyy-MM-dd HH:mm')) and docs/BACKLOG.md has no newer commit on origin/main" }
-        return [pscustomobject]@{ Start = $true; SwitchOff = $false; Why = "the loop had stopped, and docs/BACKLOG.md changed since ($($changed.ToString('yyyy-MM-dd HH:mm')))" }
+        return [pscustomobject]@{ Start = $true; SwitchOff = $false; Close = $null; Why = "the loop had stopped, and docs/BACKLOG.md changed since ($($changed.ToString('yyyy-MM-dd HH:mm')))" }
     }
     $why = if ($end.LimitAt) { 'the usage limit has reset' } else { 'no session is open' }
-    return [pscustomobject]@{ Start = $true; SwitchOff = $false; Why = $why }
+    if ($close -and $close.Session) { $why += ", and the session this script opened at $(([datetime]$close.Entry.started).ToString('yyyy-MM-dd HH:mm')) (process $($close.Session.Id)) is idle since $($close.Session.Since.ToString('HH:mm')): it is closed first" }
+    return [pscustomobject]@{ Start = $true; SwitchOff = $false; Close = $(if ($close) { $close.Session }); Why = $why }
 }
 
 function Wait-ForReader { if ([Environment]::UserInteractive -and -not $DryRun) { Write-Host ''; Write-Host 'This window closes in 20 seconds.'; Start-Sleep 20 } }
 
 switch ($Do) {
     'check' {
-        try { $decision = Get-Decision } catch { $decision = [pscustomobject]@{ Start = $false; SwitchOff = $false; Why = $_.Exception.Message } }
+        try { $decision = Get-Decision } catch { $decision = [pscustomobject]@{ Start = $false; SwitchOff = $false; Close = $null; Why = $_.Exception.Message } }
         $line = $(if ($decision.Start) { 'START: ' } else { 'no start: ' }) + $decision.Why
         if ($DryRun) { "$line"; return }
         Write-Log $line
         if ($decision.SwitchOff) { Set-Switch 'off' 'switched itself off: 3 starts in a row ended within 5 minutes' }
         if (-not $decision.Start) { return }
+        if ($decision.Close) {
+            try {
+                $again = Get-Closable @(Get-OpenSessions)                                                         # once more, right before
+                if (-not $again.Session -or $again.Session.Id -ne $decision.Close.Id -or $again.Session.Began -ne $decision.Close.Began -or (Get-Switch).switch -ne 'on') { Write-Log "not closed after all: $($again.Why)"; return }
+                Close-Session $again
+                Write-Log "closed the session (process $($again.Session.Id)) and its window: idle since $($again.Session.Since.ToString('yyyy-MM-dd HH:mm')) at a usage limit that has reset"
+                if (@(Get-OpenSessions).Count -gt 0) { Write-Log 'not started: a session is still open'; return }
+            } catch { Write-Log "could not close the session: $($_.Exception.Message); nothing started"; return }
+        }
         # noted before it starts: a start that fails counts too
-        $starts = @(Get-Starts) + [pscustomobject]@{ started = $Now.ToString('s'); ended = $null }
+        $starts = @(Get-Starts) + [pscustomobject]@{ started = $Now.ToString('s'); ended = $null; window = $null; windowBegan = $null }
         Write-Json $StartsFile @($starts | Select-Object -Last 20)
-        try { Start-Process powershell.exe -WorkingDirectory $Repo -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Do run -Repo `"$Repo`" -State `"$State`"" }
+        try { Start-Process powershell.exe -WorkingDirectory $Repo -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Do run -Repo `"$Repo`" -State `"$State`" -ClaudeExe `"$ClaudeExe`" -StartedAt $($Now.ToString('s'))" }
         catch { Write-Log "the window could not be opened: $($_.Exception.Message)" }
     }
     'run' {       # in the window the check opens
         if ($DryRun) { "claude --dangerously-skip-permissions --remote-control `"Rungwise loop`" `"$LoopLine`""; return }
+        # this window, so that a later check knows the session in it as its own
+        function Set-Entry([scriptblock]$change) {
+            $starts = @(Get-Starts)
+            $entry = $starts | Where-Object { $_.started -eq $StartedAt } | Select-Object -Last 1
+            if ($entry) { & $change $entry; Write-Json $StartsFile $starts }
+        }
+        Set-Entry { param($e) $e.window = $PID; $e.windowBegan = "$((Get-Process -Id $PID).StartTime.ToFileTimeUtc())" }
         try {
             Set-Location $Repo
-            & claude --dangerously-skip-permissions --remote-control 'Rungwise loop' $LoopLine
+            & $ClaudeExe --dangerously-skip-permissions --remote-control 'Rungwise loop' $LoopLine
         } finally {
-            $starts = @(Get-Starts)
-            if ($starts.Count -gt 0) { $starts[-1].ended = (Get-Date).ToString('s'); Write-Json $StartsFile $starts }
+            Set-Entry { param($e) $e.ended = (Get-Date).ToString('s') }
         }
     }
     'on' {

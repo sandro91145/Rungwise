@@ -16,20 +16,6 @@ archive repository.
   such steps under *Needs the owner* and go on with the next item you can do alone. Do not stop the loop because an item waits for
   the owner. Your chat is nearly full: commit and push after every finished step, and read docs/DEVELOPMENT.md again after a summary.
 
-- [ ] **The restart may close its own idle window after a usage limit** (the owner's decision, 2026-12-22: "Allow closing it"). In
-  `tools/Rungwise-Loop.ps1`, a check may end a Claude Code session only when **all** of these hold; anything it cannot find out
-  means it closes nothing:
-  1. the switch is ON, and the script opened that session itself: remember its process id **and** start time in `starts.json` when
-     it starts (a process id alone can be used again by another program). A session the owner started is never closed;
-  2. the session is in Claude Code's own list for this folder and idle, not busy, and has been for at least 10 minutes;
-  3. its transcript ends at a usage limit, nothing came after it, and that limit has reset (the 2 minutes extra as now);
-  4. it is the only session open for the folder.
-  Look again right before closing. Close only that session and its own window, never other `claude`, `node` or PowerShell
-  processes, and never TIA Portal or a bridge. Changes not committed stay as they are: the new session looks at them first. Then
-  start the new one in the same check, even if the last start was under an hour ago only if the limit was hit after it. Log what was
-  closed and why. OFF still closes nothing. Dry runs for each case (opened by the owner, busy, idle for 5 minutes, limit not reset,
-  process id used again, two sessions, all true), and a real close tried on a harmless stand-in process, not on a real session.
-  Update the header, DEVELOPMENT.md and the install step under *Needs the owner* when done.
 - **Note from the reviewer, 2026-12-21 12:15:** at 10:29 the loop stopped, judging every open item to need the owner.
   These can be done alone, without Claude Desktop's window or a click: *Looking at other programs, carefully* (made-up
   tests plus timing on the VM), *A tag table changed between two exports, line by line* (made-up fixtures first, then
@@ -317,8 +303,8 @@ before each item, act on the answers and delete answered questions once done. Cl
 - [ ] **Switch on the loop that starts by itself, about 5 minutes** (2026-12-22, *Restart the VM's loop by itself*): read
   `tools\Rungwise-Loop.ps1`, then run `.\tools\Rungwise-Loop.ps1 -Do install` in the checkout. While it is ON, Claude Code
   starts without you and asks for no permission, as when you start it by hand. Double-click *Rungwise loop ON*, close this
-  session's window, wait 15 minutes for a new one, then *Rungwise loop OFF* and read what it says. **Decided 2026-12-22:** after a
-  usage limit the check may close a window it opened itself (item at the top of *Open*). Install after that is in, or install again then.
+  session's window, wait 15 minutes for a new one, then *Rungwise loop OFF* and read what it says. **Ready since 2026-12-22:** after a
+  usage limit the check closes a window it opened itself and starts a new one; it never closes one you started.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
 - **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-22-b6f71bc` (`.mcpb` and `.zip`). Nothing is installed by it.
@@ -398,6 +384,16 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **The restart may close its own idle window after a usage limit** (the owner's decision, 2026-12-22; done 2026-12-22):
+  `tools\Rungwise-Loop.ps1` closes one session and starts a new one in the same check, under the four conditions asked for. "Its own"
+  has two proofs: the session's process id and start time as in Claude Code's list, and its parent, the window the script noted in
+  `starts.json` when it opened it, also by id and start time. A reset time it cannot read, or anything typed after the limit, closes nothing.
+  17 dry runs, all right: the owner's session, busy, no status, idle for 5 minutes, not reset, a time that cannot be read, someone typed
+  or it went on after the limit, no transcript, the session's or the window's process id used again, two sessions, one not in the list,
+  OFF, off `main`, started 40 minutes ago with the limit after that, all true; and the 21 of this morning again. Then for real with a
+  stand-in `claude.exe` that only sleeps, started by the script itself: it and its window ended, a new one started, the start and the
+  close are in the log; a second stand-in started by hand, 11 Claude processes, the bridges and TIA Portal were untouched. Not tried: a real
+  session. Header and DEVELOPMENT.md say it. Nothing is installed.
 - [x] **Applied, but lost when TIA Portal closed** (reviewer, 2026-12-22; done 2026-12-22): **it can be known.** Measured on V20 and V21: the
   project file's time changes with every save, and not when the project is opened, changed, compiled or closed without saving. An
   apply now remembers that time and the TIA Portal it went into (d3e557f). Another time later = saved, by whomever; the same time

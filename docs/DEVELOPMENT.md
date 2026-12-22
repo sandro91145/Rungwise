@@ -179,8 +179,11 @@ starts it by hand) and has Remote Control. `Start-Openness.ps1` guards it like a
 - It starts nothing while a Claude Code session is open for this folder, within an hour of the last start, before a usage
   limit resets, off `main`, or when the loop stopped by itself and `docs/BACKLOG.md` has no newer commit on `origin/main`.
   What it cannot find out counts as no. Three starts in a row that end within 5 minutes turn it OFF.
-- OFF ends no session; it says whether one is open and how to stop it. After a usage limit the window usually stays open:
-  close it, or nothing starts.
+- After a usage limit the window stays open. The check may close that session and start a new one (the owner's decision,
+  2026-12-22), only when the script opened it itself (told by the window's and the session's process id **and** start time), Claude
+  Code lists it as idle for at least 10 minutes, its transcript ends at a limit whose reset time could be read and has passed, and it
+  is the only one open for the folder. It looks again right before. A session you started is never closed: after a limit close it
+  yourself, or nothing starts. OFF closes nothing; it says whether a session is open and how to stop it.
 - `-Do check -DryRun` says what a check would do now, and why. Every real check writes that line to
   `%LOCALAPPDATA%\RungwiseLoop\log.txt`.
 - Install copies the script there, so a later change in the repository does nothing until the owner reads it and installs again.
