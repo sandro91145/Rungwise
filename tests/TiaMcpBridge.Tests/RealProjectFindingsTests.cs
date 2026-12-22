@@ -750,7 +750,7 @@ namespace TiaMcpBridge.Tests
                 var found = Find();
                 Assert.True(uses == found["count"]!.GetValue<int>(), what + ": " + found.ToJsonString());
                 Assert.True(found["index"]![0]!["read_now"]!.GetValue<int>() > 0, what + ": not read again");
-                Assert.Equal(7, JsonNode.Parse(System.IO.File.ReadAllText(file))!["Format"]!.GetValue<int>());      // written again, whole
+                Assert.Equal(8, JsonNode.Parse(System.IO.File.ReadAllText(file))!["Format"]!.GetValue<int>());      // written again, whole
             }
 
             // read-only: the answer is right and says the index could not be kept. Windows only: Linux ignores the read-only

@@ -154,6 +154,19 @@ NETWORK
 </ObjectList></SW.Blocks.FB></Document>";
 
         [Fact]
+        public void A_bit_of_a_word_read_from_an_export_names_the_bit_in_every_language()
+        {
+            // two real exports (V20), 2026-12-22: "AN #mask.%X0" in TIA Portal was "AN #mask" here, 1,091 times
+            var bit = SimaticMl.Parse(StlInFbd.Replace(@"<Component Name=""fault"" />", @"<Component Name=""state"" SliceAccessModifier=""x3"" />"));
+            Assert.Contains("\n= #state.%X3\n", bit.Networks.Single().Text.Replace("\r", ""));
+            Assert.Equal("W", CrossReference.FromBlock(bit).Single(u => u.Operand == "#state.%X3").Access);
+            Assert.Single(CrossReference.Search(CrossReference.FromBlock(bit), "#state"));               // the word finds its bits
+            string Text(string access) => SimaticMl.OperandText(System.Xml.Linq.XElement.Parse(access));
+            Assert.Equal("\"Line\".flags.%B1", Text(@"<Access Scope=""GlobalVariable""><Symbol><Component Name=""Line"" /><Component Name=""flags"" SliceAccessModifier=""b1"" /></Symbol></Access>"));
+            Assert.Equal("#words[2].%X15", Text(@"<Access Scope=""LocalVariable""><Symbol><Component Name=""words"" AccessModifier=""Array"" SliceAccessModifier=""x15""><Access Scope=""LiteralConstant""><Constant><ConstantValue>2</ConstantValue></Constant></Access></Component></Symbol></Access>"));
+        }
+
+        [Fact]
         public void Comments_behind_stl_instructions_and_what_a_call_compares_are_shown_and_are_no_operands()
         {
             // two real exports (V20), 2026-12-22: a comment behind an instruction lies inside its operand, and 2,394 were not shown;

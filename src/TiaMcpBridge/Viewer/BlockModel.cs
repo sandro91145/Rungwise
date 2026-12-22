@@ -516,6 +516,9 @@ namespace TiaMcpBridge.Viewer
                         sb.Append(first && scope == "LocalVariable" ? "#" : "").Append(quoted ? "\"" + name + "\"" : name);
                         var indexes = part.Elements().Where(a => L(a) == "Access").Select(OperandText).ToList();
                         if (indexes.Count > 0) sb.Append('[').Append(string.Join(",", indexes)).Append(']');
+                        // a bit, byte or word of it: #mask.%X0 read as #mask, 1,091 times in two real exports (2026-12-22)
+                        var slice = (string)part.Attribute("SliceAccessModifier");
+                        if (!string.IsNullOrEmpty(slice)) sb.Append(".%").Append(slice.ToUpperInvariant());
                         first = false;
                         break;
                     case "Token":

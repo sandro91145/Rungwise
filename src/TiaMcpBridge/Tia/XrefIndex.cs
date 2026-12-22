@@ -63,7 +63,7 @@ namespace TiaMcpBridge.Tia
             public IEnumerable<KeyValuePair<string, TagAt>> Tags => Index.Blocks.Values.Where(b => b.Tags != null).SelectMany(b => b.Tags);
         }
 
-        const int CurrentFormat = 7;   // 3: pointers of STL indirect addresses are reads; 4: STL networks of LAD/FBD blocks as real STL; 5: quoted SCL locals, names starting with any letter; 6: declarations (DBs, data types, tag tables too); 7: GRAPH actions exported as text
+        const int CurrentFormat = 8;   // 8: a bit of a word is its own operand (#mask.%X0); 3: pointers of STL indirect addresses are reads; 4: STL networks of LAD/FBD blocks as real STL; 5: quoted SCL locals, names starting with any letter; 6: declarations (DBs, data types, tag tables too); 7: GRAPH actions exported as text
 
         static string FilePath(string project, string plc) => Path.Combine(Root, Safe(project), Safe(plc) + ".json");
 

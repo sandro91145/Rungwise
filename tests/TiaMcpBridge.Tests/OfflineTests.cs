@@ -1870,6 +1870,10 @@ namespace TiaMcpBridge.Tests
                 return text.Substring(0, lists[0].Index) + first + text.Substring(lists[0].Index + lists[0].Length, lists[1].Index - lists[0].Index - lists[0].Length) + second + text.Substring(lists[1].Index + lists[1].Length);
             }
             File.WriteAllText(Path.Combine(blocks, "Lamp_Logic.xml"), stl);                       // = Belt_Lamp (nw 1), = Fault_Lamp (nw 2)
+            // the same with slices (#w.%X3), which were read as the whole word until 2026-12-22
+            string Slice(int bit) => Statement("A", "Conveyor_Run") + Statement("Assign", "Line_Data", "mask").Replace("Name=\"mask\"", "Name=\"mask\" SliceAccessModifier=\"x" + bit + "\"");
+            File.WriteAllText(Path.Combine(blocks, "Lamp_Slices.xml"), Block("Lamp_Slices", 303, Slice(0), Slice(1)));
+            File.WriteAllText(Path.Combine(blocks, "Lamp_Slices_B.xml"), Block("Lamp_Slices_B", 304, Slice(2), Slice(5)));
             File.WriteAllText(Path.Combine(blocks, "Lamp_Bits.xml"), Block("Lamp_Bits", 301,
                 Statement("A", "Conveyor_Run") + Statement("Assign", "Line_Data", "flags", "3"),
                 Statement("O", "Belt_Lamp") + Statement("O", "Lamp_Test") + Statement("Assign", "Belt_Lamp")));
@@ -1887,6 +1891,7 @@ namespace TiaMcpBridge.Tests
             var answer = Call("offline_check", new JsonObject { ["what"] = "written_twice" });
             var operands = answer["written_twice"]!.AsArray().Select(r => r!["operand"]!.GetValue<string>()).ToArray();
             Assert.DoesNotContain(operands, o => o.StartsWith("\"Line_Data\".flags", StringComparison.Ordinal));   // .3 and .4 are two bits
+            Assert.DoesNotContain(operands, o => o.StartsWith("\"Line_Data\".mask", StringComparison.Ordinal));    // .%X0, .%X1, .%X2 and .%X5
             Assert.DoesNotContain("\"Belt_Lamp\"", operands);
             Assert.DoesNotContain("\"Fault_Lamp\"", operands);
             Assert.DoesNotContain("\"Released_Delayed\"", operands);
