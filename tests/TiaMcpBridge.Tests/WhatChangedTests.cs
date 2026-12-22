@@ -718,10 +718,11 @@ namespace TiaMcpBridge.Tests
             Ok("tia_import_xml", new JsonObject { ["kind"] = "tagtable", ["xml"] = xml.Replace("%M1.0", "%M2.0") });
             var backup = Backups.List("Line1", "PLC_1", "ZZ_Tags").First();
             var tag = ((System.Collections.IEnumerable)Late.Get(PlcOps.AllTagTables(session.ResolvePlc(null)).Single(t => Late.Str(t.item, "Name") == "ZZ_Tags").item, "Tags")).Cast<object>().Single();
+            var times = 0;
             Siemens.Engineering.FakeHooks.Changing = what =>
             {
                 if (what != "import") return;
-                if (changes) Late.Set(tag, "LogicalAddress", "%M" + DateTime.Now.Ticks % 1000 + ".7");
+                if (changes) Late.Set(tag, "LogicalAddress", "%M" + (100 + ++times) + ".7");      // another one each time (from the clock, it was now and then the same)
                 throw new InvalidOperationException("The disk is full.");
             };
             foreach (var (tool, args) in new[] { ("tia_import_xml", new JsonObject { ["kind"] = "tagtable", ["xml"] = xml }), ("tia_restore_backup", new JsonObject { ["id"] = backup.Id }) })
