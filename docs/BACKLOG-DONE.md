@@ -2,6 +2,14 @@
 
 The oldest entries of *Done* in [BACKLOG.md](BACKLOG.md), moved here when that list passes 40. Newest first.
 
+- [x] **A review day, read only** (reviewer, 2026-12-19; done 2026-12-20): 26 questions on the `ProjectA` copy and its export with read-only on, most
+  answers read for mistakes. TIA Portal just started: open 58 s, first PLC list 40 s, block list 13.5 s; open for a while: 0 s and 5.8 s. Where used
+  4 to 9 s, reading a block 0.2 to 3 s, offline checks 0.1 to 6.4 s. The first compare with a second export took 25 s beside TIA Portal, 2.7 s later
+  without it (files already in memory). Sizes: most under 15 KB; a block list 50 KB (500 of 1,504, says so), an SCL block 39 KB, a GRAPH overview 32 to
+  34 KB, timers and limits and the safety summary 25 KB. Every cut answer said so. The GRAPH question was asked offline only.
+  Fixed: (1) a search for an address said "0 uses" for an input its tag uses 20 times: both searches and the app now look the address up in the tag
+  tables; (2) closing a project only read said "unsaved changes": TIA Portal had marked it on opening, the answer now says so, and in read-only
+  mode it no longer offers `save`, which read-only refuses. Checked on V20: a tag table's time stamp moves when only an address changes.
 - [x] **Two similar PLCs in one project** (reviewer, 2026-12-14; done 2026-12-20): on V20, a new project (`ZZ_TwoPlc_Test`, not saved) with two
   PLCs holding blocks, DB and tag of the same name but other values: 32 checks, none mixed up. Nine tools called without a PLC refuse and name
   both; lists, reads, tags and where-used show their own PLC; a staged change, a backup, a restore without a PLC and a delete reach only theirs;

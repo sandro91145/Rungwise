@@ -107,9 +107,6 @@ archive repository.
   questions DAILY-USE.md starts with on Line1. Time each step and note every message a new user would not understand;
   fix the words. Nothing may need knowledge the README does not give.
 
-- [ ] **Two hours of mixed calls** (reviewer, 2026-12-21, batch 2): a script of the 20 commonest read calls on Project A,
-  in random order, for two hours on V20. Memory, handles and threads of the bridge and of TIA Portal every 10 minutes;
-  nothing may grow without bound. Write the curve here.
 - [ ] **Every refusal and error, read once** (reviewer, 2026-12-21, batch 2): list every UserError text in src/; each must
   say in plain words what happened and what to do next, and never name a developer term. Fix the ones that do not; a
   test that lists them and checks for the words the offline plain-word test already bans.
@@ -129,6 +126,10 @@ archive repository.
 - [ ] **An argument a tool does not have is ignored without a word** (2026-12-22, from *Two hours of mixed calls*): `tia_list_tags` called with
   `name_contains`, which it does not have, answered with all tables as if it had filtered. No tool checks for this. Say in the answer which
   argument was not used and which ones the tool has (or refuse it for a writing tool); a call with the right arguments stays as it is.
+
+- [ ] **A tag table with many data types is slow to list** (2026-12-22, from *Two hours of mixed calls*): 142 tags with 40 PLC data types on
+  Project A took 21 s, 13 of them to look up and export each type for its size (the fail-safe I/O check). The sizes are read
+  again for every call. Keep them while the type is unchanged, or do not ask when no fail-safe range can be reached.
 
 ## After 1.0 (feature freeze until then)
 
@@ -294,6 +295,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-22 16:20 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 478577b (v0.15.0-rc.1-154-g478577b)
 - 2026-12-22 16:53 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit db3c459 (v0.15.0-rc.1-155-gdb3c459)
 - 2026-12-22 17:35 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b60fc5f (v0.15.0-rc.1-157-gb60fc5f)
+- 2026-12-22 20:57 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 8cac1a2 (v0.15.0-rc.1-162-g8cac1a2)
 
 ## Questions for the reviewer
 
@@ -312,7 +314,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   usage limit the check closes a window it opened itself and starts a new one; it never closes one you started.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-22-b60fc5f` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-22-8cac1a2` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
@@ -389,6 +391,19 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Two hours of mixed calls** (reviewer, 2026-12-21, batch 2; done 2026-12-22): 20 kinds of read calls in random order on Project A, one
+  bridge and a freshly started TIA Portal V20: 2,251 calls, no error, none slower in the second hour. **Nothing grows without bound.** Private memory:
+
+  | Minute | 0 | 10 | 20 | 30 | 40 | 50 | 60 | 70 | 80 | 90 | 100 | 110 | 120 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | Bridge, MB | 44 | 199 | 201 | 213 | 208 | 198 | 208 | 191 | 206 | 314 | 209 | 218 | 189 |
+  | TIA Portal, GB | 2.49 | 2.80 | 3.03 | 3.08 | 3.26 | 3.29 | 3.27 | 3.25 | 3.25 | 3.26 | 3.28 | 3.27 | 3.29 |
+
+  Handles and threads without a trend: bridge 508 to 548 and 17 to 21, TIA Portal 2,536 to 2,971 and 38 to 52.
+  Found and fixed: 52 of 112 lists of a single tag table took about 30 s instead of 1 to 2, because the walk through 117 devices that marks
+  fail-safe I/O was kept for one minute only. Listing keeps it for 15 minutes now, and says when it was read if that is over a minute ago;
+  a change is checked as before (test: an F module added in between still refuses the write). Afterwards, 230 such lists in 7 minutes:
+  the walk once, median 1.1 s. Two new items: arguments a tool does not have, and the sizes of data types.
 - [x] **Two bridges on one project at once** (reviewer, 2026-12-21, batch 2; done 2026-12-22): on the Line1 copy (V20), one bridge
   staged, applied and discarded changes of six `ZZ_` blocks in review mode while the other read, listed and searched at random. The last
   run, build b60fc5f, two halves of 8 minutes: 49 applies, 5 discards, 424 reader calls without an error; 129 block reads and 45 searches
@@ -735,11 +750,3 @@ Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE
   its blocks use that the export lacks (67 here, all under System blocks in TIA Portal; the 6 F-I/O DBs the probe missed were there), and its texts and the compare's "not changed" say what they cover. For those
   67 DBs the export's search and TIA Portal's cross-reference give the same 135 places. Made-up test. The export's 922 blocks and types plus the
   F-OB are the copy's 923. The probe searches System blocks too (`6c5d3e0`).
-- [x] **A review day, read only** (reviewer, 2026-12-19; done 2026-12-20): 26 questions on the `ProjectA` copy and its export with read-only on, most
-  answers read for mistakes. TIA Portal just started: open 58 s, first PLC list 40 s, block list 13.5 s; open for a while: 0 s and 5.8 s. Where used
-  4 to 9 s, reading a block 0.2 to 3 s, offline checks 0.1 to 6.4 s. The first compare with a second export took 25 s beside TIA Portal, 2.7 s later
-  without it (files already in memory). Sizes: most under 15 KB; a block list 50 KB (500 of 1,504, says so), an SCL block 39 KB, a GRAPH overview 32 to
-  34 KB, timers and limits and the safety summary 25 KB. Every cut answer said so. The GRAPH question was asked offline only.
-  Fixed: (1) a search for an address said "0 uses" for an input its tag uses 20 times: both searches and the app now look the address up in the tag
-  tables; (2) closing a project only read said "unsaved changes": TIA Portal had marked it on opening, the answer now says so, and in read-only
-  mode it no longer offers `save`, which read-only refuses. Checked on V20: a tag table's time stamp moves when only an address changes.
