@@ -110,14 +110,36 @@ namespace TiaMcpBridge.Tia
             // from the answer without a word (two bridges on V20, 2026-12-22: "The bridge made an error of its own")
             var items = Listed();
             // and one that is moved to its folder just now is in neither of the two: a block of the last index that is not there is looked for once more
-            bool Missing()
+            List<string> Missing()
             {
-                if (old == null) return false;
+                if (old == null) return new List<string>();
                 var now = new HashSet<string>(items.Where(x => x.name != null).Select(x => x.kind == "PlcTagTable" ? "tag table " + x.name : x.name), StringComparer.OrdinalIgnoreCase);
-                return old.Blocks.Keys.Any(k => !now.Contains(k));
+                return old.Blocks.Keys.Where(k => !now.Contains(k)).ToList();
             }
-            for (var again = 0; again < 3 && (items.Any(x => x.name == null) || (again == 0 && Missing())); again++) { System.Threading.Thread.Sleep(ListAgainAfter); CallMemo.Forget(); items = Listed(); }            var gone = items.RemoveAll(x => x.name == null);
-            if (gone > 0) result.Failed.Add(gone + (gone == 1 ? " block" : " blocks") + " being replaced right now: search again in a moment");            Say(what + ": " + items.Count + " objects, comparing them with the last time");
+            for (var again = 0; again < 3 && (items.Any(x => x.name == null) || (again == 0 && Missing().Count > 0)); again++)
+            {
+                System.Threading.Thread.Sleep(ListAgainAfter);
+                CallMemo.Forget();
+                items = Listed();
+            }
+            // replaced again during the second look (one search of 62): a few are asked for by name, which is quicker than a whole list; what is
+            // still not there was deleted or renamed
+            var missing = Missing().Where(k => !k.StartsWith("tag table ", StringComparison.Ordinal)).ToList();
+            for (var again = 0; again < 3 && missing.Count > 0 && missing.Count <= 10; again++)
+            {
+                if (again > 0) System.Threading.Thread.Sleep(ListAgainAfter);
+                CallMemo.Forget();
+                foreach (var key in missing.ToList())
+                {
+                    var found = PlcOps.FindBlockOrType(plc, key);
+                    if (found == null || !(Late.Str(found.Item, "Name") is string there)) continue;
+                    items.Add((found.Item, found.Folder, found.IsType ? "PlcType" : found.Item.GetType().Name, there));
+                    missing.Remove(key);
+                }
+            }
+            var gone = items.RemoveAll(x => x.name == null);
+            if (gone > 0) result.Failed.Add(gone + (gone == 1 ? " block" : " blocks") + " being replaced right now: search again in a moment");
+            Say(what + ": " + items.Count + " objects, comparing them with the last time");
             var toRead = new List<(object item, string folder, string type, string name, string key, string modified)>();
             foreach (var (item, folder, type, name) in items)
             {

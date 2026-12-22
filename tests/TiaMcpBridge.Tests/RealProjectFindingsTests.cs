@@ -163,6 +163,22 @@ namespace TiaMcpBridge.Tests
                 back = System.Threading.Tasks.Task.Run(async () => { await System.Threading.Tasks.Task.Delay(150); list.Add(block); });
                 Assert.Contains("\"block\":\"Swapped\"", Find()["usages"]!.ToJsonString());
                 await back;
+
+                // away during both looks: found when asked for by name
+                XrefIndex.ListAgainAfter = 400;
+                list.Remove(block);
+                back = System.Threading.Tasks.Task.Run(async () => { await System.Threading.Tasks.Task.Delay(600); list.Add(block); });
+                Assert.Contains("\"block\":\"Swapped\"", Find()["usages"]!.ToJsonString());
+                await back;
+
+                // really deleted: no use, and no word about it
+                XrefIndex.ListAgainAfter = 1;
+                list.Remove(block);
+                var without = Find();
+                Assert.Equal(0, without["count"]!.GetValue<int>());
+                Assert.DoesNotContain("Swapped", without.ToJsonString());
+                list.Add(block);
+                Assert.Equal(1, Find()["count"]!.GetValue<int>());
             }
             finally { XrefIndex.ListAgainAfter = pause; name.SetValue(block, "Swapped"); }
         }
