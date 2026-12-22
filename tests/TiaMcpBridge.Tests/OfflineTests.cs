@@ -614,6 +614,35 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void With_very_much_different_the_changed_objects_keep_half_of_the_first_page()
+        {
+            // two real PLCs against each other, 2026-12-22: the long lists beside them left 1 of 235 changed objects on the first page
+            var db = File.ReadAllText(Path.Combine(Fixture, "PLC_Line_A", "Program blocks", "Line_Data.xml"));
+            var table = File.ReadAllText(Path.Combine(Fixture, "PLC_Line_A", "PLC tags", "Outputs Line A.xml"));
+            string Make(string side)
+            {
+                var plc = Path.Combine(workDir, "Very_" + side, "PLC_Big");
+                Directory.CreateDirectory(Path.Combine(plc, "Program blocks"));
+                Directory.CreateDirectory(Path.Combine(plc, "PLC tags"));
+                for (var i = 0; i < 235; i++)
+                    File.WriteAllText(Path.Combine(plc, "Program blocks", "Data_" + i + ".xml"), db.Replace("<Name>Line_Data</Name>", "<Name>Data_" + i + "</Name>")
+                        .Replace("<Number>10</Number>", "<Number>" + (1000 + i) + "</Number>").Replace("Retain\" />", side == "Left" ? "Retain\" />" : "NonRetain\" />"));
+                for (var i = 0; i < 400; i++)
+                    File.WriteAllText(Path.Combine(plc, "PLC tags", "Lamps_" + i + ".xml"), table.Replace("Outputs Line A", "Lamps of a station with a rather long name in the plant, number " + i).Replace("Lamp_Fault", "Lamp_Fault_" + i)
+                        .Replace("%Q10.1", side == "Left" ? "%Q10.1" : "%Q10.2"));
+                for (var i = 0; i < 100; i++)
+                    File.WriteAllText(Path.Combine(plc, "Program blocks", side + "_" + i + ".xml"), db.Replace("<Name>Line_Data</Name>", "<Name>A block that only the PLC on this side has, on the " + side + ", number " + i + "</Name>").Replace("<Number>10</Number>", "<Number>" + (3000 + i) + "</Number>"));
+                return Path.GetDirectoryName(plc);
+            }
+            var text = CallRaw("offline_compare", new JsonObject { ["left"] = Make("Left"), ["right"] = Make("Right") }).text;
+            Assert.True(text.Length < PlcOps.MaxListChars + 1000, text.Length + " characters");
+            var answer = JsonNode.Parse(text)!;
+            Assert.Contains("tag_changes", answer["parts_left_out"]!.GetValue<string>());
+            Assert.InRange(answer["changed_objects"]!.AsArray().Count, 30, 235);
+            Assert.StartsWith("from=" + (answer["changed_objects"]!.AsArray().Count + 1) + " ", answer["next"]!.GetValue<string>());
+        }
+
+        [Fact]
         public void A_big_compare_with_many_differences_stays_under_the_size_limit_with_a_summary_and_pages()
         {
             // reviewer, 2026-12-17: about 1,500 objects a side, many differences; a summary first, then pages with from/to

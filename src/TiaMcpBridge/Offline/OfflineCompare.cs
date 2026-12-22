@@ -311,14 +311,16 @@ namespace TiaMcpBridge.Offline
             }
             if (brief && firstPage) return OfflineIncomplete.Put(Brief(answer, left1, right1, keys.Where(k => kindOf[k] == Kind.Changed).ToList(), codeOnly, watch), incomplete);
             answer["seconds"] = Math.Round(watch.Elapsed.TotalSeconds, 1);
-            // under the size limit: fewer changed objects on this page first, then the other parts, the least needed first
-            Tia.PlcOps.FitAnswer(answer, page);
+            // under the size limit: the other parts give way first, the least needed first, until the changed objects have half of the
+            // answer; then fewer of those. (The page was cut first: 1 of 235 changed objects of two real PLCs, 2026-12-22)
             var partsLeftOut = new List<string>();
             foreach (var part in new[] { "library_versions", "data_type_changes", "start_value_changes", "tag_changes", "only_right_names", "only_left_names", "texts_only_objects" })
             {
-                if (Mcp.McpServer.AnswerChars(answer) <= Tia.PlcOps.MaxListChars) break;
+                var all = Mcp.McpServer.AnswerChars(answer);
+                if (all <= Tia.PlcOps.MaxListChars || all - Mcp.McpServer.AnswerChars(page) <= Tia.PlcOps.MaxListChars / 2) break;
                 if (answer.Remove(part)) partsLeftOut.Add(part);
             }
+            Tia.PlcOps.FitAnswer(answer, page);
             if (partsLeftOut.Count > 0)
                 answer["parts_left_out"] = string.Join(", ", partsLeftOut) + " left out to keep the answer short: their counts are above, and offline_compare with name=... shows one object.";
             if (first > 1 || first - 1 + page.Count < changed.Count)
