@@ -11,30 +11,6 @@ archive repository.
 
 ## Open
 
-- [ ] **Restart the VM's loop by itself, with an off switch** (the owner's request, 2026-12-22). The loop stops at a usage limit or
-      when the session ends, and then waits for the owner for hours. Write it as small PowerShell scripts in `tools/`, plus a
-      short how-to in `docs/DEVELOPMENT.md`:
-  1. **A check every 15 minutes** (a Windows scheduled task of the logged-on user, not elevated, only while that user is logged
-     on, because TIA Portal needs the desktop). It starts Claude Code in the Rungwise folder with the `/loop` line only when all
-     of these hold: the switch is on; no Claude Code session is running for this folder (never two loops); the last start was
-     over an hour ago; the checkout is on `main`. Changes not committed yet are left alone: the new session looks at them first.
-  2. **The off switch, off by default.** Two shortcuts for the owner, "Rungwise loop ON" and "Rungwise loop OFF", that write one
-     small state file outside the repository. OFF means no new start. It never kills a running session: it says in plain words
-     whether one is still working and how to stop it. No state file, or one that cannot be read, counts as OFF.
-  3. **No useless restarts.** After a usage limit, wait until the limit resets. When the loop ended because nothing was left to
-     do alone, start again only after a new commit on `origin/main` changed `docs/BACKLOG.md`. After 3 starts in a row that end
-     within 5 minutes, switch itself OFF and say why.
-  4. **Visible:** a log line for each check that starts something or refuses to, with the reason, outside the repository. The
-     session opens in a normal window, and with Remote Control if the installed Claude Code can do that at start (check its
-     `--help`, do not guess).
-  5. **Same rules as today:** the permission mode the owner uses now, no password or key in any file, and
-     `tools/Start-Openness.ps1` still guards every program that talks to TIA Portal.
-  6. **Proof without starting a real loop:** a dry-run mode that only prints the decision, tried for each case above (off, no
-     file, session running, started recently, usage limit, nothing to do, 3 short runs).
-
-  **Do not register the scheduled task yourself.** Write one install and one uninstall command, and put the install under "Needs
-  the owner" (about 5 minutes: read it, run it, switch ON, check that OFF works). Tick this item when the scripts and the dry
-  runs are done.
 - **Note from the reviewer, 2026-12-21 12:15:** at 10:29 the loop stopped, judging every open item to need the owner.
   These can be done alone, without Claude Desktop's window or a click: *Looking at other programs, carefully* (made-up
   tests plus timing on the VM), *A tag table changed between two exports, line by line* (made-up fixtures first, then
@@ -326,6 +302,12 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 ## Needs the owner
 
+- [ ] **Switch on the loop that starts by itself, about 5 minutes** (2026-12-22, *Restart the VM's loop by itself*): read
+  `tools\Rungwise-Loop.ps1`, then run `.\tools\Rungwise-Loop.ps1 -Do install` in the checkout. While it is ON, Claude Code
+  starts without you and asks for no permission, as when you start it by hand. Double-click *Rungwise loop ON*, close this
+  session's window, wait 15 minutes for a new one, then *Rungwise loop OFF* and read what it says. **One decision:** after a
+  usage limit the old window usually stays open, and then nothing starts (your rule: never two sessions). Should the check
+  be allowed to close a window that it opened itself, when it is idle after a limit? Without that, close it by hand.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
 - **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-22-7decf61` (`.mcpb` and `.zip`). Nothing is installed by it.
@@ -405,6 +387,14 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Restart the VM's loop by itself, with an off switch** (the owner's request, 2026-12-22; scripts and dry runs done
+  2026-12-22, the install is under *Needs the owner*): `tools\Rungwise-Loop.ps1` (check, on, off, install, uninstall) and a
+  how-to in DEVELOPMENT.md. The check reads Claude Code's own list of open sessions and the end of the last transcript (a
+  usage limit and when it resets; whether the loop stopped by itself). 21 dry runs on made-up files, each with the right
+  decision and no file changed: off, no switch file, one that cannot be read, a session working, one idle after a limit, one
+  not in the list, one in another folder, started 30 minutes ago, an unreadable list of starts, five limit texts, nothing to
+  do, a changed backlog, a session just ended, 3 short runs (also after ON again, and with a long one between), not on
+  `main`. Not tried: a real start, the task and the shortcuts. Nothing is installed on the VM.
 - [x] **Compact answers** (reviewer's answer, 2026-12-21 17:15; done 2026-12-22): every tool answer, online and offline,
   is JSON without indentation (dc2f8d1). `--check`, the app's views and every file the bridge or the user saves stay
   indented; the ticket table keeps its lines inside its value. With the room saved, a GRAPH sequence keeps its conditions

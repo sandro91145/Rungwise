@@ -167,3 +167,20 @@ bridge on its own. In that VM, these rules replace the ones above where they dif
   manifest against its schema, `--check` on the unpacked zip); with `-Version` it makes the files of a release.
 - `tools\*Probe` are small programs that ask TIA Portal one question the bridge does not ask. Use them only with a test copy
   of a project open; they are not shipped.
+
+## Starting the VM's loop again by itself
+
+`tools\Rungwise-Loop.ps1` starts Claude Code with the `/loop` line when the last session ended. The switch is OFF until the
+owner turns it ON. Only the owner installs it: `.\tools\Rungwise-Loop.ps1 -Do install` (a scheduled task of the logged-on
+user, every 15 minutes, not elevated, and two desktop shortcuts, *Rungwise loop ON* and *Rungwise loop OFF*);
+`-Do uninstall` takes it away. The session it starts asks for no permission (`--dangerously-skip-permissions`, as the owner
+starts it by hand) and has Remote Control. `Start-Openness.ps1` guards it like any other session.
+
+- It starts nothing while a Claude Code session is open for this folder, within an hour of the last start, before a usage
+  limit resets, off `main`, or when the loop stopped by itself and `docs/BACKLOG.md` has no newer commit on `origin/main`.
+  What it cannot find out counts as no. Three starts in a row that end within 5 minutes turn it OFF.
+- OFF ends no session; it says whether one is open and how to stop it. After a usage limit the window usually stays open:
+  close it, or nothing starts.
+- `-Do check -DryRun` says what a check would do now, and why. Every real check writes that line to
+  `%LOCALAPPDATA%\RungwiseLoop\log.txt`.
+- Install copies the script there, so a later change in the repository does nothing until the owner reads it and installs again.
