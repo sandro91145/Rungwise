@@ -1891,6 +1891,25 @@ namespace TiaMcpBridge.Tests
             var answer = Call("offline_check", new JsonObject { ["what"] = "written_twice" });
             var operands = answer["written_twice"]!.AsArray().Select(r => r!["operand"]!.GetValue<string>()).ToArray();
             Assert.DoesNotContain(operands, o => o.StartsWith("\"Line_Data\".flags", StringComparison.Ordinal));   // .3 and .4 are two bits
+            // why_off (reviewer, 2026-12-22): a bit is also written with its whole word, and a word bit by bit; neither is "not written"
+            (string result, string trace) Why(string operand)
+            {
+                var why = Call("offline_check", new JsonObject { ["what"] = "why_off", ["operand"] = operand });
+                return (why["result"]!.GetValue<string>(), string.Join("\n", why["trace"]!.AsArray().Select(l => l!.GetValue<string>())));
+            }
+            var word = Why("\"Line_Data\".mask");
+            Assert.DoesNotContain("not written by the PLC program", word.result + word.trace);
+            Assert.Contains("bit by bit", word.trace);
+            Assert.Contains("\"Line_Data\".mask.%X5 in Lamp_Slices_B", word.trace);
+            Assert.StartsWith("\"Line_Data\".mask.%X0 is written in 1 place", Why("\"Line_Data\".mask.%X0").result);
+            Assert.Contains("is not written by the PLC program", Why("\"Line_Data\".mask.%X9").result);
+            File.WriteAllText(Path.Combine(blocks, "Lamp_Word.xml"), Block("Lamp_Word", 305, Statement("L", "Line_Data", "source") + Statement("T", "Line_Data", "mask"), Statement("CLR")));
+            Call("offline_open", new JsonObject { ["folder"] = export });
+            var bit = Why("\"Line_Data\".mask.%X9");
+            Assert.DoesNotContain("not written by the PLC program", bit.result + bit.trace);
+            Assert.Contains("part of \"Line_Data\".mask", bit.trace);
+            Assert.Contains("Lamp_Word", bit.trace);
+            Assert.Contains("Lamp_Word", Why("\"Line_Data\".mask.%X0").trace);                       // set on its own and with the word
             Assert.DoesNotContain(operands, o => o.StartsWith("\"Line_Data\".mask", StringComparison.Ordinal));    // .%X0, .%X1, .%X2 and .%X5
             Assert.DoesNotContain("\"Belt_Lamp\"", operands);
             Assert.DoesNotContain("\"Fault_Lamp\"", operands);

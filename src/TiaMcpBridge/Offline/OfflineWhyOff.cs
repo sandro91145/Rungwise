@@ -52,7 +52,8 @@ namespace TiaMcpBridge.Offline
                 ["export"] = export.Name + "/" + plc,
                 ["check"] = "why_off",
                 ["operand"] = wanted,
-                ["result"] = direct == 0 ? wanted + " is not written by the PLC program in this export."
+                ["result"] = direct == 0 && Whole(c, wanted, null).Count + Bits(c, wanted, null).Count > 0 ? wanted + " is not written under its own name, but as part of its word or bit by bit:"
+                    : direct == 0 ? wanted + " is not written by the PLC program in this export."
                     : wanted + " is written in " + direct + (direct == 1 ? " place" : " places") + "; what must be true for it to be on, and where each condition comes from (" + MaxDepth + " levels):",
                 ["trace"] = c.Lines,
                 ["no_live_values"] = "The export holds no live values: this shows what the program needs, not what is true now. Check the conditions online in TIA Portal (a watch table).",
@@ -64,6 +65,22 @@ namespace TiaMcpBridge.Offline
             answer["seconds"] = Math.Round(watch.Elapsed.TotalSeconds, 1);
             return answer;
         }
+
+        static readonly Regex BitOfWord = new Regex(@"^([""#].*)\.(?:%[XBWD])?\d+$", RegexOptions.IgnoreCase);
+
+        static bool InScope(Viewer.Usage u, string operand, string inBlock) =>
+            !operand.StartsWith("#", StringComparison.Ordinal) || inBlock == null || string.Equals(u.Block, inBlock, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>For a bit, byte or word of an operand (#mask.%X3): the writes of the whole operand, which set it too.</summary>
+        static List<Viewer.Usage> Whole(Context c, string operand, string inBlock)
+        {
+            var bit = BitOfWord.Match(operand);
+            return bit.Success ? c.Writes.Where(u => Same(u.Operand, bit.Groups[1].Value) && InScope(u, operand, inBlock)).ToList() : new List<Viewer.Usage>();
+        }
+
+        /// <summary>For a word that is written in parts: the writes of its bits, bytes or words.</summary>
+        static List<Viewer.Usage> Bits(Context c, string operand, string inBlock) =>
+            c.Writes.Where(u => { var bit = BitOfWord.Match(u.Operand ?? ""); return bit.Success && Same(bit.Groups[1].Value, operand) && InScope(u, operand, inBlock); }).ToList();
 
         static string Normal(string operand)
         {
@@ -90,6 +107,23 @@ namespace TiaMcpBridge.Offline
             c.Seen[key] = depth;
             var writes = c.Writes.Where(u => Same(u.Operand, operand) && (!operand.StartsWith("#", StringComparison.Ordinal) || string.Equals(u.Block, inBlock, StringComparison.OrdinalIgnoreCase)))
                                  .GroupBy(u => u.Block + "|" + u.Network + "|" + u.Line + "|" + u.Place).Select(g => g.First()).ToList();
+            // the export names a bit of a word on its own since 2026-12-22 (#mask.%X3); a write of the whole word sets it too
+            var whole = Whole(c, operand, inBlock);
+            if (whole.Count > 0)
+            {
+                var word = BitOfWord.Match(operand).Groups[1].Value;
+                Add(c, depth, label + (writes.Count > 0 ? "also " : "") + "written as part of " + word + ", in " +
+                              string.Join("; ", whole.Select(u => u.Block + ", " + u.Where).Distinct().Take(5)));
+                if (depth + 1 < MaxDepth) Trace(c, word, inBlock, depth + 1);
+                if (writes.Count == 0) return;
+            }
+            var bits = writes.Count > 0 ? new List<Viewer.Usage>() : Bits(c, operand, inBlock);
+            if (bits.Count > 0)
+            {
+                Add(c, depth, label + "written bit by bit: " + string.Join("; ", bits.Select(u => u.Operand + " in " + u.Block + ", " + u.Where).Distinct().Take(8)) +
+                              ". Trace the one you need with operand=… .");
+                return;
+            }
             if (writes.Count == 0)
             {
                 // a timer's output is written by the timer itself (real PLC, 2026-12-20: "IDB_x_TON".Q read "not in this export")
