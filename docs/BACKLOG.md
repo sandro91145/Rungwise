@@ -11,6 +11,14 @@ archive repository.
 
 ## Open
 
+- [ ] **Applied, but lost when TIA Portal closed** (reviewer, 2026-12-22, follows *TIA Portal killed in the middle of a write*): the
+  change being applied now waits again, but changes applied **before** it and not saved in TIA Portal are lost with it, and still
+  show as *applied*. After *Apply all* with ten changes and a crash at the sixth, the list says five are done that are not in the
+  project. Remember per applied change whether the project was saved since (by the bridge, or by the user in TIA Portal: check what
+  V20 and V21 let you see). When TIA Portal ended before a save, or the project was closed without saving, say it in plain words in
+  `tia_pending_changes`, in the app and in the error: which changes were applied but never saved. Never apply them again by
+  itself; offer them as waiting again, with their backups untouched. If it cannot be known, say "may be lost", not "lost". Test
+  with the fake, then once on a test copy with *Apply all* and a kill.
 - **Note from the reviewer, 2026-12-21 12:15:** at 10:29 the loop stopped, judging every open item to need the owner.
   These can be done alone, without Claude Desktop's window or a click: *Looking at other programs, carefully* (made-up
   tests plus timing on the VM), *A tag table changed between two exports, line by line* (made-up fixtures first, then
