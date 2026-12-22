@@ -81,7 +81,9 @@ namespace TiaMcpBridge.Tia
         /// </summary>
         public string LostDuring(Exception e)
         {
-            if (portal == null || !processId.HasValue || !Broken(e)) return null;
+            if (!Broken(e)) return null;
+            if (portal == null) return lost;                             // a clean-up step of this call noticed it first (V20, 2026-12-22)
+            if (!processId.HasValue) return null;
             for (var i = 0; ; i++)                                       // Openness lists a process a moment longer than it lives
             {
                 try { if (!GetProcesses().Any(p => Convert.ToInt32(Late.Get(p, "Id")) == processId.Value)) break; }

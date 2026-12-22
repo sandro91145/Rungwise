@@ -79,8 +79,10 @@ namespace TiaMcpBridge.Tests
             Assert.Equal("Line1", Late.Str(project, "Name"));
         }
 
-        [Fact]
-        public void TIA_Portal_killed_in_the_middle_of_a_write_is_said_and_a_change_being_applied_still_waits()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]       // a step after the failure asks for the connection first, as on V20
+        public void TIA_Portal_killed_in_the_middle_of_a_write_is_said_and_a_change_being_applied_still_waits(bool noticed)
         {
             // killed on V20, 2026-12-22: "Access to a disposed object of type 'Siemens.Engineering...", or "Fix the source and call
             // tia_write_source again" for a source with nothing wrong; tia_status went on saying "attached to"
@@ -95,6 +97,7 @@ namespace TiaMcpBridge.Tests
             void Kill() => Siemens.Engineering.FakeHooks.Compiling = _ =>
             {
                 Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "ResetSimulation");
+                if (noticed) { CallMemo.Start(); Assert.False(session.IsConnected); }
                 throw new InvalidOperationException("Access to a disposed object of type 'Siemens.Engineering.Compiler.CompileProvider' is not possible.\n\n" +
                                                     "System.Runtime.Remoting.RemotingException : TIA Portal cannot be accessed because it has either been killed or is no longer running.");
             };
