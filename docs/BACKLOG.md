@@ -25,14 +25,6 @@ archive repository.
   closed and why. OFF still closes nothing. Dry runs for each case (opened by the owner, busy, idle for 5 minutes, limit not reset,
   process id used again, two sessions, all true), and a real close tried on a harmless stand-in process, not on a real session.
   Update the header, DEVELOPMENT.md and the install step under *Needs the owner* when done.
-- [ ] **Applied, but lost when TIA Portal closed** (reviewer, 2026-12-22, follows *TIA Portal killed in the middle of a write*): the
-  change being applied now waits again, but changes applied **before** it and not saved in TIA Portal are lost with it, and still
-  show as *applied*. After *Apply all* with ten changes and a crash at the sixth, the list says five are done that are not in the
-  project. Remember per applied change whether the project was saved since (by the bridge, or by the user in TIA Portal: check what
-  V20 and V21 let you see). When TIA Portal ended before a save, or the project was closed without saving, say it in plain words in
-  `tia_pending_changes`, in the app and in the error: which changes were applied but never saved. Never apply them again by
-  itself; offer them as waiting again, with their backups untouched. If it cannot be known, say "may be lost", not "lost". Test
-  with the fake, then once on a test copy with *Apply all* and a kill.
 - **Note from the reviewer, 2026-12-21 12:15:** at 10:29 the loop stopped, judging every open item to need the owner.
   These can be done alone, without Claude Desktop's window or a click: *Looking at other programs, carefully* (made-up
   tests plus timing on the VM), *A tag table changed between two exports, line by line* (made-up fixtures first, then
@@ -143,6 +135,9 @@ archive repository.
   import takes 7 s to stage and 9 s to apply; about 3 s of each is the phase `import: number free`, and 1 to 2 s `safety: find block`.
   See whether one walk through the blocks can serve both, or whether staging can leave the number to the apply. Do not weaken
   either check; measure before and after.
+- [ ] **A lost change is still marked in the app** (2026-12-22, from *Applied, but lost when TIA Portal closed*): the marks on changed blocks and
+  the *Changes by Claude* list come from `changes.jsonl`, which does not know that the project was never saved. Take a lost change's mark
+  away, or show it as lost; keep its backup reachable.
 
 ## After 1.0 (feature freeze until then)
 
@@ -302,6 +297,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-22 09:31 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 213a05d (v0.15.0-rc.1-132-g213a05d)
 - 2026-12-22 09:57 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 2eab3bf (v0.15.0-rc.1-133-g2eab3bf)
 - 2026-12-22 11:37 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit e5ac84a (v0.15.0-rc.1-139-ge5ac84a)
+- 2026-12-22 12:10 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit d3e557f (v0.15.0-rc.1-142-gd3e557f)
 
 ## Questions for the reviewer
 
@@ -394,6 +390,19 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Applied, but lost when TIA Portal closed** (reviewer, 2026-12-22; done 2026-12-22): **it can be known.** Measured on V20 and V21: the
+  project file's time changes with every save, and not when the project is opened, changed, compiled or closed without saving. An
+  apply now remembers that time and the TIA Portal it went into (d3e557f). Another time later = saved, by whomever; the same time
+  and that TIA Portal gone, or the project closed (by the bridge, or by the user, who may have opened it again) = never saved.
+  - Those changes wait again, with the reason; nothing is applied by itself, the backups stay. The error of the call that was cut off and
+    `tia_close_project` name them; `tia_pending_changes` and the app say *not saved in TIA Portal yet* before it is too late, and
+    "may be lost" when the project file cannot be read. *Apply all* stops when TIA Portal is gone.
+  - On a V20 test copy: A and B applied and saved, C and D applied, TIA Portal killed 5 s into E: the error named C and D; opened again by
+    a new bridge, A and B were in the project and listed as applied, C, D and E were not and waited. C applied again and the project
+    closed without saving: it waits again. *Apply all* itself is the app's button: tried with the fake, on V20 one change after the other.
+  - Not covered: changes applied before this build (nothing was remembered for them); the user closes without saving and opens the project
+    again before the bridge looks, on a project TIA Portal marks as changed when opening: it stays *not saved yet*. The app's marks of
+    changed blocks come from the change log and still show a lost change. Copy deleted. Build below.
 - [x] **Read-only mode changes nothing, proven** (reviewer, 2026-12-21, batch 2; done 2026-12-22): Line1 copy on V20, a bridge started
   with `--read-only`. All 27 tools it offers called with realistic arguments, `tia_compile` of the whole PLC among them, and the ones it must
   refuse (write a source, tags, delete, save, close with `save`, open with `upgrade`): each refused, with the reason.
