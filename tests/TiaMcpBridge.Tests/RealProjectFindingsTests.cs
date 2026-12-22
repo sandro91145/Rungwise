@@ -740,9 +740,13 @@ namespace TiaMcpBridge.Tests
             Assert.True(System.IO.File.Exists(file), "deleted while searching: not written again");
             Assert.Equal(0, Find()["index"]![0]!["read_now"]!.GetValue<int>());
 
+            var bump = 0;
             foreach (var (what, damage) in damages)
             {
                 damage();
+                // the bridge knows a cache file by its time and length; a damage of the same length written in the same clock tick
+                // looked unchanged (GitHub, 7750b06: "filled with zeros: not read again"), so give each damage its own time
+                if (System.IO.File.Exists(file)) System.IO.File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(++bump));
                 var found = Find();
                 Assert.True(uses == found["count"]!.GetValue<int>(), what + ": " + found.ToJsonString());
                 Assert.True(found["index"]![0]!["read_now"]!.GetValue<int>() > 0, what + ": not read again");
