@@ -102,10 +102,6 @@ archive repository.
   questions DAILY-USE.md starts with on Line1. Time each step and note every message a new user would not understand;
   fix the words. Nothing may need knowledge the README does not give.
 
-- [ ] **TIA Portal killed in the middle of a write** (reviewer, 2026-12-21, batch 2): on a test copy only, in direct-write
-  mode, end TIA Portal's process during a write of a source and during a tag-table replace. Afterwards: the backup is
-  there, the log says what happened, no pending change is lost, the bridge answers in plain words, and reopening the
-  project shows either the old or the new block, never a half one. Write the result here.
 - [ ] **Backup and restore, round trip** (reviewer, 2026-12-21, batch 2): on a Project B copy, replace and restore 5
   blocks of each language (LAD, FBD, SCL, STL, GRAPH), 3 DBs and 2 tag tables; export before and after and compare them
   offline: nothing may differ.
@@ -283,6 +279,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-22 07:35 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit cc5a46b (v0.15.0-rc.1-123-gcc5a46b)
 - 2026-12-22 07:58 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit cc4fa17 (v0.15.0-rc.1-124-gcc4fa17)
 - 2026-12-22 08:31 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 034fa09 (v0.15.0-rc.1-127-g034fa09)
+- 2026-12-22 09:31 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 213a05d (v0.15.0-rc.1-132-g213a05d)
+- 2026-12-22 09:57 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 2eab3bf (v0.15.0-rc.1-133-g2eab3bf)
 
 ## Questions for the reviewer
 
@@ -302,7 +300,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   be allowed to close a window that it opened itself, when it is idle after a limit? Without that, close it by hand.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-22-034fa09` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-22-2eab3bf` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
@@ -379,6 +377,19 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **TIA Portal killed in the middle of a write** (reviewer, 2026-12-21, batch 2; done 2026-12-22): V20's process ended on a test
+  copy (an SCL block of 1,500 lines and a table of 600 tags, saved as version 1) 4.0 and 7.5 s into a source write of version 2,
+  3 s into a tag table replace, and while a pending change was being applied; twelve kills in all, before and after the fixes.
+  - The project, opened again (about 40 s): version 1 whole every time, block and tags, never a half one. The backup of the write was
+    there, and so were the pending changes. The log names the process that ended and why the call failed.
+  - Fixed: the answers were "Access to a disposed object of type …", or for a source with nothing wrong "Fix the source and call
+    tia_write_source again"; `tia_status` said "attached to" a dead process once; a pending change that was being applied became
+    failed. Now each `tia_` tool says that TIA Portal closed, which project to open again, and that the write is lost with it;
+    the pending change still waits, and applied when TIA Portal was back (2419501, 2eab3bf). The first fix passed its made-up test
+    and did nothing on the real program, where a clean-up step notices the dead process first; the test has that order now.
+  - A kill during `tia_save_project` was not tried. That answer says to check whether the last changes are in the project.
+  Also: a test that failed now and then took an address from the clock; it counts now. *Review first* was off for seconds at a time
+  and is on again; the copy is deleted. Build 2eab3bf.
 - [x] **Fail-safe check with nested data types** (reviewer, 2026-12-21, batch 2; done 2026-12-22): twelve nested layouts (arrays of
   structs of arrays, types in types in arrays, 2-D and 3-D Bool rows inside them, single bytes and Bools at the edges, DTL,
   WString; 4 to 236 bytes) measured with V20's compiler in the scratch project, as for the 2-D Bool arrays: a non-optimized DB of
