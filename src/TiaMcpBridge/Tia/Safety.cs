@@ -341,13 +341,14 @@ namespace TiaMcpBridge.Tia
         /// (Failsafe_FDestinationAddress, the PROFIsafe address); its addresses and those of its submodules count.
         /// Openness gives Address.Length in bits.
         /// </summary>
-        public static List<FRange> FIoRanges(TiaSession session, PlcRef plc)
+        /// <param name="listing">Only marks tags in a list: what was found up to 15 minutes ago will do. A change never passes this.</param>
+        public static List<FRange> FIoRanges(TiaSession session, PlcRef plc, bool listing = false)
         {
             if (session?.Project == null || plc == null) return new List<FRange>();
             var key = plc.Label ?? "";
             var perProject = Cached.GetValue(session.Project, _ => new Dictionary<string, (DateTime, List<FRange>)>());
             lock (perProject)
-                if (perProject.TryGetValue(key, out var hit) && DateTime.UtcNow - hit.at < CacheTime) return hit.ranges;
+                if (perProject.TryGetValue(key, out var hit) && DateTime.UtcNow - hit.at < (listing ? ListingCacheTime : CacheTime)) return hit.ranges;
             List<FRange> found;
             var progressBefore = JobProgress.Current;
             try { found = WalkIo(session, plc); }
@@ -366,8 +367,16 @@ namespace TiaMcpBridge.Tia
         // Per project object, so another project (or a reopened one) starts empty.
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Dictionary<string, (DateTime at, List<FRange> ranges)>> Cached =
             new System.Runtime.CompilerServices.ConditionalWeakTable<object, Dictionary<string, (DateTime at, List<FRange> ranges)>>();
-        static readonly TimeSpan CacheTime = TimeSpan.FromSeconds(60);
+        internal static TimeSpan CacheTime = TimeSpan.FromSeconds(60);
+        // on a project with 117 devices the walk takes 30 s, and every second list of a tag table waited for it (two hours of mixed calls, 2026-12-22)
+        static readonly TimeSpan ListingCacheTime = TimeSpan.FromMinutes(15);
 
+        /// <summary>When the ranges a list used were read, if that is longer ago than a change would accept; otherwise null.</summary>
+        public static DateTime? OlderIoCheck(TiaSession session, PlcRef plc)
+        {
+            if (session?.Project == null || plc == null || !Cached.TryGetValue(session.Project, out var perProject)) return null;
+            lock (perProject) return perProject.TryGetValue(plc.Label ?? "", out var hit) && DateTime.UtcNow - hit.at >= CacheTime ? hit.at.ToLocalTime() : (DateTime?)null;
+        }
         /// <summary>Forgets the F-I/O ranges found for this project (after a hardware change).</summary>
         public static void ForgetIo(object project)
         {

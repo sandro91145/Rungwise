@@ -1960,7 +1960,7 @@ namespace TiaMcpBridge.Tia
         public static object ListTags(PlcRef plc, string table, bool includeTags, TiaSession session = null, bool whole = false, int? from = null)
         {
             // the hardware walk takes seconds on big projects (about 20 s on V20 with ~30 stations): only for I/O addresses
-            var ranges = new Lazy<List<Safety.FRange>>(() => Safety.FIoRanges(session, plc));
+            var ranges = new Lazy<List<Safety.FRange>>(() => Safety.FIoRanges(session, plc, listing: true));
             var tagSizes = new Lazy<TypeSizes>(() => TypeSizes.For(plc));
             var tables = new List<Dictionary<string, object>>();
             var found = Walk(TagRoot(plc), "TagTables", "")
@@ -2034,6 +2034,8 @@ namespace TiaMcpBridge.Tia
                 catch (UserError e) { note = e.Message; }
                 if (note != null) answer["safety_io_note"] = note + " Changes to %I/%Q tags are refused; reading works.";
             }
+            if (ranges.IsValueCreated && Safety.OlderIoCheck(session, plc) is DateTime read)
+                answer["safety_io_read"] = "The fail-safe I/O modules were read at " + read.ToString("HH:mm") + "; one added since then is not marked yet. Every change is checked against the hardware anew.";
             return answer;
         }
 

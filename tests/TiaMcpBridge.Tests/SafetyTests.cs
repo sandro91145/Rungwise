@@ -444,6 +444,29 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_tag_list_keeps_the_fail_safe_io_for_longer_and_a_change_reads_it_anew()
+        {
+            FailsafeIo();
+            JsonNode Listed() => Call("tia_list_tags", new JsonObject { ["table"] = "Other" })!;
+            Assert.DoesNotContain("safety_io", Listed().ToJsonString());
+
+            // an F module the user adds in TIA Portal; the ranges found before are too old for a change
+            Late.Call(Late.Get(session.Project, "Devices"), "CreateFailsafeStation", "ET200SP_F2", Plc.DeviceItem, 10, 48, 10, 48);
+            var time = TiaMcpBridge.Tia.Safety.CacheTime;
+            TiaMcpBridge.Tia.Safety.CacheTime = TimeSpan.Zero;
+            try
+            {
+                var old = Listed();                                                                          // no new walk, and it says so
+                Assert.Null(old["tables"]![0]!["tags"]![0]!["safety_io"]);
+                Assert.Contains("one added since then is not marked yet", old["safety_io_read"]!.GetValue<string>());
+                Assert.Contains("fail-safe I/O %Q10…15", Refused("tia_write_tags", new JsonObject { ["table"] = "Other", ["tags"] = new JsonArray(Tag("Lamp", "Bool", "%Q10.1")) }));
+                Assert.NotNull(Listed()["tables"]![0]!["tags"]![0]!["safety_io"]);                           // what the change read serves the list
+            }
+            finally { TiaMcpBridge.Tia.Safety.CacheTime = time; }
+            Assert.Null(Listed()["safety_io_read"]);
+        }
+
+        [Fact]
         public void An_f_module_whose_attributes_cannot_be_read_directly_is_still_found()
         {
             // the F-parameters are read directly now (3x faster on V20); any other error than "not supported" is not an answer,
