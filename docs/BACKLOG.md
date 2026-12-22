@@ -11,6 +11,20 @@ archive repository.
 
 ## Open
 
+- [ ] **The restart may close its own idle window after a usage limit** (the owner's decision, 2026-12-22: "Allow closing it"). In
+  `tools/Rungwise-Loop.ps1`, a check may end a Claude Code session only when **all** of these hold; anything it cannot find out
+  means it closes nothing:
+  1. the switch is ON, and the script opened that session itself: remember its process id **and** start time in `starts.json` when
+     it starts (a process id alone can be used again by another program). A session the owner started is never closed;
+  2. the session is in Claude Code's own list for this folder and idle, not busy, and has been for at least 10 minutes;
+  3. its transcript ends at a usage limit, nothing came after it, and that limit has reset (the 2 minutes extra as now);
+  4. it is the only session open for the folder.
+  Look again right before closing. Close only that session and its own window, never other `claude`, `node` or PowerShell
+  processes, and never TIA Portal or a bridge. Changes not committed stay as they are: the new session looks at them first. Then
+  start the new one in the same check, even if the last start was under an hour ago only if the limit was hit after it. Log what was
+  closed and why. OFF still closes nothing. Dry runs for each case (opened by the owner, busy, idle for 5 minutes, limit not reset,
+  process id used again, two sessions, all true), and a real close tried on a harmless stand-in process, not on a real session.
+  Update the header, DEVELOPMENT.md and the install step under *Needs the owner* when done.
 - [ ] **Applied, but lost when TIA Portal closed** (reviewer, 2026-12-22, follows *TIA Portal killed in the middle of a write*): the
   change being applied now waits again, but changes applied **before** it and not saved in TIA Portal are lost with it, and still
   show as *applied*. After *Apply all* with ten changes and a crash at the sixth, the list says five are done that are not in the
@@ -302,12 +316,8 @@ before each item, act on the answers and delete answered questions once done. Cl
 - [ ] **Switch on the loop that starts by itself, about 5 minutes** (2026-12-22, *Restart the VM's loop by itself*): read
   `tools\Rungwise-Loop.ps1`, then run `.\tools\Rungwise-Loop.ps1 -Do install` in the checkout. While it is ON, Claude Code
   starts without you and asks for no permission, as when you start it by hand. Double-click *Rungwise loop ON*, close this
-  session's window, wait 15 minutes for a new one, then *Rungwise loop OFF* and read what it says. **One decision:** after a
-  usage limit the old window usually stays open, and then nothing starts (your rule: never two sessions). Should the check
-  be allowed to close a window that it opened itself, when it is idle after a limit? Without that, close it by hand.
-- **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
-      is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-22-e5ac84a` (`.mcpb` and `.zip`). Nothing is installed by it.
+  session's window, wait 15 minutes for a new one, then *Rungwise loop OFF* and read what it says. **Decided 2026-12-22:** after a
+  usage limit the check may close a window it opened itself (item at the top of *Open*). Install after that is in, or install again then.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
