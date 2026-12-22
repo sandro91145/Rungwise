@@ -318,12 +318,18 @@ namespace TiaMcpBridge.Setup
         /// Starts "TiaMcpBridge.exe --dashboard". ShellExecute is used on purpose: the new process must not inherit
         /// this process's stdin/stdout, which belong to the MCP connection with Claude.
         /// </summary>
-        public static string OpenDashboard() => StartWindow("--dashboard", "The dashboard window was opened on the user's PC.");
+        public static string OpenDashboard() => StartWindow(WindowArguments("--dashboard"), "The dashboard window was opened on the user's PC.");
 
-        public static string OpenApp() => StartWindow("--app", "The TIA MCP Bridge app (project tree and LAD/FBD/SCL viewer) was opened on the user's PC.");
+        public static string OpenApp() => StartWindow(WindowArguments("--app"), "The TIA MCP Bridge app (project tree and LAD/FBD/SCL viewer) was opened on the user's PC.");
 
-        static string StartWindow(string args, string message)
-        {
+        /// <summary>
+        /// The window follows the bridge that opens it: TIA_MCP_READ_ONLY it inherits, the option --read-only it did not: such a bridge
+        /// opened an app that applied changes (seen 2026-12-22).
+        /// </summary>
+        internal static string WindowArguments(string window) =>
+            window + (Switches.ReadOnly && !Switches.On(Environment.GetEnvironmentVariable("TIA_MCP_READ_ONLY"), "TIA_MCP_READ_ONLY") ? " --read-only" : "");
+
+        static string StartWindow(string args, string message)        {
             if (!OpennessLocator.IsWindows) throw new UserError("This window is only available on Windows.");
             var exe = File.Exists(SetupPaths.CurrentExe) ? SetupPaths.CurrentExe : SetupPaths.InstalledExe;
             Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) });

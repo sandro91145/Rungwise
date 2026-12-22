@@ -110,7 +110,14 @@ namespace TiaMcpBridge.App
             Invalidate();
         }
 
-        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); UpdateWidth(); Invalidate(); }
+        protected override void OnTextChanged(EventArgs e)
+        {
+            // a screen reader reads the text as it is now: "Review: off" was read while the button said on, or Read-only (2026-12-22)
+            if (!string.IsNullOrEmpty(Text)) AccessibleName = Text;
+            base.OnTextChanged(e);
+            UpdateWidth();
+            Invalidate();
+        }
 
         void UpdateWidth()
         {

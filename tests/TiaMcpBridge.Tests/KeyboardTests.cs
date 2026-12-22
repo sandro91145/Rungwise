@@ -88,6 +88,10 @@ namespace TiaMcpBridge.Tests
             OnUi(form =>
             {
                 var button = All(form).First(c => c.GetType().Name == "FlatButton");
+                var text = button.Text;
+                button.Text = "Review: on";
+                Assert.Equal("Review: on", button.AccessibleName);          // a screen reader reads what it says now
+                button.Text = text;
                 var pressed = 0;
                 button.Click += (s, e) => pressed++;
                 foreach (var key in new[] { Keys.Enter, Keys.Space })

@@ -147,6 +147,24 @@ namespace TiaMcpBridge.Tests
 #endif
 
         [Fact]
+        public void A_window_opened_by_a_read_only_bridge_is_read_only_whichever_way_that_was_switched_on()
+        {
+            // Line1, 2026-12-22: a bridge started with --read-only opened an app that applied pending changes; only TIA_MCP_READ_ONLY went along
+            var variable = Environment.GetEnvironmentVariable("TIA_MCP_READ_ONLY");
+            try
+            {
+                Environment.SetEnvironmentVariable("TIA_MCP_READ_ONLY", null);
+                Assert.Equal("--app", Setup.SetupActions.WindowArguments("--app"));
+                Switches.ReadOnly = true;
+                Assert.Equal("--app --read-only", Setup.SetupActions.WindowArguments("--app"));
+                Assert.Equal("--dashboard --read-only", Setup.SetupActions.WindowArguments("--dashboard"));
+                Environment.SetEnvironmentVariable("TIA_MCP_READ_ONLY", "true");          // inherited, with its own reason
+                Assert.Equal("--app", Setup.SetupActions.WindowArguments("--app"));
+            }
+            finally { Switches.ReadOnly = false; Environment.SetEnvironmentVariable("TIA_MCP_READ_ONLY", variable); }
+        }
+
+        [Fact]
         public void Read_only_and_review_mode_both_on_say_read_only_once()
         {
             // reviewer, 2026-12-10: both on, read-only wins and says so once (not review mode's "staged" and a read-only refusal)
