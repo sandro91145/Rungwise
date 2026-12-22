@@ -211,8 +211,8 @@ namespace TiaMcpBridge.App
             changesPanel.Controls.Add(changesBar);
             pendingList = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, BorderStyle = BorderStyle.None, MultiSelect = false };
             pendingList.Columns.Add("Time", 90);
-            pendingList.Columns.Add("Change", 110);
-            pendingList.Columns.Add("What", 420);
+            pendingList.Columns.Add("Change", 150);
+            pendingList.Columns.Add("What", 380);
             pendingList.Columns.Add("PLC", 140);
             pendingList.Columns.Add("Status", 320);
             pendingList.DoubleClick += (s, e) => PreviewPending(SelectedPending());
