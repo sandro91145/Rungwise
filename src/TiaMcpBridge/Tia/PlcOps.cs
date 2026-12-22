@@ -479,7 +479,7 @@ namespace TiaMcpBridge.Tia
             result["steps"] = steps;
             result["transitions"] = transitions;
             if (Mcp.McpServer.AnswerChars(result) <= MaxListChars) return;
-            // a list takes a line for every entry, so each on one line; when that is not enough (sequences of 110 steps in a second
+            // lists as they are while it fits (answers are compact since 2026-12-22), then each on one line; when that is not enough (sequences of 110 steps in a second
             // real project on V20, 2026-12-14) the least needed goes first, step by step, until it fits
             var rows = steps.Concat(transitions).Cast<Dictionary<string, object>>().ToList();
             var lists = rows.SelectMany(r => r.Where(p => p.Value is List<string>).Select(p => (row: r, key: p.Key, list: (List<string>)p.Value))).ToList();

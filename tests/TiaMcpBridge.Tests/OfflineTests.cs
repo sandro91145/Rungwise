@@ -460,6 +460,30 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void Answers_are_compact_JSON_without_indentation_and_the_ticket_table_keeps_its_lines()
+        {
+            // reviewer, 2026-12-21: indentation was 36 of 241 KB in 40 questions on Line1; compact for every tool, online and offline
+            var export = CopyFixture();
+            var answers = new List<string>
+            {
+                CallRaw("offline_open", new JsonObject { ["folder"] = export }).text,
+                CallRaw("offline_list_blocks", new JsonObject()).text,
+                CallRaw("offline_find_references", new JsonObject { ["operand"] = "Lamp_Fault" }).text,
+                CallRaw("offline_compare", new JsonObject { ["left"] = Fixture, ["right"] = export }).text,
+                CallRaw("tia_status", new JsonObject()).text,
+            };
+            foreach (var text in answers)
+            {
+                Assert.StartsWith("{\"", text);
+                Assert.DoesNotContain("\n", text);              // a whole answer on one line: no indentation, no line breaks
+                Assert.NotNull(JsonNode.Parse(text));
+            }
+            // a text meant to be copied keeps its own lines, inside the value
+            var table = JsonNode.Parse(CallRaw("offline_compare", new JsonObject { ["left"] = Fixture, ["right"] = export, ["brief"] = true, ["format"] = "markdown" }).text)!;
+            Assert.Contains("\n| Kind | Object | Change |\n", table["markdown"]!.GetValue<string>());
+        }
+
+        [Fact]
         public void A_folder_exported_into_again_is_read_again_by_the_next_compare()
         {
             // finding, 2026-12-21: a folder compared once stayed as first read; a file deleted since was still counted
@@ -2427,7 +2451,7 @@ namespace TiaMcpBridge.Tests
             Assert.Equal("Diagnóstico", Item(list, "Diagnose_Förderband")["folder"]!.GetValue<string>());
             Assert.Contains("\\\"Válvula_Abierta\\\"", Raw("offline_read_networks", new JsonObject { ["name"] = "Diagnose_Förderband", ["from"] = 1 }));
             Assert.Contains("Diagnose_Förderband", Raw("offline_find_references", new JsonObject { ["operand"] = "Подача_Ошибка" }));
-            Assert.Contains("\"Válvula_Abierta\": \"%Q10.0 // Belt 1 on\"", Raw("offline_find_references", new JsonObject { ["operand"] = "Válvula_Abierta" }));
+            Assert.Contains("\"Válvula_Abierta\":\"%Q10.0 // Belt 1 on\"", Raw("offline_find_references", new JsonObject { ["operand"] = "Válvula_Abierta" }));
             foreach (var what in new[] { "written_twice", "never_used", "timers_and_limits", "graph", "call_tree", "safety", "interlocks", "all" })
                 Raw("offline_check", new JsonObject { ["what"] = what });
             Assert.Contains("Подача_Ошибка", Raw("offline_check", new JsonObject { ["what"] = "why_off", ["operand"] = "\"Подача_Ошибка\"" }));
@@ -2497,7 +2521,7 @@ namespace TiaMcpBridge.Tests
                     Assert.Contains("Conveyor_Run", Tool("offline_read_networks", new JsonObject { ["name"] = "Line_Diag", ["from"] = 1 }));
                     Assert.Contains("Line_Diag", Tool("offline_find_references", new JsonObject { ["operand"] = "Conveyor_Run" }));
                     Tool("offline_check", new JsonObject { ["what"] = "all" });
-                    Assert.Contains("\"changed\": 0", Tool("offline_compare", new JsonObject { ["left"] = Fixture, ["right"] = export }));
+                    Assert.Contains("\"changed\":0", Tool("offline_compare", new JsonObject { ["left"] = Fixture, ["right"] = export }));
                 }
                 finally
                 {

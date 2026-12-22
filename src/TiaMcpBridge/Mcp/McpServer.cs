@@ -29,7 +29,7 @@ namespace TiaMcpBridge.Mcp
 
         static readonly JsonSerializerOptions ResultJson = new JsonSerializerOptions
         {
-            WriteIndented = true,
+            WriteIndented = false,   // compact: indentation was 15% of every chat (Line1, 40 questions; reviewer, 2026-12-21)
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // keep umlauts etc. readable in tool output
         };

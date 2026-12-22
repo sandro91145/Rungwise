@@ -86,8 +86,10 @@ namespace TiaMcpBridge.Tests
                 "<Steps>" + steps + "</Steps><Transitions>" + transitions + "</Transitions><Branches /><Connections>" + connections + "</Connections>");
         }
 
+        static string Joined(object value) => value is List<string> list ? string.Join("; ", list) : (string)value;
+
         [Theory]
-        [InlineData(3, 30, 0)]        // everything fits, on one line each
+        [InlineData(3, 30, 0)]        // everything fits, as lists
         [InlineData(20, 30, 1)]       // conditions with many tags: shortened
         [InlineData(3, 62, 2)]       // long names: the conditions go, the rest stays
         public void A_sequence_of_110_steps_keeps_as_much_as_fits(int tags, int nameLength, int shortened)
@@ -99,7 +101,7 @@ namespace TiaMcpBridge.Tests
             if (shortened == 0)
             {
                 Assert.False(r.ContainsKey("steps_note"));
-                Assert.Equal("\"Signal_7_1\"; \"Signal_7_2\"; \"Signal_7_3\"", Rows(r, "transitions")[6]["uses"]);
+                Assert.Equal(new List<string> { "\"Signal_7_1\"", "\"Signal_7_2\"", "\"Signal_7_3\"" }, Rows(r, "transitions")[6]["uses"]);   // compact answers: the list itself fits (2026-12-22)
             }
             else if (shortened == 1)
             {
@@ -107,8 +109,9 @@ namespace TiaMcpBridge.Tests
                 Assert.Matches("^\"Signal_7_1\"; \"Signal_7_2\".*; and \\d+ more$", (string)Rows(r, "transitions")[6]["uses"]);
             }
             else Assert.StartsWith("Too long with everything. Left out: conditions of the transitions", (string)r["steps_note"]);
-            if (shortened < 2) Assert.Equal("N \"DB_ACTIONS\"." + name + "7", Rows(r, "steps")[6]["actions"]);
-            Assert.Equal("1 " + name + "1 (jump)", Rows(r, "transitions")[n - 1]["to"]);
+            if (shortened == 0) Assert.Equal(new List<string> { "N \"DB_ACTIONS\"." + name + "7" }, Rows(r, "steps")[6]["actions"]);
+            if (shortened == 1) Assert.Equal("N \"DB_ACTIONS\"." + name + "7", Rows(r, "steps")[6]["actions"]);
+            Assert.Equal("1 " + name + "1 (jump)", Joined(Rows(r, "transitions")[n - 1]["to"]));   // a list when everything fits (compact answers)
         }
 
         /// <summary>The same sequence as Tank_Sequence_GRAPH.xml, imported into TIA Portal V20, compiled without errors and exported again (2026-12-14).</summary>
