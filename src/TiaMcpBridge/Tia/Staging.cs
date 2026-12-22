@@ -57,12 +57,24 @@ namespace TiaMcpBridge.Tia
             [JsonPropertyName("status")] public string Status { get; set; } = States.Pending;
             [JsonPropertyName("result")] public string Result { get; set; }
             [JsonPropertyName("done")] public DateTime? Done { get; set; }
+            // whether an applied change was saved: see "applied, but was the project saved?"
+            [JsonPropertyName("file_time")] public long? FileTime { get; set; }
+            [JsonPropertyName("portal")] public string Portal { get; set; }
+            [JsonPropertyName("saved")] public DateTime? Saved { get; set; }
+            /// <summary>An applied change that is not known to be saved: NotSaved or MayBeLost; else null.</summary>
+            [JsonIgnore] public string SaveState { get; set; }
             [JsonIgnore] public string Dir { get; set; }
-
             public string JsonPath => Path.Combine(Dir, Id + ".json");
             public string PayloadPath => Path.Combine(Dir, Id + ".payload");
 
-            public Dictionary<string, object> Describe() => new Dictionary<string, object>
+            public Dictionary<string, object> Describe()
+            {
+                var d = Described();
+                if (SaveState != null) d["saved"] = SaveState;
+                return d;
+            }
+
+            Dictionary<string, object> Described() => new Dictionary<string, object>
             {
                 ["id"] = Id,
                 ["time"] = Time.ToString("yyyy-MM-dd HH:mm:ss"),
@@ -316,10 +328,13 @@ namespace TiaMcpBridge.Tia
             "Nothing was changed in TIA Portal; discard it.";
 
         /// <summary>Staged changes, oldest first. Without filters all of them.</summary>
-        public static List<Item> List(string project = null, bool pendingOnly = false, string projectPath = null)
+        public static List<Item> List(string project = null, bool pendingOnly = false, string projectPath = null) => List(project, pendingOnly, projectPath, settle: true);
+
+        static List<Item> List(string project, bool pendingOnly, string projectPath, bool settle)
         {
             var list = new List<Item>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var look = new Look();
             foreach (var dir in Roots().Where(Directory.Exists))
                 foreach (var json in Directory.GetFiles(dir, "*.json"))
                 {
@@ -329,6 +344,7 @@ namespace TiaMcpBridge.Tia
                     if (item == null || string.IsNullOrEmpty(item.Id) || !seen.Add(item.Id)) continue;
                     item.Dir = dir;
                     if (TooOld(item)) { Forget(item); continue; }
+                    if (settle && item.Status == States.Applied) Settle(item, look);
                     if (item.Status == States.Pending) MarkIfInterrupted(item);
                     if (item.Status == States.Pending && IsBroken(item)) item.Result = BrokenText(item);
                     if (pendingOnly && item.Status != States.Pending) continue;
@@ -359,8 +375,88 @@ namespace TiaMcpBridge.Tia
             catch (Exception e) { Log.Warn("Could not delete the finished change " + item.Id + ": " + e.Message); }
         }
 
-        // ------------------------------------------------------------- an apply that was cut off
+        // ------------------------------------------------------------- applied, but was the project saved?
+        // An applied change is in TIA Portal's memory until someone saves there. V20 and V21 (measured 2026-12-22): the project file's
+        // time changes with every save, by the bridge or the user, and with nothing else: not when it is opened, changed, compiled or closed
+        // without saving. So: another time than at the apply = saved; the same time and that TIA Portal gone (or the project closed) = never saved.
 
+        public const string NotSaved = "not saved in TIA Portal yet";
+        public const string MayBeLost = "may be lost: TIA Portal has closed, and the project file cannot be read to see whether it was saved before";
+
+        /// <summary>What one listing asks Windows once: file times and running TIA Portals.</summary>
+        sealed class Look
+        {
+            readonly Dictionary<string, long?> times = new Dictionary<string, long?>(StringComparer.OrdinalIgnoreCase);
+            readonly Dictionary<string, bool> ended = new Dictionary<string, bool>(StringComparer.Ordinal);
+            public long? Time(string file) => times.TryGetValue(file, out var t) ? t : times[file] = FileTimeOf(file);
+            public bool Ended(string portal) => ended.TryGetValue(portal, out var e) ? e : ended[portal] = TiaSession.HasEnded(portal);
+        }
+
+        static long? FileTimeOf(string file)
+        {
+            try { var f = new FileInfo(file); return f.Exists ? f.LastWriteTimeUtc.Ticks : (long?)null; }
+            catch (Exception e) when (!(e is OutOfMemoryException)) { return null; }
+        }
+
+        static void Settle(Item item, Look look)
+        {
+            if (item.Saved.HasValue || item.FileTime == null || string.IsNullOrEmpty(item.ProjectPath)) return;    // settled, or applied before 2026-12-22
+            var ended = item.Portal != null && look.Ended(item.Portal);                     // before the file: it may be saved in between
+            var time = look.Time(item.ProjectPath);
+            if (time != null && time != item.FileTime) Change(item, i => i.Saved = DateTime.Now);
+            else if (!ended) item.SaveState = NotSaved;
+            else if (time == null) item.SaveState = MayBeLost;
+            else WaitAgain(item, "TIA Portal closed before the project was saved");
+        }
+
+        /// <summary>An applied change that was never saved waits again; it is never applied by itself. Its backups stay.</summary>
+        static bool WaitAgain(Item item, string why) => Change(item, i =>
+        {
+            i.Result = "applied " + (i.Done?.ToString("yyyy-MM-dd HH:mm") ?? "") + ", but never saved: " + why + ". It waits again: apply it again if it is still wanted, or discard it.";
+            i.Status = States.Pending;
+            i.Done = null;
+            i.FileTime = null;
+            i.Portal = null;
+        });
+
+        /// <summary>Changes a finished item on disk and here, unless another process works on it or has done it.</summary>
+        static bool Change(Item item, Action<Item> change)
+        {
+            try
+            {
+                using (Claim(item))
+                {
+                    var onDisk = JsonSerializer.Deserialize<Item>(ReadShared(item.JsonPath));
+                    if (onDisk.Status != States.Applied || onDisk.Saved.HasValue) return false;
+                    onDisk.Dir = item.Dir;
+                    change(onDisk);
+                    Save(onDisk);
+                }
+                change(item);
+                return true;
+            }
+            catch (Exception e) when (e is UserError || e is IOException || e is UnauthorizedAccessException || e is JsonException) { return false; }   // the next listing does it
+        }
+
+        /// <summary>
+        /// The applied and never saved changes of this TIA Portal, for which <paramref name="lost"/> says so (their project closed there, or TIA Portal
+        /// ended), wait again. Answers a sentence that names them, or "".
+        /// </summary>
+        public static string WaitAgainAfter(string portal, string why, Func<Item, bool> lost)
+        {
+            if (portal == null) return "";
+            // not settled by the listing itself: this names them
+            var again = List(null, false, null, settle: false).Where(i => i.Status == States.Applied && i.Portal == portal && !i.Saved.HasValue && i.FileTime != null && i.ProjectPath != null && lost(i))
+                              .Where(i => FileTimeOf(i.ProjectPath) == i.FileTime && WaitAgain(i, why)).ToList();
+            return Again(again);
+        }
+
+        static string Again(List<Item> again) => again.Count == 0 ? "" :
+            " " + (again.Count == 1 ? "One change was" : again.Count + " changes were") + " applied there and never saved, so " + (again.Count == 1 ? "it is" : "they are") + " lost too: " +
+            string.Join(", ", again.SelectMany(i => i.Targets).Distinct(StringComparer.OrdinalIgnoreCase).Take(10).Select(t => "'" + t + "'")) + (again.SelectMany(i => i.Targets).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 10 ? ", …" : "") +
+            ". " + (again.Count == 1 ? "It waits" : "They wait") + " again under Pending changes (tia_pending_changes).";
+
+        // ------------------------------------------------------------- an apply that was cut off
         /// <summary>Written before an apply touches TIA Portal, deleted after its status is saved.</summary>
         static string ApplyingPath(Item item) => Path.Combine(item.Dir, item.Id + ".applying");
         static string LockPath(Item item) => Path.Combine(item.Dir, item.Id + ".lock");
@@ -432,8 +528,13 @@ namespace TiaMcpBridge.Tia
             var failed = new List<string>();
             foreach (var i in items)
             {
+                var attached = session.AttachedTo;
                 try { Apply(session, i); }
-                catch (Exception e) { failed.Add(string.Join(", ", i.Targets) + ": " + Failure(e)); }
+                catch (Exception e)
+                {
+                    failed.Add(string.Join(", ", i.Targets) + ": " + Failure(e));
+                    if (attached != null && session.AttachedTo == null) break;            // TIA Portal is gone: the others still wait
+                }
             }
             return failed;
         }
@@ -517,6 +618,9 @@ namespace TiaMcpBridge.Tia
                 throw;
             }
             item.Status = States.Applied;
+            item.FileTime = item.ProjectPath == null ? null : FileTimeOf(item.ProjectPath);
+            item.Portal = session.PortalKey;
+            item.Saved = null;
             item.Result = (again ? "applied again after an interrupted apply: " : "") + Mcp.ActivityJournal.Summarize(result);
             item.Done = DateTime.Now;
             Save(item);

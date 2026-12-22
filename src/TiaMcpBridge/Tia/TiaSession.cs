@@ -62,16 +62,55 @@ namespace TiaMcpBridge.Tia
             Release();
         }
 
+        /// <summary>When the TIA Portal with this process id started, null when it does not run. Tests replace it.</summary>
+        public static Func<int, string> PortalStart { get; set; } = id =>
+        {
+            try { using (var p = System.Diagnostics.Process.GetProcessById(id)) return p.HasExited ? null : p.StartTime.ToUniversalTime().Ticks.ToString(); }
+            catch (ArgumentException) { return null; }                                       // no such process
+            catch (InvalidOperationException) { return null; }                               // it ended just now
+            catch (System.ComponentModel.Win32Exception) { return "?"; }                    // it runs as administrator
+        };
+
+        /// <summary>This TIA Portal, also told from a later one with the same process id; null when not attached to one.</summary>
+        public string PortalKey => portal != null && processId is int id && PortalStart(id) is string start ? id + "|" + start : null;
+
+        internal static bool HasEnded(string portalKey)
+        {
+            var parts = portalKey.Split('|');
+            return parts.Length == 2 && int.TryParse(parts[0], out var id) && PortalStart(id) != parts[1];
+        }
+
+        string portalKey;        // kept for when it is gone
+
+        /// <summary>
+        /// Applied changes whose project is no longer open in this TIA Portal, or is open without unsaved changes, and whose file was not saved:
+        /// they were lost with it (closed without saving, by the bridge or by the user). Answers a sentence that names them, or "".
+        /// </summary>
+        public string NoticeUnsaved()
+        {
+            if (!IsConnected || PortalKey is not string key) return "";
+            var open = new List<(string path, bool unsaved)>();
+            foreach (var p in OpenProjects())
+            {
+                var path = ProjectPath(p);
+                if (string.IsNullOrEmpty(path)) return "";                                 // cannot tell
+                open.Add((path, !(Late.TryGet(p, "IsModified") is bool m) || m));
+            }
+            return Staging.WaitAgainAfter(key, "the project was closed without saving", i => !open.Any(o => ProjectFiles.Same(o.path, i.ProjectPath) && o.unsaved));
+        }
+
         /// <summary>The attached TIA Portal is gone: lets go of it and keeps what to say about it.</summary>
         void Release()
         {
             Log.Warn("TIA Portal process " + processId + " is no longer running; releasing the connection.");
             var file = project != null ? projectFile : null;           // asked while TIA Portal was there: now the project went with it
             var id = processId;
+            var key = portalKey;
             Disconnect();
             lost = "The TIA Portal this bridge was attached to (process " + id + (file != null ? ", " + Path.GetFileName(file) : "") +
                    ") has closed: it crashed or was closed. Changes that were not saved there are lost." +
-                   (file != null ? " Open the project again with tia_open_project path='" + file + "'." : "");
+                   (file != null ? " Open the project again with tia_open_project path='" + file + "'." : "") +
+                   Staging.WaitAgainAfter(key, "TIA Portal closed before the project was saved", _ => true);
         }
 
         /// <summary>
@@ -431,6 +470,7 @@ namespace TiaMcpBridge.Tia
             project = p;
             if (!another) return;
             try { projectFile = p == null ? null : ProjectPath(p); } catch { projectFile = null; }
+            if (p != null) portalKey = PortalKey;
             SpeedAtOpen = OpennessSpeed.Measure(p);
             if (SpeedAtOpen is double ms) Log.Info("Speed of TIA Portal: " + OpennessSpeed.Text(ms));
         }
@@ -537,7 +577,8 @@ namespace TiaMcpBridge.Tia
                 : "Close it first with tia_close_project, then try again.");
 
         /// <param name="save">true: save first; false: discard unsaved changes; null: close only a project without unsaved changes.</param>
-        public void CloseProject(bool? save)
+        /// <returns>"", or which applied changes were lost with it and wait again.</returns>
+        public string CloseProject(bool? save)
         {
             var p = Project;
             if (save == null && Late.TryGet(p, "IsModified") is bool modified && modified)
@@ -554,6 +595,7 @@ namespace TiaMcpBridge.Tia
             if (save == true) Late.Call(p, "Save");
             Late.Call(p, "Close");
             SetProject(null);
+            return NoticeUnsaved();
         }
 
         public static string ProjectPath(object p) => (Late.TryGet(p, "Path") as FileInfo)?.FullName ?? Late.Str(p, "Path");

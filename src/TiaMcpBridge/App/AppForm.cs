@@ -797,9 +797,9 @@ namespace TiaMcpBridge.App
             List<Staging.Item> items;
             try { items = Staging.List(projectRoot?.Name, projectPath: projectRoot?.Path); }
             catch { return; }
-            var visible = items.Where(i => i.Status == Staging.States.Pending || i.Status == Staging.States.Failed ||
+            var visible = items.Where(i => i.Status == Staging.States.Pending || i.Status == Staging.States.Failed || i.SaveState != null ||
                                            (i.Done.HasValue && i.Done.Value > DateTime.Now.AddHours(-1))).ToList();
-            var print = string.Join(";", visible.Select(i => i.Id + i.Status)) + "|" + Staging.ReviewMode;
+            var print = string.Join(";", visible.Select(i => i.Id + i.Status + i.SaveState)) + "|" + Staging.ReviewMode;
             if (!force && print == pendingFingerprint) return;
             var newOnes = visible.Where(i => i.Status == Staging.States.Pending && !pendingItems.Any(o => o.Id == i.Id)).ToList();
             pendingFingerprint = print;
@@ -813,7 +813,7 @@ namespace TiaMcpBridge.App
                 var row = new ListViewItem(new[]
                 {
                     i.Time.ToString("HH:mm:ss"), PendingBanner.KindText(i), i.Summary ?? string.Join(", ", i.Targets), i.Plc ?? "",
-                    i.Status == Staging.States.Pending ? "waiting for review" : i.Status + (string.IsNullOrEmpty(i.Result) ? "" : ": " + i.Result),
+                    StatusText(i),
                 }) { Tag = i };
                 row.ForeColor = i.Status == Staging.States.Failed ? Color.FromArgb(196, 43, 28)
                     : i.Status == Staging.States.Pending ? PendingBanner.PendingColor(Theme.Current) : Color.FromArgb(90, 90, 90);
@@ -897,8 +897,13 @@ namespace TiaMcpBridge.App
             });
         }
 
-        void ApplyAllPending()
-        {
+        /// <summary>The Status column: why a change waits again, and whether an applied one is saved.</summary>
+        internal static string StatusText(Staging.Item i) =>
+            (i.Status == Staging.States.Pending ? "waiting for review" : i.Status) +
+            (i.SaveState == null ? "" : i.SaveState == Staging.NotSaved ? ", not saved in TIA Portal yet" : ", " + i.SaveState) +
+            (string.IsNullOrEmpty(i.Result) ? "" : ": " + i.Result);
+
+        void ApplyAllPending()        {
             if (Switches.ReadOnly) { SetStatus(ReadOnlyText); return; }   // not once per change
             var items = Staging.InApplyOrder(pendingItems.Where(i => i.Status == Staging.States.Pending));   // a new FB before the network calling it
             if (items.Count == 0 || !connected) return;

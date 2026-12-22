@@ -220,8 +220,7 @@ Rules:
                         if (readOnly && a.BoolOrNull("save") != null)
                             throw new UserError(ReadOnlyRefusal + "tia_close_project with 'save' either saves the project or discards the user's unsaved " +
                                                 "changes. Call it without 'save' to close a project that has no unsaved changes; one with unsaved changes the user saves or closes in TIA Portal.");
-                        s.CloseProject(a.BoolOrNull("save"));
-                        return "Project closed.";
+                        return "Project closed." + s.CloseProject(a.BoolOrNull("save"));
                     },
                 },
 
@@ -641,7 +640,8 @@ Rules:
                 {
                     var project = s.IsConnected ? Backups.ProjectName(s) : null;
                     var projectPath = s.IsConnected ? TiaSession.ProjectPath(s.CurrentProjectOrNull()) : null;
-                    var items = Staging.List(project, projectPath: projectPath).Where(i => a.Bool("all", false) || i.Status == Staging.States.Pending ||
+                    var gone = s.NoticeUnsaved();                    // the user closed the project without saving, perhaps opened it again
+                    var items = Staging.List(project, projectPath: projectPath).Where(i => a.Bool("all", false) || i.Status == Staging.States.Pending || i.SaveState != null ||
                                                                  (i.Done.HasValue && i.Done.Value > DateTime.Now.AddDays(-1))).ToList();
                     var shown = items.ToList();
                     var answer = new Dictionary<string, object>
@@ -649,7 +649,10 @@ Rules:
                         ["review_mode"] = Staging.ReviewMode,
                         ["pending"] = items.Count(i => i.Status == Staging.States.Pending),
                     };
-                    // over the budget: finished changes go first, oldest first; the pending ones are what Claude needs (V20: 23 changes, 9 KB)
+                    var unsaved = items.Count(i => i.SaveState == Staging.NotSaved);
+                    if (unsaved > 0)
+                        answer["not_saved"] = (unsaved == 1 ? "1 applied change is" : unsaved + " applied changes are") + " not saved in TIA Portal yet: lost if it closes without saving. Save there, or with tia_save_project when the user asks.";
+                    if (gone.Length > 0) answer["waiting_again"] = gone.Trim();                    // over the budget: finished changes go first, oldest first; the pending ones are what Claude needs (V20: 23 changes, 9 KB)
                     while (shown.Count > 1 && Mcp.McpServer.AnswerChars(new Dictionary<string, object>(answer) { ["changes"] = shown.Select(i => i.Describe()).ToList() }) > PlcOps.MaxListChars)
                     {
                         var drop = shown.Where(i => i.Status != Staging.States.Pending).Take(Math.Max(1, shown.Count / 10)).ToList();

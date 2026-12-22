@@ -31,6 +31,7 @@ namespace TiaMcpBridge.Tests
             OpennessLocator.Running = () => new System.Collections.Generic.List<RunningPortal>();
             // a real TIA Portal starting or closing on the test machine (the VM) must not reach the simulated start
             TiaSession.PortalWindowsProcesses = () => Array.Empty<int>();
+            TiaSession.PortalStart = id => null;       // nor a program of this PC be taken for the fake's process
             // nor its "Openness access" window
             OpennessPrompt.OpenWindows = () => new System.Collections.Generic.List<(int, string)>();
             OpennessPrompt.SelfAllowedForTests = false;   // nor whether this machine's TIA Portal lists the test host

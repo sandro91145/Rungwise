@@ -79,6 +79,87 @@ namespace TiaMcpBridge.Tests
             Assert.Equal("Line1", Late.Str(project, "Name"));
         }
 
+        [Fact]
+        public void Applied_changes_that_were_never_saved_wait_again_when_TIA_Portal_or_the_project_closes()
+        {
+            // reviewer, 2026-12-22: after Apply all and a crash at the sixth change, five were listed as applied that were in no project.
+            // V20 and V21, measured the same day: only a save changes the project file's time
+            var file = Path.Combine(workDir, "Line1.ap20");
+            File.WriteAllText(file, "<Data Type=\"Project\" Name=\"Line1\" />");
+            var start = TiaSession.PortalStart;
+            TiaSession.PortalStart = id => session.GetProcesses().Any(p => Convert.ToInt32(Late.Get(p, "Id")) == id) ? "today" : null;
+            void Modified(bool yes) => session.Project.GetType().GetProperty("IsModified")!.SetValue(session.Project, yes);
+            void Open()
+            {
+                session.OpenProject(file, upgrade: false);
+                if (session.Plcs.Count == 0) Call("tia_add_device", new JsonObject { ["type_identifier"] = "OrderNumber:6ES7 516-3AN02-0AB0/V2.9", ["name"] = "PLC_1" });
+            }
+            string Stage(string name)
+            {
+                Staging.Forced = true;
+                try { return Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"" + name + "\" : Void\nVERSION : 0.1\nBEGIN\n   ;\nEND_FUNCTION\n" })!["pending_change"]!["id"]!.GetValue<string>(); }
+                finally { Staging.Forced = false; }
+            }
+            Staging.Item Item(string id) => Staging.List().Single(i => i.Id == id);
+            string Apply(string name) { var id = Stage(name); Call("tia_apply_pending_change", new JsonObject { ["id"] = id }); Modified(true); return id; }
+            try
+            {
+                Open();
+                // saved: another time of the file, whoever saved it; it stays applied, also when TIA Portal closes
+                var saved = Apply("ZZ_Saved");
+                Assert.Equal(Staging.NotSaved, Item(saved).SaveState);
+                var listed = Call("tia_pending_changes", new JsonObject())!;
+                Assert.StartsWith("1 applied change is not saved in TIA Portal yet: lost if it closes without saving.", listed["not_saved"]!.GetValue<string>());
+                Assert.Equal(Staging.NotSaved, listed["changes"]!.AsArray().Single(c => c!["id"]!.GetValue<string>() == saved)!["saved"]!.GetValue<string>());
+                File.SetLastWriteTimeUtc(file, File.GetLastWriteTimeUtc(file).AddHours(-1));     // earlier too: a server's clock may be behind
+                Assert.Null(Item(saved).SaveState);
+                Assert.NotNull(Item(saved).Saved);
+
+                // two applied, not saved; TIA Portal dies while the third is applied: the error names them, all three wait
+                string a = Apply("ZZ_First"), b = Apply("ZZ_Second"), c = Stage("ZZ_Third"), d = Stage("ZZ_Fourth");
+                Siemens.Engineering.FakeHooks.Compiling = _ =>
+                {
+                    Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "ResetSimulation");
+                    throw new InvalidOperationException("TIA Portal cannot be accessed because it has either been killed or is no longer running.");
+                };
+                var failed = Staging.ApplyAll(session, new[] { Item(c), Item(d) });
+                var only = Assert.Single(failed);                                               // the fourth is not tried without a TIA Portal
+                Assert.Contains("2 changes were applied there and never saved, so they are lost too: 'ZZ_First', 'ZZ_Second'. They wait again under Pending changes", only);
+                Assert.All(new[] { a, b, c, d }, id => Assert.Equal(Staging.States.Pending, Item(id).Status));
+                Assert.Matches("^applied \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d, but never saved: TIA Portal closed before the project was saved\\. It waits again", Item(a).Result);
+                Assert.Equal(Staging.States.Applied, Item(saved).Status);
+#if NETFRAMEWORK
+                Assert.StartsWith("waiting for review: applied ", App.AppForm.StatusText(Item(a)));
+#endif
+                // applied again, then the project is closed without saving, by the bridge
+                Open();
+                Call("tia_apply_pending_change", new JsonObject { ["id"] = a });
+                Modified(true);
+                Assert.Equal(Staging.States.Applied, Item(a).Status);
+                Assert.Equal(Staging.States.Pending, Item(b).Status);                          // never by itself
+                var (_, closed) = CallRaw("tia_close_project", new JsonObject { ["save"] = false });
+                Assert.StartsWith("Project closed. One change was applied there and never saved, so it is lost too: 'ZZ_First'.", closed);
+                Assert.Contains("the project was closed without saving", Item(a).Result);
+
+                // by the user in TIA Portal, who opened it again: no unsaved changes, and the file was not saved
+                Open();
+                Call("tia_apply_pending_change", new JsonObject { ["id"] = a });
+                Modified(false);
+                Assert.Contains("'ZZ_First'", Call("tia_pending_changes", new JsonObject())!["waiting_again"]!.GetValue<string>());
+
+                // the file cannot be read (a server that is off): not known, so it stays applied and says so
+                Call("tia_apply_pending_change", new JsonObject { ["id"] = a });
+                Modified(true);
+                File.Move(file, file + ".away");
+                Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "ResetSimulation");
+                Assert.Equal(Staging.States.Applied, Item(a).Status);
+                Assert.StartsWith("may be lost", Item(a).SaveState);
+                File.Move(file + ".away", file);
+                Assert.Equal(Staging.States.Pending, Item(a).Status);                          // back, and the same: never saved
+            }
+            finally { TiaSession.PortalStart = start; Siemens.Engineering.FakeHooks.Compiling = null; }
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]       // a step after the failure asks for the connection first, as on V20
