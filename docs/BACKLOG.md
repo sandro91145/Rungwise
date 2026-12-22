@@ -102,9 +102,6 @@ archive repository.
   questions DAILY-USE.md starts with on Line1. Time each step and note every message a new user would not understand;
   fix the words. Nothing may need knowledge the README does not give.
 
-- [ ] **Every read tool's biggest answer, again** (reviewer, 2026-12-21, batch 2): after today's shortenings (PLC and
-  library note said once, compact JSON), find the biggest answer of each read tool on Project A and Line1 again. Each one
-  over 30 KB must page or point to a narrower call; write the sizes before and after here.
 - [ ] **Offline and online agree on STL and GRAPH** (reviewer, 2026-12-21, batch 2): on Project B, read 10 STL and 10
   GRAPH blocks both ways (tia_read_networks and offline_read_networks on its export) and fix every difference in what
   they say, as was done for 20 blocks on 2026-12-19.
@@ -292,6 +289,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 17:01 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit ce87ed1 (v0.15.0-rc.1-103-gce87ed1)
 - 2026-12-22 04:11 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit dc2f8d1 (v0.15.0-rc.1-108-gdc2f8d1)
 - 2026-12-22 05:52 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 962775e (v0.15.0-rc.1-118-g962775e)
+- 2026-12-22 07:06 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit e52365e (v0.15.0-rc.1-120-ge52365e)
 
 ## Questions for the reviewer
 
@@ -311,7 +309,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   be allowed to close a window that it opened itself, when it is idle after a limit? Without that, close it by hand.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-22-7decf61` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-22-e52365e` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
@@ -388,6 +386,20 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Every read tool's biggest answer, again** (reviewer, 2026-12-21, batch 2; done 2026-12-22): every read tool over
+  Project A and Line1, in TIA Portal V20 and on their exports, 12,603 answers before and after; read only, closed without
+  saving. No answer over 30 KB is without a next page or a narrower call. Biggest answers in KB, before → after (the larger
+  of the two projects; "before" already has compact JSON and the notes said once):
+  - `tia_read_networks` from/to **907 → 56**, overview 50 → 30; `tia_read_block` 60 → 30; `tia_find_references` 51 → 32;
+    `tia_list_blocks` 50 → 30; `tia_list_tags` with one table 48 → 29; `tia_list_backups` 21, the others under 3.
+  - `offline_read_networks` from/to 80 → 30, overview 49 → 30; `offline_compare` 50 → under 30; `offline_list_blocks` 50 → 28;
+    `offline_find_references` 47 → 33; `offline_check` 27; `offline_instances` 5.
+  Changed (592403e, f1ccca0, e52365e): the limit is 30,000 characters (50,000 before; a GRAPH outline keeps 50,000, it has no
+  parts). An SCL block is one network and came as 907 KB: it now points to `tia_read_block`; any other single network over
+  60 KB is left out and says what to read; between 30 and 60 KB it is sent whole, since it can only be edited whole (11
+  answers). New next pages: one long STL network, the members of a DB or data type offline, one big tag table. Found on the
+  way: with the lower limit a compare of two different PLCs listed 1 of 235 changed objects on its first page; now 129.
+  Tests for each. The 146 errors are refusals as meant (GRAPH has no networks, the F-OB is not exported). Build e52365e.
 - [x] **Restart the VM's loop by itself, with an off switch** (the owner's request, 2026-12-22; scripts and dry runs done
   2026-12-22, the install is under *Needs the owner*): `tools\Rungwise-Loop.ps1` (check, on, off, install, uninstall) and a
   how-to in DEVELOPMENT.md. The check reads Claude Code's own list of open sessions and the end of the last transcript (a
