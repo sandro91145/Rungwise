@@ -27,6 +27,39 @@ namespace TiaMcpBridge.Tests
         }
 
         [Theory]
+        // nested types (reviewer, 2026-12-21), measured on V20 on 2026-12-22 in the same way as below
+        [InlineData("\"ZZ_N1\"", 16)]                          // Bool, Struct { Array of Struct { Bool, Struct { Byte, Bool } } }, Bool
+        [InlineData("Array[0..2] of \"ZZ_N_Rows\"", 12)]       // a type with Array[0..1, 0..4] of Bool and a Bool
+        [InlineData("Array[0..2] of \"ZZ_N_Mid\"", 18)]        // a type inside a type inside an array
+        [InlineData("Array[0..1, 0..2] of \"ZZ_N_In\"", 12)]
+        [InlineData("\"ZZ_N5\"", 4)]                           // Array[0..8] of Bool, Bool, Byte
+        [InlineData("\"ZZ_N6\"", 24)]                          // Array of Struct { Array of Struct { Bool } }
+        [InlineData("\"ZZ_N7\"", 18)]                          // LReal, Bool, Struct { Char }, String[3], Bool
+        [InlineData("Array[0..2] of \"ZZ_N_One\"", 6)]         // a type of one Byte: each on a word
+        [InlineData("\"ZZ_N9\"", 12)]                          // Byte, Array of Byte, Byte, Bool, Array[0..0] of Bool, Byte
+        [InlineData("\"ZZ_N10\"", 32)]                         // arrays of types with types, a Date_And_Time
+        [InlineData("\"ZZ_N11\"", 26)]                         // Array of Struct { 2-D and 3-D Bool arrays, Bool }, Bool
+        [InlineData("\"ZZ_N12\"", 236)]                        // arrays of the two before, DTL, WString[3], Bool
+        public void Nested_types_are_as_long_as_TIA_Portal_V20_makes_them(string type, int bytes)
+        {
+            string In(string name, string kind, string members) => "<Member Name=\"" + name + "\" Datatype=\"" + kind + "\">" + members + "</Member>";
+            var sizes = Sizes(
+                ("ZZ_N_In", Type(Member("b", "Byte") + Member("x", "Bool"))),
+                ("ZZ_N_Mid", Type(Member("x", "Bool") + Member("i", "\"ZZ_N_In\"") + Member("y", "Bool"))),
+                ("ZZ_N_Rows", Type(Member("rows", "Array[0..1, 0..4] of Bool") + Member("e", "Bool"))),
+                ("ZZ_N_One", Type(Member("b", "Byte"))),
+                ("ZZ_N1", Type(Member("a", "Bool") + In("s", "Struct", In("arr", "Array[0..2] of Struct", Member("x", "Bool") + In("inner", "Struct", Member("y", "Byte") + Member("z", "Bool")))) + Member("b", "Bool"))),
+                ("ZZ_N5", Type(Member("arr", "Array[0..8] of Bool") + Member("x", "Bool") + Member("y", "Byte"))),
+                ("ZZ_N6", Type(In("o", "Array[0..3] of Struct", In("r", "Array[0..2] of Struct", Member("q", "Bool"))))),
+                ("ZZ_N7", Type(Member("l", "LReal") + Member("x", "Bool") + In("s", "Struct", Member("c", "Char")) + Member("t", "String[3]") + Member("y", "Bool"))),
+                ("ZZ_N9", Type(Member("a", "Byte") + Member("b", "Array[0..2] of Byte") + Member("c", "Byte") + Member("x", "Bool") + Member("d", "Array[0..0] of Bool") + Member("e", "Byte"))),
+                ("ZZ_N10", Type(Member("a", "Array[0..1] of \"ZZ_N_Mid\"") + In("s", "Struct", Member("d", "Array[1..2] of \"ZZ_N_Rows\"") + Member("f", "Bool")) + Member("g", "Date_And_Time") + Member("h", "Bool"))),
+                ("ZZ_N11", Type(In("o", "Array[0..1] of Struct", Member("g", "Array[0..2, 0..8] of Bool") + Member("x", "Bool") + Member("k", "Array[0..1, 0..1, 0..2] of Bool")) + Member("y", "Bool"))),
+                ("ZZ_N12", Type(Member("w", "Array[0..2] of \"ZZ_N10\"") + Member("z", "Array[0..1, 0..1] of \"ZZ_N11\"") + Member("t", "Array[0..1] of DTL") + Member("q", "WString[3]") + Member("b", "Bool"))));
+            Assert.Equal(bytes, sizes.Bytes(type));
+        }
+
+        [Theory]
         // TIA Portal V20's own lengths (reviewer, 2026-12-07: a size smaller than TIA Portal's lets a tag reach fail-safe I/O
         // unseen): a non-optimized DB holding one member of the type, read beyond its end by an SCL block; the compile says
         // "Access to DB '349' exceeds the length of the data block (2)". A DB's length is even (a Byte alone: 2)

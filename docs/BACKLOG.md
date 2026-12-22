@@ -102,10 +102,6 @@ archive repository.
   questions DAILY-USE.md starts with on Line1. Time each step and note every message a new user would not understand;
   fix the words. Nothing may need knowledge the README does not give.
 
-- [ ] **Fail-safe check with nested data types** (reviewer, 2026-12-21, batch 2): structs of arrays of structs, arrays of
-  data types with Bool rows, a data type inside a data type inside an array, placed just before fail-safe I/O. Measure
-  10 such sizes with V20's compiler (as for the 2-D Bool arrays) and make them tests; any tag that would overlap must be
-  refused.
 - [ ] **TIA Portal killed in the middle of a write** (reviewer, 2026-12-21, batch 2): on a test copy only, in direct-write
   mode, end TIA Portal's process during a write of a source and during a tag-table replace. Afterwards: the backup is
   there, the log says what happened, no pending change is lost, the bridge answers in plain words, and reopening the
@@ -383,6 +379,13 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Fail-safe check with nested data types** (reviewer, 2026-12-21, batch 2; done 2026-12-22): twelve nested layouts (arrays of
+  structs of arrays, types in types in arrays, 2-D and 3-D Bool rows inside them, single bytes and Bools at the edges, DTL,
+  WString; 4 to 236 bytes) measured with V20's compiler in the scratch project, as for the 2-D Bool arrays: a non-optimized DB of
+  each, read past its end. The bridge's sizes were right for all twelve, so nothing was changed; they are tests now. Then on the
+  Line1 copy, in front of its fail-safe inputs: a tag of each that ends exactly before them was staged (12 of 12), one that reaches
+  2 bytes into them refused (12 of 12). Staged tags discarded, both projects closed without saving. A PLC with a safety program
+  whose fail-safe modules cannot be found refuses every I/O address, as meant (seen in the scratch project).
 - [x] **offline_check on Project A, counted by hand** (reviewer, 2026-12-21, batch 2; done 2026-12-22). Time and memory over
   1,556 files: `offline_open` 1.7 s; the first call of each kind 0.1 to 3.4 s (`timers_and_limits` the slowest, `written_twice`
   2.7 s with the cross-reference), again 0.1 s; the bridge's memory from 44 to 204 MB after all kinds. Findings checked in the raw XML with
