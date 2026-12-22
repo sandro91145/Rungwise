@@ -379,7 +379,7 @@ Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE
 
 - [x] **TIA Portal killed in the middle of a write** (reviewer, 2026-12-21, batch 2; done 2026-12-22): V20's process ended on a test
   copy (an SCL block of 1,500 lines and a table of 600 tags, saved as version 1) 4.0 and 7.5 s into a source write of version 2,
-  3 s into a tag table replace, and while a pending change was being applied; twelve kills in all, before and after the fixes.
+  3 s into a tag table replace, and while a pending change was being applied; fourteen kills in all, before and after the fixes.
   - The project, opened again (about 40 s): version 1 whole every time, block and tags, never a half one. The backup of the write was
     there, and so were the pending changes. The log names the process that ended and why the call failed.
   - Fixed: the answers were "Access to a disposed object of type …", or for a source with nothing wrong "Fix the source and call
