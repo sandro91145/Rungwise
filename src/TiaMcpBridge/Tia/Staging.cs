@@ -332,9 +332,8 @@ namespace TiaMcpBridge.Tia
 
         static List<Item> List(string project, bool pendingOnly, string projectPath, bool settle)
         {
-            var list = new List<Item>();
+            var all = new List<Item>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var look = new Look();
             foreach (var dir in Roots().Where(Directory.Exists))
                 foreach (var json in Directory.GetFiles(dir, "*.json"))
                 {
@@ -344,14 +343,19 @@ namespace TiaMcpBridge.Tia
                     if (item == null || string.IsNullOrEmpty(item.Id) || !seen.Add(item.Id)) continue;
                     item.Dir = dir;
                     if (TooOld(item)) { Forget(item); continue; }
-                    if (settle && item.Status == States.Applied) Settle(item, look);
-                    if (item.Status == States.Pending) MarkIfInterrupted(item);
-                    if (item.Status == States.Pending && IsBroken(item)) item.Result = BrokenText(item);
-                    if (pendingOnly && item.Status != States.Pending) continue;
-                    if (project != null && item.Project != null && !string.Equals(item.Project, project, StringComparison.OrdinalIgnoreCase)) continue;
-                    if (projectPath != null && !SameProject(item.Project, item.ProjectPath, project, projectPath)) continue;
-                    list.Add(item);
+                    all.Add(item);
                 }
+            if (settle) Settle(all);
+            var list = new List<Item>();
+            foreach (var item in all)
+            {
+                if (item.Status == States.Pending) MarkIfInterrupted(item);
+                if (item.Status == States.Pending && IsBroken(item)) item.Result = BrokenText(item);
+                if (pendingOnly && item.Status != States.Pending) continue;
+                if (project != null && item.Project != null && !string.Equals(item.Project, project, StringComparison.OrdinalIgnoreCase)) continue;
+                if (projectPath != null && !SameProject(item.Project, item.ProjectPath, project, projectPath)) continue;
+                list.Add(item);
+            }
             return list.OrderBy(i => i.Time).ToList();
         }
 
@@ -418,21 +422,49 @@ namespace TiaMcpBridge.Tia
             catch (Exception e) when (!(e is OutOfMemoryException)) { return null; }
         }
 
-        static void Settle(Item item, Look look)
+        static void Settle(List<Item> all)
         {
-            if (item.Saved.HasValue || item.FileTime == null || string.IsNullOrEmpty(item.ProjectPath)) return;    // settled, or applied before 2026-12-22
+            var look = new Look();
+            var open = all.Where(NotSettled).ToList();
+            foreach (var (item, by) in open.Select(i => (i, ReplacedBy(i, open))).ToList()) Settle(item, by, look);
+        }
+
+        static bool NotSettled(Item i) => i.Status == States.Applied && !i.Saved.HasValue && i.FileTime != null && !string.IsNullOrEmpty(i.ProjectPath);
+
+        /// <summary>
+        /// A later applied change that wrote (or deleted) the whole of the same blocks: only that one is worth offering again (two bridges, 2026-12-22:
+        /// 103 changes waited again, all of the same six blocks). Tags are written one by one, so a later change of a table replaces nothing.
+        /// </summary>
+        static Item ReplacedBy(Item item, List<Item> applied)
+        {
+            if (item.Kind != Kinds.Source && item.Kind != Kinds.Xml) return null;
+            bool Table(Item i) => i.XmlKind == "tagtable";
+            return applied.Where(o => o != item && o.Done > item.Done && (o.Kind == Kinds.Source || o.Kind == Kinds.Xml || o.Kind == Kinds.Restore || (o.Kind == Kinds.Delete && o.XmlKind != "folder")) &&
+                                      Table(o) == Table(item) && string.Equals(o.Plc, item.Plc, StringComparison.OrdinalIgnoreCase) && SameProject(o, item) &&
+                                      item.Targets.Count > 0 && item.Targets.All(t => o.Targets.Contains(t, StringComparer.OrdinalIgnoreCase)))
+                          .OrderByDescending(o => o.Done).FirstOrDefault();
+        }
+
+        static void Settle(Item item, Item by, Look look)
+        {
             var ended = item.Portal != null && look.Ended(item.Portal);                     // before the file: it may be saved in between
             var time = look.Time(item.ProjectPath);
             if (time != null && time != item.FileTime) Change(item, i => i.Saved = DateTime.Now);
             else if (!ended) item.SaveState = NotSaved;
             else if (time == null) item.SaveState = MayBeLost;
-            else WaitAgain(item, "TIA Portal closed before the project was saved");
+            else WaitAgain(item, by, "TIA Portal closed before the project was saved");
         }
 
         /// <summary>An applied change that was never saved waits again; it is never applied by itself. Its backups stay.</summary>
-        static bool WaitAgain(Item item, string why) => Change(item, i =>
+        static bool WaitAgain(Item item, Item by, string why) => Change(item, i =>
         {
-            i.Result = "applied " + (i.Done?.ToString("yyyy-MM-dd HH:mm") ?? "") + ", but never saved: " + why + ". It waits again: apply it again if it is still wanted, or discard it.";
+            if (by != null)
+            {
+                i.Result = "applied, then replaced by the later change " + by.Id + ", and never saved: " + why;
+                i.Status = States.Discarded;
+                i.FileTime = null;
+                return;
+            }            i.Result = "applied " + (i.Done?.ToString("yyyy-MM-dd HH:mm") ?? "") + ", but never saved: " + why + ". It waits again: apply it again if it is still wanted, or discard it.";
             i.Status = States.Pending;
             i.Done = null;
             i.FileTime = null;
@@ -466,9 +498,8 @@ namespace TiaMcpBridge.Tia
         {
             if (portal == null) return "";
             // not settled by the listing itself: this names them
-            var again = List(null, false, null, settle: false).Where(i => i.Status == States.Applied && i.Portal == portal && !i.Saved.HasValue && i.FileTime != null && i.ProjectPath != null && lost(i))
-                              .Where(i => FileTimeOf(i.ProjectPath) == i.FileTime && WaitAgain(i, why)).ToList();
-            return Again(again);
+            var gone = List(null, false, null, settle: false).Where(i => NotSettled(i) && i.Portal == portal && lost(i) && FileTimeOf(i.ProjectPath) == i.FileTime).ToList();
+            var again = gone.Select(i => (item: i, by: ReplacedBy(i, gone))).ToList().Where(x => WaitAgain(x.item, x.by, why) && x.by == null).Select(x => x.item).ToList();            return Again(again);
         }
 
         static string Again(List<Item> again) => again.Count == 0 ? "" :

@@ -275,6 +275,27 @@ namespace TiaMcpBridge.Tests
                 Modified(false);
                 Assert.Contains("'ZZ_First'", Call("tia_pending_changes", new JsonObject())!["waiting_again"]!.GetValue<string>());
 
+                // the same block applied three times: only the newest waits again; a table's tags are written one by one, so both wait
+                Open();
+                string t1 = Apply("ZZ_Again"), t2 = Apply("ZZ_Again"), t3 = Apply("ZZ_Again");
+                string Tag(string name)
+                {
+                    Staging.Forced = true;
+                    string id;
+                    try { id = Call("tia_write_tags", new JsonObject { ["table"] = "ZZ_Tab", ["tags"] = new JsonArray(new JsonObject { ["name"] = name, ["data_type"] = "Bool", ["address"] = "%M" + (name == "ZZ_x" ? 90 : 91) + ".0" }) })!["pending_change"]!["id"]!.GetValue<string>(); }
+                    finally { Staging.Forced = false; }
+                    Call("tia_apply_pending_change", new JsonObject { ["id"] = id });
+                    Modified(true);
+                    return id;
+                }
+                string x = Tag("ZZ_x"), y = Tag("ZZ_y");
+                (_, closed) = CallRaw("tia_close_project", new JsonObject { ["save"] = false });
+                Assert.StartsWith("Project closed. 3 changes were applied there and never saved, so they are lost too: ", closed);
+                Assert.Equal(Staging.States.Pending, Item(t3).Status);
+                Assert.All(new[] { t1, t2 }, id => { Assert.Equal(Staging.States.Discarded, Item(id).Status); Assert.StartsWith("applied, then replaced by the later change " + t3, Item(id).Result); });
+                Assert.All(new[] { x, y }, id => Assert.Equal(Staging.States.Pending, Item(id).Status));
+                Open();
+
                 // the file cannot be read (a server that is off): not known, so it stays applied and says so
                 Call("tia_apply_pending_change", new JsonObject { ["id"] = a });
                 Modified(true);
