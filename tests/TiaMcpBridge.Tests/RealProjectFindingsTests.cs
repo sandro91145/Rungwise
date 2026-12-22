@@ -151,13 +151,20 @@ namespace TiaMcpBridge.Tests
                 name.SetValue(block, "Swapped");
                 Assert.Equal(1, Find()["count"]!.GetValue<int>());
 
-                // in no folder at all for a moment: between its creation and the move to its folder
+                // in no folder at all for a moment: between its creation and the move to its folder. Really out of the list: a second look that
+                // came from the memory of the call found nothing new either (V20, 7 searches of 46)
                 XrefIndex.ListAgainAfter = 400;
-                name.SetValue(block, "Moving_Now");
-                back = System.Threading.Tasks.Task.Run(async () => { await System.Threading.Tasks.Task.Delay(150); name.SetValue(block, "Swapped"); });
+                const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+                var owner = block.GetType().GetMember("Owner", any).Select(m => m is System.Reflection.PropertyInfo p ? p.GetValue(block) : ((System.Reflection.FieldInfo)m).GetValue(block)).First()!;
+                System.Collections.IList list = null;
+                for (var type = owner.GetType(); list == null && type != null; type = type.BaseType)
+                    list = type.GetMember("List", any).Select(m => (m is System.Reflection.PropertyInfo p ? p.GetValue(owner) : (m as System.Reflection.FieldInfo)?.GetValue(owner)) as System.Collections.IList).FirstOrDefault(l => l != null);
+                list!.Remove(block);
+                back = System.Threading.Tasks.Task.Run(async () => { await System.Threading.Tasks.Task.Delay(150); list.Add(block); });
                 Assert.Contains("\"block\":\"Swapped\"", Find()["usages"]!.ToJsonString());
                 await back;
-            }            finally { XrefIndex.ListAgainAfter = pause; name.SetValue(block, "Swapped"); }
+            }
+            finally { XrefIndex.ListAgainAfter = pause; name.SetValue(block, "Swapped"); }
         }
 
         [Fact]

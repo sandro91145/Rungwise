@@ -116,7 +116,7 @@ namespace TiaMcpBridge.Tia
                 var now = new HashSet<string>(items.Where(x => x.name != null).Select(x => x.kind == "PlcTagTable" ? "tag table " + x.name : x.name), StringComparer.OrdinalIgnoreCase);
                 return old.Blocks.Keys.Any(k => !now.Contains(k));
             }
-            for (var again = 0; again < 3 && (items.Any(x => x.name == null) || (again == 0 && Missing())); again++) { System.Threading.Thread.Sleep(ListAgainAfter); items = Listed(); }            var gone = items.RemoveAll(x => x.name == null);
+            for (var again = 0; again < 3 && (items.Any(x => x.name == null) || (again == 0 && Missing())); again++) { System.Threading.Thread.Sleep(ListAgainAfter); CallMemo.Forget(); items = Listed(); }            var gone = items.RemoveAll(x => x.name == null);
             if (gone > 0) result.Failed.Add(gone + (gone == 1 ? " block" : " blocks") + " being replaced right now: search again in a moment");            Say(what + ": " + items.Count + " objects, comparing them with the last time");
             var toRead = new List<(object item, string folder, string type, string name, string key, string modified)>();
             foreach (var (item, folder, type, name) in items)
