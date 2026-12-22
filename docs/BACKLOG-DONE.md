@@ -1,0 +1,101 @@
+# Backlog: done earlier
+
+The oldest entries of *Done* in [BACKLOG.md](BACKLOG.md), moved here when that list passes 40. Newest first.
+
+- [x] **Two similar PLCs in one project** (reviewer, 2026-12-14; done 2026-12-20): on V20, a new project (`ZZ_TwoPlc_Test`, not saved) with two
+  PLCs holding blocks, DB and tag of the same name but other values: 32 checks, none mixed up. Nine tools called without a PLC refuse and name
+  both; lists, reads, tags and where-used show their own PLC; a staged change, a backup, a restore without a PLC and a delete reach only theirs;
+  the offline compare of the two finds exactly the two that differ. Found in the app: the search rows and tabs did not say which PLC, fixed
+  with a test, not looked at on screen. Comparing both PLCs without an export is not possible in the app: the way to do it is in DAILY-USE.md.
+- [x] **Online: one slow day or a slow bridge?** (reviewer, 2026-12-20): `tia_status` gives the median of up to 20 reads of the project's name
+  (`tia_portal_speed`: now, and when the project was opened), and the log one line per opened project. On the VM: V20 (Line1 copy) 0.35 ms
+  and V21 (an empty project) 0.37 ms idle; 1.28 and 0.78 ms with both cores busy. Right after opening it varies more (0.3 to 2.2 ms).
+  The line comes when a project is opened, not at the start of the log: before that there is nothing to read.
+- [x] **The version a user sees, everywhere the same** (reviewer, 2026-12-20): one text for `tia_status`, `--check`, the app's title, the setup
+  window, the log, the server's own name card and the extension's description. A build that did not get its version from outside adds its
+  commit (`0.14.2+b1c678b`), a release does not (checked with a release-style build). The app's title had no version; there is no About
+  window. The extension's version field stays three numbers: whether Claude Desktop takes `0.15.0-rc.1` there is not tested.
+- [x] **A weekly limit in the middle of an item** (reviewer, 2026-12-20): in DEVELOPMENT.md, *A stop can come at any time*.
+- [x] **Refused access left out of `tia_status`** (found while reading, 2026-12-20): with an export open offline, the answer No to TIA Portal's
+  access window was not named. Fixed, with a test.
+- [x] **Offline: an incomplete export, said once and plainly** (reviewer, 2026-12-20): one line, `incomplete`, now comes first and once in every
+  offline answer that relies on missing files: where used (one PLC and two), all checks with *why is it off*, instances, the block
+  list, the compare (whole, brief, one object), the report for a ticket, and the app's two export views. It counts the files that
+  could not be read and names blocks the code calls that are not there; the compare used to list those only as "only on the left".
+  No false line on two real exports. Speed on four open exports as before, but for the first search after opening: 3.0 to 4.3 s
+  instead of 2.3 to 2.6 s, once per export.
+- [x] **Offline: the same PLC exported from V20 and from V21** (reviewer, 2026-12-20): Line1 exported block by block from V20 (12 min) and,
+  upgraded, from V21: 936 objects each, one F-OB TIA Portal protects missing in both. The compare called 102 blocks and the safety
+  program changed; nothing had. Causes: V21 wrote no author, family and version for 101 of 122 code blocks, more flags for the pins
+  of calls, and empty lists. Now 936 the same, 0 changed, with a line about the two versions; the blocks without an author are named,
+  because the files do not say why. HMI access flags and other values still count (tests). Same-version compare as fast as before.
+  Both copies closed without saving. The V21 export was stopped once when the VM ran short of memory, and carried on.
+- [x] **Offline: many exports in one bridge** (reviewer, 2026-12-20): four exports open in one bridge (two real ones, a re-export of the
+  first with one change, and the made-up one; the third project has no export yet), read, searched, listed and checked in turn.
+  200 calls, then 2,000: no error, every answer named the right export. Private memory 53 MB after opening, then between 166 and
+  209 MB from call 200 to call 2,000, 211 MB after opening all four five times more; handles 319 to 331. Medians: reading 4 ms, a
+  search 96 ms (the first 2.3 s), `what=all` 0.2 s (the first 3.3 s).
+- [x] **Offline: an export folder copied badly** (reviewer, 2026-12-20): eight bad copies of the made-up export through the offline
+  tools. Nothing crashed. Other line ends, upper-case names and a missing `.vci` gave no false change; long paths were tested before.
+  Wrong, and fixed: an export two or more folders too deep opened as a PLC, and a compare called its whole safety program
+  changed; a file that cannot be read counted as a removed block, also a safety block; half an SCL file was read as a whole
+  one; nothing said that called blocks, or all program blocks, were missing. The notice about missing blocks was also checked
+  on two real exports, where it first gave 15 and 170 false names (instance DBs of TIA Portal's own instructions, now left out).
+- [x] **Why the F-CPU copy got slower** (reviewer, 2026-12-20): for the block list it was not the bridge. The 14 Dec build is gone
+  and its commit is not in this repository, so 0.14.2 and today's build took turns in one TIA Portal session on the copy
+  (921 blocks, 15 calls each after the first, medians):
+  - `tia_list_blocks`: 0.14.2 9.5 s, `16a2e4a` 7.8 s. The logs of 14 and 19 Dec show the same steps, each read from TIA Portal
+    slower on the 19th: the PC or TIA Portal varies that much from day to day.
+  - Won back there: the list walked all folders twice and read the language twice. Once each (`532c577`): 5.2 s, 0.14.2 beside it
+    9.1 s, the answer the same byte for byte.
+  - `tia_find_references`: 2.3 s in 0.14.2, now 3.5 s. It also searches DBs, data types and tag tables (12 instance DBs that 0.14.2
+    missed), and compares 934 change dates each time (3.0 s). Left so: without that an answer could be out of date.
+  - `tia_list_tags` 10.6 s in 0.14.2, now 0.5 s. Reading two networks 0.13 and 0.18 s. `tia_compile` (2.2 and 2.6 s in the two
+    runs) was not timed again. The runs of 14 and 19 Dec read and searched different things, so those medians do not compare.
+- [x] **The guard also sees commit messages and file names** (reviewer, 2026-12-20): it did so from the start, with the settle-in
+  item. Proven with throw-away commits: refused for a private word in a file, in a file name and in the commit message, for a
+  binary file, for a private author address, and when the word list is missing; a clean commit passed and was undone. The note
+  about the two local hooks is in DEVELOPMENT.md.
+- [x] **Offline: comments in more than one language** (reviewer, 2026-12-20): an export keeps every text once per language,
+  German before English, and the tools showed the first. They now show the export's own language (from `.vci`) and name the others;
+  a network's XML stays as in the file. `offline_compare` counts an object where only another language's text differs as the same
+  and lists it under `same_but_another_language`. On a copy of a real export (1,556 files, two languages) with one German title
+  changed: 1,556 the same, 1 of them named; before, 1 in `texts_only`. Opening 1.42 s instead of 1.35 s, compare the same.
+  Made-up test. An export without `.vci` does not say its language: there the first text is shown and every language counts.
+- [x] **Offline: interlocks wired to a constant** (reviewer, 2026-12-20): `offline_check what=interlocks`: each call whose Bool
+  input looks like an interlock, release, enable or bypass (name or comment, English or German) and is always TRUE or
+  FALSE, also through `AlwaysTRUE` or inverted at the input, in LAD, FBD, SCL and STL; safety blocks first; inputs left open
+  counted per block and input. `what=all` lists the first eight. On the real exports: ProjectA 114 inputs in 58 blocks (29 of
+  the inputs in safety blocks), ProjectB 69 in 37 (15); among them 28 safety limit switch inputs fixed to TRUE. About half
+  (82 of 183) are the enable input of one alarm block, probably meant so. A bypass fixed to FALSE is switched off, so it is only counted (22 and
+  11). First call 2.1 s and 1.8 s, later ones at once. Made-up test. Not seen: calls in GRAPH steps and inside library blocks.
+- [x] **Answer sizes on the real projects** (reviewer, 2026-12-19): every read tool over both copies, 7,477 answers. 13 were over
+  60,000 bytes without a note, all from `tia_read_block` (8 and 5). Read again with `74cc2ff`, in bytes:
+  - SCL, the same three blocks in both: 92,520 to 47,380 + 45,550; 85,914 to 49,304 + 37,043; 92,570 to 47,359 + 45,653.
+  - One F-DB: 71,967 to 49,847 + 22,612. All seven read in parts are, joined, the whole source, character for character.
+  - Five FBD and one F_FBD block: 60,157 to 64,878, now 470 to 641: they point to `tia_read_networks`.
+  The biggest answer of every other tool, in KB (1,000 bytes): `tia_find_references` 52, `tia_list_blocks` 51,
+  `offline_read_networks` 50, `offline_find_references` 50, `tia_read_networks` 50 (overview 49), `offline_list_blocks` 49,
+  `tia_list_tags` with one table 46, `offline_check` 25, `tia_pending_changes` 19, `offline_instances` 8, others under 6.
+- [x] **Why is it off, on a real export** (reviewer, 2026-12-19): ten outputs of ProjectA (6 FBD, 4 F_FBD), traced offline and
+  compared with the project in TIA Portal, read only. The first round, against the export, found five faults, fixed in
+  `74cc2ff` with made-up tests (*After 0.15.0-rc.1* in the CHANGELOG). With that build all ten are right: the conditions
+  pin by pin with the networks TIA Portal returns, the same writers (one each), no caller missing. The jump that skips one
+  of the networks was checked in the export only.
+- [x] **First: settle in at Rungwise** (owner, 2026-12-20): the guard was proven at 02:20. It refused throw-away commits with a
+  private word in a file (other case, an umlaut, a whole word only), in a binary file, in a file name, in the commit
+  message and as the author's address, and one while the list was missing; a clean one went through and was taken back.
+  It looks at added lines, so a line that takes a private word out can be committed. The list found real library and
+  folder names already in public tests and docs: replaced by neutral ones (the history still has them, see *Needs the
+  owner*). Built here and allow-listed; the old checkout's entries are removed. The probes are built and allow-listed
+  when one is needed. Checklist and daily-use guide brought up to date: reports on GitHub are public now, so the guide
+  no longer says to attach the log files.
+- [x] **Second: carry over the old checkout's unfinished work** (owner, 2026-12-20): the changes were already in this checkout,
+  uncommitted, and are line for line the old checkout's (compared), so no patch file was needed. Looked over for real names
+  (none); CHANGELOG lines written fresh under *After 0.15.0-rc.1*. The old checkout stays as it was.
+- [x] **The tool list, smaller** (reviewer, 2026-12-19): `tools/list` was 50,604 bytes for 42 tools, with read-only on 30,626 for 27
+  (review mode changes nothing); now 43,851 and 26,777. Without the escapes of the transport: 41,300 to 34,734 characters,
+  read-only 24,739 to 20,975. 30 descriptions and the longest argument texts say the same in fewer words; every tool keeps
+  its arguments. One test keeps the list under 35,000 characters (read-only 21,000), another holds 26 rules that must stay
+  in it (refusals, "only when the user", the password, safety); the README-and-descriptions tests pass.
+
