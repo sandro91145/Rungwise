@@ -866,7 +866,7 @@ namespace TiaMcpBridge.Offline
         }
 
         /// <summary>offline_read_networks: what tia_read_networks gives (and tia_read_block for GRAPH), read from the export.</summary>
-        public static Dictionary<string, object> ReadNetworks(string exportName, string plcName, string name, int? from, int? to, bool overview)
+        public static Dictionary<string, object> ReadNetworks(string exportName, string plcName, string name, int? from, int? to, bool overview, int? fromLine = null)
         {
             var export = Find(exportName);
             var plc = ResolvePlc(export, plcName);
@@ -893,7 +893,7 @@ namespace TiaMcpBridge.Offline
                 }
                 return result;
             }
-            if (item.Lines.HasValue) return SclLines(result, OfflineExport.ReadText(item.FullPath), from, to, OfflineTagNotes.ConstantsOf(export, plc));
+            if (item.Lines.HasValue) return SclLines(result, OfflineExport.ReadText(item.FullPath), from ?? fromLine, to, OfflineTagNotes.ConstantsOf(export, plc));
 
             XDocument doc;
             string xml;
@@ -910,9 +910,21 @@ namespace TiaMcpBridge.Offline
             if (!item.IsBlock || item.Type.EndsWith("DB", StringComparison.Ordinal))
             {
                 // a data type or a DB: its members are what it holds
+                var all = members.Count;
+                var first = Math.Max(1, from ?? 1);
+                if (all > 0 && first > all) throw new UserError("'" + item.Name + "' has only " + all + " members.");
+                if (to < first) throw new UserError("'to' must not be smaller than 'from'.");
+                members = members.Skip(first - 1).Take(Math.Min(all, to ?? all) - first + 1).ToList();
                 result["members"] = members;
-                if (Tia.PlcOps.FitAnswer(result, members))
-                    result["left_out"] = "The first " + members.Count + " members are listed; the rest do not fit one answer.";
+                // the rest could not be asked for (until 2026-12-22)
+                if (Tia.PlcOps.FitAnswer(result, members) || members.Count < all)
+                {
+                    var last = first + members.Count - 1;
+                    result["member_count"] = all;
+                    result["from"] = first;
+                    result["to"] = last;
+                    if (last < all) result["left_out"] = "Members " + (last + 1) + "–" + all + " are not in this answer: go on with from=" + (last + 1) + ".";
+                }
                 if (item.IsBlock) result["retain"] = Tia.PlcOps.RetainOf(doc);      // as tia_read_block says it
                 return result;
             }
@@ -934,7 +946,7 @@ namespace TiaMcpBridge.Offline
                 if (members.Count > MaxInterfaceRows) result["interface_left_out"] = (members.Count - MaxInterfaceRows) + " more members are not listed.";
             }
             result["network_count"] = Tia.NetworkEdit.Units(doc).Count;
-            return Tia.NetworkEdit.ReadUnits(result, xml, doc, item.Name, from, to, overview, OnlyRead, codeLines: true, culture: item.TextLanguage);
+            return Tia.NetworkEdit.ReadUnits(result, xml, doc, item.Name, from, to, overview, OnlyRead, codeLines: true, culture: item.TextLanguage, fromLine: fromLine);
         }
 
         /// <summary>The interface rows a block's overview shows at most (a DB or data type lists all members that fit).</summary>

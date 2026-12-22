@@ -138,11 +138,19 @@ namespace TiaMcpBridge.Tests
             Assert.Contains("table='<name>'", all["tags_left_out"]!.GetValue<string>());
 
             var (festo, festoChars) = Call("tia_list_tags", new JsonObject { ["table"] = "Festo" });
-            Assert.True(festoChars < 60000, "one big table: " + festoChars + " characters");
+            Assert.True(festoChars < PlcOps.MaxListChars + 1000, "one big table: " + festoChars + " characters");
             var table = festo!["tables"]![0]!;
             var listed = table["tags"]!.AsArray().Count;
             Assert.InRange(listed, 50, 499);
-            Assert.Equal("The first " + listed + " of 500 tags are listed to keep the answer short; whole=true returns all of them.", table["tags_left_out"]!.GetValue<string>());
+            Assert.Equal("Tags 1–" + listed + " of 500 are listed to keep the answer short: go on with table='Festo' and from=" + (listed + 1) + ".", table["tags_left_out"]!.GetValue<string>());
+            // the next pages join to the whole table (only whole=true gave the rest until 2026-12-22)
+            var names = table["tags"]!.AsArray().Select(t => t!["name"]!.GetValue<string>()).ToList();
+            for (var pages = 1; names.Count < 500; pages++)
+            {
+                Assert.True(pages < 20);
+                names.AddRange(Call("tia_list_tags", new JsonObject { ["table"] = "Festo", ["from"] = names.Count + 1 }).answer!["tables"]![0]!["tags"]!.AsArray().Select(t => t!["name"]!.GetValue<string>()));
+            }
+            Assert.Equal(500, names.Distinct().Count());
 
             Assert.Equal(500, Call("tia_list_tags", new JsonObject { ["table"] = "Festo", ["whole"] = true }).answer!["tables"]![0]!["tags"]!.AsArray().Count);
             Assert.Equal(550, Call("tia_list_tags", new JsonObject { ["whole"] = true }).answer!["tables"]!.AsArray().Sum(t => t!["tags"]!.AsArray().Count));

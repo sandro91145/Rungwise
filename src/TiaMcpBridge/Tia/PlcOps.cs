@@ -224,7 +224,10 @@ namespace TiaMcpBridge.Tia
         /// About this many characters of rows in one list answer (found on V20: the whole PLC's block list was 110 KB, all tag
         /// tables 192 KB); the rest is left out with a note saying how to ask for it, as tia_read_block does for big blocks.
         /// </summary>
-        public const int MaxListChars = 50000;
+        public const int MaxListChars = 30000;      // 50,000 until 2026-12-22 (reviewer: over 30 KB an answer pages or points to a narrower call)
+
+        /// <summary>The steps and transitions of a GRAPH sequence: more, since they cannot be asked for in parts and shortening drops conditions.</summary>
+        public const int MaxGraphChars = 50000;
 
         /// <summary>
         /// tia_list_blocks reads whether a block is consistent for this many rows only: it costs a call into TIA Portal a block
@@ -361,8 +364,8 @@ namespace TiaMcpBridge.Tia
 
         /// <summary>Above this, a block with networks comes as an overview pointer instead of its whole text (ZZ_Big_STL, 383 networks: about 20 KB).</summary>
         public const int MaxReadChars = 16000;
-        /// <summary>The same for an XML export (LAD/FBD), which is far more verbose: a real 3-network FBD block is 28 KB, MotorSoftstart 100 KB.</summary>
-        public const int MaxReadXmlChars = 60000;
+        /// <summary>The same for an XML export (LAD/FBD), which is far more verbose: a real 3-network FBD block is 28 KB, MotorSoftstart 100 KB (60,000 until 2026-12-22).</summary>
+        public const int MaxReadXmlChars = 30000;
 
         /// <summary>
         /// A big STL/LAD/FBD block in one answer floods the conversation, and it is changed network by network anyway
@@ -478,7 +481,7 @@ namespace TiaMcpBridge.Tia
             if (always.Count > 0) result["permanent_instructions_use"] = always;
             result["steps"] = steps;
             result["transitions"] = transitions;
-            if (Mcp.McpServer.AnswerChars(result) <= MaxListChars) return;
+            if (Mcp.McpServer.AnswerChars(result) <= MaxGraphChars) return;
             // lists as they are while it fits (answers are compact since 2026-12-22), then each on one line; when that is not enough (sequences of 110 steps in a second
             // real project on V20, 2026-12-14) the least needed goes first, step by step, until it fits
             var rows = steps.Concat(transitions).Cast<Dictionary<string, object>>().ToList();
@@ -487,7 +490,7 @@ namespace TiaMcpBridge.Tia
             bool Fits(string note)
             {
                 if (note != null) result["steps_note"] = note;
-                return Mcp.McpServer.AnswerChars(result) <= MaxListChars;
+                return Mcp.McpServer.AnswerChars(result) <= MaxGraphChars;
             }
             foreach (var atMost in new[] { all, 8, 4, 2 })
             {
@@ -1954,7 +1957,7 @@ namespace TiaMcpBridge.Tia
         /// <summary>Above this many tags in all tables, tia_list_tags without 'table' lists the tables and their counts only (V20: 947 tags, 192 KB).</summary>
         public const int MaxListedTags = 300;
 
-        public static object ListTags(PlcRef plc, string table, bool includeTags, TiaSession session = null, bool whole = false)
+        public static object ListTags(PlcRef plc, string table, bool includeTags, TiaSession session = null, bool whole = false, int? from = null)
         {
             // the hardware walk takes seconds on big projects (about 20 s on V20 with ~30 stations): only for I/O addresses
             var ranges = new Lazy<List<Safety.FRange>>(() => Safety.FIoRanges(session, plc));
@@ -1965,6 +1968,8 @@ namespace TiaMcpBridge.Tia
                 .Select(x => (t: x.item, x.folder, tags: Late.Items(Late.TryGet(x.item, "Tags")))).ToList();
             string tagsLeftOut = null;
             var allTags = found.Sum(x => x.tags.Count);
+            if (from > 1 && string.IsNullOrEmpty(table)) throw new UserError("'from' goes on inside one tag table: name it with 'table'.");
+            var skip = Math.Max(1, from ?? 1) - 1;
             if (includeTags && !whole && string.IsNullOrEmpty(table) && allTags > MaxListedTags)
             {
                 includeTags = false;
@@ -1980,7 +1985,8 @@ namespace TiaMcpBridge.Tia
                 row["tag_count"] = tags.Count;
                 if (includeTags)
                 {
-                    row["tags"] = tags.Select(tag =>
+                    if (skip > 0 && skip >= tags.Count) throw new UserError("Tag table '" + name + "' has only " + tags.Count + " tags.");
+                    row["tags"] = tags.Skip(skip).Select(tag =>
                     {
                         var d = new Dictionary<string, object>
                         {
@@ -2011,7 +2017,7 @@ namespace TiaMcpBridge.Tia
                         if (keep < list.Count)
                         {
                             row["tags"] = list.Take(keep).ToList();
-                            row["tags_left_out"] = "The first " + keep + " of " + list.Count + " tags are listed to keep the answer short; whole=true returns all of them.";
+                            row["tags_left_out"] = "Tags " + (skip + 1) + "–" + (skip + keep) + " of " + tags.Count + " are listed to keep the answer short: go on with table='" + name + "' and from=" + (skip + keep + 1) + ".";
                         }
                     }
                 }

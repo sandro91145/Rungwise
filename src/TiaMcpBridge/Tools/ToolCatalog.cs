@@ -400,11 +400,12 @@ Rules:
                                   "safety_io. Over " + PlcOps.MaxListedTags + " tags and no 'table': only the tables and their tag counts.",
                     InputSchema = new Schema()
                         .Str("plc", PlcArg)
-                        .Str("table", "Only this tag table.")
+                        .Str("table", "Only this table.")
                         .Bool("include_tags", "Include the tags (false = table names and counts only).", true)
-                        .Bool("whole", "Return every tag even when that makes a very long answer.", false)
+                        .Int("from", "With table: first tag, for the next page.")
+                        .Bool("whole", "Return every tag, however long the answer.", false)
                         .Build(),
-                    Handler = a => (object)NoPlc(s, a, "tables") ?? PlcOps.ListTags(s.ResolvePlc(a.Str("plc")), a.Str("table"), a.Bool("include_tags", true), s, a.Bool("whole", false)),
+                    Handler = a => (object)NoPlc(s, a, "tables") ?? PlcOps.ListTags(s.ResolvePlc(a.Str("plc")), a.Str("table"), a.Bool("include_tags", true), s, a.Bool("whole", false), a.Int("from")),
                 },
                 new Tool
                 {
@@ -708,20 +709,20 @@ Rules:
             {
                 Name = "offline_read_networks",
                 Title = "Read a block of an export folder (offline)",
-                Description = "What one block, DB, data type or tag table of an opened export holds (code, members, tags); to find where a tag is used, use " +
-                              "offline_find_references instead. A block: its interface and an overview of its networks, then with from/to the networks you " +
+                Description = "What one block, DB, data type or tag table of an opened export holds (where it is used: offline_find_references). " +
+                              "A block: its interface and an overview of its networks, then with from/to the networks you " +
                               "need (SCL and STL: numbered lines, LAD and FBD: SimaticML). GRAPH: steps and transitions with their actions and the tags each " +
-                              "condition uses. DBs and data types: members. Library links: what can be known without the library. Safety (F) blocks show " +
-                              "their code; signatures and F-parameters are not in an export.",
+                              "condition uses. DBs and data types: members. Safety (F) blocks show their code.",
                 InputSchema = new Schema()
                     .Str("name", "Block, data type, tag table or library link name.", true)
                     .Str("export", "The export folder's name or path; optional when only one is open.")
                     .Str("plc", "PLC folder name; optional when the export holds one PLC.")
-                    .Int("from", "First network (SCL: line, tag table: tag) to read (1 = first).")
-                    .Int("to", "Last one to read (networks: default from; lines and tags: default the last).")
+                    .Int("from", "First network (SCL: line, DB: member, tag table: tag) to read.")
+                    .Int("to", "Last one to read (default: networks from, others the end).")
+                    .Int("from_line", "In one long STL network (from): first line.")
                     .Bool("overview", "With from/to: the overview rows of those networks instead of their content.", false)
                     .Build(),
-                Handler = a => Offline.OfflineExports.ReadNetworks(a.Str("export"), a.Str("plc"), a.Str("name", true), a.Int("from"), a.Int("to"), a.Bool("overview", false)),
+                Handler = a => Offline.OfflineExports.ReadNetworks(a.Str("export"), a.Str("plc"), a.Str("name", true), a.Int("from"), a.Int("to"), a.Bool("overview", false), a.Int("from_line")),
             });
             all.Add(new Tool
             {

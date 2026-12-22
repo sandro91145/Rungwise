@@ -151,7 +151,8 @@ namespace TiaMcpBridge.Tests
             var everything = Call("tia_read_block", new JsonObject { ["name"] = "ZZ_Big", ["whole"] = true })!;
             Assert.True(everything["content"]!.GetValue<string>().Length > PlcOps.MaxReadChars);
             // a small block still comes whole
-            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = xml });
+            var small = NetworkEdit.Merge(xml, new[] { 2, 3 }.Select(n => new NetworkEdit.Edit { Action = "delete", Network = n }).ToArray(), out _, out _);
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = small });
             Assert.NotNull(Call("tia_read_block", new JsonObject { ["name"] = "AlarmsContainer" })?["content"]);
         }
 

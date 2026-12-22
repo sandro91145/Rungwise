@@ -97,7 +97,7 @@ namespace TiaMcpBridge.Tests
             const int n = 110;
             var name = new string('x', nameLength);
             var r = PlcOps.Capped(Read(With110Steps(Graph, tags, nameLength)), whole: false);
-            Assert.True(Mcp.McpServer.AnswerChars(r) < PlcOps.MaxListChars + 1000);
+            Assert.True(Mcp.McpServer.AnswerChars(r) < PlcOps.MaxGraphChars + 1000);
             if (shortened == 0)
             {
                 Assert.False(r.ContainsKey("steps_note"));

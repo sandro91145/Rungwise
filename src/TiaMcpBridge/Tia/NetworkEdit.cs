@@ -117,7 +117,7 @@ namespace TiaMcpBridge.Tia
         /// takes about 300 characters for a line of STL).
         /// </summary>
         internal static Dictionary<string, object> ReadUnits(Dictionary<string, object> result, string xml, XDocument doc, string name, int? from, int? to,
-                                                            bool overview, string onlyRead, bool codeLines = false, string culture = null)
+                                                            bool overview, string onlyRead, bool codeLines = false, string culture = null, int? fromLine = null)
         {
             var units = Units(doc);
             var readOnly = onlyRead != null;
@@ -169,6 +169,7 @@ namespace TiaMcpBridge.Tia
             var last = Math.Min(units.Count, to ?? first);
             if (first > units.Count) throw new UserError("'" + name + "' has only " + units.Count + " networks.");
             if (last < first) throw new UserError("'to' must not be smaller than 'from'.");
+            if (fromLine != null) last = first;      // the rest of one long network
             var wanted = last;
             if (last - first + 1 > MaxNetworksPerRead) last = first + MaxNetworksPerRead - 1;
             result["from"] = first;
@@ -189,7 +190,25 @@ namespace TiaMcpBridge.Tia
             // STL in SimaticML takes about 300 characters a line: three networks of a real STL block were 104 KB (V20, 2026-12-17)
             var tooLong = PlcOps.FitAnswer(result, read);
             if (tooLong) result["to"] = last = first + read.Count - 1;
-            result["hint"] = (wanted > last ? "Networks " + (last + 1) + "–" + wanted + " are not in this answer (" + (tooLong ? "too long for one answer" : "at most " + MaxNetworksPerRead + " at a time") + "): go on with from=" + (last + 1) + ". " : "") +
+            // one network alone over the limit: 80 KB of STL lines on two real projects (2026-12-22), which no from/to made shorter
+            var rest = "";
+            if (read.Count == 1 && read[0].TryGetValue("lines", out var l) && l is List<string> lines && (fromLine != null || PlcOps.MaxListChars < Mcp.McpServer.AnswerChars(result)))
+            {
+                var count = lines.Count;
+                var skip = Math.Max(1, fromLine ?? 1) - 1;
+                if (skip >= count) throw new UserError("Network " + first + " of '" + name + "' has only " + count + " lines.");
+                lines.RemoveRange(0, skip);
+                PlcOps.FitAnswer(result, lines);
+                var end = skip + lines.Count;
+                read[0]["lines_shown"] = (skip + 1) + "–" + end + " of " + count;
+                if (end < count) rest = "Lines " + (end + 1) + "–" + count + " of network " + first + " are not in this answer: go on with from=" + first + " and from_line=" + (end + 1) + ". ";
+            }
+            else if (read.Count == 1 && PlcOps.MaxListChars < Mcp.McpServer.AnswerChars(result))   // SimaticML goes back whole, so it is never cut
+                rest = "This network is long. To only look at it: " +
+                       ((read[0]["language"] as string)?.EndsWith("STL", StringComparison.OrdinalIgnoreCase) == true && !codeLines
+                           ? "tia_read_block with from_line=1 returns the block's source as text, in parts. "
+                           : "overview=true with from=" + first + " and to=" + first + " lists its operands and calls. ");
+            result["hint"] = rest + (wanted > last ? "Networks " + (last + 1) + "–" + wanted + " are not in this answer (" + (tooLong ? "too long for one answer" : "at most " + MaxNetworksPerRead + " at a time") + "): go on with from=" + (last + 1) + ". " : "") +
                              (readOnly ? onlyRead :
                              "To change a network, send its whole <SW.Blocks.CompileUnit> element (changed) to tia_edit_networks. Keep the xmlns of the network source; " +
                              "UIds only need to be unique inside one network. IDs are renumbered by the bridge.");

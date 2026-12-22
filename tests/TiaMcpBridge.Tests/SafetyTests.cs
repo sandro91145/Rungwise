@@ -332,12 +332,12 @@ namespace TiaMcpBridge.Tests
         public void A_range_cut_to_ten_networks_says_how_to_go_on()
         {
             var xml = Fixture("AlarmsContainer.xml");   // 3 networks
-            var copy = NetworkEdit.Units(System.Xml.Linq.XDocument.Parse(xml))[0].ToString();
+            var copy = NetworkEdit.Units(System.Xml.Linq.XDocument.Parse(xml)).Select(u => u.ToString()).OrderBy(u => u.Length).First();   // ten of them fit one answer
             var edits = Enumerable.Range(0, 20).Select(_ => new NetworkEdit.Edit { Action = "insert_after", Network = 3, Xml = copy }).ToArray();
             Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = NetworkEdit.Merge(xml, edits, out _, out _) });
-            var cut = Call("tia_read_networks", new JsonObject { ["name"] = "AlarmsContainer", ["from"] = 1, ["to"] = 120 })!;
+            var cut = Call("tia_read_networks", new JsonObject { ["name"] = "AlarmsContainer", ["from"] = 4, ["to"] = 120 })!;
             Assert.Equal(10, cut["networks"]!.AsArray().Count);
-            Assert.StartsWith("Networks 11–23 are not in this answer (at most 10 at a time): go on with from=11. ", cut["hint"]!.GetValue<string>());
+            Assert.StartsWith("Networks 14–23 are not in this answer (at most 10 at a time): go on with from=14. ", cut["hint"]!.GetValue<string>());
             var rest = Call("tia_read_networks", new JsonObject { ["name"] = "AlarmsContainer", ["from"] = 21, ["to"] = 23 })!;
             Assert.DoesNotContain("not in this answer", rest["hint"]!.GetValue<string>());
         }

@@ -460,6 +460,59 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void One_long_STL_network_and_a_big_DB_are_read_in_parts_that_join_to_the_whole()
+        {
+            // 2026-12-22: one STL network of a block two real plants share came as 80 KB, and no from/to made it shorter; the
+            // members of a big DB that did not fit could not be asked for at all
+            var export = CopyFixture();
+            var blocks = Path.Combine(export, "PLC_Line_A", "Program blocks");
+            const string one = "    <StlStatement><StlToken Text=\"O\" /><Access Scope=\"GlobalVariable\"><Symbol><Component Name=\"Lamp_Test\" /></Symbol></Access></StlStatement>";
+            var stl = File.ReadAllText(Path.Combine(Fixture, "..", "Stl", "Lamp_Logic.xml")).Replace("\r\n", "\n");
+            Assert.Contains(one, stl);
+            File.WriteAllText(Path.Combine(blocks, "Lamp_Logic.xml"), stl.Replace(one,
+                string.Join("\n", Enumerable.Range(1, 3000).Select(i => one.Replace("Lamp_Test", "Lamp_Test_" + i)))));
+            Call("offline_open", new JsonObject { ["folder"] = export });
+
+            var lines = new List<string>();
+            for (int next = 1, parts = 0; next > 0; parts++)
+            {
+                Assert.True(parts < 10, "it never ends");
+                var text = CallRaw("offline_read_networks", new JsonObject { ["name"] = "Lamp_Logic", ["from"] = 2, ["from_line"] = next }).text;
+                Assert.True(text.Length < PlcOps.MaxListChars + 1000, "part of " + text.Length);
+                var part = JsonNode.Parse(text)!;
+                var network = part["networks"]!.AsArray().Single()!;
+                lines.AddRange(network["lines"]!.AsArray().Select(l => l!.GetValue<string>()));
+                Assert.Equal(next + "–" + lines.Count + " of 3002", network["lines_shown"]!.GetValue<string>());
+                var go = System.Text.RegularExpressions.Regex.Match(part["hint"]!.GetValue<string>(), "go on with from=2 and from_line=(\\d+)");
+                next = go.Success ? int.Parse(go.Groups[1].Value) : 0;
+            }
+            Assert.Equal(Enumerable.Range(1, 3002), lines.Select(l => int.Parse(l.Split(':')[0])));
+            Assert.Contains("from=2 and from_line=", Call("offline_read_networks", new JsonObject { ["name"] = "Lamp_Logic", ["from"] = 2 })["hint"]!.GetValue<string>());
+            Assert.Contains("has only 3002 lines", CallRaw("offline_read_networks", new JsonObject { ["name"] = "Lamp_Logic", ["from"] = 2, ["from_line"] = 4000 }).text);
+
+            var type = Path.Combine(export, "PLC_Line_A", "PLC data types", "Motor_Data.xml");
+            var xml = File.ReadAllText(type);
+            var at = xml.IndexOf("<Member ", StringComparison.Ordinal);
+            File.WriteAllText(type, xml.Insert(at, string.Concat(Enumerable.Range(1, 2500).Select(i => "<Member Name=\"Spare_" + i + "\" Datatype=\"Bool\" />"))));
+            var members = new List<string>();
+            int total = 0, from = 1;
+            do
+            {
+                var text = CallRaw("offline_read_networks", new JsonObject { ["name"] = "Motor_Data", ["from"] = from }).text;
+                Assert.True(text.Length < PlcOps.MaxListChars + 1000, "part of " + text.Length);
+                var part = JsonNode.Parse(text)!;
+                members.AddRange(part["members"]!.AsArray().Select(m => m!.GetValue<string>()));
+                total = part["member_count"]!.GetValue<int>();
+                Assert.Equal(members.Count, part["to"]!.GetValue<int>());
+                if (members.Count < total) Assert.Contains("go on with from=" + (members.Count + 1) + ".", part["left_out"]!.GetValue<string>());
+                from = members.Count + 1;
+            } while (members.Count < total);
+            Assert.True(total > 2500);
+            Assert.Equal(total, members.Distinct().Count());
+            Assert.Contains("has only " + total + " members", CallRaw("offline_read_networks", new JsonObject { ["name"] = "Motor_Data", ["from"] = 9999 }).text);
+        }
+
+        [Fact]
         public void Answers_are_compact_JSON_without_indentation_and_the_ticket_table_keeps_its_lines()
         {
             // reviewer, 2026-12-21: indentation was 36 of 241 KB in 40 questions on Line1; compact for every tool, online and offline
@@ -3181,6 +3234,7 @@ namespace TiaMcpBridge.Tests
                 "'…' is not a folder path: give the full path of the export folder, e.g",
                 "'…name…' has only … lines.",
                 "'…name…' has only … tags.",
+                "'…' has only … members.",
                 "/",
                 "/…a link to another folder (junction or symbolic link): not followed, ",
                 "Name the first PLC with plc (…, …).",
