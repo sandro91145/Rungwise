@@ -554,10 +554,10 @@ namespace TiaMcpBridge.Viewer
                         label = (string)Kid(c, "Label")?.Attribute("Name");
                         break;
                     case "LineComment":
-                        comment = "//" + string.Concat(c.Descendants().Where(d => L(d) == "Text").Select(d => d.Value));
+                        comment = CommentText(c);
                         break;
                     case "Comment":
-                        comment = "(*" + string.Concat(c.Descendants().Where(d => L(d) == "Text").Select(d => d.Value)) + "*)";
+                        comment = CommentText(c);
                         break;
                     case "StlToken":
                         var mnemonic = StlMnemonic((string)c.Attribute("Text"));
@@ -566,18 +566,24 @@ namespace TiaMcpBridge.Viewer
                     case "Access":
                         var call = (string)c.Attribute("Scope") == "Call"
                             ? c.Elements().FirstOrDefault(x => L(x) == "Instruction" || L(x) == "CallInfo") : null;
-                        if (call == null) { parts.Add(OperandText(c)); break; }
+                        // a comment behind the instruction lies inside its operand: 2,259 of them were missing in two real exports (2026-12-22)
+                        if (call == null) { parts.Add(OperandText(c)); comment = comment ?? CommentIn(c); break; }
                         // CALL "Block", "Instance" / CALL Instruction, then ( p := x , ... )
                         var name = (string)call.Attribute("Name");
                         var target = L(call) == "CallInfo" ? "\"" + name + "\"" : name;
                         var instance = Kid(call, "Instance");
                         if (instance != null) target += ", " + SymbolText(instance, (string)instance.Attribute("Scope"));
                         parts.Add(target);
-                        var assigned = call.Elements().Where(x => L(x) == "Parameter")
-                            .Select(p => (name: (string)p.Attribute("Name"), access: Kid(p, "Access")))
-                            .Where(p => p.access != null).ToList();
+                        comment = comment ?? CommentIn(call);
+                        // what the instruction works with, as TIA Portal lists it first: T_COMP with relation GT and LT read the same without
+                        // it (2026-12-22). 'card' is only how many inputs there are.
+                        var assigned = call.Elements().Where(x => L(x) == "TemplateValue" && (string)x.Attribute("Type") != "Cardinality")
+                            .Select(t => (name: (string)t.Attribute("Name"), value: t.Value.Trim(), comment: (string)null))
+                            .Concat(call.Elements().Where(x => L(x) == "Parameter" && Kid(x, "Access") != null)
+                                .Select(p => (name: (string)p.Attribute("Name"), value: OperandText(Kid(p, "Access")), comment: CommentIn(p) ?? CommentIn(Kid(p, "Access"))))).ToList();
                         for (var i = 0; i < assigned.Count; i++)
-                            callLines.Add((i == 0 ? "(  " : "   ") + assigned[i].name + " := " + OperandText(assigned[i].access) + (i < assigned.Count - 1 ? " ," : ""));
+                            callLines.Add((i == 0 ? "(  " : "   ") + assigned[i].name + " := " + assigned[i].value + (i < assigned.Count - 1 ? " ," : "") +
+                                          (assigned[i].comment == null ? "" : " " + assigned[i].comment));
                         if (callLines.Count > 0) callLines.Add(")");
                         break;
                 }
@@ -585,6 +591,19 @@ namespace TiaMcpBridge.Viewer
             var line = (label != null ? label + ": " : "") + string.Join(" ", parts);
             if (comment != null) line += (line.Length > 0 ? " " : "") + comment;
             return callLines.Count == 0 ? line : line + "\n" + string.Join("\n", callLines);
+        }
+
+        static string CommentText(XElement comment)
+        {
+            var text = string.Concat(comment.Descendants().Where(d => L(d) == "Text").Select(d => d.Value));
+            return L(comment) == "LineComment" ? "//" + text : "(*" + text + "*)";
+        }
+
+        /// <summary>The comment directly inside an operand, a call or a parameter of an STL statement; null without one.</summary>
+        static string CommentIn(XElement owner)
+        {
+            var found = owner.Elements().FirstOrDefault(e => L(e) == "LineComment" || L(e) == "Comment");
+            return found == null || string.IsNullOrWhiteSpace(found.Value) ? null : CommentText(found);
         }
 
         static readonly Regex StlCompare = new Regex(@"^(EQ|NE|GT|LT|GE|LE)_([IDR])$", RegexOptions.Compiled);

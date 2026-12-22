@@ -154,6 +154,26 @@ NETWORK
 </ObjectList></SW.Blocks.FB></Document>";
 
         [Fact]
+        public void Comments_behind_stl_instructions_and_what_a_call_compares_are_shown_and_are_no_operands()
+        {
+            // two real exports (V20), 2026-12-22: a comment behind an instruction lies inside its operand, and 2,394 were not shown;
+            // T_COMP with relation GT and with LT read the same
+            var xml = StlInFbd
+                .Replace(@"<Component Name=""msg1"" /></Symbol>", @"<Component Name=""msg1"" /></Symbol><LineComment><Text> from the gate</Text></LineComment>")
+                .Replace(@"<Instruction Name=""MOVE"">", @"<Instruction Name=""T_COMP""><Token Text="","" /><LineComment><Text> too late?</Text></LineComment>" +
+                         @"<TemplateValue Name=""date_type"" Type=""Type"">DTL</TemplateValue><TemplateValue Name=""relation"" Type=""Operation"">GT</TemplateValue>" +
+                         @"<TemplateValue Name=""card"" Type=""Cardinality"">2</TemplateValue>")
+                .Replace(@"<Component Name=""StM"" /></Symbol></Access></Parameter><Parameter", @"<Component Name=""StM"" /></Symbol></Access><LineComment><Text> now</Text></LineComment></Parameter><Parameter");
+            var block = SimaticMl.Parse(xml);
+            var text = block.Networks.Single().Text.Replace("\r", "");
+            Assert.Contains("\nO #Tmp.msg1 // from the gate\n", text);
+            Assert.EndsWith("\nCALL T_COMP // too late?\n(  date_type := DTL ,\n   relation := GT ,\n   IN := #StM , // now\n   OUT := \"Status_DB\".StM\n)", text);
+            // the same uses as without them
+            string Uses(string of) => string.Join("; ", CrossReference.FromBlock(SimaticMl.Parse(of)).Select(u => u.Operand + " " + u.Access));
+            Assert.Equal(Uses(StlInFbd), Uses(xml));
+        }
+
+        [Fact]
         public void Stl_networks_in_an_export_read_as_stl_and_assignments_are_writes()
         {
             // seen on V20: "= #faultExt" in the STL networks of library FBD blocks was listed as a read ("STL ASSIGN"),
