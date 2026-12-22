@@ -16,7 +16,7 @@ Connects **Claude** (Claude Desktop, Claude Code or any MCP client) to **Siemens
 - **Claude works in your TIA project.** You ask, for example: *"Create an FB for a conveyor with start/stop, a jam timeout and fault reset, then compile it."* Claude reads your program, writes SCL, imports it, compiles it, reads the errors and fixes them.
 - **The app shows the project the way TIA Portal does:** project tree, LAD/FBD diagrams, SCL/STL code, GRAPH sequences in a single step view, cross-references and compile results, in a light or dark modern design.
 - **It's safe by default.** Every changed or deleted block is backed up first, it never downloads to a PLC, and nothing is saved unless you ask.
-- **It also works without TIA Portal.** Claude reads, searches and compares a folder TIA Portal exported (VCI export): two versions of a PLC, or two mirror lines, compared in seconds. See [Offline](#offline-an-export-folder-without-tia-portal).
+- **It also works without TIA Portal.** Claude reads, searches and compares a folder TIA Portal exported (VCI export): two versions of a PLC, or two mirror lines, compared in seconds. See [Offline, with pictures](#offline-an-export-folder-without-tia-portal).
 
 ![The app: project tree, a LAD block drawn like in TIA Portal, and the cross-references of the clicked operand](docs/images/app-lad-cross-references.png)
 <sub>The app with a LAD block. A click on an operand highlights it and lists where it is read and written. (Screenshots from the demo project.)</sub>
@@ -246,6 +246,30 @@ tool answers and what it cannot see: [docs/OFFLINE-MODE.md](docs/OFFLINE-MODE.md
 
 In the app, the *Open an export folder* button shows an export as a tree with what is worth a look, and *Compare two export folders* lists what was added, removed and changed. Measured on
 a real export of about 1,500 objects: a compare in about 3 to 5 seconds; the first one after opening took up to 25 seconds with TIA Portal busy on the same PC.
+
+**Open an export folder:** the PLC's blocks as a tree, and next to it what is worth a look, for example an enable input that is always FALSE.
+
+![An export folder open in the app without TIA Portal: the PLC's folders and blocks on the left, what is worth a look on the right](docs/images/offline-export.png)
+
+**Compare two export folders:** what changed between two dates, with the safety program first.
+
+![Two exports of one line compared: the safety program changed, then the list of changed and added blocks and tag tables](docs/images/offline-compare.png)
+
+**Double-click a changed block** to see both versions side by side, with each change in words and highlighted.
+
+![One FBD block from both exports side by side: the changed operand and the changed timer preset are highlighted](docs/images/offline-compare-block.png)
+
+<sub>Screenshots with a made-up demo export; the app was not connected to TIA Portal.</sub>
+
+**A table for a ticket:** ask Claude *"compare the two exports briefly, as a table for a ticket"*. Part of the answer for the same two exports:
+
+| Kind | Object | Change |
+|---|---|---|
+| safety | F_Guard | safety block, network 2: call "Belt_Calc" Enable: TRUE → FALSE |
+| logic | Door_Logic | network 1: OR in2: "Manual" → "Manual_Released" |
+| logic | tag table Outputs Line A | Door_Closed: %I4.0 → %I6.0 |
+| values | Door_Logic | network 2: TON PT: T#2S → T#5S |
+| structure | Conveyor_Ctrl | interface Input Speed: Int := 100 → Int := 120 |
 
 **At plants that keep engineering PCs off the network:** export in TIA Portal as usual, take the folder out the way
 project backups already leave the plant, and review and compare it on an office PC. Nothing is installed on a factory
