@@ -77,7 +77,12 @@ namespace TiaMcpBridge.Tia
         internal static bool HasEnded(string portalKey)
         {
             var parts = portalKey.Split('|');
-            return parts.Length == 2 && int.TryParse(parts[0], out var id) && PortalStart(id) != parts[1];
+            if (parts.Length != 2 || !int.TryParse(parts[0], out var id)) return false;
+            var start = PortalStart(id);
+            if (start == null) return true;
+            // "?": it runs as administrator and one of the two programs may not ask when it started. Taken for another TIA Portal,
+            // changes in the running one waited again (reviewer, 2026-12-22)
+            return start != "?" && parts[1] != "?" && start != parts[1];
         }
 
         string portalKey;        // kept for when it is gone

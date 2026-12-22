@@ -388,8 +388,28 @@ namespace TiaMcpBridge.Tia
         {
             readonly Dictionary<string, long?> times = new Dictionary<string, long?>(StringComparer.OrdinalIgnoreCase);
             readonly Dictionary<string, bool> ended = new Dictionary<string, bool>(StringComparer.Ordinal);
-            public long? Time(string file) => times.TryGetValue(file, out var t) ? t : times[file] = FileTimeOf(file);
+            public long? Time(string file) => times.TryGetValue(file, out var t) ? t : times[file] = FileTimeSoon(file);
             public bool Ended(string portal) => ended.TryGetValue(portal, out var e) ? e : ended[portal] = TiaSession.HasEnded(portal);
+        }
+
+        /// <summary>How long a listing waits for a project file, and how long it then leaves a file alone that did not answer.</summary>
+        internal static TimeSpan FileWait { get; set; } = TimeSpan.FromSeconds(1);
+        static readonly TimeSpan FileRest = TimeSpan.FromMinutes(1);
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> silent =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        internal static Func<string, long?> ReadFileTime { get; set; } = FileTimeOf;
+
+        /// <summary>
+        /// The app lists every 2 seconds on its window's thread, and Windows takes many seconds to give up on a server that is off: the
+        /// listing waits a moment, then says "not known" (reviewer, 2026-12-22).
+        /// </summary>
+        static long? FileTimeSoon(string file)
+        {
+            if (silent.TryGetValue(file, out var until) && DateTime.UtcNow < until) return null;
+            var read = System.Threading.Tasks.Task.Run(() => ReadFileTime(file));
+            if (read.Wait(FileWait)) { silent.TryRemove(file, out _); return read.Result; }
+            silent[file] = DateTime.UtcNow + FileRest;
+            return null;
         }
 
         static long? FileTimeOf(string file)

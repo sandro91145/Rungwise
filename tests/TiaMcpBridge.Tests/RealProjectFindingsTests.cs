@@ -79,6 +79,54 @@ namespace TiaMcpBridge.Tests
             Assert.Equal("Line1", Late.Str(project, "Name"));
         }
 
+        [Theory]
+        [InlineData("100", "100", false)]
+        [InlineData("100", "200", true)]        // a later program with the same process id
+        [InlineData("100", null, true)]
+        [InlineData("100", "?", false)]         // it runs as administrator, and this program does not
+        [InlineData("?", "100", false)]
+        [InlineData("?", null, true)]
+        public void A_TIA_Portal_run_as_administrator_is_not_taken_for_a_closed_one(string noted, string now, bool ended)
+        {
+            var start = TiaSession.PortalStart;
+            try { TiaSession.PortalStart = id => now; Assert.Equal(ended, TiaSession.HasEnded("4711|" + noted)); }
+            finally { TiaSession.PortalStart = start; }
+        }
+
+        [Fact]
+        public void A_project_on_a_server_that_does_not_answer_does_not_hold_up_the_list_of_changes()
+        {
+            var file = Path.Combine(workDir, "Silent.ap20");
+            File.WriteAllText(file, "<Data Type=\"Project\" Name=\"Silent\" />");
+            var start = TiaSession.PortalStart; var read = Staging.ReadFileTime; var wait = Staging.FileWait;
+            var asked = 0;
+            using (var answer = new System.Threading.ManualResetEventSlim())
+                try
+                {
+                    TiaSession.PortalStart = id => session.GetProcesses().Any(p => Convert.ToInt32(Late.Get(p, "Id")) == id) ? "today" : null;
+                    session.OpenProject(file, upgrade: false);
+                    if (session.Plcs.Count == 0) Call("tia_add_device", new JsonObject { ["type_identifier"] = "OrderNumber:6ES7 516-3AN02-0AB0/V2.9", ["name"] = "PLC_1" });
+                    string id;
+                    Staging.Forced = true;
+                    try { id = Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"ZZ_Silent\" : Void\nVERSION : 0.1\nBEGIN\n   ;\nEND_FUNCTION\n" })!["pending_change"]!["id"]!.GetValue<string>(); }
+                    finally { Staging.Forced = false; }
+                    Call("tia_apply_pending_change", new JsonObject { ["id"] = id });
+                    Staging.FileWait = TimeSpan.FromMilliseconds(100);
+                    Staging.ReadFileTime = f => { if (f == file) System.Threading.Interlocked.Increment(ref asked); answer.Wait(20000); return null; };
+                    TiaSession.PortalStart = _ => null;                                        // TIA Portal is gone as well
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    for (var i = 0; i < 3; i++)
+                    {
+                        var item = Staging.List().Single(x => x.Id == id);
+                        Assert.Equal(Staging.States.Applied, item.Status);                     // not known, so not said to be lost
+                        Assert.Equal(Staging.MayBeLost, item.SaveState);
+                    }
+                    Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10), "took " + clock.Elapsed);
+                    Assert.Equal(1, asked);                                                    // then left alone for a while
+                }
+                finally { answer.Set(); TiaSession.PortalStart = start; Staging.ReadFileTime = read; Staging.FileWait = wait; }
+        }
+
         [Fact]
         public void Applied_changes_that_were_never_saved_wait_again_when_TIA_Portal_or_the_project_closes()
         {
