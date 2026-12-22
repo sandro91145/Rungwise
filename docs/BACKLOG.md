@@ -402,7 +402,7 @@ Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE
     closed without saving: it waits again. *Apply all* itself is the app's button: tried with the fake, on V20 one change after the other.
   - Not covered: changes applied before this build (nothing was remembered for them); the user closes without saving and opens the project
     again before the bridge looks, on a project TIA Portal marks as changed when opening: it stays *not saved yet*. The app's marks of
-    changed blocks come from the change log and still show a lost change. Copy deleted. Build below.
+    changed blocks come from the change log and still show a lost change. Copy deleted. Build b6f71bc.
 - [x] **Read-only mode changes nothing, proven** (reviewer, 2026-12-21, batch 2; done 2026-12-22): Line1 copy on V20, a bridge started
   with `--read-only`. All 27 tools it offers called with realistic arguments, `tia_compile` of the whole PLC among them, and the ones it must
   refuse (write a source, tags, delete, save, close with `save`, open with `upgrade`): each refused, with the reason.
