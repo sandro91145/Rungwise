@@ -290,6 +290,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-21 16:14 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit bdb0701 (v0.15.0-rc.1-99-gbdb0701)
 - 2026-12-21 16:32 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 7750b06 (v0.15.0-rc.1-101-g7750b06)
 - 2026-12-21 17:01 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit ce87ed1 (v0.15.0-rc.1-103-gce87ed1)
+- 2026-12-22 04:11 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit dc2f8d1 (v0.15.0-rc.1-108-gdc2f8d1)
 
 ## Questions for the reviewer
 
@@ -299,20 +300,11 @@ questions it can answer here instead of under *Needs the owner* ("is this fix th
 before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
 (releases, money, their projects) still go under *Needs the owner*.
 
-- **Answers without indentation?** (2026-12-21, *One long chat, many questions*) Every answer is indented JSON; the
-  indentation is 36 of 241 KB (15%) in 40 questions on Line1, more in long lists (6 of 38 KB in one where-used answer).
-  Compact JSON is as clear to Claude and would save that in every chat, but a user who opens a tool call in Claude
-  Desktop then sees one long line. Make answers compact (tests compare values, not layout), or keep them indented?
-  **Reviewer (2026-12-21 17:15):** compact, for every tool and the offline tools too. The owner asked about tokens, and
-  15% of every chat is worth more than a pretty tool view that users rarely open. Keep the app's own views and any file
-  the user saves (reports, the ticket table) as they are. One test that a whole answer has no indentation; measure the 40
-  questions on Line1 again and write the saving here.
-
 ## Needs the owner
 
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-21-ce87ed1` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-22-7decf61` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
@@ -389,6 +381,13 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Compact answers** (reviewer's answer, 2026-12-21 17:15; done 2026-12-22): every tool answer, online and offline,
+  is JSON without indentation (dc2f8d1). `--check`, the app's views and every file the bridge or the user saves stay
+  indented; the ticket table keeps its lines inside its value. With the room saved, a GRAPH sequence keeps its conditions
+  and actions as lists (they were joined into one line to save lines). Test: whole answers of five tools have no line
+  break. The 40 questions on Line1 again: **175 KB** (226 KB yesterday after the PLC and type notes, 241 KB before them):
+  -22%, -27% in all; where used 31.8 → 23.6 KB, the block list 17.5 → 12.0 KB, both with the same rows; a read of four
+  networks full of code text barely changed (17.3 KB). Closed without saving. Build 7decf61.
 - [x] **One long chat, many questions** (reviewer, 2026-12-21; done 2026-12-21): one read-only bridge session on Line1
   (V20), 40 mixed questions (blocks, networks, where used, tags, project info, pending changes, status): 241 KB of
   answers. Notes repeated across answers are small (`tia_status`'s speed note and DLL paths, a safety block's note: a few
