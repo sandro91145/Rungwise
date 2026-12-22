@@ -120,6 +120,20 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(true, Late.TryGet(item, "IsConsistent"));
         }
 
+        [Fact]
+        public void A_network_too_big_for_an_answer_still_says_which_asked_networks_are_missing()
+        {
+            // reviewer, 2026-12-22: networks 1-3 asked, the first too big: the answer did not say that 2 and 3 were not in it
+            string Unit(int id, int size) => "<SW.Blocks.CompileUnit ID=\"" + id + "\"><AttributeList><NetworkSource><Part Name=\"" + new string('x', size) +
+                                             "\"/></NetworkSource><ProgrammingLanguage>FBD</ProgrammingLanguage></AttributeList></SW.Blocks.CompileUnit>";
+            var xml = "<Document><SW.Blocks.FC ID=\"0\"><AttributeList><Name>Big</Name></AttributeList><ObjectList>" + Unit(1, 150000) + Unit(2, 10) + Unit(3, 10) + "</ObjectList></SW.Blocks.FC></Document>";
+            System.Collections.Generic.Dictionary<string, object> Read(int from, int to) =>
+                NetworkEdit.ReadUnits(new System.Collections.Generic.Dictionary<string, object> { ["name"] = "Big", ["language"] = "FBD" }, xml, System.Xml.Linq.XDocument.Parse(xml), "Big", from, to, false, null);
+            Assert.EndsWith(" Networks 2–3 are not in this answer (too long for one answer): go on with from=2.", (string)Read(1, 3)["content_left_out"]);
+            Assert.DoesNotContain("go on with", (string)Read(1, 1)["content_left_out"]);
+            Assert.False(Read(2, 3).ContainsKey("content_left_out"));
+        }
+
         [Theory]
         [InlineData("SCL", 40000, false, "tia_read_block returns the block's source, in parts.")]
         [InlineData("FBD", 40000, true, "overview=true with from=1 and to=1")]

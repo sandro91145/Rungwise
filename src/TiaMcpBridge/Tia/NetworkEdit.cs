@@ -194,6 +194,7 @@ namespace TiaMcpBridge.Tia
             if (tooLong) result["to"] = last = first + read.Count - 1;
             // one network alone over the limit: 80 KB of STL lines on two real projects (2026-12-22), which no from/to made shorter
             var rest = "";
+            var more = wanted > last ? "Networks " + (last + 1) + "–" + wanted + " are not in this answer (" + (tooLong ? "too long for one answer" : "at most " + MaxNetworksPerRead + " at a time") + "): go on with from=" + (last + 1) + ". " : "";
             if (read.Count == 1 && read[0].TryGetValue("lines", out var l) && l is List<string> lines && (fromLine != null || PlcOps.MaxListChars < Mcp.McpServer.AnswerChars(result)))
             {
                 var count = lines.Count;
@@ -219,12 +220,13 @@ namespace TiaMcpBridge.Tia
                 {
                     read[0].Remove("xml");
                     result["content_left_out"] = "Network " + first + " is too big for one answer (" + size / 1000 + " KB), so it is not here: " + instead.TrimEnd() +
-                                                 (scl || readOnly ? "" : " A change in this network is made in TIA Portal.");
+                                                 (scl || readOnly ? "" : " A change in this network is made in TIA Portal.") +
+                                                 (more.Length > 0 ? " " + more.TrimEnd() : "");
                     return result;
                 }
                 rest = "This network is long. To only look at it: " + instead;
             }
-            result["hint"] = rest + (wanted > last ? "Networks " + (last + 1) + "–" + wanted + " are not in this answer (" + (tooLong ? "too long for one answer" : "at most " + MaxNetworksPerRead + " at a time") + "): go on with from=" + (last + 1) + ". " : "") +
+            result["hint"] = rest + more +
                              (readOnly ? onlyRead :
                              "To change a network, send its whole <SW.Blocks.CompileUnit> element (changed) to tia_edit_networks. Keep the xmlns of the network source; " +
                              "UIds only need to be unique inside one network. IDs are renumbered by the bridge.");
