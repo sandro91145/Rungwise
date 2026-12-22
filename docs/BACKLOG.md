@@ -110,9 +110,6 @@ archive repository.
   questions DAILY-USE.md starts with on Line1. Time each step and note every message a new user would not understand;
   fix the words. Nothing may need knowledge the README does not give.
 
-- [ ] **Read-only mode changes nothing, proven** (reviewer, 2026-12-21, batch 2): on Line1 in read-only mode, call every
-  tool that read-only offers with realistic arguments; export before and after and compare offline: no difference, and
-  no file under the bridge's data folder besides the log and the cross-reference cache.
 - [ ] **Two bridges on one project at once** (reviewer, 2026-12-21, batch 2): one stages and applies changes in review
   mode while the other searches and reads, for 15 minutes, on a test copy. No damaged staging, log or cache; each
   answer right; the reader is told when the project changed under it.
@@ -290,6 +287,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-22 08:31 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 034fa09 (v0.15.0-rc.1-127-g034fa09)
 - 2026-12-22 09:31 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 213a05d (v0.15.0-rc.1-132-g213a05d)
 - 2026-12-22 09:57 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 2eab3bf (v0.15.0-rc.1-133-g2eab3bf)
+- 2026-12-22 11:37 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit e5ac84a (v0.15.0-rc.1-139-ge5ac84a)
 
 ## Questions for the reviewer
 
@@ -309,7 +307,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   be allowed to close a window that it opened itself, when it is idle after a limit? Without that, close it by hand.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-22-2eab3bf` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-22-e5ac84a` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
@@ -386,6 +384,20 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Read-only mode changes nothing, proven** (reviewer, 2026-12-21, batch 2; done 2026-12-22): Line1 copy on V20, a bridge started
+  with `--read-only`. All 27 tools it offers called with realistic arguments, `tia_compile` of the whole PLC among them, and the ones it must
+  refuse (write a source, tags, delete, save, close with `save`, open with `upgrade`): each refused, with the reason.
+  - All blocks, data types and tag tables exported before and after: **936 of 936 the same character for character** but for the
+    export's date (the F-OB cannot be exported); `offline_compare` agrees, safety program included.
+  - Files, looked at after every call (4,801 in both data folders): only the cross-reference cache, by the first
+    `tia_find_references`, beside the bridge's log and activity list. In the project folder only TIA Portal's own log; the project file untouched.
+  - **Found and fixed (e5ac84a):** the app opened by such a bridge was not read-only: Claude Desktop's setting went along by the
+    environment, the option `--read-only` did not, against what the README says. Now both do; seen in the app ("Read-only"), for the
+    dashboard by a test of what it is started with. A button's name for a screen reader stayed the one it was made with
+    ("Review: off" while it said something else); it follows the text now. The app keeps its recent projects in `settings.json`, also when read-only.
+  - Not tried: discarding a pending change that exists (it takes it from the app's list, as the README says).
+  The first run was stopped by the VM's memory: TIA Portal had grown to 3.8 GB over a morning's work; a restart of TIA Portal freed about 3 GB.
+  My first look at the files was blind (a script error), so it was done again, with a control. Build e5ac84a.
 - [x] **Backup and restore, round trip** (reviewer, 2026-12-21, batch 2; done 2026-12-22): on the Project B copy (V20), in review mode
   (each step staged and applied): 5 blocks each of LAD, FBD, SCL, STL and GRAPH, 3 DBs and 2 tag tables, all `ZZ_` copies as the rules
   ask. Each exported, replaced with a changed version (networks removed, a constant, a step's name, a start value, a tag's address and
