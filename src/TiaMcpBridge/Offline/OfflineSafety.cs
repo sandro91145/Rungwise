@@ -112,13 +112,15 @@ namespace TiaMcpBridge.Offline
 
             // the safety boxes, block by block, with the tags on their pins
             var boxes = new Dictionary<string, object>();
-            var ackOperands = new List<(string operand, string where)>();
+            var ackOperands = new List<(string operand, string where, OfflineItem block)>();
+            var docs = new List<(OfflineItem item, Viewer.BlockDocument doc)>();
             var count = 0;
             foreach (var item in blocks.Where(b => !b.IsLibraryLink && !b.Lines.HasValue).OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase))
             {
                 Viewer.BlockDocument doc;
                 try { doc = Viewer.SimaticMl.Parse(OfflineExport.ReadText(item.FullPath), item.TextLanguage); }
                 catch (Exception e) when (!(e is OutOfMemoryException)) { continue; }
+                docs.Add((item, doc));
                 var lines = new List<string>();
                 foreach (var net in doc.Networks)
                     foreach (var box in Viewer.FbdChanges.BoxesNamed(net, Boxes))
@@ -131,7 +133,7 @@ namespace TiaMcpBridge.Offline
                             var name = pin.Substring(0, pin.IndexOf(" = ", StringComparison.Ordinal));
                             var value = pin.Substring(name.Length + 3);
                             if ((AckPins.Contains(name) && (box.kind.StartsWith("ACK", StringComparison.OrdinalIgnoreCase) || name != "IN")) && value.Length > 0 && (value[0] == '"' || value[0] == '%' || value[0] == '#'))
-                                ackOperands.Add((value, item.Name + ", network " + net.Index + ", " + box.kind + " " + name));
+                                ackOperands.Add((value, item.Name + ", network " + net.Index + ", " + box.kind + " " + name, item));
                         }
                     }
                 if (lines.Count > 0) boxes[item.Name] = lines;
@@ -144,19 +146,51 @@ namespace TiaMcpBridge.Offline
             {
                 var writes = OfflineExports.AllUsages(export, plc).Where(u => u.Access == "W" || u.Access == "RW").ToList();
                 var tags = TagAddresses(export, plc);
-                answer["acknowledgement"] = ackOperands.GroupBy(a => a.operand, StringComparer.OrdinalIgnoreCase).Select(g =>
+                string Source(string operand)
                 {
-                    var by = writes.Where(u => string.Equals(u.Operand, g.Key, StringComparison.OrdinalIgnoreCase)).Select(u => u.Block + ", " + u.Where).Distinct().Take(5).ToList();
-                    var address = g.Key.StartsWith("%", StringComparison.Ordinal) ? g.Key : tags.TryGetValue(g.Key.Trim('"'), out var a) ? a : null;
-                    var source = by.Count > 0 ? "written in " + string.Join("; ", by)
-                               : address != null && (address.StartsWith("%I", StringComparison.OrdinalIgnoreCase) || address.StartsWith("%E", StringComparison.OrdinalIgnoreCase)) ? "an input (" + address + "): a button or key in the plant"
-                               : "not written by the PLC program here (the HMI, another PLC, or online)";
-                    return g.Key + " (" + string.Join("; ", g.Select(x => x.where).Distinct()) + "): " + source;
+                    var by = writes.Where(u => string.Equals(u.Operand, operand, StringComparison.OrdinalIgnoreCase)).Select(u => u.Block + ", " + u.Where).Distinct().Take(5).ToList();
+                    var address = operand.StartsWith("%", StringComparison.Ordinal) ? operand : tags.TryGetValue(operand.Trim('"'), out var a) ? a : null;
+                    return by.Count > 0 ? "written in " + string.Join("; ", by)
+                         : address != null && (address.StartsWith("%I", StringComparison.OrdinalIgnoreCase) || address.StartsWith("%E", StringComparison.OrdinalIgnoreCase)) ? "an input (" + address + "): a button or key in the plant"
+                         : "not written by the PLC program here (the HMI, another PLC, or online)";
+                }
+                // a local belongs to its block: #ack of two blocks are two operands
+                answer["acknowledgement"] = ackOperands.GroupBy(a => a.operand + (a.operand[0] == '#' ? "|" + a.block.Name : ""), StringComparer.OrdinalIgnoreCase).Select(g =>
+                {
+                    var operand = g.First().operand;
+                    return operand + " (" + string.Join("; ", g.Select(x => x.where).Distinct()) + "): " + (FromCalls(docs, g.First().block, operand, Source) ?? Source(operand));
                 }).ToList();
             }
             answer["not_in_export"] = OfflineExports.SafetyNote;
             answer["seconds"] = Math.Round(watch.Elapsed.TotalSeconds, 1);
             return answer;
+        }
+
+        /// <summary>
+        /// An acknowledgement that is an input of its block comes from the block's calls: what each wires to it, and what writes that. It was
+        /// "not written by the PLC program" (a real safety program, 2026-12-22). Null when the operand is no input of the block.
+        /// </summary>
+        static string FromCalls(List<(OfflineItem item, Viewer.BlockDocument doc)> docs, OfflineItem block, string operand, Func<string, string> source)
+        {
+            var pin = operand.TrimStart('#').Trim('"');
+            var own = docs.First(d => d.item == block).doc;
+            if (operand[0] != '#' || !own.Interface.Any(m => m.Depth == 1 && (m.Section == "Input" || m.Section == "InOut") && string.Equals(m.Name, pin, StringComparison.OrdinalIgnoreCase))) return null;
+            var wired = new List<(string what, string where)>();
+            foreach (var (item, doc) in docs)
+                foreach (var net in doc.Networks.Where(n => n.Graph != null))
+                    foreach (var call in net.Graph.Elements.Values.Where(e => e.IsCall && string.Equals(e.Name, block.Name, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        var from = net.Graph.Wires.FirstOrDefault(w => w.Targets.Any(t => t.Kind == Viewer.EndpointKind.Pin && t.UId == call.UId && string.Equals(t.Pin, pin, StringComparison.OrdinalIgnoreCase)))?.Source;
+                        var what = from == null || from.Kind == Viewer.EndpointKind.Open ? "nothing (left open)"
+                                 : from.Kind == Viewer.EndpointKind.Operand && net.Graph.Operands.TryGetValue(from.UId, out var o) ? o.Text
+                                 : "logic in that network";
+                        wired.Add((what, item.Name + ", network " + net.Index + (string.IsNullOrEmpty(call.Instance) ? "" : " (" + call.Instance + ")")));
+                    }
+            if (wired.Count == 0) return "an input of the block: its calls give it, but none is in the exported safety blocks";
+            var groups = wired.GroupBy(w => w.what, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).ToList();
+            return "an input of the block, given by its " + (wired.Count == 1 ? "call" : wired.Count + " calls") + ": " + string.Join("; ", groups.Take(5).Select(g =>
+                g.Key + (g.Key[0] == '"' || g.Key[0] == '%' ? " [" + source(g.Key) + "]" : "") + " in " + string.Join(", ", g.Select(w => w.where).Take(3)) + (g.Count() > 3 ? " and " + (g.Count() - 3) + " more" : ""))) +
+                (groups.Count > 5 ? "; and " + (groups.Count - 5) + " other sources" : "");
         }
 
         /// <summary>

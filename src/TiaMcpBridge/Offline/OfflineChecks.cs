@@ -69,7 +69,7 @@ namespace TiaMcpBridge.Offline
             Section("written in more than one place: " + (twiceRows.Count == 0 ? "none" : twiceRows.Count.ToString()), twiceRows, 10, "what='written_twice'");
 
             // 2. interlocks and bypasses wired to a constant (open inputs only in the check itself)
-            var fixedInputs = OfflineInterlocks.Find(export, plc).found.Where(x => x.Text != null && !x.Off).Select(x => x.Block.Name + (x.Block.IsSafety ? " (safety)" : "") + ", " + x.Text).ToList();
+            var fixedInputs = OfflineInterlocks.Find(export, plc).found.Where(x => x.Listed).Select(x => x.Block.Name + (x.Block.IsSafety ? " (safety)" : "") + ", " + x.Text).ToList();
             Section("interlock, release, enable or bypass inputs wired to TRUE or FALSE: " + (fixedInputs.Count == 0 ? "none" : fixedInputs.Count.ToString()), fixedInputs, 8, "what='interlocks'");
 
             // 3. GRAPH: steps that never start or never end, constant transitions (steps with no actions only counted)

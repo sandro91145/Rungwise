@@ -20,11 +20,17 @@ namespace TiaMcpBridge.Offline
         // a bypass that is FALSE is switched off, as it should be: counted only (two real PLCs, 2026-12-20: 33 of 216 rows)
         static readonly Regex Bypass = new Regex("bypass|überbr|ueberbr|override|muting", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        internal sealed class Finding
-        {
+        // a message or communication block that is always enabled is only switched on: counted, not listed. Switched off, it is listed.
+        // (a real PLC, 2026-12-22: 51 of 114 rows were the enable of one alarm block, wired to a tag in its 68 other calls)
+        static readonly Regex Message = new Regex("alarm|messag|meldung|diagnos|mqtt|iot|publish|logg(er|ing)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        static readonly Regex Enable = new Regex("enabl|freigabe|(?<![a-z])frg(?![a-z])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        internal sealed class Finding        {
             public OfflineItem Block;
             public string Called, Pin, Text;      // Text: the whole line, for a constant; null for an open pin
             public bool Off;                      // a bypass that is always FALSE
+            public bool On;                       // a message or communication block that is always enabled
+            public bool Listed => Text != null && !Off && !On;
         }
 
         public static Dictionary<string, object> Check(OfflineExport export, string plc, int? limit)
@@ -32,7 +38,7 @@ namespace TiaMcpBridge.Offline
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var (found, unread) = Find(export, plc);
             var max = limit ?? 100;
-            var wired = found.Where(f => f.Text != null && !f.Off).ToList();
+            var wired = found.Where(f => f.Listed).ToList();
             var off = found.Count(f => f.Off);
             var open = found.Where(f => f.Text == null).GroupBy(f => f.Called + "|" + f.Pin, StringComparer.OrdinalIgnoreCase)
                             .OrderByDescending(g => g.Any(f => f.Block.IsSafety)).ThenBy(g => g.Count()).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase).ToList();
@@ -50,8 +56,11 @@ namespace TiaMcpBridge.Offline
                 answer["by_block"] = wired.Take(max).GroupBy(f => f.Block).ToDictionary(g => g.Key.Name + (g.Key.IsSafety ? " (safety)" : ""), g => (object)g.Select(f => f.Text).ToList());
             if (wired.Count > max) answer["left_out"] = (wired.Count - max) + " more: limit=" + wired.Count + " lists all.";
             if (off > 0) answer["bypasses_off"] = Count(off, "bypass input") + " always FALSE, so switched off: not listed.";
-            if (open.Count > 0)
-            {
+            var on = found.Where(f => f.On).GroupBy(f => f.Called + ": " + f.Pin, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).ToList();
+            if (on.Count > 0)
+                answer["messages_on"] = Count(on.Sum(g => g.Count()), "enable input") + " of message or communication blocks always TRUE, so switched on: not listed (" +
+                                        string.Join(", ", on.Take(5).Select(g => g.Key + " in " + Count(g.Count(), "call"))) + (on.Count > 5 ? ", …" : "") + ").";
+            if (open.Count > 0)            {
                 answer["left_open"] = open.Take(max).Select(g => g.First().Called + ": " + g.First().Pin + " not wired in " + Count(g.Count(), "call") + " (" +
                     string.Join(", ", g.Select(f => f.Block.Name).Distinct().Take(3)) + (g.Select(f => f.Block.Name).Distinct().Count() > 3 ? ", …" : "") + ")").ToList();
                 answer["left_open_note"] = "An FB input left open keeps the value in its instance DB: offline_instances shows the start values.";
@@ -150,6 +159,7 @@ namespace TiaMcpBridge.Offline
             found.Add(new Finding
             {
                 Block = item, Called = called, Pin = pin, Off = !value && Bypass.IsMatch(pin),
+                On = value && !item.IsSafety && called != null && Message.IsMatch(called) && Enable.IsMatch(pin) && !Bypass.IsMatch(pin),
                 Text = where + called + (string.IsNullOrEmpty(instance) ? "" : " (" + instance + ")") + ": the input " + pin + " is always " + (value ? "TRUE" : "FALSE") +
                        (through == null && !inverted ? "" : " (" + (through == null ? "" : "wired to " + through) + (through != null && inverted ? ", " : "") + (inverted ? "inverted at the input" : "") + ")"),
             });

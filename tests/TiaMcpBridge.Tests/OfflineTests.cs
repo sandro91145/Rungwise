@@ -1784,6 +1784,34 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void An_acknowledgement_that_is_an_input_of_its_block_is_followed_to_the_calls()
+        {
+            // a real safety program, 2026-12-22: "#ack: not written by the PLC program here", though every call of the block wires it
+            var export = CopyFixture();
+            var blocks = Path.Combine(export, "PLC_Line_A", "Program blocks");
+            var stop = File.ReadAllText(Path.Combine(Fixture, "..", "Fbd", "F_Stop.xml"));
+            var ack = System.Text.RegularExpressions.Regex.Match(stop, "<Access Scope=\"GlobalVariable\"( UId=\"\\d+\")><Symbol><Component Name=\"Ack_Button\" /></Symbol></Access>");
+            Assert.True(ack.Success);
+            File.WriteAllText(Path.Combine(blocks, "F_Stop.xml"), stop.Replace(ack.Value, "<Access Scope=\"LocalVariable\"" + ack.Groups[1].Value + "><Symbol><Component Name=\"ack\" /></Symbol></Access>")
+                .Replace("<Section Name=\"Input\" />", "<Section Name=\"Input\"><Member Name=\"ack\" Datatype=\"Bool\" /></Section>"));
+            string Call1(int network, string db, string wire) =>
+                "<SW.Blocks.CompileUnit ID=\"" + network + "\" CompositionName=\"CompileUnits\"><AttributeList><NetworkSource><FlgNet xmlns=\"http://www.siemens.com/automation/Openness/SW/NetworkSource/FlgNet/v4\"><Parts>" +
+                "<Access Scope=\"GlobalVariable\" UId=\"21\"><Symbol><Component Name=\"Conveyor_Run\" /></Symbol></Access><Access Scope=\"GlobalVariable\" UId=\"22\"><Symbol><Component Name=\"Global_Ack\" /></Symbol></Access>" +
+                "<Call UId=\"50\"><CallInfo Name=\"F_Stop\" BlockType=\"FB\"><Instance Scope=\"GlobalVariable\" UId=\"51\"><Component Name=\"" + db + "\" /></Instance><Parameter Name=\"ack\" Section=\"Input\" Type=\"Bool\" /></CallInfo></Call>" +
+                "</Parts><Wires>" + wire + "</Wires></FlgNet></NetworkSource><ProgrammingLanguage>F_FBD</ProgrammingLanguage></AttributeList></SW.Blocks.CompileUnit>";
+            File.WriteAllText(Path.Combine(blocks, "F_Calls.xml"), "<?xml version=\"1.0\" encoding=\"utf-8\"?><Document><Engineering version=\"V20\" /><SW.Blocks.FC ID=\"0\"><AttributeList><Name>F_Calls</Name><Number>431</Number>" +
+                "<ProgrammingLanguage>F_FBD</ProgrammingLanguage></AttributeList><ObjectList>" +
+                Call1(1, "Stop_1", "<Wire UId=\"60\"><IdentCon UId=\"22\" /><NameCon UId=\"50\" Name=\"ack\" /></Wire>") +
+                Call1(2, "Stop_2", "<Wire UId=\"60\"><IdentCon UId=\"22\" /><NameCon UId=\"50\" Name=\"ack\" /></Wire>") +
+                Call1(3, "Stop_3", "<Wire UId=\"60\"><OpenCon UId=\"61\" /><NameCon UId=\"50\" Name=\"ack\" /></Wire>") + "</ObjectList></SW.Blocks.FC></Document>");
+            Call("offline_open", new JsonObject { ["folder"] = export });
+            var lines = Call("offline_check", new JsonObject { ["what"] = "safety" })["acknowledgement"]!.AsArray().Select(l => l!.GetValue<string>()).ToList();
+            Assert.Equal("#ack (F_Stop, network 1, ESTOP1 ACK): an input of the block, given by its 3 calls: \"Global_Ack\" [not written by the PLC program here (the HMI, another PLC, or online)] " +
+                         "in F_Calls, network 1 (\"Stop_1\"), F_Calls, network 2 (\"Stop_2\"); nothing (left open) in F_Calls, network 3 (\"Stop_3\")", lines[0]);
+            Assert.StartsWith("\"Global_Ack\" (F_Stop, network 2, ACK_GL ACK_GLOB): not written", lines[1]);      // no input: as before
+        }
+
+        [Fact]
         public void The_safety_check_names_the_DBs_it_uses_that_TIA_Portal_keeps_under_System_blocks()
         {
             // Line1, V20, 2026-12-21: the instance DBs of F-instructions (TON, ACK_GL, RCVDP) and the 60 F-I/O DBs live under System blocks,
@@ -2039,8 +2067,10 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(new[] { "Sim_Logic: no block in this export calls it: unless a library block does, it never runs" }, Lines(Ask("Never_On"), "called"));
         }
 
-        [Fact]
-        public void Interlock_inputs_wired_to_a_constant_or_left_open_are_listed_safety_first()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Interlock_inputs_wired_to_a_constant_or_left_open_are_listed_safety_first(bool messages)
         {
             // reviewer, 2026-12-20: a bypass left in the code
             var export = CopyFixture();
@@ -2071,12 +2101,24 @@ namespace TiaMcpBridge.Tests
                         Wire(21, "Interlock") + Wire(22, "Release_Open") + Open(60, "In7"))));
             File.WriteAllText(Path.Combine(blocks, "F_Valves.xml"), Document("F_Valves", "F_FBD", "FC", "",
                 Network("F_FBD", Bool(21, "TRUE") + Global(22, "Door_Closed") + ValveCall("F_Valve_DB"), Wire(21, "Interlock") + Wire(22, "Release_Open") + Wire(22, "In7"))));
+            // a message block's enable: TRUE only switches it on (counted, not listed); FALSE switches it off (listed); a release of it stays
+            string Alarm(string pin, string value) => Network("FBD", Bool(21, value) + "<Call UId=\"50\"><CallInfo Name=\"Send_Alarm\" BlockType=\"FC\">" + Pin(pin) + "</CallInfo></Call>", Wire(21, pin));
+            if (messages) File.WriteAllText(Path.Combine(blocks, "Messages.xml"), Document("Messages", "FBD", "FC", "", Alarm("enableIn", "TRUE") + Alarm("enableIn", "TRUE") + Alarm("enableIn", "FALSE") + Alarm("Release", "TRUE")));
             File.WriteAllText(Path.Combine(blocks, "Valves_Text.scl"),
                 "FUNCTION \"Valves_Text\" : Void\nVERSION : 0.1\nBEGIN\n   // \"Valve_Box\"(Interlock := TRUE);\n   #Enable := TRUE;\n   \"Valve_5_DB\"(Start := (#a AND #b),\n" +
                 "                Interlock := TRUE,   // until the sensor is there\n                Release_Open := \"Door_Closed\");\nEND_FUNCTION\n");
             Call("offline_open", new JsonObject { ["folder"] = export });
 
             var answer = Call("offline_check", new JsonObject { ["what"] = "interlocks" });
+            if (messages)
+            {
+                Assert.StartsWith("8 inputs that look", answer["result"]!.GetValue<string>());
+                Assert.Equal("2 enable inputs of message or communication blocks always TRUE, so switched on: not listed (Send_Alarm: enableIn in 2 calls).", answer["messages_on"]!.GetValue<string>());
+                Assert.Equal(new[] { "network 3, Send_Alarm: the input enableIn is always FALSE", "network 4, Send_Alarm: the input Release is always TRUE" },
+                             answer["by_block"]!["Messages"]!.AsArray().Select(l => l!.GetValue<string>()));
+                return;
+            }
+            Assert.Null(answer["messages_on"]);
             Assert.StartsWith("6 inputs that look like an interlock, release, enable or bypass are always TRUE or FALSE, in 4 blocks (2 in safety blocks, listed first).", answer["result"]!.GetValue<string>());
             var by = answer["by_block"]!.AsObject();
             Assert.Equal(new[] { "F_Guard (safety)", "F_Valves (safety)", "Valves_Call", "Valves_Text" }, by.Select(b => b.Key));
