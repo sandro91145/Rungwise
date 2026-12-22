@@ -74,6 +74,7 @@ namespace TiaMcpBridge.Tia
                     ["block_type"] = blockType,
                     ["backup"] = backupId,
                     ["tool"] = tool,
+                    ["process"] = OwnProcess,
                 };
                 if (status != null) o["status"] = status;
                 var line = o.ToJsonString(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
@@ -83,8 +84,61 @@ namespace TiaMcpBridge.Tia
             catch (Exception e) { Log.Warn("Could not write the change log: " + e.Message); }
         }
 
-        static string SafeProject(TiaSession session)
+        static readonly int OwnProcess = System.Diagnostics.Process.GetCurrentProcess().Id;
+
+        // where the last look at each change log ended
+        static readonly Dictionary<string, long> Seen = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// What another bridge or the app changed in this project since the last look (two bridges on one project, 2026-12-22: the one that reads
+        /// was not told), as one sentence; null when nothing. The first look only notes where the logs end. A change the user makes in TIA Portal itself
+        /// is not in them.
+        /// </summary>
+        public static string ByOthers(string projectPath)
         {
+            if (string.IsNullOrEmpty(projectPath)) return null;
+            var names = new List<string>();
+            string last = null;
+            lock (Seen)
+                foreach (var file in new[] { FilePath }.Concat(Files()).Distinct(StringComparer.OrdinalIgnoreCase))
+                    try
+                    {
+                        var length = File.Exists(file) ? new FileInfo(file).Length : 0;
+                        if (!Seen.TryGetValue(file, out var from)) { Seen[file] = length; continue; }
+                        if (length == from) continue;
+                        if (length < from) from = 0;                                                       // it became the .1 file; a new one began
+                        using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                        {
+                            stream.Seek(from, SeekOrigin.Begin);
+                            var bytes = new byte[(int)Math.Min(stream.Length - from, MaxBytes)];
+                            var read = 0;
+                            for (int n; read < bytes.Length && (n = stream.Read(bytes, read, bytes.Length - read)) > 0;) read += n;
+                            var whole = Array.LastIndexOf(bytes, (byte)'\n', Math.Max(0, read - 1)) + 1;         // a line that is being written waits for the next look
+                            Seen[file] = from + whole;
+                            foreach (var line in Encoding.UTF8.GetString(bytes, 0, whole).Split('\n'))
+                            {
+                                if (line.Trim().Length == 0) continue;
+                                JsonObject o;
+                                try { o = JsonNode.Parse(line) as JsonObject; } catch (JsonException) { continue; }
+                                if (o == null || o["status"] != null || o["process"]?.GetValue<int>() == OwnProcess || !ProjectFiles.Same(o["project_path"]?.GetValue<string>(), projectPath)) continue;
+                                var name = o["block"]?.GetValue<string>();
+                                names.RemoveAll(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
+                                names.Add(name);
+                                last = o["time"]?.GetValue<string>();
+                            }
+                        }
+                    }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { /* the next look reads it */ }
+            if (names.Count == 0) return null;
+            names.Reverse();
+            return "Since your last call another bridge or the app changed " + string.Join(", ", names.Take(8).Select(n => "'" + n + "'")) + (names.Count > 8 ? " and " + (names.Count - 8) + " more" : "") +
+                   (last != null && last.Length >= 19 ? " (last at " + last.Substring(11, 8) + ")" : "") + ": what was read of " + (names.Count == 1 ? "it" : "them") + " before may be out of date.";
+        }
+
+        /// <summary>Tests: as in a new bridge.</summary>
+        internal static void ForgetSeen() { lock (Seen) Seen.Clear(); }
+
+        static string SafeProject(TiaSession session)        {
             try { return session == null ? null : Backups.ProjectName(session); }
             catch { return null; }
         }

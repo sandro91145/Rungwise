@@ -76,6 +76,8 @@ namespace TiaMcpBridge.Tia
         /// <summary>Tests: runs after the cache file was read, while the search goes on (to delete it in between).</summary>
         internal static Action<string> AfterLoad;
 
+        internal static int ListAgainAfter = 300;
+
         /// <summary>How often a long read says how far it is (tests set it lower).</summary>
         internal static TimeSpan ProgressEvery = TimeSpan.FromSeconds(3);
 
@@ -99,16 +101,20 @@ namespace TiaMcpBridge.Tia
 
             var result = new Result { Index = new PlcIndex { Project = project, ProjectPath = plc.ProjectPath, Plc = plc.Label, Updated = DateTime.Now, Format = CurrentFormat } };
             // code blocks (their code and interface), DBs, PLC data types and tag tables (declarations naming a type or FB)
-            var items = PlcOps.AllBlocks(plc).Select(x => (x.item, x.folder, kind: x.item.GetType().Name))
+            List<(object item, string folder, string kind, string name)> Listed() => PlcOps.AllBlocks(plc).Select(x => (x.item, x.folder, kind: x.item.GetType().Name))
                 .Concat(PlcOps.AllTypes(plc).Select(x => (x.item, x.folder, kind: "PlcType")))
                 .Concat(PlcOps.AllTagTables(plc).Select(x => (x.item, x.folder, kind: "PlcTagTable")))
                 .Where(x => !x.kind.EndsWith("DB", StringComparison.Ordinal) || x.kind == "GlobalDB" || x.kind == "InstanceDB" || x.kind == "ArrayDB")
-                .ToList();
-            Say(what + ": " + items.Count + " objects, comparing them with the last time");
+                .Select(x => (x.item, x.folder, x.kind, name: Late.Str(x.item, "Name"))).ToList();
+            // a block that another bridge, the app or the user replaces during this walk has no name any more: list again, or it would be missing
+            // from the answer without a word (two bridges on V20, 2026-12-22: "The bridge made an error of its own")
+            var items = Listed();
+            for (var again = 0; again < 3 && items.Any(x => x.name == null); again++) { System.Threading.Thread.Sleep(ListAgainAfter); items = Listed(); }
+            var gone = items.RemoveAll(x => x.name == null);
+            if (gone > 0) result.Failed.Add(gone + (gone == 1 ? " block" : " blocks") + " being replaced right now: search again in a moment");            Say(what + ": " + items.Count + " objects, comparing them with the last time");
             var toRead = new List<(object item, string folder, string type, string name, string key, string modified)>();
-            foreach (var (item, folder, type) in items)
+            foreach (var (item, folder, type, name) in items)
             {
-                var name = Late.Str(item, "Name");
                 if (type != "PlcTagTable" && type != "PlcType") result.BlockItems[name] = item;
                 var key = type == "PlcTagTable" ? "tag table " + name : name;   // blocks and data types share one namespace, tag tables not
                 var modified = Late.TryGet(item, type == "PlcTagTable" ? "ModifiedTimeStamp" : "ModifiedDate") is DateTime dt ? dt.ToString("o") : null;

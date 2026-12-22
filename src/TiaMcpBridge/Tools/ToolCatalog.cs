@@ -852,8 +852,12 @@ Rules:
                 var run = tool.Handler;
                 tool.Handler = a =>
                 {
-                    try { return run(a); }
-                    catch (Exception e)
+                    try
+                    {
+                        var answer = run(a);
+                        if (answer is Dictionary<string, object> said && ChangeLog.ByOthers(s?.ProjectFile) is string changed) said["changed_meanwhile"] = changed;
+                        return answer;
+                    }                    catch (Exception e)
                     {
                         if (s?.LostDuring(e) is string lost) throw new UserError(lost + AfterLosing(tool)) { ProjectChecked = true };
                         throw;

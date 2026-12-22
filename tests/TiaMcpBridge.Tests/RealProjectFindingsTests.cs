@@ -128,8 +128,74 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
-        public void Applied_changes_that_were_never_saved_wait_again_when_TIA_Portal_or_the_project_closes()
+        public async System.Threading.Tasks.Task A_block_replaced_by_another_bridge_during_a_search_is_found_again_or_said()
         {
+            // two bridges on V20, 2026-12-22: 2 of 9 searches ended in "The bridge made an error of its own" while the other one wrote
+            ProjectWithPlc();
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"Swapped\" : Void\nVERSION : 0.1\nVAR_TEMP\n   x : Bool;\nEND_VAR\nBEGIN\n   #x := \"Lamp_9\";\nEND_FUNCTION\n" });
+            var block = PlcOps.FindBlockOrType(session.ResolvePlc(null), "Swapped")!.Item;
+            var name = block.GetType().GetProperty("Name")!;
+            JsonNode Find() => Call("tia_find_references", new JsonObject { ["operand"] = "Lamp_9" })!;
+            var pause = XrefIndex.ListAgainAfter;
+            try
+            {
+                XrefIndex.ListAgainAfter = 400;
+                name.SetValue(block, null);                                         // gone for a moment, as while it is imported
+                var back = System.Threading.Tasks.Task.Run(async () => { await System.Threading.Tasks.Task.Delay(150); name.SetValue(block, "Swapped"); });
+                Assert.Equal(1, Find()["count"]!.GetValue<int>());
+                await back;
+
+                XrefIndex.ListAgainAfter = 1;
+                name.SetValue(block, null);                                         // and one that stays away: not silently missing
+                Assert.Contains("1 block being replaced right now: search again in a moment", Find()["index"]!.ToJsonString());
+                name.SetValue(block, "Swapped");
+                Assert.Equal(1, Find()["count"]!.GetValue<int>());
+            }
+            finally { XrefIndex.ListAgainAfter = pause; name.SetValue(block, "Swapped"); }
+        }
+
+        [Fact]
+        public void An_answer_says_once_what_another_bridge_or_the_app_changed_in_this_project()
+        {
+            ProjectWithPlc();
+            var enabled = ChangeLog.Enabled;
+            var path = ChangeLog.FilePath;
+            try
+            {
+                ChangeLog.Enabled = true;
+                ChangeLog.FilePath = Path.Combine(workDir, "changes.jsonl");
+                ChangeLog.ForgetSeen();
+                void Other(string block, string project, string status = null, int process = 1)
+                {
+                    var o = new JsonObject { ["time"] = "2026-12-22T15:21:09.244", ["project_path"] = project, ["block"] = block, ["kind"] = "changed", ["process"] = process };
+                    if (status != null) o["status"] = status;
+                    File.AppendAllText(ChangeLog.FilePath, o.ToJsonString() + "\n");
+                }
+                string Told() => Call("tia_list_tags", new JsonObject())!["changed_meanwhile"]?.GetValue<string>();
+                var mine = session.ProjectFile;
+                Assert.False(string.IsNullOrEmpty(mine));
+                Other("Before_My_Time", mine);
+                Assert.Null(Told());                                                // the first look: nothing was read before
+                Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"My_Own\" : Void\nVERSION : 0.1\nBEGIN\n   ;\nEND_FUNCTION\n" });
+                Assert.Null(Told());                                                // its own changes it knows
+                Other("Pump_1", mine);
+                Other("Pump_2", mine, "started");                                   // not finished yet
+                Other("Elsewhere", Path.Combine(workDir, "Another.ap20"));
+                Other("Pump_3", mine);
+                File.AppendAllText(ChangeLog.FilePath, "{\"time\":\"2026-12-22T15:2");    // being written
+                Assert.Equal("Since your last call another bridge or the app changed 'Pump_3', 'Pump_1' (last at 15:21:09): what was read of them before may be out of date.", Told());
+                Assert.Null(Told());                                                // once
+                File.AppendAllText(ChangeLog.FilePath, "2:00.000\",\"project_path\":" + JsonValue.Create(mine)!.ToJsonString() + ",\"block\":\"Pump_4\"}\n");
+                Assert.Contains("'Pump_4' (last at 15:22:00)", Told());             // the line that was half there
+                File.Delete(ChangeLog.FilePath);                                    // rolled over: a new, shorter file
+                Other("Pump_5", mine);
+                Assert.Contains("'Pump_5'", Told());
+            }
+            finally { ChangeLog.Enabled = enabled; ChangeLog.FilePath = path; ChangeLog.ForgetSeen(); }
+        }
+
+        [Fact]
+        public void Applied_changes_that_were_never_saved_wait_again_when_TIA_Portal_or_the_project_closes()        {
             // reviewer, 2026-12-22: after Apply all and a crash at the sixth change, five were listed as applied that were in no project.
             // V20 and V21, measured the same day: only a save changes the project file's time
             var file = Path.Combine(workDir, "Line1.ap20");

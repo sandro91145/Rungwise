@@ -42,6 +42,9 @@ namespace TiaMcpBridge.Tia
 
         public bool IsConnected { get { DropIfGone(); return portal != null; } }
 
+        /// <summary>The open project's file as last seen, without asking TIA Portal.</summary>
+        public string ProjectFile => project == null ? null : projectFile;
+
         /// <summary>The process it is attached to, without looking whether that still runs.</summary>
         public int? AttachedTo => portal == null ? null : processId;
 
