@@ -102,9 +102,6 @@ archive repository.
   questions DAILY-USE.md starts with on Line1. Time each step and note every message a new user would not understand;
   fix the words. Nothing may need knowledge the README does not give.
 
-- [ ] **Offline and online agree on STL and GRAPH** (reviewer, 2026-12-21, batch 2): on Project B, read 10 STL and 10
-  GRAPH blocks both ways (tia_read_networks and offline_read_networks on its export) and fix every difference in what
-  they say, as was done for 20 blocks on 2026-12-19.
 - [ ] **offline_check on Project A, counted by hand** (reviewer, 2026-12-21, batch 2): every kind on the Project A export;
   time and memory; then check 10 findings of each kind by hand in TIA Portal and write true and false findings here. Fix
   or narrow any kind with more than 2 of 10 false.
@@ -290,6 +287,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-22 04:11 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit dc2f8d1 (v0.15.0-rc.1-108-gdc2f8d1)
 - 2026-12-22 05:52 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 962775e (v0.15.0-rc.1-118-g962775e)
 - 2026-12-22 07:06 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit e52365e (v0.15.0-rc.1-120-ge52365e)
+- 2026-12-22 07:35 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit cc5a46b (v0.15.0-rc.1-123-gcc5a46b)
+- 2026-12-22 07:58 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit cc4fa17 (v0.15.0-rc.1-124-gcc4fa17)
 
 ## Questions for the reviewer
 
@@ -309,7 +308,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   be allowed to close a window that it opened itself, when it is idle after a limit? Without that, close it by hand.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-22-e52365e` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-22-cc4fa17` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
@@ -386,6 +385,19 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Offline and online agree on STL and GRAPH** (reviewer, 2026-12-21, batch 2; done 2026-12-22): Project B on V20, read
+  only: 10 GRAPH blocks, 10 FBD blocks with STL networks (most STL there is in those) and its 3 blocks written in STL.
+  GRAPH outlines and network overviews: the same both ways, field by field. The STL code was checked against the SimaticML
+  TIA Portal returns, and the 3 STL blocks against its own source text (all networks of two, 6 of 14 of the third). Found:
+  - a bit, byte or word of an operand lost its slice: `AN #mask.%X0` read as `AN #mask`, 1,091 times in two real exports,
+    in every language, also in the app, the compare, where used (online too) and the checks (cc4fa17). The cross-reference
+    cache is built again once per project. `written_twice` on those two exports lists the same operands as before; the false
+    alarm (two bits of one word) shows in the made-up test only;
+  - a comment behind an STL instruction was not shown, 2,394 in those exports; and a call's settings: `T_COMP` with relation
+    GT and LT read the same (cc5a46b).
+  Tests for each. Every line of the compared source is there now, but for quotes around member names that are a number
+  (`#addInfo."1"`, shown as `#addInfo.1`). Offline still cannot say that a block comes from a library when the export was made
+  block by block, as `offline_open` says. Closed without saving. Build cc4fa17.
 - [x] **Every read tool's biggest answer, again** (reviewer, 2026-12-21, batch 2; done 2026-12-22): every read tool over
   Project A and Line1, in TIA Portal V20 and on their exports, 12,603 answers before and after; read only, closed without
   saving. No answer over 30 KB is without a next page or a narrower call. Biggest answers in KB, before → after (the larger
