@@ -80,6 +80,67 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void TIA_Portal_killed_in_the_middle_of_a_write_is_said_and_a_change_being_applied_still_waits()
+        {
+            // killed on V20, 2026-12-22: "Access to a disposed object of type 'Siemens.Engineering...", or "Fix the source and call
+            // tia_write_source again" for a source with nothing wrong; tia_status went on saying "attached to"
+            var file = Path.Combine(workDir, "Line1.ap20");
+            File.WriteAllText(file, "<Data Type=\"Project\" Name=\"Line1\" />");
+            const string source = "FUNCTION \"ZZ_Killed\" : Void\nVERSION : 0.1\nBEGIN\n   ;\nEND_FUNCTION\n";
+            void Open()
+            {
+                session.OpenProject(file, upgrade: false);
+                if (session.Plcs.Count == 0) Call("tia_add_device", new JsonObject { ["type_identifier"] = "OrderNumber:6ES7 516-3AN02-0AB0/V2.9", ["name"] = "PLC_1" });
+            }
+            void Kill() => Siemens.Engineering.FakeHooks.Compiling = _ =>
+            {
+                Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "ResetSimulation");
+                throw new InvalidOperationException("Access to a disposed object of type 'Siemens.Engineering.Compiler.CompileProvider' is not possible.\n\n" +
+                                                    "System.Runtime.Remoting.RemotingException : TIA Portal cannot be accessed because it has either been killed or is no longer running.");
+            };
+            Open();
+            Kill();
+            var (failed, why) = CallRaw("tia_write_source", new JsonObject { ["source"] = source });
+            Assert.True(failed);
+            Assert.StartsWith("The TIA Portal this bridge was attached to (process ", why);
+            Assert.Contains("Open the project again with tia_open_project path='" + file + "'. What this call was writing was not saved", why);
+            Assert.DoesNotContain("disposed", why);
+            Assert.DoesNotContain("Fix the source", why);
+            Assert.StartsWith("not connected. The TIA Portal", Call("tia_status", new JsonObject())!["connection"]!.GetValue<string>());
+
+            // killed between two calls: the status says so by itself
+            Open();
+            Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "ResetSimulation");
+            Assert.StartsWith("not connected. The TIA Portal", Call("tia_status", new JsonObject())!["connection"]!.GetValue<string>());
+
+            // an error of that kind while TIA Portal still runs stays what it was
+            Open();
+            Siemens.Engineering.FakeHooks.Compiling = _ => throw new InvalidOperationException("Access to a disposed object of type 'X' is not possible.");
+            var pause = TiaSession.LostPause;
+            try
+            {
+                TiaSession.LostPause = 0;
+                Assert.DoesNotContain("The TIA Portal this bridge was attached to", CallRaw("tia_write_source", new JsonObject { ["source"] = source }).text);
+            }
+            finally { TiaSession.LostPause = pause; Siemens.Engineering.FakeHooks.Compiling = null; }
+
+            // a pending change that was being applied still waits, and applies when TIA Portal is back
+            Staging.Forced = true;
+            try { Call("tia_write_source", new JsonObject { ["source"] = source.Replace("ZZ_Killed", "ZZ_Waits") }); } finally { Staging.Forced = false; }
+            var id = Staging.List().Single(i => i.Targets.Contains("ZZ_Waits")).Id;
+            Kill();
+            (failed, why) = CallRaw("tia_apply_pending_change", new JsonObject { ["id"] = id });
+            Assert.True(failed);
+            Assert.Contains("The pending change " + id + " was not kept there: it still waits.", why);
+            var waiting = Staging.List().Single(i => i.Id == id);
+            Assert.Equal(Staging.States.Pending, waiting.Status);
+            Assert.StartsWith("not applied: TIA Portal closed while it was being applied", waiting.Result);
+            Open();
+            Call("tia_apply_pending_change", new JsonObject { ["id"] = id });
+            Assert.Equal(Staging.States.Applied, Staging.List().Single(i => i.Id == id).Status);
+        }
+
+        [Fact]
         public void TIA_Portal_closed_and_opened_again_answers_from_the_new_one()
         {
             // reviewer, 2026-12-14: the bridge keeps more between calls (remembered type folders, the cross-reference cache);

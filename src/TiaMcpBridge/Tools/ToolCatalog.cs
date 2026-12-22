@@ -49,8 +49,21 @@ Rules:
 
         const string ReadOnlyRefusal = "Nothing was changed: the bridge runs in read-only mode. ";
 
-        public static List<Tool> Build(TiaSession s, bool readOnly)
+        /// <summary>What became of the call that TIA Portal's end cut off.</summary>
+        static string AfterLosing(Tool tool)
         {
+            switch (tool.Name)
+            {
+                case "tia_save_project":
+                case "tia_close_project":
+                case "tia_create_project":
+                case "tia_open_project":
+                    return " It happened during " + tool.Name + ": when the project is open again, check whether the last changes are in it.";
+            }
+            return tool.Writes ? " What this call was writing was not saved, so it is lost with them: when the project is open again, do it again." : "";
+        }
+
+        public static List<Tool> Build(TiaSession s, bool readOnly)        {
             var all = new List<Tool>
             {
                 // ------------------------------------------------------------ connection
@@ -830,6 +843,20 @@ Rules:
                     return paste ? Offline.OfflineReport.OfCompare(answer, a.Str("left"), a.Str("right")) : answer;
                 },
             });
+            // TIA Portal killed or crashed in the middle of any call: said as that, not as the dead object's error (V20, 2026-12-22)
+            foreach (var tool in all.Where(t => t.Name.StartsWith("tia_", StringComparison.Ordinal)))
+            {
+                var run = tool.Handler;
+                tool.Handler = a =>
+                {
+                    try { return run(a); }
+                    catch (Exception e)
+                    {
+                        if (s?.LostDuring(e) is string lost) throw new UserError(lost + AfterLosing(tool)) { ProjectChecked = true };
+                        throw;
+                    }
+                };
+            }
             HiddenWhenReadOnly = new HashSet<string>(all.Where(t => t.Writes).Select(t => t.Name));
             return readOnly ? all.Where(t => !t.Writes).ToList() : all;
         }

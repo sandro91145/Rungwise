@@ -13,6 +13,13 @@ namespace TiaMcpBridge.Tools
         /// When Openness is loaded, the TIA Portals of its version it does not offer are left out (helpers); those of another version
         /// stay, marked not attachable (V20 and V21 running, 2026-12-10: the V20 one vanished from the list once V21 was loaded).
         /// </summary>
+        /// <summary>The connection; a TIA Portal that is not among Windows' running ones any more is let go first (it said "attached to" a killed one).</summary>
+        static string Connection(TiaSession session, List<RunningPortal> running)
+        {
+            if (session?.AttachedTo is int id && !running.Any(r => r.ProcessId == id)) _ = session.IsConnected;
+            return session?.ConnectionDescription;
+        }
+
         static List<RunningPortal> Attachable(TiaSession session, List<RunningPortal> running)
         {
             if (session == null || OpennessRuntime.Loaded == null) return running;
@@ -92,7 +99,7 @@ namespace TiaMcpBridge.Tools
                     ["loaded"] = OpennessRuntime.Loaded != null,
                     ["reason"] = reason,
                 },
-                ["connection"] = session?.ConnectionDescription,
+                ["connection"] = Connection(session, running),
             };
             // a TIA Portal window waiting for an answer (access, log on, licence, ...): named here too, not only while a call is
             // busy (V20, 2026-12-07: TIA Portal's own 'Log on' was open and tia_status did not say so)

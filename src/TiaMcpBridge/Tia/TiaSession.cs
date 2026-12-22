@@ -37,9 +37,13 @@ namespace TiaMcpBridge.Tia
         bool startedSeparately;  // started by the bridge as its own process: keeps running
         int? processId;
         object project;
+        string projectFile;      // its path, for when TIA Portal is gone
         List<PlcRef> plcs;
 
         public bool IsConnected { get { DropIfGone(); return portal != null; } }
+
+        /// <summary>The process it is attached to, without looking whether that still runs.</summary>
+        public int? AttachedTo => portal == null ? null : processId;
 
         /// <summary>
         /// If the attached TIA Portal was closed (by the user, or it crashed), release the dead connection, so the next call
@@ -55,14 +59,54 @@ namespace TiaMcpBridge.Tia
                 if (CallMemo.Get("tia portal running|" + running, () => GetProcesses().Any(p => Convert.ToInt32(Late.Get(p, "Id")) == running))) return;
             }
             catch { return; }   // cannot tell: keep it
+            Release();
+        }
+
+        /// <summary>The attached TIA Portal is gone: lets go of it and keeps what to say about it.</summary>
+        void Release()
+        {
             Log.Warn("TIA Portal process " + processId + " is no longer running; releasing the connection.");
-            string file = null;
-            try { file = project != null ? ProjectPath(project) : null; } catch { /* the project went with TIA Portal */ }
+            var file = project != null ? projectFile : null;           // asked while TIA Portal was there: now the project went with it
             var id = processId;
             Disconnect();
             lost = "The TIA Portal this bridge was attached to (process " + id + (file != null ? ", " + Path.GetFileName(file) : "") +
                    ") has closed: it crashed or was closed. Changes that were not saved there are lost." +
                    (file != null ? " Open the project again with tia_open_project path='" + file + "'." : "");
+        }
+
+        /// <summary>
+        /// Did this error come from TIA Portal going away in the middle of the call? Then the connection is released and the answer says so.
+        /// Killed on V20 (2026-12-22): "Access to a disposed object of type 'Siemens.Engineering.Compiler.CompileProvider'", and a source write
+        /// said "Fix the source and call tia_write_source again". Null when TIA Portal still runs or the error is another one.
+        /// </summary>
+        public string LostDuring(Exception e)
+        {
+            if (portal == null || !processId.HasValue || !Broken(e)) return null;
+            for (var i = 0; ; i++)                                       // Openness lists a process a moment longer than it lives
+            {
+                try { if (!GetProcesses().Any(p => Convert.ToInt32(Late.Get(p, "Id")) == processId.Value)) break; }
+                catch (Exception x) when (!(x is OutOfMemoryException)) { return null; }          // cannot tell
+                if (i == 10) return null;
+                System.Threading.Thread.Sleep(LostPause);
+            }
+            Log.Warn("The call was cut off by TIA Portal ending: " + e);
+            Release();
+            return lost;
+        }
+
+        internal static int LostPause = 300;
+
+        static readonly System.Text.RegularExpressions.Regex BrokenText = new System.Text.RegularExpressions.Regex(
+            "disposed object|no longer running|been killed|RemotingException|RPC server", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        static bool Broken(Exception e)
+        {
+            for (var x = e; x != null; x = x.InnerException)
+            {
+                if (BrokenText.IsMatch(x.GetType().Name + ": " + x.Message)) return true;
+                if (x is UserError u && u.Details is IDictionary<string, object> d && d.TryGetValue("error", out var tia) && tia != null && BrokenText.IsMatch(tia.ToString())) return true;
+            }
+            return false;
         }
 
         /// <summary>Why the last connection ended, if it ended by TIA Portal going away (shown until the next connection).</summary>
@@ -384,6 +428,7 @@ namespace TiaMcpBridge.Tia
             if (another) plcs = null;
             project = p;
             if (!another) return;
+            try { projectFile = p == null ? null : ProjectPath(p); } catch { projectFile = null; }
             SpeedAtOpen = OpennessSpeed.Measure(p);
             if (SpeedAtOpen is double ms) Log.Info("Speed of TIA Portal: " + OpennessSpeed.Text(ms));
         }

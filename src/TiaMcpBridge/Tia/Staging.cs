@@ -501,6 +501,14 @@ namespace TiaMcpBridge.Tia
             }
             catch (Exception e)
             {
+                // TIA Portal ended in the middle: what was not saved there is gone, this change with it, so it still waits (V20, 2026-12-22)
+                if (session.LostDuring(e) is string lost)
+                {
+                    item.Result = "not applied: TIA Portal closed while it was being applied (" + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + "); it waits to be applied again";
+                    Save(item);
+                    Forget(marker);
+                    throw new UserError(lost + " The pending change " + item.Id + " was not kept there: it still waits. Open the project again, then apply it again.") { ProjectChecked = true };
+                }
                 item.Status = States.Failed;
                 item.Result = Failure(e);
                 item.Done = DateTime.Now;
