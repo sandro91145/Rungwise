@@ -11,6 +11,28 @@ archive repository.
 
 ## Open
 
+- [ ] **The ticket table, as the owner wants it** (owner, 2026-12-23, tried in Claude Desktop with build `8cac1a2` and pasted into a
+  document: heading and table arrive as a real table, so no plain-text version is needed). Three things to change:
+  - **Asked for "a table for a ticket", Claude wrote its own table** from the compare before it, without the dates of the two exports. It
+    should always call `offline_compare` with `format=markdown` (say so in the tool's description; the tool list stays under its size limit).
+  - **The change comes first.** Now a long safety paragraph stands before it, and the column says "values". The owner agreed to this form:
+
+        ## ProjectA: 17 Dec 2026 → 24 Dec 2026
+        **1 change.** Safety program: no change found. Check the F-signature in TIA Portal.
+
+        | What | Block | Change |
+        |---|---|---|
+        | Value changed | Main, network 2 | `fct` at the call of `FC_Alarm`: 1 → 3 |
+
+        *Meaning: 1 = fault, 3 = message. These alarms now show as messages.*
+
+        *Not compared: 110 DBs that TIA Portal makes itself, such as the F-I/O DBs.*
+
+    Plain words in *What* for every kind. The safety line stays at the top, short, and a changed safety program or an incomplete export is
+    still said first and in full. If both exports have the same date, name the folders too.
+  - **The line *Meaning* comes from Claude,** only where a comment in the export says what a value stands for; the bridge does not guess.
+    Without such a comment there is no such line.
+  Tests for: no safety change, a safety change, an incomplete export, the same date twice. Update DAILY-USE.md step 6.
 - **Note from the reviewer, 2026-12-22 15:15 UTC: the owner is away** until a note here says otherwise. Nobody can click, log on or
   answer a window on the PC. Start nothing that needs that: no test that opens an *Openness access* window, no logon, no installs. Put
   such steps under *Needs the owner* and go on with the next item you can do alone. Do not stop the loop because an item waits for
