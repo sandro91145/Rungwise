@@ -33,10 +33,15 @@ archive repository.
   - **The line *Meaning* comes from Claude,** only where a comment in the export says what a value stands for; the bridge does not guess.
     Without such a comment there is no such line.
   Tests for: no safety change, a safety change, an incomplete export, the same date twice. Update DAILY-USE.md step 6.
-- **Note from the reviewer, 2026-12-22 15:15 UTC: the owner is away** until a note here says otherwise. Nobody can click, log on or
-  answer a window on the PC. Start nothing that needs that: no test that opens an *Openness access* window, no logon, no installs. Put
-  such steps under *Needs the owner* and go on with the next item you can do alone. Do not stop the loop because an item waits for
-  the owner. Your chat is nearly full: commit and push after every finished step, and read docs/DEVELOPMENT.md again after a summary.
+- **Note from the reviewer, 2026-12-23 22:15 UTC: the owner is back** and did most of the tests under *Needs the owner* today with build `8cac1a2`;
+  the results are there. New to use: the real VCI export, the two library types and the three languages (the items just below).
+  **At your start, look before you open TIA Portal:** a V20 process without a window has run since 21:15 UTC; nobody knows yet what started it. It
+  is not yours: do not end it; if it holds a project you need, write that under *Needs the owner*. The app (build `8cac1a2`) may still be open.
+- [ ] **The library type guard against real type instances, V20** (2026-12-23, the owner made them): in the Line1 `_Test` copy, `ZZ_Callee` (FB) and
+  `ZZ_Udt_Motor` (PLC data type) are released types, 0.0.1, saved, compiled with 0 errors. Every write tool against both: each must be refused in
+  plain words, nothing changed. Also: how much the type check adds to `tia_list_blocks`, and that reading them works as before.
+- [ ] **Three project languages, V20** (2026-12-23, the owner added them): `ZZ_Lang_Scratch_Test` now has en-US (editing), de-DE and pt-PT. Repeat the
+  language round of 2026-12-06 with three languages: a text in one language never changes or empties the others.
 
 - **Note from the reviewer, 2026-12-21 12:15:** at 10:29 the loop stopped, judging every open item to need the owner.
   These can be done alone, without Claude Desktop's window or a click: *Looking at other programs, carefully* (made-up
@@ -93,6 +98,7 @@ archive repository.
   its export time 4.6 s, all the same. Fixed on the way: a `limit` asked for is given in full (155 of 1,556 before), and
   the compare runs in parallel with a quick check of the export header (14.3 s before). Left: a real VCI export, with
   its `.vci` and `.liblink` files: asked under *Needs the owner*.
+  **Ready (2026-12-23):** the owner's real VCI export is in `C:\TIA-MCP-exports\Exp_2026-12-09\Exp` (267 `.liblink`, 3 `.vci`, 26 files with GRAPH).
 - **Offline mode, the reference** (the six items above build it): read exported SimaticML / VCI folders without TIA Portal** (the owner, 2026-12-09; **moved before 1.0 by the owner, 2026-12-17**).
   Every tool today needs a project open in TIA Portal. Read a folder of exported files instead (SimaticML blocks,
   types and tag tables, VCI / source-control exports, `.liblink` library links) and answer from it, read only:
@@ -129,6 +135,7 @@ archive repository.
   the repo, never committed) has 52 GRAPH networks. Using it only on the VM, run the new GRAPH reading (`SimaticMl.Parse`
   and the step/transition rows of `tia_read_block`) over each GRAPH file and check none fails and none is cut to
   names only. Write counts and times here, no names from the export. Ask under *Needs the owner* for a copy first.
+  **Ready (2026-12-23):** the export is in `C:\TIA-MCP-exports\Exp_2026-12-09\Exp`.
 - [ ] **Three more real projects** (the owner, 2026-12-14: archives in the VM, outside the repository): unpacked as `_Zap_Test` copies in
   `C:\Projects`, the archives stay untouched. Read every block, GRAPH sequence and tag table of each on V20 and fix what fails. Then run
   the release candidate on one of them (*Another project*). Only counts and times here, no plant data in the repository.
@@ -376,31 +383,22 @@ before each item, act on the answers and delete answered questions once done. Cl
       (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
       user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
       saving. Only counts and times go in here.
-- [ ] **A copy of your export with GRAPH networks** (2026-12-21, *A GRAPH sequence from the owner's export*): the export
-      with 52 GRAPH networks (perhaps the zip of the next item), in a folder outside the repository (e.g. `C:\TIA-MCP-exports`); only counts and times go
-      in here.
-- [ ] **A VCI export of a PLC for offline mode** (2026-12-17, *Offline 5*): a copy of your export of 2026-12-09 (the zip),
-      or a new one made in TIA Portal with the Version Control Interface, in a folder outside the repository (e.g.
-      `C:\TIA-MCP-exports`). The bridge's own block-by-block export is read fine, but only a VCI export has the `.vci`
-      and `.liblink` files, and those are checked against a made-up imitation so far.
+- [x] **A copy of your export with GRAPH networks**: done 2026-12-23: in `C:\TIA-MCP-exports\Exp_2026-12-09\Exp`, 26 files with GRAPH.
+- [x] **A VCI export of a PLC for offline mode**: done 2026-12-23: the same folder, with 267 `.liblink` and 3 `.vci` files.
 - **A second release candidate, when you want one** (2026-12-21): the notes are in CHANGELOG.md under *0.15.0-rc.2*. Say the word
       (and the version) here, and the session makes the release as DEVELOPMENT.md describes; nothing is tagged until then.
-- [ ] **Read a shift report, about 3 minutes** (2026-12-21, *Two exports … for a shift report*): in Claude Desktop with the newest
-      build, ask "compare these two exports for my shift report" on two exports of one of your PLCs a few days apart. Is every row
-      something a technician on the shift understands? Write down the words that are not.
-- [ ] **Two minutes with the keyboard** (2026-12-21, *The app without a mouse*): open the app from the newest build, put the mouse
-      away, press Tab through the window, Enter on *Open project*, Ctrl+F and type a block name, arrows and Enter in the tree. Note what does
-      not respond or where you lose track of the focus.
+- [x] **Read a shift report**: done 2026-12-23 with build `8cac1a2`. One change of 1,556 objects, both dates, what it means for the shift; the owner found every
+  word clear.
+- [x] **Two minutes with the keyboard**: done 2026-12-23 with build `8cac1a2`. The app can be used without a mouse, but the focus gets lost in places: see *The app with the
+  keyboard* in *Open*.
 - [ ] **A first hour, timed, about 15 minutes** (2026-12-21, *A technician's first hour*): with a clock, follow the README's *Quick
       start* with the `.mcpb` of the newest build in `C:\TIA-MCP-builds` (read-only on), up to the answer to "Connect to TIA Portal
       and list the blocks of my PLC" on a `_Test` copy. Note the time of each step and every sentence that made you stop. Then
       put back the extension that was installed before. If you can, also make one VCI export of the Line1 `_Clean_Test` copy into
       `C:\TIA-MCP-exports` following DAILY-USE.md step 1, and note where the menu names differ.
-- [ ] **The offline guide in the app and in Claude Desktop, about 10 minutes** (2026-12-21, *The offline guide followed
-  on a PC without TIA Portal*): ideally on a PC without TIA Portal. Follow DAILY-USE.md "At the machine without TIA
-  Portal" steps 3-6 with two copies of any export, one renamed with an older date: the app's buttons *Open an export
-  folder* and *Compare two export folders*, then the same in Claude Desktop ("compare ... briefly", "give me that compare
-  as a table for a ticket"). Note any step where you had to guess.
+  *Partly (2026-12-23):* the newest `.mcpb` was installed with read-only on and answered the question on a scratch project. No times were noted.
+- [x] **The offline guide in the app and in Claude Desktop**: done 2026-12-23 with build `8cac1a2`. Open, compare, ticket table and shift report all worked, on the PC with TIA
+  Portal (not on one without it). The ticket table gets a new form: see *Open*.
 - [ ] **Updating from one main build to the next, with pending changes** (reviewer, 2026-12-14): the owner installs
   builds of main for review (since 2026-12-14 from the VM's `C:\TIA-MCP-builds`). Stage a change with one build, install a later one over it (as the README says), and
   check the pending change is still listed, still compares and still applies or is refused clearly.
@@ -408,31 +406,15 @@ before each item, act on the answers and delete answered questions once done. Cl
   Left, at the next install of a main build: with a change waiting, install it over the older one as the README says, open the app,
   and double-click the waiting change (the compare view). One click test of about 3 minutes.
   The same clicks also cover installing the `.mcpb` in Claude Desktop, which the session did not do (2026-12-14, *A review build installed as a user would*).
-- [ ] **Click test: the app compares two exported files** (reviewer, 2026-12-17, about 2 minutes): in the app, *Open XML*
-      (the xml button) → open `C:\TIA-MCP-exports\ProjectA_bridge` → any block file under `ProjectA\Program blocks`.
-      Above the block: *Compare with another file…* → pick the same block in `C:\TIA-MCP-exports\ProjectA_bridge_changed`
-      (`CHANGED-BLOCK.txt` in that folder names the one changed block; any other shows "no differences"). A *Compare:* tab opens
-      with both side by side and the change marked. An `.scl` file compares line by line the same way.
-      *Also, since 2026-12-18:* for a LAD, FBD or GRAPH block, a list *What changed* above the drawings says the change in
-      words; select a line: the drawing goes to that network. Is the list easy to read, and the wording clear?
-- [ ] **Click test: the app compares two export folders** (reviewer, 2026-12-17, about 2 minutes): in the app, the
-      button right of the xml button (*Compare two export folders*) → first `C:\TIA-MCP-exports\ProjectA_bridge`, then
-      `C:\TIA-MCP-exports\ProjectA_bridge_changed`. A *Compare:* tab lists 1 changed object (the block named in
-      `CHANGED-BLOCK.txt`) after a few seconds; a double-click on it opens both files side by side with the change marked.
-- [ ] **Click test: the app opens an export folder** (reviewer, 2026-12-18, about 2 minutes): in the app, the folder button
-      right of the xml button (*Open an export folder*) → `C:\TIA-MCP-exports\ProjectA_bridge`. After some seconds a tab
-      shows the PLC's folders and blocks on the left and *Worth a look* on the right. Double-click a block in the tree,
-      then a finding that names a block: each opens in its own tab. Is it clear, and is something missing at a glance?
-- [ ] **Three project languages** (from *Languages of the project*, 2026-12-06): the bridge has no tool to set project
-      languages (feature freeze), so please, in `C:\Projects\ZZ_Lang_Scratch_Test` (en-US only now): *Languages &
-      resources > Project languages*, add de-DE and pt-PT, keep en-US as editing language, save, close. The session then
-      repeats the round with three languages, with the rule below.
-- [ ] **Library type instances on V20** (from *Open*, 2026-12-05): the bridge now refuses every change to a type instance
-      (see *Done*), tested only against the simulation; the copy has no type instance and making one needs the library UI.
-      Please make two in the test copy: right-click `ZZ_Callee` → *Add new type* (project library), and the same for a
-      PLC data type such as `ZZ_Data`'s UDT if there is one (else any `ZZ_` UDT); release them. Also reconnect `tia-dev`
-      (`/mcp`) after the session rebuilt `dist`, so it runs the new guard. The session then checks every write tool
-      against them on V20, and how much the type check adds to `tia_list_blocks` (one `GetService` per block).
+  *2026-12-23:* build `8cac1a2` was installed, but no change was waiting, so this stays for the next build.
+- [x] **Click test: the app compares two exported files**: done 2026-12-23 with build `8cac1a2`. Works; a click under *What changed* goes to the network. Small things: see *The app with the keyboard* in *Open*.
+- [x] **Click test: the app compares two export folders**: done 2026-12-23 with build `8cac1a2`. 1,555 the same, 1 changed, as in `CHANGED-BLOCK.txt`; opens at the changed network. See *The compare of
+  two export folders, easier to read* in *Open*.
+- [x] **Click test: the app opens an export folder**: done 2026-12-23 with build `8cac1a2`. 1,556 objects in about 15 s; tree and findings open their block. See *"Worth a look" as a short list of
+  questions* in *Open*.
+- [x] **Three project languages**: done 2026-12-23: de-DE and pt-PT added, en-US still the editing language, saved.
+- [x] **Library type instances on V20**: done 2026-12-23: `ZZ_Callee` and `ZZ_Udt_Motor`, released as 0.0.1, saved. A block has no *Add new type* in its
+  right-click menu there: drag it onto *Project library > Types*.
 
 - **After 1.0: should backups ever be deleted automatically?** The README promises they are not, and 1.0 keeps that
   (reviewer, 2026-12-06). They grow slowly (see *Backups: a retention rule* under *After 1.0*); the dashboard shows
