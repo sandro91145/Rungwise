@@ -45,6 +45,19 @@ archive repository.
   tools with `tools/Call-Bridge.ps1` as Claude Desktop would; only the Claude Desktop part waits for the owner). For an
   item that needs the owner only in part, do the part you can, write what is left under *Needs the owner*, and go on.
 
+- [ ] **"Worth a look" as a short list of questions** (owner, 2026-12-23, agreed after trying *Open an export folder* in the app, build `8cac1a2`,
+  on ProjectA: it works, but 13 double writes and 62 fixed interlocks all look equally important). In the app's export view:
+  - **Closed groups first:** one line per group with its number; a click (or Enter, arrows) opens it, and then shows **all** its entries. Today it
+    ends at "... and 3 more" with no way to see the rest.
+  - **The owner's order:** 1. safety blocks with a fixed or bypassed interlock; 2. other interlocks fixed to TRUE or FALSE; 3. outputs and data
+    written in more than one place; 4. GRAPH steps with no way in or out; 5. unused tags and blocks, last. Kinds not named here go between 4 and 5.
+    `offline_check what=all` gives the same order.
+  - **One line per group saying why it matters,** in plain words, e.g. "An interlock fixed to TRUE never blocks. Check that this is on purpose."
+  - **A finding opens its block at the network it names.** Seen: a finding for network 9 of a block with 113 networks opened at network 1.
+  Not now, for after 1.0: marking a finding as "checked, fine" (it has to come back when that network changes).
+- [ ] **Two small things in *Open an export folder*** (2026-12-23, the same test): the folder window starts at the desktop every time; start at the
+  last export folder used (both export buttons), if it still exists. And with a TIA project connected, its tree stands next to the export's tree: make
+  it plain at a glance which one is the export.
 - [ ] **Offline 5: a real export, on the VM only** (owner, 2026-12-17): make a VCI export of the `ProjectA_Zap_Test`
   copy (never the archive) into a folder outside the checkout (e.g. `C:\TIA-MCP-exports`); if TIA Portal can't, ask
   under *Needs the owner* for the owner's zip. Run all offline tools over it and a compare against a second export with
