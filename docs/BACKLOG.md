@@ -58,6 +58,17 @@ archive repository.
 - [ ] **Two small things in *Open an export folder*** (2026-12-23, the same test): the folder window starts at the desktop every time; start at the
   last export folder used (both export buttons), if it still exists. And with a TIA project connected, its tree stands next to the export's tree: make
   it plain at a glance which one is the export.
+- [ ] **The compare of two export folders, easier to read** (owner, 2026-12-23, agreed after trying it in the app, build `8cac1a2`, dark theme: it found
+  exactly the one change, opened the block at the changed network and marked the value; the side-by-side view itself is good):
+  - **The safety text above the list is a wall of text.** One short line instead ("Safety program: no change found. Check the F-signature in TIA
+    Portal."), the rest behind a click. A changed safety program or an incomplete export stays first and in full. The same words as in the ticket table.
+  - **The list says only "1 network changed".** Show the change itself there, e.g. "network 2: `fct` 1 → 3"; with several, the first and "and 2 more".
+  - **White areas in the dark theme:** right of the last column in the list's header (also under *Pending changes* and *What changed*), and the small
+    square where two scroll bars meet. Look at it on screen in both themes.
+  - **The second folder window** says "(the same folder again: its two PLCs side by side)", which reads as if the same folder had to be picked twice.
+    Say it only as an extra, e.g. "Now the newer export. (To compare two PLCs of one export, pick the same folder again.)"
+  - **"Before" and "After" instead of "Left" and "Right"** in the app, when the dates of the exports show which is older; otherwise as now.
+  - The arrow on *Previous* points right; *Next change* points down. *Previous* should point up.
 - [ ] **Offline 5: a real export, on the VM only** (owner, 2026-12-17): make a VCI export of the `ProjectA_Zap_Test`
   copy (never the archive) into a folder outside the checkout (e.g. `C:\TIA-MCP-exports`); if TIA Portal can't, ask
   under *Needs the owner* for the owner's zip. Run all offline tools over it and a compare against a second export with
