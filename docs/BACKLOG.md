@@ -69,6 +69,17 @@ archive repository.
     Say it only as an extra, e.g. "Now the newer export. (To compare two PLCs of one export, pick the same folder again.)"
   - **"Before" and "After" instead of "Left" and "Right"** in the app, when the dates of the exports show which is older; otherwise as now.
   - The arrow on *Previous* points right; *Next change* points down. *Previous* should point up.
+- [ ] **The app with the keyboard, and small things around opening files** (2026-12-23, the owner's keyboard and two-file tests, build `8cac1a2`, done with
+  computer use while the owner watched; the two-file compare works, and a click on a line under *What changed* goes to that network):
+  - **After Enter has opened a block, the focus is gone:** the next two Tabs show no ring anywhere and the tree row loses its highlight. Also one Tab
+    without a ring between a *Compare:* tab and *Review*.
+  - **Escape does not close *Open project*;** only Tab to *Cancel* and Space did. Check every other window of the app for the same.
+  - **Down in the search box does nothing;** it should go to the first hit in the tree, and Enter there should open it.
+  - **Opening a block of the connected project showed only "Loading Main..." for more than 9 seconds** (a scratch project of 4 blocks; the block was
+    marked inconsistent). Say what it waits for, and find out why it takes that long there.
+  - **Tabs with the same name:** three were called *Main* (two export files and the project's block). Tell them apart, e.g. by export folder.
+  - The status bar still said "Compare Main: 1 network changed" after another block was opened.
+  - *Open an exported block* starts in the backups folder every time: start at the last folder used, as for the export folders.
 - [ ] **Offline 5: a real export, on the VM only** (owner, 2026-12-17): make a VCI export of the `ProjectA_Zap_Test`
   copy (never the archive) into a folder outside the checkout (e.g. `C:\TIA-MCP-exports`); if TIA Portal can't, ask
   under *Needs the owner* for the owner's zip. Run all offline tools over it and a compare against a second export with
