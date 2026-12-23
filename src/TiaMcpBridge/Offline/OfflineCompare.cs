@@ -732,6 +732,8 @@ namespace TiaMcpBridge.Offline
             return answer;
         }
 
+        /// <summary>In the line that explains why a DB's values differ; not a change of its own.</summary>
+        internal const string NoStartValues = " DB has no start values of its own";
         const int BriefLines = 30;
         const int BriefObjects = 200;
 
@@ -819,6 +821,10 @@ namespace TiaMcpBridge.Offline
             if (ordered.Count > told.Sum())
                 answer["and_more"] = "and " + (ordered.Count - told.Sum()) + " more (" + string.Join(", ", ordered.GroupBy(l => l.rank).Where(g => g.Count() > told[g.Key]).Select(g => (g.Count() - told[g.Key]) + " " + heads[g.Key])) +
                                      "): offline_compare without brief lists every object, with name=... one object's differences.";
+            // every single change, also the ones not listed; library links on one side only are among the objects added or removed
+            int More(string text) => System.Text.RegularExpressions.Regex.Match(text, @": … (\d+) more: offline_compare") is var m && m.Success ? int.Parse(m.Groups[1].Value) : 1;
+            var versions = lib == null ? 1 : int.Parse(System.Text.RegularExpressions.Regex.Match((string)lib, @": (\d+) in version").Groups[1].Value);
+            answer["changes"] = ordered.Where(l => l.rank != 4 && !l.text.Contains(NoStartValues)).Sum(l => More(l.text)) + versions - 1;
             if (ordered.Count == 0) answer["most_important_first"] = new List<string> { "nothing changed" };
             answer["seconds"] = Math.Round(watch.Elapsed.TotalSeconds, 1);
             return answer;

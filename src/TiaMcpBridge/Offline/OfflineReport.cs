@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace TiaMcpBridge.Offline
 {
@@ -47,24 +48,25 @@ namespace TiaMcpBridge.Offline
             return Answer(all, text, "incomplete", "export", "check", "see_all");
         }
 
+        /// <summary>
+        /// The compare as the owner wants it in a ticket (2026-12-23): PLC and dates, how many changes, one short line on the safety
+        /// program, then the table in plain words. A changed safety program or an incomplete export comes first and in full.
+        /// </summary>
         public static Dictionary<string, object> OfCompare(Dictionary<string, object> brief, string leftExport, string rightExport)
         {
-            var left = (string)brief["left"];
-            var right = (string)brief["right"];
-            var text = new StringBuilder("## " + Cell(left) + " → " + Cell(right) + "\n\nExported files dated " + Dated(leftExport, left) + " → " + Dated(string.IsNullOrWhiteSpace(rightExport) ? leftExport : rightExport, right) + ".\n" +
-                                         Incomplete(brief) + "Safety program: " + Cell(ShortSafety((string)brief["safety_program"])) + ".\n" +
-                                         Cell(ForShift((string)brief["result"])) + ".\n\n| Kind | Object | Change |\n|---|---|---|\n");
-            foreach (var row in (List<string>)brief["most_important_first"])
+            var text = new StringBuilder("## " + Heading((string)brief["left"], leftExport, (string)brief["right"], string.IsNullOrWhiteSpace(rightExport) ? leftExport : rightExport) + "\n\n" + Incomplete(brief));
+            var (safety, full, notSeen) = SafetyLine((string)brief["safety_program"]);
+            if (full)
             {
-                // a shift report (reviewer, 2026-12-21): "removed" and "added", not left and right; a DB "with no start values of its
-                // own" explains the row above it and is left out
-                if (row.Contains(" DB has no start values of its own")) continue;
-                var line = row.Replace(": only on the left (removed)", ": removed").Replace(": only on the right (added)", ": added");
-                var parts = line.Split(new[] { ": " }, 3, StringSplitOptions.None);          // "logic: Door_Logic: network 1: …"
-                if (parts.Length == 3 && parts[1].StartsWith("tag ", StringComparison.Ordinal)) parts[1] = "tag table " + parts[1].Substring(4);
-                text.Append(parts.Length == 3 ? "| " + Cell(parts[0]) + " | " + Cell(parts[1]) + " | " + Cell(parts[2]) + " |\n"
-                          : parts.Length == 2 ? "| " + Cell(parts[0]) + " | | " + Cell(parts[1]) + " |\n" : "| | | " + Cell(line) + " |\n");
+                text.Append("**Safety program: " + Cell(safety) + ".**");
+                if (brief.ContainsKey("safety")) text.Append(" Only a person with the safety password changes safety blocks, in TIA Portal.");
+                text.Append("\n\n" + Count(brief) + "\n");
             }
+            else text.Append(Count(brief) + " Safety program: " + safety + ".\n");
+
+            var rows = ((List<string>)brief["most_important_first"]).Where(r => r != "nothing changed" && !r.Contains(OfflineCompare.NoStartValues)).Select(Row).ToList();
+            if (rows.Count > 0) text.Append("\n| What | Block | Change |\n|---|---|---|\n");
+            foreach (var (what, block, change) in rows) text.Append("| " + what + " | " + block + " | " + change + " |\n");
             if (brief.TryGetValue("and_more", out var more))
             {
                 var m = (string)more;
@@ -73,26 +75,96 @@ namespace TiaMcpBridge.Offline
             }
             if (brief.TryGetValue("different_plcs", out var two)) { var t = (string)two; text.Append("\n" + Cell(t.Substring(0, t.IndexOf(". ", StringComparison.Ordinal) + 1)) + "\n"); }
             if (brief.TryGetValue("rename", out var rename)) text.Append("\n" + Cell((string)rename) + "\n");
-            if (brief.TryGetValue("safety", out var safety))
-                text.Append("\n" + Cell(((string)safety).Replace(OfflineExports.SafetyBlock, "fail-safe, so only a person with the safety password changes it, in TIA Portal.")) + "\n");
-            return Answer(brief, text, "incomplete", "left", "right", "and_more");
+            if (notSeen > 0) text.Append("\n*Not compared: " + notSeen + (notSeen == 1 ? " DB" : " DBs") + " that TIA Portal makes itself, such as the F-I/O DBs.*\n");
+            var answer = Answer(brief, text, "incomplete", "left", "right", "and_more");
+            answer["how"] = Paste + " Only where a comment in the export says what a changed value stands for (offline_read_block shows the comments), add one line " +
+                            "under the table: *Meaning: 1 = fault, 3 = message. …* Do not guess; without such a comment there is no such line.";
+            return answer;
         }
 
-        /// <summary>The counts in a technician's words: "1 removed, 1 added, 1551 unchanged" for "only on the left / right, the same".</summary>
-        static string ForShift(string result) =>
-            result.Replace(" only comments or titles", " only in comments or titles").Replace(" only on the left", " removed")
-                  .Replace(" only on the right", " added").Replace(" the same", " unchanged");
-
-        /// <summary>"not changed" or "CHANGED …", without the paragraph on signatures: one short clause says where the signature is.</summary>
-        static string ShortSafety(string program)
+        /// <summary>"ProjectA: 17 Dec 2026 → 24 Dec 2026"; with one date for both the folders tell them apart.</summary>
+        static string Heading(string left, string leftExport, string right, string rightExport)
         {
-            var cut = program.IndexOf(". Compared by content", StringComparison.Ordinal);
-            if (cut < 0) return program;
-            var head = program.Substring(0, cut);
-            var notSeen = head.IndexOf(". Not seen by this compare", StringComparison.Ordinal);      // kept, after the clause on the signature
-            return notSeen < 0 ? head + " (compared block by block; the F-signature itself is only in TIA Portal)"
-                               : head.Substring(0, notSeen) + " (compared block by block; the F-signature itself is only in TIA Portal)" + head.Substring(notSeen);
+            var (a, b) = (OfflineExports.FindOrOpen(leftExport), OfflineExports.FindOrOpen(rightExport));
+            var (plcA, plcB) = (left.Substring(a.Name.Length + 1), right.Substring(b.Name.Length + 1));
+            var (dayA, dayB) = (Dated(leftExport, left, "d MMM yyyy"), Dated(rightExport, right, "d MMM yyyy"));
+            var folders = dayA == dayB && !ReferenceEquals(a, b);
+            if (plcA == plcB)
+                return Cell(plcA) + ": " + dayA + (folders ? " (" + Cell(a.Name) + ")" : "") + " → " + dayB + (folders ? " (" + Cell(b.Name) + ")" : "");
+            return Cell(plcA) + " (" + (folders ? Cell(a.Name) + ", " : "") + dayA + ") → " + Cell(plcB) + " (" + (folders ? Cell(b.Name) + ", " : "") + dayB + ")";
         }
+
+        /// <summary>"**1 change.**", "**5 changes in 3 objects: 1 changed, 1 removed, 1 added.**"</summary>
+        static string Count(Dictionary<string, object> brief)
+        {
+            var n = Regex.Matches((string)brief["result"], @"\d+").Cast<Match>().Select(m => int.Parse(m.Value, CultureInfo.InvariantCulture)).ToArray();
+            var (changed, texts, removed, added) = (n[0], n[1], n[2], n[3]);
+            var objects = changed + removed + added;
+            var changes = Math.Max(objects, (int)brief["changes"]);
+            var comments = texts == 0 ? "" : " Only comments or titles changed in " + texts + (texts == 1 ? " object." : " objects.");
+            if (objects == 0) return (texts == 0 ? "**No change found.**" : "**No change to the program found.**") + comments;
+            var kinds = new[] { (changed, "changed"), (removed, "removed"), (added, "added") }.Where(k => k.Item1 > 0).Select(k => k.Item1 + " " + k.Item2).ToList();
+            return "**" + changes + (changes == 1 ? " change" : " changes") + (changes == objects ? "" : " in " + objects + (objects == 1 ? " object" : " objects")) +
+                   (removed + added > 0 ? ": " + string.Join(", ", kinds) : "") + ".**" + comments;
+        }
+
+        /// <summary>
+        /// The line on the safety program: short when nothing is found and nothing else is to say; otherwise all of it (full), but
+        /// without the paragraph on signatures. notSeen: how many DBs under System blocks no export holds.
+        /// </summary>
+        internal static (string line, bool full, int notSeen) SafetyLine(string program)
+        {
+            var hidden = Regex.Match(program, @"\. Not seen by this compare: (\d+) DBs? .*?; check them in TIA Portal");
+            var notSeen = hidden.Success ? int.Parse(hidden.Groups[1].Value, CultureInfo.InvariantCulture) : 0;
+            if (hidden.Success) program = program.Remove(hidden.Index, hidden.Length);
+            var cut = program.IndexOf(". Compared by content", StringComparison.Ordinal);
+            var head = (cut < 0 ? program : program.Substring(0, cut)).Replace(" (not_compared)", "").TrimEnd('.');
+            if (head.StartsWith("no safety (F) block", StringComparison.Ordinal)) return ("no safety block in the exports", false, notSeen);
+            if (Regex.IsMatch(head, @"^not changed: all \d+ safety blocks and F-DBs in the exports hold the same code and values on both sides$"))
+                return ("no change found. Check the F-signature in TIA Portal", false, notSeen);
+            return (head.Replace("only on the right (added)", "added").Replace("only on the left (removed)", "removed") + ". Check the F-signature in TIA Portal", true, notSeen);
+        }
+
+        /// <summary>One line of the brief ("values: Main: network 2: call "FC_Alarm" fct: 1 → 3") as what, block and change.</summary>
+        internal static (string what, string block, string change) Row(string line)
+        {
+            var colon = line.IndexOf(": ", StringComparison.Ordinal);
+            var (kind, rest) = (line.Substring(0, colon), line.Substring(colon + 2));
+            // what to call for more is for Claude, not for the reader
+            rest = Regex.Replace(rest, @"changed \(not read for this summary: offline_compare with name='.*'\)$", "changed, not read for this summary");
+            rest = Regex.Replace(rest, @"( more): offline_compare with name='.*'$", "$1");
+            var safety = kind == "safety";
+            if (rest.StartsWith("library versions: ", StringComparison.Ordinal))
+                return ("Library version changed", "", Cell(Regex.Replace(rest.Substring(18), @"\. 'used_by'.*$", "")));
+            var texts = Regex.Match(rest, @"^(\d+ objects?) differs? only in comments or titles: (.*)$");
+            if (texts.Success) return ("Only comments or titles", "", Cell(texts.Groups[1].Value + ": " + texts.Groups[2].Value));
+            var tag = rest.StartsWith("tag ", StringComparison.Ordinal);
+            var type = rest.StartsWith("data type ", StringComparison.Ordinal);
+            if (tag) rest = rest.Substring(4);
+            if (type) rest = rest.Substring(10);
+            var at = rest.IndexOf(": ", StringComparison.Ordinal);
+            var (name, change) = at < 0 ? (rest, "") : (rest.Substring(0, at), rest.Substring(at + 2));
+            if (change.StartsWith("safety block, ", StringComparison.Ordinal)) change = change.Substring(14);
+            if (change == "only on the left (removed)") return (safety ? "Safety block removed" : "Removed", Cell(name), "removed");
+            if (change == "only on the right (added)") return (safety ? "Safety block added" : "Added", Cell(name), "added");
+            if (tag) return (safety ? "Fail-safe I/O tag changed" : "Tag changed", "tag table " + Cell(name), Cell(change));
+            if (type) return ("Data type changed", "data type " + Cell(name), Cell(change));
+            var network = Regex.Match(change, @"^(network \d+): (.+)$", RegexOptions.Singleline);
+            if (network.Success) (name, change) = (name + ", " + network.Groups[1].Value, network.Groups[2].Value);
+            var what = change.StartsWith("could not be", StringComparison.Ordinal) ? "Could not be read"
+                     : safety ? "Safety block changed"
+                     : kind == "values" ? "Value changed"
+                     : kind == "comments" ? "Comment changed"
+                     : kind == "logic" ? "Logic changed"
+                     : change.Contains("interface") ? "Interface changed" : "Block property changed";
+            var call = Regex.Match(change, @"^call ""([^""]+)"" ([\w.\[\]]+): (.+)$", RegexOptions.Singleline);
+            return (what, Cell(name), call.Success ? Code(call.Groups[2].Value) + " at the call of " + Code(call.Groups[1].Value) + ": " + Cell(call.Groups[3].Value) : Cell(change));
+        }
+
+        /// <summary>A name as code, unless a character in it would need an escape there.</summary>
+        static string Code(string name) => name.IndexOfAny(new[] { '`', '|', '\\', '*', '<', '\n' }) < 0 ? "`" + name + "`" : Cell(name);
+
+        const string Paste = "Give the user this markdown as it is, not in a code block and not as a table of your own: shown as a heading and a table it pastes as such into a ticket or an email.";
 
         static string Incomplete(Dictionary<string, object> answer) =>
             answer.TryGetValue("incomplete", out var line) ? "**" + Cell(OfflineIncomplete.ForPeople((string)line)) + "**\n\n" : "";
@@ -102,14 +174,14 @@ namespace TiaMcpBridge.Offline
             var answer = new Dictionary<string, object>();
             foreach (var key in keep) if (from.TryGetValue(key, out var v)) answer[key] = v;
             answer["markdown"] = text.ToString();
-            answer["how"] = "Give the user the markdown as it is, in a code block, so it can be copied into a ticket or an email.";
+            answer["how"] = Paste;
             if (from.TryGetValue("seconds", out var seconds)) answer["seconds"] = seconds;
             return answer;
         }
 
         /// <summary>The day of the newest file of that PLC: when it was exported, or copied without its times. The export as the
         /// caller named it (two open exports can have the same name); the label ("Line_Export/PLC_1") names the PLC.</summary>
-        static string Dated(string exportOrFolder, string label)
+        static string Dated(string exportOrFolder, string label, string format = "yyyy-MM-dd")
         {
             var export = OfflineExports.FindOrOpen(exportOrFolder);
             var plc = label.Substring(export.Name.Length + 1);
@@ -117,7 +189,7 @@ namespace TiaMcpBridge.Offline
             foreach (var path in export.Items.Where(i => i.Plc == plc).Select(i => i.FullPath).Where(p => p != null).Distinct())
                 try { var t = File.GetLastWriteTime(OfflineExport.Io(path)); if (t > newest) newest = t; }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
-            return newest.Year < 1990 ? "unknown" : newest.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return newest.Year < 1990 ? "date unknown" : newest.ToString(format, CultureInfo.InvariantCulture);
         }
 
         /// <summary>Text that stays inside its table cell.</summary>

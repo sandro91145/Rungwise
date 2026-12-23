@@ -2,6 +2,17 @@
 
 The oldest entries of *Done* in [BACKLOG.md](BACKLOG.md), moved here when that list passes 40. Newest first.
 
+- [x] **The safety program offline, checked against TIA Portal** (reviewer, 2026-12-20; done 2026-12-21): on V20, the Line1 copy against its
+  export, read only. The same 108 safety blocks and F-DBs in both; for 44 names TIA Portal's cross-reference has 841 places and the export's search
+  lacks none (its extra places are mostly inside the FB itself). The safety OB and its calls: the same five calls of the main safety block, in the
+  same order, and the same 60 FB calls with their F-DBs; online the F-OB is named, offline "called by the safety runtime group". Eleven changes per
+  export copy (constant, negation, operand, box, call, interface, language, number, F-DB, block deleted, and a first start value in an instance
+  F-DB, both ways): all CHANGED, the start value named; a cut file INCOMPLETE; a comment or nothing: not changed. **Found:** TIA Portal keeps 379
+  blocks under *System blocks*, which neither the bridge nor a block-by-block export sees: 60 F-I/O DBs, 9 F-DBs of F-instructions and the
+  runtime group, 8 F-instructions, 255 blocks of the safety compiler and 47 program resources. The safety check now names the DBs
+  its blocks use that the export lacks (67 here, all under System blocks in TIA Portal; the 6 F-I/O DBs the probe missed were there), and its texts and the compare's "not changed" say what they cover. For those
+  67 DBs the export's search and TIA Portal's cross-reference give the same 135 places. Made-up test. The export's 922 blocks and types plus the
+  F-OB are the copy's 923. The probe searches System blocks too (`6c5d3e0`).
 - [x] **A review day, read only** (reviewer, 2026-12-19; done 2026-12-20): 26 questions on the `ProjectA` copy and its export with read-only on, most
   answers read for mistakes. TIA Portal just started: open 58 s, first PLC list 40 s, block list 13.5 s; open for a while: 0 s and 5.8 s. Where used
   4 to 9 s, reading a block 0.2 to 3 s, offline checks 0.1 to 6.4 s. The first compare with a second export took 25 s beside TIA Portal, 2.7 s later

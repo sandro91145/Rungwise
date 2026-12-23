@@ -822,7 +822,7 @@ Rules:
                               "what='timers_and_limits' with other_plc. Says how many are the same, changed, differ only in comments or titles, or are only " +
                               "on one side, with one line per changed object; 200 at a time (from/to; 'next' says where to go on). With name: that object's " +
                               "differences in words (networks, interface, SCL lines, tags). Library links compare by their version. Folders not opened yet " +
-                              "are opened.",
+                              "are opened. For a table or ticket always call this with format='markdown', also after a compare; never write your own.",
                 InputSchema = new Schema()
                     .Str("left", "Export folder name or path (optional when only one export is open).")
                     .Str("right", "The other export folder name or path; leave out to compare two PLCs of the left export.")
@@ -833,16 +833,16 @@ Rules:
                     .Int("from", "First changed object to list (1-based), for the next page of a big compare.")
                     .Int("to", "Last changed object to list (default: from + 199).")
                     .Bool("code_only", "SCL and STL code only: leave out changes to comments and blank lines (logic changes first).", false)
-                    .Bool("brief", "A short summary for the shift: at most 30 lines, safety first, then logic, timers and start values, structure, comments last.", false)
+                    .Bool("brief", "For the shift: at most 30 lines, safety first, then logic, values, structure, comments.", false)
                     .Str("rename", "Mirror lines whose names differ only by a part: 'L1_=L2_' (several with ';') reads that part of the left side's names as the right side's, in object names and inside the files, so they pair and only real differences show.")
-                    .Str("format", "brief=true only: 'markdown' gives the summary as a short table to paste into a ticket or an email.", false, "json", "markdown")
+                    .Str("format", "'markdown': a table for a ticket.", false, "json", "markdown")
                     .Build(),
                 Handler = a =>
                 {
                     var paste = Offline.OfflineReport.Wanted(a.Str("format"));
-                    if (paste && (!a.Bool("brief", false) || !string.IsNullOrWhiteSpace(a.Str("name")) || a.Int("from") > 1))
-                        throw new UserError("format='markdown' is for brief=true only, without 'name' or 'from': add brief=true, or leave 'format' out.");
-                    var answer = Offline.OfflineCompare.Compare(a.Str("left"), a.Str("right"), a.Str("left_plc"), a.Str("right_plc"), a.Str("name"), a.Str("match"), a.Int("from"), a.Int("to"), a.Bool("code_only", false), brief: a.Bool("brief", false), rename: a.Str("rename"));
+                    if (paste && (!string.IsNullOrWhiteSpace(a.Str("name")) || a.Int("from") > 1))
+                        throw new UserError("format='markdown' is the table of the whole compare: leave 'name' and 'from' out, or leave 'format' out.");
+                    var answer = Offline.OfflineCompare.Compare(a.Str("left"), a.Str("right"), a.Str("left_plc"), a.Str("right_plc"), a.Str("name"), a.Str("match"), a.Int("from"), a.Int("to"), a.Bool("code_only", false), brief: paste || a.Bool("brief", false), rename: a.Str("rename"));
                     return paste ? Offline.OfflineReport.OfCompare(answer, a.Str("left"), a.Str("right")) : answer;
                 },
             });

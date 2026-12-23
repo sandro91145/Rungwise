@@ -125,9 +125,12 @@ that works without it. Nothing here changes the PLC, the project or the export.
    - Then values: timers, limits and start values, before → after. A DB's start value is not the value in the running PLC.
    - Comments and titles last: they do not change what the machine does.
    - If it says the exports look like two different PLCs, you most likely picked the wrong folder.
-6. **Paste it into the ticket.** Ask Claude: "give me that compare as a table for a ticket". Copy the block it gives: the
-   dates of both exports, whether the safety program changed, and the changes as a table. It holds block and tag names of
-   your plant, so paste it only where those may go.
+6. **Paste it into the ticket.** Ask Claude: "give me that compare as a table for a ticket". Copy the heading and the table
+   as they are shown; they paste as a real table. On top are the PLC and the dates of both exports (and the folders, if the
+   dates are the same), then how many changes there are and one line on the safety program, then the table: what changed, in
+   which block and network, before → after. If the safety program changed or an export is incomplete, that stands first and in
+   full. A line *Meaning* is Claude's, and only there when a comment in the export says what a value stands for; check it. The
+   last line names what no export holds. The table holds block and tag names of your plant, so paste it only where those may go.
 
 What an export never shows: live values, the hardware configuration, the HMI, and changes made online that were not
 uploaded into the project.

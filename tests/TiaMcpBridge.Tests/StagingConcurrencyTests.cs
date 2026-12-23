@@ -60,12 +60,14 @@ namespace TiaMcpBridge.Tests
         {
             var item = NewChange(Payload(0));
             var problems = new List<string>();
-            var until = DateTime.UtcNow.AddSeconds(3);
+            // 3 s, and longer on a busy machine until there are enough rounds (15 writes in 3 s with both suites at once, 2026-12-23)
+            var (until, atMost) = (DateTime.UtcNow.AddSeconds(3), DateTime.UtcNow.AddSeconds(30));
             int writes = 0, reads = 0;
+            bool GoOn() => DateTime.UtcNow < until || (DateTime.UtcNow < atMost && (Volatile.Read(ref writes) <= 20 || Volatile.Read(ref reads) <= 20));
 
             var writer = Task.Run(() =>
             {
-                for (var n = 1; DateTime.UtcNow < until; n++)
+                for (var n = 1; GoOn(); n++)
                 {
                     try
                     {
@@ -79,7 +81,7 @@ namespace TiaMcpBridge.Tests
             });
             var reader = Task.Run(() =>
             {
-                while (DateTime.UtcNow < until)
+                while (GoOn())
                 {
                     try
                     {

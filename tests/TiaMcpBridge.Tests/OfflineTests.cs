@@ -533,7 +533,7 @@ namespace TiaMcpBridge.Tests
             }
             // a text meant to be copied keeps its own lines, inside the value
             var table = JsonNode.Parse(CallRaw("offline_compare", new JsonObject { ["left"] = Fixture, ["right"] = export, ["brief"] = true, ["format"] = "markdown" }).text)!;
-            Assert.Contains("\n| Kind | Object | Change |\n", table["markdown"]!.GetValue<string>());
+            Assert.Contains("\n\n**No change found.** Safety program: ", table["markdown"]!.GetValue<string>());
         }
 
         [Fact]
@@ -1228,7 +1228,8 @@ namespace TiaMcpBridge.Tests
             }
             // the shift report keeps it: it cuts only the paragraph on signatures
             var report = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["brief"] = true, ["format"] = "markdown" })["markdown"]!.GetValue<string>();
-            Assert.Contains("Not seen by this compare: 3 DBs", report);
+            Assert.Contains("\n**No change found.** Safety program: no change found. Check the F-signature in TIA Portal.\n\n*Not compared: 3 DBs that TIA Portal makes itself, such as the F-I/O DBs.*\n", report);
+            Assert.DoesNotContain("| What |", report);                        // no empty table
             Assert.DoesNotContain("TIA Portal..", report);                    // the shift report ended the sentence twice (Project A, 2026-12-21)
         }
 
@@ -1875,7 +1876,7 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(lines.Length + 2, table.Count);
             Assert.All(table, l => Assert.Equal(3, l.Replace("\\|", "").Count(c => c == '|')));
             Assert.Contains("what='all'", Error("offline_check", new JsonObject { ["what"] = "graph", ["format"] = "markdown" }));
-            Assert.Contains("brief=true", Error("offline_compare", new JsonObject { ["left"] = export, ["right"] = Fixture, ["format"] = "markdown" }));
+            Assert.Contains("'name'", Error("offline_compare", new JsonObject { ["left"] = export, ["right"] = Fixture, ["name"] = "Conveyor_Ctrl", ["format"] = "markdown" }));
             Assert.Contains("'markdown'", Error("offline_check", new JsonObject { ["what"] = "all", ["format"] = "html" }));
         }
 
@@ -2757,13 +2758,74 @@ namespace TiaMcpBridge.Tests
             foreach (var f in Directory.GetFiles(twin, "*", SearchOption.AllDirectories)) File.SetLastWriteTime(f, new DateTime(2026, 12, 17, 12, 0, 0));
             var report = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = twin, ["left_plc"] = "PLC_Line_A", ["right_plc"] = "PLC_Line_A", ["brief"] = true, ["format"] = "markdown" });
             var text = report["markdown"]!.GetValue<string>();
-            Assert.StartsWith("## Line_Export/PLC_Line_A → Line_Export/PLC_Line_A\n\nExported files dated 2026-11-02 → 2026-12-17.\nSafety program: CHANGED. 1 changed: F_Stop (compared block by block; ", text);
-            Assert.Contains("the F-signature itself is only in TIA Portal). Not seen by this compare: 1 DB", text);
-            Assert.Contains("\n4 changed, 0 only in comments or titles", text);
-            Assert.Contains("\n| Kind | Object | Change |\n|---|---|---|\n| safety | F_Stop | safety block, network 1: ESTOP1 ACK: \"Ack_Button\" → \"Ack_Key\" |\n", text);
-            Assert.Contains("\n| values | Conveyor_Ctrl_DB | Speed: 100 → 120 |\n", text);
+            // the owner's form (2026-12-23); a changed safety program comes first and in full
+            Assert.Equal("## PLC_Line_A: 2 Nov 2026 → 17 Dec 2026\n\n" +
+                         "**Safety program: CHANGED. 1 changed: F_Stop. Check the F-signature in TIA Portal.** Only a person with the safety password changes safety blocks, in TIA Portal.\n\n" +
+                         "**4 changes.**\n\n| What | Block | Change |\n|---|---|---|\n" +
+                         "| Safety block changed | F_Stop, network 1 | ESTOP1 ACK: \"Ack_Button\" → \"Ack_Key\" |\n" +
+                         "| Logic changed | Door_Logic, network 1 | AND in2: \"Guard_Ok\" → \"Guard_Locked\" |\n" +
+                         "| Value changed | Door_Logic, network 2 | TON PT: T#2S → T#3S |\n" +
+                         "| Value changed | Conveyor_Ctrl_DB | Speed: 100 → 120 |\n" +
+                         "| Comment changed | Line_Diag | comments or blank lines differ |\n" +
+                         "\n*Not compared: 1 DB that TIA Portal makes itself, such as the F-I/O DBs.*\n", text);
             Assert.DoesNotContain(workDir, text);                                                      // no folder path of this PC
             Assert.Null(report["most_important_first"]);                                              // not the same thing twice
+        }
+
+        [Fact]
+        public void The_ticket_table_puts_the_change_first_with_a_short_safety_line_and_names_the_folders_when_the_dates_are_the_same()
+        {
+            // the owner, 2026-12-23: the change stood after a long safety paragraph, and the column said "values"
+            var left = CopyFixture();
+            var right = CopyOf(left, "Line_Export_New");
+            var logic = File.ReadAllText(Path.Combine(Fixture, "..", "Fbd", "Door_Logic.xml"));
+            foreach (var folder in new[] { left, right }) File.WriteAllText(Path.Combine(folder, "PLC_Line_A", "Program blocks", "Door_Logic.xml"), logic);
+            Replace(Path.Combine(right, "PLC_Line_A", "Program blocks", "Door_Logic.xml"), "T#2S", "T#3S");
+            void Date(string folder, int day)
+            {
+                foreach (var f in Directory.GetFiles(folder, "*", SearchOption.AllDirectories)) File.SetLastWriteTime(f, new DateTime(2026, 12, day, 12, 0, 0));
+            }
+            Date(left, 17);
+            Date(right, 24);
+            // without brief=true: asked for a table, it is the short one
+            JsonNode Ask() => Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["format"] = "markdown" });
+            var answer = Ask();
+            var text = answer["markdown"]!.GetValue<string>();
+            Assert.StartsWith("## PLC_Line_A: 17 Dec 2026 → 24 Dec 2026\n\n**1 change.** Safety program: no change found. Check the F-signature in TIA Portal.\n\n" +
+                              "| What | Block | Change |\n|---|---|---|\n| Value changed | Door_Logic, network 2 | TON PT: T#2S → T#3S |\n", text);
+            Assert.DoesNotContain("*Meaning", text);                                                    // the bridge does not guess; Claude adds it from a comment
+            Assert.Contains("*Meaning:", answer["how"]!.GetValue<string>());
+            Assert.Contains("Do not guess", answer["how"]!.GetValue<string>());
+            Assert.Contains("not in a code block", answer["how"]!.GetValue<string>());
+            // one date for both: the folders tell them apart
+            Date(right, 17);
+            Assert.StartsWith("## PLC_Line_A: 17 Dec 2026 (" + Path.GetFileName(left) + ") → 17 Dec 2026 (Line_Export_New)\n", Ask()["markdown"]!.GetValue<string>());
+            // an incomplete export is said before the change
+            var guard = Path.Combine(right, "PLC_Line_A", "Program blocks", "Safety", "F_Guard.xml");
+            File.WriteAllText(guard, File.ReadAllText(guard).Substring(0, 250));
+            Call("offline_open", new JsonObject { ["folder"] = right });
+            text = Ask()["markdown"]!.GetValue<string>();
+            var at = new[] { "\n\n**INCOMPLETE: Line_Export_New/PLC_Line_A: 1 file could not be read", "**Safety program: INCOMPLETE: F_Guard could not be compared", "**1 change.**", "| Value changed |" }
+                .Select(p => text.IndexOf(p, StringComparison.Ordinal)).ToArray();
+            Assert.True(at.All(i => i > 0) && at.SequenceEqual(at.OrderBy(i => i)), string.Join(", ", at) + "\n" + text);
+            Assert.DoesNotContain("not_compared", text);
+            Assert.DoesNotContain("..", text);
+        }
+
+        [Theory]
+        [InlineData("values: Main: network 2: call \"FC_Alarm\" fct: 1 → 3", "| Value changed | Main, network 2 | `fct` at the call of `FC_Alarm`: 1 → 3 |")]
+        [InlineData("safety: F_Old: only on the left (removed)", "| Safety block removed | F_Old | removed |")]
+        [InlineData("safety: tag Inputs: Stop: %I8.0 → %I8.1", "| Fail-safe I/O tag changed | tag table Inputs | Stop: %I8.0 → %I8.1 |")]
+        [InlineData("structure: data type Motor: member speed: Int → DInt", "| Data type changed | data type Motor | member speed: Int → DInt |")]
+        [InlineData("structure: library versions: 2 library links differ: 1 in version, 1 on one side only. 'used_by' counts the objects of the PLC.", "| Library version changed |  | 2 library links differ: 1 in version, 1 on one side only |")]
+        [InlineData("structure: Pump: interface: Input Start added", "| Interface changed | Pump | interface: Input Start added |")]
+        [InlineData("comments: 2 objects differ only in comments or titles: A, B", "| Only comments or titles |  | 2 objects: A, B |")]
+        [InlineData("logic: Pump: changed (not read for this summary: offline_compare with name='Pump')", "| Logic changed | Pump | changed, not read for this summary |")]
+        [InlineData("values: Data: … 7 more: offline_compare with name='Data'", "| Value changed | Data | … 7 more |")]
+        public void Every_kind_of_change_is_in_plain_words_in_the_ticket_table(string line, string row)
+        {
+            var (what, block, change) = Offline.OfflineReport.Row(line);
+            Assert.Equal(row, "| " + what + " | " + block + " | " + change + " |");
         }
 
         [Fact]
@@ -2785,11 +2847,10 @@ namespace TiaMcpBridge.Tests
             Replace(Path.Combine(right, "PLC_Line_A", "PLC tags", "Outputs Line A.xml"), "<LogicalAddress>%Q10.1</LogicalAddress>", "<LogicalAddress>%Q10.2</LogicalAddress>");
 
             var text = Call("offline_compare", new JsonObject { ["left"] = left, ["right"] = right, ["brief"] = true, ["format"] = "markdown" })["markdown"]!.GetValue<string>();
-            Assert.Contains("\n| safety | F_Guard_Data | limit: 10 → 12 |\n| logic | Line_Diag | removed |\n| logic | Door_Logic | added |\n| logic | tag table Outputs Line A | ", text);
+            Assert.Contains("\n| Safety block changed | F_Guard_Data | limit: 10 → 12 |\n| Removed | Line_Diag | removed |\n| Added | Door_Logic | added |\n| Tag changed | tag table Outputs Line A | ", text);
             Assert.Contains("%Q10.1 → %Q10.2", text);
-            Assert.Contains(" 1 removed, 1 added, ", text);
-            Assert.Contains(" unchanged.\n", text);
-            Assert.Contains("1 safety block differs (F_Guard_Data): it is fail-safe, so only a person with the safety password changes it, in TIA Portal.", text);
+            Assert.Contains("\n**4 changes: 2 changed, 1 removed, 1 added.**\n", text);
+            Assert.Contains("Only a person with the safety password changes safety blocks, in TIA Portal.", text);
             foreach (var code in new[] { "only on the left", "only on the right", "The bridge", ":= ", "interface ", "has no start values of its own", "Compared by content" })
                 Assert.DoesNotContain(code, text);
         }

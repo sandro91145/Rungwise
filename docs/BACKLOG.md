@@ -11,28 +11,6 @@ archive repository.
 
 ## Open
 
-- [ ] **The ticket table, as the owner wants it** (owner, 2026-12-23, tried in Claude Desktop with build `8cac1a2` and pasted into a
-  document: heading and table arrive as a real table, so no plain-text version is needed). Three things to change:
-  - **Asked for "a table for a ticket", Claude wrote its own table** from the compare before it, without the dates of the two exports. It
-    should always call `offline_compare` with `format=markdown` (say so in the tool's description; the tool list stays under its size limit).
-  - **The change comes first.** Now a long safety paragraph stands before it, and the column says "values". The owner agreed to this form:
-
-        ## ProjectA: 17 Dec 2026 → 24 Dec 2026
-        **1 change.** Safety program: no change found. Check the F-signature in TIA Portal.
-
-        | What | Block | Change |
-        |---|---|---|
-        | Value changed | Main, network 2 | `fct` at the call of `FC_Alarm`: 1 → 3 |
-
-        *Meaning: 1 = fault, 3 = message. These alarms now show as messages.*
-
-        *Not compared: 110 DBs that TIA Portal makes itself, such as the F-I/O DBs.*
-
-    Plain words in *What* for every kind. The safety line stays at the top, short, and a changed safety program or an incomplete export is
-    still said first and in full. If both exports have the same date, name the folders too.
-  - **The line *Meaning* comes from Claude,** only where a comment in the export says what a value stands for; the bridge does not guess.
-    Without such a comment there is no such line.
-  Tests for: no safety change, a safety change, an incomplete export, the same date twice. Update DAILY-USE.md step 6.
 - **Note from the reviewer, 2026-12-23 22:15 UTC: the owner is back** and did most of the tests under *Needs the owner* today with build `8cac1a2`;
   the results are there. New to use: the real VCI export, the two library types and the three languages (the items just below).
   **At your start, look before you open TIA Portal:** a V20 process without a window has run since 21:15 UTC; nobody knows yet what started it. It
@@ -388,6 +366,9 @@ before each item, act on the answers and delete answered questions once done. Cl
   word clear.
 - [x] **Two minutes with the keyboard**: done 2026-12-23 with build `8cac1a2`. The app can be used without a mouse, but the focus gets lost in places: see *The app with the
   keyboard* in *Open*.
+- [ ] **The new ticket table in Claude Desktop, 2 minutes** (2026-12-23): with the next build, compare two exports, then ask "give me that as a table for a
+      ticket". It should be the new form with both dates, not a table of Claude's own; paste it into a document. If a comment says what the value
+      means, there should be a *Meaning* line, otherwise none.
 - [ ] **A first hour, timed, about 15 minutes** (2026-12-21, *A technician's first hour*): with a clock, follow the README's *Quick
       start* with the `.mcpb` of the newest build in `C:\TIA-MCP-builds` (read-only on), up to the answer to "Connect to TIA Portal
       and list the blocks of my PLC" on a `_Test` copy. Note the time of each step and every sentence that made you stop. Then
@@ -427,6 +408,12 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **The ticket table, as the owner wants it** (owner, 2026-12-23; done 2026-12-23): `offline_compare format=markdown` (no `brief` needed any more)
+  gives the owner's form: PLC and dates in the heading (folders too when the dates are the same), the number of changes with one short safety
+  line, then *What / Block / Change* in plain words, and "Not compared: N DBs" at the end. A changed safety program or an incomplete
+  export stands first and in full. The tool's description tells Claude to call it for every table or ticket; the answer tells it to show the
+  table as it is, not in a code block, and to add *Meaning* only from a comment in the export. Whether Claude Desktop now does both is
+  to be seen with the next build (*Needs the owner*).
 - [x] **Two hours of mixed calls** (reviewer, 2026-12-21, batch 2; done 2026-12-22): 20 kinds of read calls in random order on Project A, one
   bridge and a freshly started TIA Portal V20: 2,251 calls, no error, none slower in the second hour. **Nothing grows without bound.** Private memory:
 
@@ -775,14 +762,3 @@ Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE
   safety: the same 4 calls, and all 60 DBs it names as used but not exported are under System blocks; GRAPH: no finding, nothing to
   count. No false finding, nothing to fix. TIA Portal marked the copy as changed on opening, so the read-only bridge would not close
   it (as it should); closed without saving by a normal bridge.
-- [x] **The safety program offline, checked against TIA Portal** (reviewer, 2026-12-20; done 2026-12-21): on V20, the Line1 copy against its
-  export, read only. The same 108 safety blocks and F-DBs in both; for 44 names TIA Portal's cross-reference has 841 places and the export's search
-  lacks none (its extra places are mostly inside the FB itself). The safety OB and its calls: the same five calls of the main safety block, in the
-  same order, and the same 60 FB calls with their F-DBs; online the F-OB is named, offline "called by the safety runtime group". Eleven changes per
-  export copy (constant, negation, operand, box, call, interface, language, number, F-DB, block deleted, and a first start value in an instance
-  F-DB, both ways): all CHANGED, the start value named; a cut file INCOMPLETE; a comment or nothing: not changed. **Found:** TIA Portal keeps 379
-  blocks under *System blocks*, which neither the bridge nor a block-by-block export sees: 60 F-I/O DBs, 9 F-DBs of F-instructions and the
-  runtime group, 8 F-instructions, 255 blocks of the safety compiler and 47 program resources. The safety check now names the DBs
-  its blocks use that the export lacks (67 here, all under System blocks in TIA Portal; the 6 F-I/O DBs the probe missed were there), and its texts and the compare's "not changed" say what they cover. For those
-  67 DBs the export's search and TIA Portal's cross-reference give the same 135 places. Made-up test. The export's 922 blocks and types plus the
-  F-OB are the copy's 923. The probe searches System blocks too (`6c5d3e0`).

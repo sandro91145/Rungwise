@@ -74,7 +74,7 @@ same blocks in different folders. It compares:
 - **Without Claude, in the app:** the folder button next to *Open XML* opens an export as a tree (PLCs, folders, blocks), with
   the findings of `offline_check what='all'` beside it; a double-click opens the block. The button after it compares two
   export folders. Read only, without TIA Portal.
-- **To paste into a ticket or an email:** `format=markdown`, with `brief=true` here or with `offline_check what='all'`, gives
+- **To paste into a ticket or an email:** `format=markdown`, here or with `offline_check what='all'`, gives
   the same lines as a table, under the export's name and the date of its newest file. The bridge adds no folder path or
   user name; the table does hold the block and tag names of the export, so send it only where those may go.
 - **Did the safety program change?** `safety_program` comes first in the answer: "not changed", or "CHANGED" with the safety

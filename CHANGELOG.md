@@ -9,10 +9,10 @@ make an answer right where it was wrong or incomplete. Update as before: install
 
 ### Offline, with an export folder
 
-**A compare to paste into a shift report.** `offline_compare brief=true format=markdown` says "1 removed, 1 added, 1551 unchanged"
-instead of "only on the left / right", lists a changed F-DB start value first under *safety* (it was under *values*, and again as
-interface code), names the tag table of a moved address, and ends with one sentence on who changes a safety block instead of a note
-about the bridge. Read on a week of made-up changes to a real PLC's export.
+**A compare to paste into a ticket.** Ask for a table and `offline_compare format=markdown` gives a heading with the PLC and both dates,
+the number of changes with one short line on the safety program, and a table in plain words: what changed, in which block and network,
+before → after. A changed safety program or an incomplete export stands first and in full; a changed F-DB start value counts as a
+safety change. What a value means is only said where a comment in the export says it.
 
 **Names as the project writes them.** A search typed in another letter case (`vanne ouverte/ç` for `Vanne ouverte/Ç`) always found the
 uses, but `tag_notes` and the first line of `why_off` repeated the name as typed. They now name the tag as written. A test reads names with
