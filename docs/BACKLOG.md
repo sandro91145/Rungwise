@@ -143,6 +143,9 @@ archive repository.
   should); long overviews and the 110/115-step sequences fixed (`b9774fa`, `0246bcb`). Second project (V20, 2026-12-17): 1,504
   blocks, 26 GRAPH (none cut to names only), 53 tag tables, 1,993 calls in 33 min, only the F-OB refused; first search 81.6 s,
   later 4.4 s; first tag table 62.4 s, the others about 1 s; long STL network reads fixed (`dc6b647`). Left: the third project.
+  **Ready (2026-12-23 22:35 UTC):** the owner logged on to the third project's `_Zap_Test` copy and left it open in TIA Portal V20. **Do this before any
+  item that opens another project:** closing it, or ending that TIA Portal, loses the logon, and then the owner has to come back. Attach to the open
+  project, check first that it is the `_Zap_Test` copy, read only, and close it without saving when done.
 - [ ] **What a long wait looks like in Claude Desktop** (reviewer, 2026-12-14): an MCP client sees the progress texts
   only after 40 s. On the F-CPU copy with TIA Portal freshly started, ask Claude Desktop for the block list and note
   what the user sees during the 34 s; if it looks hung, make the first answer (or `tia_status`) say what to expect.
@@ -371,18 +374,12 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 ## Needs the owner
 
-- [ ] **Switch on the loop that starts by itself, about 5 minutes** (2026-12-22, *Restart the VM's loop by itself*): read
-  `tools\Rungwise-Loop.ps1`, then run `.\tools\Rungwise-Loop.ps1 -Do install` in the checkout. While it is ON, Claude Code
-  starts without you and asks for no permission, as when you start it by hand. Double-click *Rungwise loop ON*, close this
-  session's window, wait 15 minutes for a new one, then *Rungwise loop OFF* and read what it says. **Ready since 2026-12-22:** after a
-  usage limit the check closes a window it opened itself and starts a new one; it never closes one you started.
+- [x] **Switch on the loop that starts by itself**: installed and ON since 2026-12-23 22:19 UTC; it opened its first session itself at 22:34. It waited until
+  the last session the owner had started was closed, as it should. Not tried yet: the OFF shortcut.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
 - **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-22-8cac1a2` (`.mcpb` and `.zip`). Nothing is installed by it.
-- [ ] **Log on to Project C once, about 2 minutes** (2026-12-21, *Three more real projects*): the third project's copy
-      (`ProjectC_Zap_Test` in `C:\Projects`, never the archive) is protected. Open it in TIA Portal V20 on the VM, log on with your
-      user, and leave it open; the session then reads every block, GRAPH sequence and tag table read-only and closes it without
-      saving. Only counts and times go in here.
+- [x] **Log on to Project C once**: done 2026-12-23, about 22:35 UTC: logged on and open in TIA Portal V20 for the session.
 - [x] **A copy of your export with GRAPH networks**: done 2026-12-23: in `C:\TIA-MCP-exports\Exp_2026-12-09\Exp`, 26 files with GRAPH.
 - [x] **A VCI export of a PLC for offline mode**: done 2026-12-23: the same folder, with 267 `.liblink` and 3 `.vci` files.
 - **A second release candidate, when you want one** (2026-12-21): the notes are in CHANGELOG.md under *0.15.0-rc.2*. Say the word
