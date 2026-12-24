@@ -125,10 +125,11 @@ Commits before 2026-12-20 are in the older, private repository.
 | 97 | 2026-12-22 | open | annoying | VM | old | A lost change is still marked as changed in the app |  |
 | 98 | 2026-12-22 | open | annoying | VM | old | A tag table with many data types takes 21 s to list |  |
 | 99 | 2026-12-22 | open | small | VM | old | A write on a big project looks for a free block number twice, about 3 s |  |
-| 100 | 2026-12-23 | open | annoying | owner | new | Worth a look: a finding opens its block at network 1, not at the network it names |  |
-| 101 | 2026-12-23 | open | annoying | owner | new | Worth a look: the list ends at "and 3 more" with no way to see the rest |  |
+| 100 | 2026-12-23 | 2026-12-24 | annoying | owner | new | Worth a look: a finding opens its block at network 1, not at the network it names | 846ecfd |
+| 101 | 2026-12-23 | 2026-12-24 | annoying | owner | new | Worth a look: the list ends at "and 3 more" with no way to see the rest | 846ecfd |
 | 102 | 2026-12-23 | open | annoying | owner | old | After Enter opens a block, you cannot see where the keyboard focus is |  |
 | 103 | 2026-12-23 | open | annoying | owner | old | Opening a block showed only "Loading" for more than 9 seconds |  |
 | 104 | 2026-12-23 | open | small | owner | old | Escape does not close Open project |  |
 | 105 | 2026-12-23 | open | small | owner | old | White areas in the lists of the dark theme |  |
 | 106 | 2026-12-23 | open | small | owner | old | Several tabs carry the same name |  |
+| 107 | 2026-12-23 | 2026-12-24 | small | VM | new | The ticket table still said "only on the left" in some rows, and one row was named just "tags" | 846ecfd |
