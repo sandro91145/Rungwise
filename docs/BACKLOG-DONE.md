@@ -2,6 +2,10 @@
 
 The oldest entries of *Done* in [BACKLOG.md](BACKLOG.md), moved here when that list passes 40. Newest first.
 
+- [x] **No stray files in a commit** (reviewer, 2026-12-21; done 2026-12-21): the local `pre-commit` guard refuses added
+  `*.new`, `*.orig`, `*.bak`, `*.tmp`, `*.rej` files and empty source files (`.cs`, `.ps1`, `.md`, `.xml`, `.json` …). Proved once:
+  a commit with an empty `.cs`, a `.cs.new` and an `.orig` was refused with all three named, nothing committed. The stray file came
+  from a script writing `<file>.new` next to the source; such files now go to the scratchpad (DEVELOPMENT.md).
 - [x] **Two exports of one PLC a week apart, in plain words for a shift report** (reviewer, 2026-12-21; done 2026-12-21): Project A's two
   real exports differ in one value only, so a copy of its export got a made-up week (a TON preset, a negation, an F-DB start value, a
   tag moved to another input, a DB removed and one added, a network title). The markdown read like a tool: "only on the left (removed)",

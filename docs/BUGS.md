@@ -121,7 +121,7 @@ Commits before 2026-12-20 are in the older, private repository.
 | 93 | 2026-12-22 | 2026-12-22 | serious | VM | old | A block replaced during a search was left out of the answer without a word | b60fc5f |
 | 94 | 2026-12-22 | 2026-12-22 | annoying | VM | old | Listing one tag table took 30 s every few minutes | 8cac1a2 |
 | 95 | 2026-12-22 | 2026-12-22 | small | reviewer | old | The Change column in Pending changes was cut off | 21fd626 |
-| 96 | 2026-12-22 | open | serious | VM | old | An argument a tool does not have is ignored without a word, so a list looks filtered |  |
+| 96 | 2026-12-22 | 2026-12-24 | serious | VM | old | An argument a tool does not have is ignored without a word, so a list looks filtered | 4a9b5f4 |
 | 97 | 2026-12-22 | open | annoying | VM | old | A lost change is still marked as changed in the app |  |
 | 98 | 2026-12-22 | open | annoying | VM | old | A tag table with many data types takes 21 s to list |  |
 | 99 | 2026-12-22 | open | small | VM | old | A write on a big project looks for a free block number twice, about 3 s |  |
@@ -142,4 +142,4 @@ Commits before 2026-12-20 are in the older, private repository.
 | 114 | 2026-12-24 | 2026-12-24 | serious | VM | old | tia_write_source over an existing block dropped its comments and titles in the project's other languages without a word | aebc01a |
 | 115 | 2026-12-24 | 2026-12-24 | small | VM | old | tia_list_tags could show a comment in another language than the editing language | aebc01a |
 | 116 | 2026-12-24 | 2026-12-24 | small | VM | old | Compare in a narrow window: a single changed interface member was half hidden behind the scroll bar | 6975a93 |
-| 117 | 2026-12-24 | open | small | VM | old | Offline: an export that lacks only safety blocks of a library was told to be exported again, which may change nothing |  |
+| 117 | 2026-12-24 | 2026-12-24 | small | VM | old | Offline: an export that lacks only safety blocks of a library was told to be exported again, which may change nothing | 4a9b5f4 |

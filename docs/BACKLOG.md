@@ -114,10 +114,6 @@ archive repository.
 - [ ] **A lost change is still marked in the app** (2026-12-22, from *Applied, but lost when TIA Portal closed*): the marks on changed blocks and
   the *Changes by Claude* list come from `changes.jsonl`, which does not know that the project was never saved. Take a lost change's mark
   away, or show it as lost; keep its backup reachable.
-- [ ] **An argument a tool does not have is ignored without a word** (2026-12-22, from *Two hours of mixed calls*): `tia_list_tags` called with
-  `name_contains`, which it does not have, answered with all tables as if it had filtered. No tool checks for this. Say in the answer which
-  argument was not used and which ones the tool has (or refuse it for a writing tool); a call with the right arguments stays as it is.
-
 - [ ] **A tag table with many data types is slow to list** (2026-12-22, from *Two hours of mixed calls*): 142 tags with 40 PLC data types on
   Project A took 21 s, 13 of them to look up and export each type for its size (the fail-safe I/O check). The sizes are read
   again for every call. Keep them while the type is unchanged, or do not ask when no fail-safe range can be reached.
@@ -369,6 +365,9 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **An argument a tool does not have is ignored without a word** (2026-12-22; done 2026-12-24, bug 96): checked in one place for all tools. A reading tool
+  answers as before, with `argument_not_used` first: which argument it does not have and which ones it has. A tool that changes the project refuses the
+  call before it starts. A test sends a wrong argument to every writing tool; the check found one in an older test of our own.
 - [x] **Offline 5: a real VCI export, and its GRAPH sequences offline** (owner, 2026-12-17, and reviewer, 2026-12-14; done 2026-12-24): the owner's export, only on the VM:
   1,180 blocks, 48 data types, 53 tag tables with 2,170 tags, 267 library links, nothing unreadable. Opened in 11.4 s the first time, 1.3 s the second; every check
   1.5 s or less; all 1,548 objects read in 36 s without an error, no answer over 31 KB. Against a copy with one FBD constant changed: 2.2 s, exactly that one
@@ -706,7 +705,3 @@ Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE
   to allow "TiaMcpBridge" though it was allowed: fixed in 76e8cb6 (it reads TIA Portal's list for its own exe and hash and
   says the window is for ANOTHER program; checked on V20 07:35). *Project loading*: reopening took 4 s, so a second
   bridge found it open (list_blocks 16 s); no call hung.
-- [x] **No stray files in a commit** (reviewer, 2026-12-21; done 2026-12-21): the local `pre-commit` guard refuses added
-  `*.new`, `*.orig`, `*.bak`, `*.tmp`, `*.rej` files and empty source files (`.cs`, `.ps1`, `.md`, `.xml`, `.json` …). Proved once:
-  a commit with an empty `.cs`, a `.cs.new` and an `.orig` was refused with all three named, nothing committed. The stray file came
-  from a script writing `<file>.new` next to the source; such files now go to the scratchpad (DEVELOPMENT.md).
