@@ -799,10 +799,19 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(export.Plcs, rows.Select(r => r.Plc).Distinct());
             Assert.All(rows, r => Assert.DoesNotContain("offline_check", r.Text));
             var first = rows.First(r => r.Plc == "PLC_Line_A");
-            Assert.True(first.IsHead && first.Item == null && first.Text == "written in more than one place: 2", first.Text);
+            Assert.True(first.IsHead && first.Item == null && first.Text.StartsWith("safety blocks with an interlock, release or bypass input wired to TRUE or FALSE: ", StringComparison.Ordinal), first.Text);
+            // the owner's order (2026-12-23), a reason on every head with findings, and all findings, also what what='all' cuts
+            var heads = rows.Where(r => r.Plc == "PLC_Line_A" && r.IsHead).Select(r => r.Text.Substring(0, 12)).ToList();
+            Assert.Equal(new[] { "safety block", "interlock, r", "written in m", "timers and l", "never used b" }, heads.Where(h => !h.StartsWith("GRAPH", StringComparison.Ordinal)));
+            Assert.All(rows.Where(r => !r.IsHead), r => Assert.DoesNotContain("… and ", r.Text));
+            Assert.NotNull(rows.Single(r => r.Plc == "PLC_Line_A" && r.Text == "written in more than one place: 2").Why);
             var twice = rows.First(r => r.Text.StartsWith("\"Release\": ", StringComparison.Ordinal));
             Assert.StartsWith("\"Release\": Door_Logic D, network 1", twice.Text);                        // the first place it names
             Assert.Equal("Door_Logic D", twice.Item.Name);
+            Assert.Equal(1, twice.Network);
+            Assert.Equal((9, 0), OfflineGlance.PlaceOf("Door_Logic (safety), network 9, Valve_Box (\"DB\"): the input Interlock is always TRUE", "Door_Logic"));
+            Assert.Equal((0, 7), OfflineGlance.PlaceOf("Valves_Text, line 7, \"Valve_5_DB\": the input Interlock is always TRUE", "Valves_Text"));
+            Assert.Equal((0, 0), OfflineGlance.PlaceOf("Lift: step 3 never becomes active, see network 2", "Lift"));       // only the place itself
             Assert.Contains(rows, r => r.Text.StartsWith("block Line_Diag", StringComparison.Ordinal) && r.Item?.Name == "Line_Diag");
 
             OfflineItem Of(string finding) => OfflineGlance.ItemOf(export, "PLC_Line_A", finding);
@@ -981,7 +990,7 @@ namespace TiaMcpBridge.Tests
                     {
                         form.Controls.Add(page);
                         form.Show();
-                        var view = new App.ExportView(export, OfflineGlance.Rows(export), null, i => { }) { Dock = System.Windows.Forms.DockStyle.Fill };
+                        var view = new App.ExportView(export, OfflineGlance.Rows(export), null, (i, network, line) => { }) { Dock = System.Windows.Forms.DockStyle.Fill };
                         page.Controls.Add(view);
                         System.Windows.Forms.Application.DoEvents();
                         tree = view.Tree.Width;
@@ -1008,15 +1017,20 @@ namespace TiaMcpBridge.Tests
             var folder = CopyFixture();
             OfflineExports.Open(folder);
             var export = OfflineExports.FindOrOpen(folder);
+            // a group with more findings than the 8 the app showed before, one of them in network 9
+            var item = export.Items.First(i => i.Name == "Conveyor_Ctrl");
             var rows = OfflineGlance.Rows(export);
+            rows.Add(new OfflineGlance.Row { Plc = item.Plc, Text = "many: 12", IsHead = true, Why = "Why it matters." });
+            for (var n = 1; n <= 12; n++) rows.Add(new OfflineGlance.Row { Plc = item.Plc, Text = "Conveyor_Ctrl, network " + n + ": x", Item = item, Network = n });
             Exception failed = null;
             var ui = new System.Threading.Thread(() =>
             {
                 try
                 {
                     var opened = new System.Collections.Generic.List<OfflineItem>();
+                    var places = new System.Collections.Generic.List<int>();
                     using (var form = new System.Windows.Forms.Form { ClientSize = new System.Drawing.Size(1200, 700) })
-                    using (var view = new App.ExportView(export, rows, null, opened.Add) { Dock = System.Windows.Forms.DockStyle.Fill })
+                    using (var view = new App.ExportView(export, rows, null, (i, network, line) => { opened.Add(i); places.Add(network); }) { Dock = System.Windows.Forms.DockStyle.Fill })
                     {
                         form.Controls.Add(view);
                         form.CreateControl();
@@ -1030,7 +1044,17 @@ namespace TiaMcpBridge.Tests
                         Assert.Equal("Conveyors", ctrl.Parent.Text);
                         Assert.Equal("Line A", ctrl.Parent.Parent.Text);
                         Assert.Equal("Program blocks", ctrl.Parent.Parent.Parent.Text);
-                        Assert.Equal(rows.Count, view.Findings.Items.Count);
+                        // one closed line per group; opened, the reason first and then every finding (the owner, 2026-12-23)
+                        Assert.Equal(rows.Count(r => r.IsHead), view.Findings.Nodes.Count);
+                        Assert.All(view.Findings.Nodes.Cast<System.Windows.Forms.TreeNode>(), n => Assert.False(n.IsExpanded));
+                        var many = view.Findings.Nodes[view.Findings.Nodes.Count - 1];
+                        Assert.Equal(13, many.Nodes.Count);
+                        Assert.Equal("Why it matters.", many.Nodes[0].Text);
+                        view.OpenFinding(many.Nodes[0]);                                               // the reason opens nothing
+                        Assert.Empty(opened);
+                        view.OpenFinding(many.Nodes[9]);
+                        Assert.Equal(9, Assert.Single(places));
+                        opened.Clear();
                         view.OpenItem((OfflineItem)ctrl.Tag);
                         view.OpenItem(export.Items.First(i => i.IsLibraryLink));                       // nothing to open inside a link
                         Assert.Equal("Conveyor_Ctrl", Assert.Single(opened).Name);
@@ -1854,21 +1878,26 @@ namespace TiaMcpBridge.Tests
             var answer = Call("offline_check", new JsonObject { ["what"] = "all" });
             var lines = answer["most_important_first"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray();
             Assert.True(lines.Length <= 40, lines.Length + " lines");
-            Assert.Equal("written in more than one place: 2", lines[0]);
-            Assert.StartsWith("  \"Release\": Door_Logic, network 1 (Coil); Door_Logic_D, network 1 (Coil)", lines[1]);
+            Assert.StartsWith("safety blocks with an interlock", lines[0]);                              // the owner's order (2026-12-23)
+            var others = Array.FindIndex(lines, l => l.StartsWith("interlock, release, enable or bypass", StringComparison.Ordinal));
+            Assert.All(lines.Skip(1).Take(others - 1), l => Assert.Contains(" (safety), ", l));
+            var twice = Array.IndexOf(lines, "written in more than one place: 2");
+            Assert.True(0 < others && others < twice, string.Join(" | ", lines));
+            Assert.StartsWith("  \"Release\": Door_Logic, network 1 (Coil); Door_Logic_D, network 1 (Coil)", lines[twice + 1]);
             var graph = Array.FindIndex(lines, l => l.StartsWith("GRAPH sequences: ", StringComparison.Ordinal));
             var never = Array.FindIndex(lines, l => l.StartsWith("never used by the PLC program: ", StringComparison.Ordinal));
             var limits = Array.FindIndex(lines, l => l.StartsWith("timers and limits: ", StringComparison.Ordinal));
-            Assert.True(0 < graph && graph < never && never < limits, string.Join(" | ", lines));
-            Assert.Contains("  … and ", lines[never + 9]);                                                // 8 shown, then the rest counted
-            Assert.EndsWith("more: offline_check what='never_used'", lines[never + 9]);
+            Assert.True(twice < graph && graph < limits && limits < never, string.Join(" | ", lines));
+            Assert.Contains("  … and ", lines[never + 6]);                                                // 5 shown, then the rest counted
+            Assert.EndsWith("more: offline_check what='never_used'", lines[never + 6]);
             Assert.Equal("offline_check with what='never_used' lists all of each.", answer["see_all"]!.GetValue<string>());
 
             // the same as a table to paste (reviewer, 2026-12-18)
             foreach (var f in Directory.GetFiles(export, "*", SearchOption.AllDirectories)) File.SetLastWriteTime(f, new DateTime(2026, 12, 17, 12, 0, 0));
             var text = Call("offline_check", new JsonObject { ["what"] = "all", ["format"] = "markdown" })["markdown"]!.GetValue<string>();
             Assert.StartsWith("## Check of " + Path.GetFileName(export) + "/PLC_Line_A\n\nExported files dated 2026-12-17.\n\n**INCOMPLETE: ", text);      // Door_Logic names blocks this export does not have
-            Assert.Contains("**\n\n| Check | Finding |\n|---|---|\n| **Written in more than one place** | 2 |\n" +
+            Assert.Contains("**\n\n| Check | Finding |\n|---|---|\n| **Safety blocks with an interlock", text);
+            Assert.Contains("\n| **Written in more than one place** | 2 |\n" +
                               "| | \"Release\": Door_Logic, network 1 (Coil); Door_Logic_D, network 1 (Coil)", text);
             Assert.DoesNotContain("offline_check", text);                                              // for a reader without the tools
             Assert.DoesNotContain(workDir, text);
@@ -2142,7 +2171,8 @@ namespace TiaMcpBridge.Tests
             var two = Call("offline_check", new JsonObject { ["what"] = "interlocks", ["limit"] = 2 });
             Assert.Equal("4 more: limit=6 lists all.", two["left_out"]!.GetValue<string>());
             var all = Call("offline_check", new JsonObject { ["what"] = "all" })["most_important_first"]!.AsArray().Select(l => l!.GetValue<string>()).ToList();
-            Assert.Contains("interlock, release, enable or bypass inputs wired to TRUE or FALSE: 6", all);
+            Assert.Equal("safety blocks with an interlock, release or bypass input wired to TRUE or FALSE: 2", all[0]);
+            Assert.Contains("interlock, release, enable or bypass inputs wired to TRUE or FALSE: 4", all);
             Assert.Contains("  F_Valves (safety), network 1, Valve_Box (\"F_Valve_DB\"): the input Interlock is always TRUE", all);
         }
 
@@ -2819,6 +2849,8 @@ namespace TiaMcpBridge.Tests
         [InlineData("structure: data type Motor: member speed: Int → DInt", "| Data type changed | data type Motor | member speed: Int → DInt |")]
         [InlineData("structure: library versions: 2 library links differ: 1 in version, 1 on one side only. 'used_by' counts the objects of the PLC.", "| Library version changed |  | 2 library links differ: 1 in version, 1 on one side only |")]
         [InlineData("structure: Pump: interface: Input Start added", "| Interface changed | Pump | interface: Input Start added |")]
+        [InlineData("logic: Pump: network 3 only on the left", "| Logic changed | Pump | network 3 removed |")]
+        [InlineData("safety: tags: and 63 more changes", "| Fail-safe I/O tag changed |  | and 63 more changes |")]
         [InlineData("comments: 2 objects differ only in comments or titles: A, B", "| Only comments or titles |  | 2 objects: A, B |")]
         [InlineData("logic: Pump: changed (not read for this summary: offline_compare with name='Pump')", "| Logic changed | Pump | changed, not read for this summary |")]
         [InlineData("values: Data: … 7 more: offline_compare with name='Data'", "| Value changed | Data | … 7 more |")]

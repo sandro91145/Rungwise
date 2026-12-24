@@ -147,6 +147,8 @@ namespace TiaMcpBridge.Offline
             if (change.StartsWith("safety block, ", StringComparison.Ordinal)) change = change.Substring(14);
             if (change == "only on the left (removed)") return (safety ? "Safety block removed" : "Removed", Cell(name), "removed");
             if (change == "only on the right (added)") return (safety ? "Safety block added" : "Added", Cell(name), "added");
+            if (name == "tags") return (safety ? "Fail-safe I/O tag changed" : "Tag changed", "", Cell(change));             // "tags: and 63 more changes"
+            change = Regex.Replace(Regex.Replace(change, @"\bonly on the left\b", "removed"), @"\bonly on the right\b", "added");
             if (tag) return (safety ? "Fail-safe I/O tag changed" : "Tag changed", "tag table " + Cell(name), Cell(change));
             if (type) return ("Data type changed", "data type " + Cell(name), Cell(change));
             var network = Regex.Match(change, @"^(network \d+): (.+)$", RegexOptions.Singleline);

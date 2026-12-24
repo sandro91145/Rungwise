@@ -10,22 +10,20 @@ namespace TiaMcpBridge.App
 {
     /// <summary>
     /// An export folder at a glance (reviewer, 2026-12-18): its PLCs, folders and objects as a tree on the left, what
-    /// offline_check what='all' found on the right; a double-click or Enter on either opens the object. Read only.
+    /// offline_check what='all' found on the right; a double-click or Enter on either opens the object, a finding at its network. Read only.
     /// </summary>
     internal sealed class ExportView : UserControl, IThemed
     {
-        readonly Action<OfflineItem> open;
+        readonly Action<OfflineItem, int, int> open;
 
         internal ModernTree Tree { get; }
-        internal ListView Findings { get; }
+        internal ModernTree Findings { get; }
 
-        public ExportView(OfflineExport export, List<OfflineGlance.Row> rows, ImageList icons, Action<OfflineItem> open)
+        public ExportView(OfflineExport export, List<OfflineGlance.Row> rows, ImageList icons, Action<OfflineItem, int, int> open)
         {
             this.open = open;
             Tree = new ModernTree { Dock = DockStyle.Fill, ImageList = icons, HideSelection = false };
-            Findings = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HeaderStyle = ColumnHeaderStyle.Nonclickable, BorderStyle = BorderStyle.None };
-            Findings.Columns.Add("Worth a look (a list to check, not a verdict)", 900);
-            CellTips.Attach(Findings);
+            Findings = new ModernTree { Dock = DockStyle.Fill, HideSelection = false, ShowNodeToolTips = true };
 
             Tree.BeginUpdate();
             foreach (var plc in export.Plcs)
@@ -54,14 +52,30 @@ namespace TiaMcpBridge.App
             }
             Tree.EndUpdate();
 
+            // closed groups, one line each with its number (the owner, 2026-12-23: 13 double writes and 62 interlocks looked equally important)
+            Findings.BeginUpdate();
+            TreeNode group = null;
             foreach (var row in rows)
-                Findings.Items.Add(new ListViewItem((export.Plcs.Count > 1 && row.IsHead ? row.Plc + ": " : "") + (row.IsHead ? row.Text : "      " + row.Text))
-                    { Tag = row.Item, Font = row.IsHead ? Theme.Semibold(9f) : Theme.Font(9f) });
+            {
+                var text = !row.IsHead ? row.Text : export.Plcs.Count > 1 ? row.Plc + ": " + row.Text : char.ToUpperInvariant(row.Text[0]) + row.Text.Substring(1);
+                var node = new TreeNode(text) { Tag = row, ToolTipText = row.Why ?? row.Text };
+                if (!row.IsHead) { (group?.Nodes ?? Findings.Nodes).Add(node); continue; }
+                Findings.Nodes.Add(group = node);
+                if (row.Why != null) group.Nodes.Add(new TreeNode(row.Why) { ForeColor = SystemColors.GrayText, ToolTipText = row.Why });
+            }
+            Findings.EndUpdate();
 
             Tree.NodeMouseDoubleClick += (s, e) => OpenItem(e.Node.Tag as OfflineItem);
             Tree.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) OpenItem(Tree.SelectedNode?.Tag as OfflineItem); };
-            Findings.ItemActivate += (s, e) => { if (Findings.SelectedItems.Count == 1) OpenItem(Findings.SelectedItems[0].Tag as OfflineItem); };
-            Findings.Resize += (s, e) => Findings.Columns[0].Width = Math.Max(300, Findings.ClientSize.Width - 4);
+            Findings.NodeMouseClick += (s, e) => { if (e.Button == MouseButtons.Left && !Findings.OnChevron(e.Node, e.X)) Fold(e.Node); };
+            // Windows folds on a double-click by itself, after the click has: put back what the click did
+            Findings.NodeMouseDoubleClick += (s, e) => { if (e.Node.Nodes.Count > 0) Fold(e.Node); else OpenFinding(e.Node); };
+            Findings.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode != Keys.Enter || Findings.SelectedNode == null) return;
+                e.Handled = e.SuppressKeyPress = true;
+                if (Findings.SelectedNode.Nodes.Count > 0) Fold(Findings.SelectedNode); else OpenFinding(Findings.SelectedNode);
+            };
 
             var links = export.Items.Count(i => i.IsLibraryLink);
             var incomplete = string.Join(" ", export.Plcs.Select(p => OfflineIncomplete.ForPeople(OfflineIncomplete.Line(export, p))).Where(l => l != null));
@@ -74,6 +88,8 @@ namespace TiaMcpBridge.App
             var sides = new SplitContainer { Dock = DockStyle.Fill, SplitterWidth = 6 };
             sides.Panel1.Controls.Add(Tree);
             sides.Panel2.Controls.Add(Findings);
+            sides.Panel2.Controls.Add(new Label { Dock = DockStyle.Top, Height = 28, Padding = new Padding(8, 0, 0, 0), TextAlign = ContentAlignment.MiddleLeft, Font = Theme.Font(9f), UseMnemonic = false, AutoEllipsis = true,
+                Text = "Worth a look: a list to check, not a verdict. Click a line to open it; double-click a finding to go to its network." });
             Controls.Add(sides);
             Controls.Add(head);
             sides.FixedPanel = FixedPanel.Panel1;                           // a wider window gives the findings the room
@@ -99,7 +115,22 @@ namespace TiaMcpBridge.App
 
         internal void OpenItem(OfflineItem item)
         {
-            if (item != null && !item.IsLibraryLink && item.FullPath != null) open(item);
+            OpenItem(item, 0, 0);
+        }
+
+        void OpenItem(OfflineItem item, int network, int line)
+        {
+            if (item != null && !item.IsLibraryLink && item.FullPath != null) open(item, network, line);
+        }
+
+        internal void OpenFinding(TreeNode node)
+        {
+            if (node?.Tag is OfflineGlance.Row row) OpenItem(row.Item, row.Network, row.Line);
+        }
+
+        static void Fold(TreeNode node)
+        {
+            if (node.IsExpanded) node.Collapse(); else node.Expand();
         }
 
         static TreeNode Node(TreeNodeCollection parent, string text, string icon)

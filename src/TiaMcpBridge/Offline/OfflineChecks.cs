@@ -42,37 +42,41 @@ namespace TiaMcpBridge.Offline
             }
         }
 
-        /// <summary>
-        /// Every check in one answer (reviewer, 2026-12-18): written twice, GRAPH, never used, timers and limits, most important
-        /// first, at most about 40 lines, each check with "and N more" and how to see all of it.
-        /// </summary>
-        static Dictionary<string, object> All(OfflineExport export, string plc)
+        /// <summary>One kind of finding: its head with the number, why it matters, and all its findings.</summary>
+        internal sealed class Group
         {
-            var watch = System.Diagnostics.Stopwatch.StartNew();
-            var lines = new List<string>();
-            var more = new List<string>();
-            void Section(string head, IList<string> rows, int room, string see)
-            {
-                lines.Add(head);
-                foreach (var row in rows.Take(room)) lines.Add("  " + row);
-                if (rows.Count > room)
-                {
-                    lines.Add("  … and " + (rows.Count - room) + " more: offline_check " + see);
-                    more.Add(see);
-                }
-            }
+            public string Head, Why, See;
+            public List<string> Rows = new List<string>();
+            /// <summary>How many what='all' shows; the app shows all.</summary>
+            public int Room;
+        }
 
-            // 1. written in more than one place: the last write wins, a real fault on a machine
+        /// <summary>
+        /// Every check, in the owner's order (2026-12-23): fixed interlocks of safety blocks, other fixed interlocks, written in more
+        /// than one place, GRAPH, then the kinds that are no findings, and what is never used last.
+        /// </summary>
+        internal static List<Group> Groups(OfflineExport export, string plc)
+        {
+            var groups = new List<Group>();
+            string Number(int n) => n == 0 ? "none" : n.ToString();
+
+            // interlocks and bypasses wired to a constant (open inputs only in the check itself)
+            var wired = OfflineInterlocks.Find(export, plc).found.Where(x => x.Listed).ToList();
+            List<string> Lines(bool safety) => wired.Where(x => x.Block.IsSafety == safety).Select(x => x.Block.Name + (safety ? " (safety)" : "") + ", " + x.Text).ToList();
+            var (safe, others) = (Lines(true), Lines(false));
+            groups.Add(new Group { Head = "safety blocks with an interlock, release or bypass input wired to TRUE or FALSE: " + Number(safe.Count), Rows = safe, Room = 8, See = "what='interlocks'",
+                Why = "A safety interlock fixed to TRUE never stops the machine. Check each one with the person responsible for safety." });
+            groups.Add(new Group { Head = "interlock, release, enable or bypass inputs wired to TRUE or FALSE: " + Number(others.Count), Rows = others, Room = 5, See = "what='interlocks'",
+                Why = "An interlock fixed to TRUE never blocks. Check that this is on purpose." });
+
+            // the last write wins: a real fault on a machine
             var twice = WrittenTwice(export, plc, int.MaxValue, false);
             var twiceRows = ((List<Dictionary<string, object>>)twice["written_twice"])
                 .Select(r => r["operand"] + ": " + string.Join("; ", ((List<string>)r["places"]).Take(3)) + (((List<string>)r["places"]).Count > 3 ? "; …" : "")).ToList();
-            Section("written in more than one place: " + (twiceRows.Count == 0 ? "none" : twiceRows.Count.ToString()), twiceRows, 10, "what='written_twice'");
+            groups.Add(new Group { Head = "written in more than one place: " + Number(twiceRows.Count), Rows = twiceRows, Room = 8, See = "what='written_twice'",
+                Why = "The last write in the cycle wins, so the other one may have no effect. Check which one should." });
 
-            // 2. interlocks and bypasses wired to a constant (open inputs only in the check itself)
-            var fixedInputs = OfflineInterlocks.Find(export, plc).found.Where(x => x.Listed).Select(x => x.Block.Name + (x.Block.IsSafety ? " (safety)" : "") + ", " + x.Text).ToList();
-            Section("interlock, release, enable or bypass inputs wired to TRUE or FALSE: " + (fixedInputs.Count == 0 ? "none" : fixedInputs.Count.ToString()), fixedInputs, 8, "what='interlocks'");
-
-            // 3. GRAPH: steps that never start or never end, constant transitions (steps with no actions only counted)
+            // GRAPH: steps that never start or never end, constant transitions (steps with no actions only counted)
             var graph = OfflineGraphChecks.Check(export, plc, int.MaxValue);
             var graphRows = new List<string>();
             var idle = 0;
@@ -82,21 +86,42 @@ namespace TiaMcpBridge.Offline
                         if (line.Contains("steps with no actions")) idle += line.Substring(line.IndexOf(':') + 1).Split(',').Length;
                         else graphRows.Add(b.Key + ": " + line);
             if (!((string)graph["result"]).StartsWith("No GRAPH", StringComparison.Ordinal))
-                Section("GRAPH sequences: " + (graphRows.Count == 0 ? "no step or transition that cannot work" : graphRows.Count + " findings") +
-                        (idle > 0 ? " (" + idle + " steps with no actions, fine for waiting steps)" : ""), graphRows, 8, "what='graph'");
+                groups.Add(new Group { Head = "GRAPH sequences: " + (graphRows.Count == 0 ? "no step or transition that cannot work" : graphRows.Count + " findings") +
+                                              (idle > 0 ? " (" + idle + " steps with no actions, fine for waiting steps)" : ""), Rows = graphRows, Room = 5, See = "what='graph'",
+                    Why = "A step with no way in never runs, and one with no way out stops the sequence there." });
 
-            // 4. never used
+            // timers and limits: values, not faults; counted here
+            var limits = OfflineLimits.Check(export, plc, int.MaxValue, null, null);
+            groups.Add(new Group { Head = "timers and limits: " + limits["result"] + " offline_check what='timers_and_limits' lists them; with other_plc or other_export two lines side by side." });
+
             var never = NeverUsed(export, plc, int.MaxValue);
             var counts = (Dictionary<string, object>)never["counts"];
-            var groups = (Dictionary<string, object>)never["never_used"];
+            var names = (Dictionary<string, object>)never["never_used"];
             var neverRows = new List<string>();
             foreach (var key in new[] { "blocks", "dbs", "data_types", "tags" })
-                if (groups.TryGetValue(key, out var names)) neverRows.AddRange(((List<string>)names).Select(n => key.TrimEnd('s').Replace("data_type", "data type").Replace("db", "DB") + " " + n));
-            Section("never used by the PLC program: " + string.Join(", ", counts.Select(c => c.Key.Replace("_", " ").Replace("dbs", "DBs") + " " + c.Value)), neverRows, 8, "what='never_used'");
+                if (names.TryGetValue(key, out var unused)) neverRows.AddRange(((List<string>)unused).Select(n => key.TrimEnd('s').Replace("data_type", "data type").Replace("db", "DB") + " " + n));
+            groups.Add(new Group { Head = "never used by the PLC program: " + string.Join(", ", counts.Select(c => c.Key.Replace("_", " ").Replace("dbs", "DBs") + " " + c.Value)), Rows = neverRows, Room = 5, See = "what='never_used'",
+                Why = "Not used by the PLC program does not mean not needed: an HMI or another PLC may use it." });
+            return groups;
+        }
 
-            // 5. timers and limits: values, not faults; counted here
-            var limits = OfflineLimits.Check(export, plc, int.MaxValue, null, null);
-            lines.Add("timers and limits: " + limits["result"] + " offline_check what='timers_and_limits' lists them; with other_plc or other_export two lines side by side.");
+        /// <summary>
+        /// Every check in one answer (reviewer, 2026-12-18): Groups, most important first, at most about 40 lines, each check with
+        /// "and N more" and how to see all of it.
+        /// </summary>
+        static Dictionary<string, object> All(OfflineExport export, string plc)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var lines = new List<string>();
+            var more = new List<string>();
+            foreach (var group in Groups(export, plc))
+            {
+                lines.Add(group.Head);
+                foreach (var row in group.Rows.Take(group.Room)) lines.Add("  " + row);
+                if (group.Rows.Count <= group.Room) continue;
+                lines.Add("  … and " + (group.Rows.Count - group.Room) + " more: offline_check " + group.See);
+                if (!more.Contains(group.See)) more.Add(group.See);
+            }
 
             var answer = new Dictionary<string, object>
             {

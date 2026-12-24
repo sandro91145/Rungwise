@@ -958,7 +958,8 @@ namespace TiaMcpBridge.App
             }
         }
 
-        void OpenXmlFile(string path)
+        /// <summary>network, line: where to go in the block, 0 for its start.</summary>
+        void OpenXmlFile(string path, int network = 0, int line = 0)
         {
             var page = documents.Add(new DocPage(Path.GetFileNameWithoutExtension(path)) { Name = "file|" + path, ToolTipText = path });
             try
@@ -967,14 +968,18 @@ namespace TiaMcpBridge.App
                 if (ext == "scl" || ext == "db" || ext == "udt" || ext == "awl")
                 {
                     // a backup saved as source (the block could not be exported as XML), or an SCL file of an export
-                    SetContent(page, WithCompareBar(SourceView.Create(File.ReadAllText(Offline.OfflineExport.Io(path))), path));
+                    var source = SourceView.Create(File.ReadAllText(Offline.OfflineExport.Io(path)));
+                    SetContent(page, WithCompareBar(source, path));
+                    if (line > 0) BeginInvoke((Action)(() => ApplyFocus(source, new Usage { Line = line, Operand = "" })));
                     return;
                 }
                 var tags = ext == "xml" ? Offline.OfflineCompare.TagRows(path) : null;
                 if (tags != null) { SetContent(page, WithCompareBar(TagGrid(tags), path)); return; }      // a tag table has no networks to draw
                 var block = SimaticMl.Parse(File.ReadAllText(Offline.OfflineExport.Io(path)), Offline.OfflineExport.LanguageFor(path));
                 page.Text = block.Name ?? page.Text;
-                SetContent(page, WithCompareBar(BlockView(block), path));
+                var view = BlockView(block);
+                SetContent(page, WithCompareBar(view, path));
+                if (network > 0) BeginInvoke((Action)(() => { if (!view.IsDisposed) view.ShowNetwork(network, null); }));
             }
             catch (Exception e) { ShowMessage(page, "Could not read " + path + ": " + Offline.PlainWords.Why(e)); }
         }
@@ -1016,7 +1021,7 @@ namespace TiaMcpBridge.App
                     var rows = Offline.OfflineGlance.Rows(export);
                     BeginInvoke((Action)(() =>
                     {
-                        SetContent(page, new ExportView(export, rows, icons, item => OpenXmlFile(item.FullPath)));
+                        SetContent(page, new ExportView(export, rows, icons, (item, network, line) => OpenXmlFile(item.FullPath, network, line)));
                         SetStatus("Opened the export " + export.Name + ": " + export.Items.Count + " objects");
                     }));
                 }

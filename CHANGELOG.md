@@ -14,6 +14,10 @@ the number of changes with one short line on the safety program, and a table in 
 before → after. A changed safety program or an incomplete export stands first and in full; a changed F-DB start value counts as a
 safety change. What a value means is only said where a comment in the export says it.
 
+**"Worth a look" in the app as a short list.** An opened export folder shows one closed line per kind of finding with its number: safety
+blocks with a fixed interlock first, what is never used last. Opened, a line says why it matters and lists every finding (it stopped at
+"and 3 more"); a finding opens its block at the network it names. `offline_check what=all` has the same order.
+
 **Names as the project writes them.** A search typed in another letter case (`vanne ouverte/ç` for `Vanne ouverte/Ç`) always found the
 uses, but `tag_notes` and the first line of `why_off` repeated the name as typed. They now name the tag as written. A test reads names with
 spaces, `/`, `ç`, `é` and umlauts, comments with quotes, and folders with spaces through every offline tool and the compare.

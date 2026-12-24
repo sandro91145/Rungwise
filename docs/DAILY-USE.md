@@ -108,8 +108,8 @@ that works without it. Nothing here changes the PLC, the project or the export.
    `C:\Exports\Line_A_2026-12-18`. The next *Synchronize* overwrites the workspace folder, and then there is nothing to
    compare with.
 3. **Open it.** In the TIA MCP Bridge app: the button *Open an export folder*, then pick the dated folder (not the folder
-   above it). On the left is the PLC as TIA Portal shows it, on the right what is worth a look; a double-click opens the
-   block. Or ask Claude: "open the export in C:\Exports\Line_A_2026-12-18".
+   above it). On the left is the PLC as TIA Portal shows it, on the right what is worth a look, one line per kind with its
+   number: a click (or Enter) opens it, with why it matters and every finding; a double-click opens the block at that network. Or ask Claude: "open the export in C:\Exports\Line_A_2026-12-18".
 4. **Compare with last week.** In the app: the button *Compare two export folders*, first the older folder, then the newer
    one; a double-click shows one block side by side. Or ask Claude: "compare C:\Exports\Line_A_2026-12-11 with
    C:\Exports\Line_A_2026-12-18, briefly".
@@ -144,8 +144,8 @@ TIA Portal; nothing is changed. The names below are made up: use your own.
    counts per kind (blocks, DBs, data types, tag tables) and, under `not_read`, the HMI and hardware files it skipped. (`offline_open`)
    Files it could not read are named one by one; the rest still works.
 2. **Every check at once:** "run every check on it". A good answer fits on one screen (about 40 lines), most important
-   first: outputs written in more than one place, GRAPH steps or transitions that cannot work, what is never used, then
-   timers and limits as counts. Each part ends with "and N more" and the call that lists all of it. (`offline_check`, `what=all`)
+   first: safety blocks with a fixed interlock, other fixed interlocks, outputs written in more than one place, GRAPH steps or
+   transitions that cannot work, timers and limits as counts, and what is never used last. Each part ends with "and N more" and the call that lists all of it. (`offline_check`, `what=all`)
 3. **Look closer at what stands out:** "list all outputs written twice", then for one of them "why is Conveyor_Run off?".
    A good trace says in words which network writes it and what must be true ("on when "Door_Closed" AND NOT "Fault""),
    and where each condition comes from, 3 levels back: an input with its address, a value set inside an FB with where it

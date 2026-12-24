@@ -615,9 +615,12 @@ namespace TiaMcpBridge.App
 
         int ChevronX(TreeNode n) => 6 + n.Level * IndentPx;
 
+        /// <summary>A click there folds the node in OnNodeMouseClick.</summary>
+        internal bool OnChevron(TreeNode n, int x) => n.Nodes.Count > 0 && x >= ChevronX(n) - 2 && x <= ChevronX(n) + 16;
+
         protected override void OnNodeMouseClick(TreeNodeMouseClickEventArgs e)
         {
-            if (e.Button == MouseButtons.Left && e.Node.Nodes.Count > 0 && e.X >= ChevronX(e.Node) - 2 && e.X <= ChevronX(e.Node) + 16)
+            if (e.Button == MouseButtons.Left && OnChevron(e.Node, e.X))
             {
                 if (e.Node.IsExpanded) e.Node.Collapse(); else e.Node.Expand();
             }
