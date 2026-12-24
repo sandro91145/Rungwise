@@ -10,7 +10,7 @@
    TYPE Space Grotesk 700 + Inter
    LAYOUT laptop: finding + figures across the top, line full width beneath, then columns per stage; phone: line turns vertical
    UPDATE: the reviewer session ticks items here (DATA below) when docs/BACKLOG.md marks them done, and republishes */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0c0c);--ink:light-dark(#0b0c0c,#f2f4f3);--mute:light-dark(#5b605e,#a3aaa7);--rule:light-dark(#dfe3e1,#2a2e2d);--mint:light-dark(#b8f5d0,#b8f5d0);--mintink:#0b0c0c;--field:light-dark(#b8f5d0,#173527);--you:light-dark(#0b0c0c,#b8f5d0);--tick:light-dark(#0f7a43,#b8f5d0)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0c0c);--ink:light-dark(#0b0c0c,#f2f4f3);--mute:light-dark(#5b605e,#a3aaa7);--rule:light-dark(#dfe3e1,#2a2e2d);--mint:light-dark(#b8f5d0,#b8f5d0);--mintink:#0b0c0c;--field:light-dark(#b8f5d0,#173527);--you:light-dark(#0b0c0c,#b8f5d0);--tick:light-dark(#0f7a43,#b8f5d0);--b1:light-dark(#7f1d1d,#fbd3cb);--b2:light-dark(#c4564a,#e58a7c);--b3:light-dark(#e0958a,#ad4a3f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -83,6 +83,21 @@ details.fin[open] summary::before{content:"▾ "}
 .bar i{display:block;height:14px;background:var(--ink);border-radius:2px;min-width:2px}
 .bar b{text-align:right;font-variant-numeric:tabular-nums}
 .foot{font-size:13px;color:var(--mute)}
+/* bugs: one ramp, darkest (dark theme: lightest) = most serious */
+.bugs .bar{grid-template-columns:8.5em minmax(0,1fr) 3em}
+.bugs .stack{display:flex;gap:2px}
+.bugs .stack i{height:22px;border-radius:0;min-width:3px}
+.bugs .stack i:last-child{border-radius:0 4px 4px 0}
+.k1{background:var(--b1)!important}.k2{background:var(--b2)!important}.k3{background:var(--b3)!important}
+.leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;margin-bottom:10px}
+.leg i,.sev i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px}
+.bugtab{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px;font-variant-numeric:tabular-nums}
+.bugtab th,.bugtab td{text-align:right;padding:5px 4px;border-bottom:1px solid var(--rule)}
+.bugtab th:first-child,.bugtab td:first-child{text-align:left}
+.bugtab th{color:var(--mute);font-weight:600;vertical-align:bottom}
+.sev{white-space:nowrap}
+.bugs li{justify-content:space-between}.bugs li .where{flex:none;font-size:12px;color:var(--mute)}
+@media(max-width:600px){.bugtab{font-size:12px}.bugtab th,.bugtab td{padding:5px 2px}.bugtab td:first-child{white-space:nowrap}}
 @media(max-width:820px){.top,.pace{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){
 .line{grid-template-columns:minmax(0,1fr);gap:18px;margin-top:20px}
@@ -115,6 +130,20 @@ details.fin[open] summary::before{content:"▾ "}
   <div class="cols" id="cols"></div>
 </div></section>
 
+<section class="band" style="padding-top:0"><div class="wrap pace bugs" style="align-items:start">
+  <div>
+    <h2 id="bugh">Bugs</h2>
+    <p>By the week they were found. Serious: a wrong answer, lost work, or a guard that lets something through. More bugs can also mean harder tests, so watch the serious ones.</p>
+    <p class="foot" style="margin-top:8px">Up to 23 Dec the list was filled in afterwards, and the ratings are estimates. The rule for 1.0: two weeks of your normal use without a serious bug.</p>
+  </div>
+  <div>
+    <div class="leg"><span><i class="k1"></i>Serious</span><span><i class="k2"></i>Annoying</span><span><i class="k3"></i>Small</span></div>
+    <div class="bars" id="bugbars"></div>
+    <details class="fin"><summary>Show the numbers</summary><div id="bugtab"></div></details>
+    <details class="fin"><summary id="bugopenh"></summary><ul id="bugopen"></ul></details>
+  </div>
+</div></section>
+
 <section class="band field"><div class="wrap pace">
   <div>
     <h2>The VM closes items fast; the open list is the work of a few days</h2>
@@ -130,8 +159,8 @@ details.fin[open] summary::before{content:"▾ "}
 <script>
 {
 /* ===== DATA: edit here when items finish. An item: [text, who ("vm" | "you"), done day or ""] ===== */
-const ASOF="24 Dec, 00:10 UTC · work now in Rungwise";
-const FIGS=[["825","tests passing"],["398","backlog items done"],["12","open for the VM"],["2","of your tasks hold up 1.0"],["789","commits since v0.14.2"]];
+const ASOF="24 Dec, 00:45 UTC · work now in Rungwise";
+const FIGS=[["825","tests passing"],["398","backlog items done"],["12","open for the VM"],["2","of your tasks hold up 1.0"],["791","commits since v0.14.2"]];
 const DAYS=[["4 Dec",48],["5 Dec",3],["6 Dec",17],["7 Dec",139],["8 Dec",23],["9 Dec",7],["10 Dec",73],["13 Dec",3],["14 Dec",95],["17 Dec",55],["18 Dec",92],["19 Dec",13],["20 Dec",21],["21 Dec",27],["22 Dec",13],["23 Dec",13]];
 const OPEN=5;
 const COLS=[
@@ -158,6 +187,8 @@ const YOU=[
 const YOU_GROUPS={"1":"On the VM: unblocks the VM's work","2":"Short tests with the newest build (C:\\TIA-MCP-builds, the newest folder)","3":"Decisions"};
 /* VM items that cannot finish before one of yours */
 const WAITS=["What a long wait looks like in Claude Desktop","The release candidate installed from GitHub, as a user would","A technician’s first hour, from the README","A new user’s first day on Claude Desktop, end to end"];
+/* written by tools/bug-count.py from docs/BUGS.md; do not edit by hand */
+const BUGS={"weeks": [{"from": "2026-12-06", "to": "2026-12-06", "found": [5, 5, 0], "new": 0, "owner": 0, "fixed": 10}, {"from": "2026-12-07", "to": "2026-12-13", "found": [12, 11, 3], "new": 2, "owner": 0, "fixed": 26}, {"from": "2026-12-14", "to": "2026-12-20", "found": [13, 17, 3], "new": 14, "owner": 1, "fixed": 33}, {"from": "2026-12-21", "to": "2026-12-27", "found": [10, 20, 7], "new": 12, "owner": 7, "fixed": 26}], "open": [["serious", "An argument a tool does not have is ignored without a word, so a list looks filtered"], ["annoying", "A lost change is still marked as changed in the app"], ["annoying", "A tag table with many data types takes 21 s to list"], ["annoying", "Worth a look: a finding opens its block at network 1, not at the network it names"], ["annoying", "Worth a look: the list ends at \"and 3 more\" with no way to see the rest"], ["annoying", "After Enter opens a block, you cannot see where the keyboard focus is"], ["annoying", "Opening a block showed only \"Loading\" for more than 9 seconds"], ["small", "A write on a big project looks for a free block number twice, about 3 s"], ["small", "Escape does not close Open project"], ["small", "White areas in the lists of the dark theme"], ["small", "Several tabs carry the same name"]], "total": 106};
 /* ===== end of DATA ===== */
 
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -190,6 +221,17 @@ document.getElementById('track').style.width=(40+20*d3/n3).toFixed(1)+'%';
 
 document.getElementById('cols').innerHTML=COLS.map((c,k)=>{const [d,n]=count(c);const p=(d/n*100).toFixed(1);
  return `<div class="col ${k===1?'now':''}"><h2>${c.t}</h2><div class="sub">${c.sub}</div><div class="prog"><span>${d} of ${n} done</span><i style="--p:${p}%"></i></div><div class="none">${n-d?`${n-d} open, listed above`:'Nothing open'}</div><details class="fin"><summary>Show the ${d} finished</summary>${c.groups.map(g=>{const fin=g[1].filter(i=>i[2]);return fin.length?`<div class="grp">${g[0]}</div><ul>${fin.map(([t,who,done])=>`<li class="done ${who==='you'?'you':''}"><span class="box"></span><span class="txt">${clean(t)}</span><span class="who">✓ ${done}</span></li>`).join('')}</ul>`:''}).join('')}</details></div>`}).join('');
+
+const dm=(s)=>{const [,m,d]=s.split('-');return +d+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]};
+const SEV=['serious','annoying','small'];
+const wk=(w,i)=>i===BUGS.weeks.length-1?'Since '+dm(w.from):w.from===w.to?dm(w.to):(w.from.slice(5,7)===w.to.slice(5,7)?+w.from.slice(8)+'':dm(w.from))+' to '+dm(w.to);
+const sum=a=>a.reduce((x,y)=>x+y,0),bmax=Math.max(...BUGS.weeks.map(w=>sum(w.found)));
+const nser=BUGS.open.filter(b=>b[0]==='serious').length;
+document.getElementById('bugh').textContent=`Bugs: ${BUGS.open.length} open, ${nser||'none'} of them serious`;
+document.getElementById('bugbars').innerHTML=BUGS.weeks.map((w,i)=>`<div class="bar"><span>${wk(w,i)}</span><span class="stack" style="width:${(sum(w.found)/bmax*100).toFixed(1)}%">${w.found.map((n,k)=>n?`<i class="k${k+1}" style="flex:${n}" title="${wk(w,i)}: ${n} ${SEV[k]}"></i>`:'').join('')}</span><b>${sum(w.found)}</b></div>`).join('');
+document.getElementById('bugtab').innerHTML='<table class="bugtab"><tr><th>Found</th><th>Serious</th><th>Annoying</th><th>Small</th><th>From new code</th><th>Found by you</th><th>Fixed</th></tr>'+BUGS.weeks.map((w,i)=>`<tr><td>${wk(w,i)}</td>${[...w.found,w.new,w.owner,w.fixed].map(n=>`<td>${n}</td>`).join('')}</tr>`).join('')+'</table>';
+document.getElementById('bugopenh').textContent=`Show the ${BUGS.open.length} open bugs`;
+document.getElementById('bugopen').innerHTML=BUGS.open.map(b=>`<li><span class="txt">${esc(b[1])}</span><span class="where sev"><i class="k${SEV.indexOf(b[0])+1}"></i>${b[0]}</span></li>`).join('');
 
 const max=Math.max(...DAYS.map(d=>d[1]),OPEN);
 document.getElementById('bars').innerHTML=DAYS.map(d=>`<div class="bar"><span>${d[0]}</span><i style="width:${(d[1]/max*100).toFixed(1)}%"></i><b>${d[1]}</b></div>`).join('')+`<div class="bar"><span>Open</span><i style="width:${(OPEN/max*100).toFixed(1)}%;background:transparent;border:2px dashed currentColor"></i><b>${OPEN}</b></div>`;

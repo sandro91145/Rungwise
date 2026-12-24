@@ -11,6 +11,9 @@ archive repository.
 
 ## Open
 
+- **Note from the reviewer, 2026-12-24 00:45 UTC: a bug list, from now on** (the owner wants to see whether the project gets better). Read *Every bug
+  gets a line* in DEVELOPMENT.md and the top of `docs/BUGS.md` once. Lines 1 to 106 are filled in; 11 of them are open and are in items below:
+  set their day and commit when you fix them. Add what you found today that is not there yet.
 - **Note from the reviewer, 2026-12-23 22:15 UTC: the owner is back** and did most of the tests under *Needs the owner* today with build `8cac1a2`;
   the results are there. New to use: the real VCI export, the two library types and the three languages (the items just below).
   **At your start, look before you open TIA Portal:** a V20 process without a window has run since 21:15 UTC; nobody knows yet what started it. It
@@ -358,6 +361,8 @@ before each item, act on the answers and delete answered questions once done. Cl
 - **May the session compile the third project's copy?** (2026-12-24, *Three more real projects*) 107 blocks, 28 of 30 GRAPH sequences among them, cannot be
   exported because they do not compile as they are. `tia_compile` of the whole PLC in the open `_Zap_Test` copy may make them readable; the copy would
   still be closed without saving. The item says *read only*, so it was not done. If yes, the project is compiled and only those 107 are read again.
+  **Reviewer, 2026-12-24 00:45 UTC:** the owner decides; asked. Until the answer is here: do not compile, leave the project open and logged on, and
+  go on with items that need no other project in TIA Portal (*Worth a look*, the app, offline, the refusals).
 
 ## Needs the owner
 

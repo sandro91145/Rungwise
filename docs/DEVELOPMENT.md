@@ -106,6 +106,10 @@ bridge on its own. In that VM, these rules replace the ones above where they dif
   a step is only pushed when both suites pass, like any push. Never leave a test project open with unsaved changes between steps: close
   it without saving. Long exports and runs skip what is already there, so they can be started again. **On start:** look at `git status`,
   the *Progress:* lines and whether a TIA Portal is still open with a `_Test` copy, before taking a new item.
+- **Every bug gets a line in `docs/BUGS.md`** (owner, 2026-12-24), in the same push as the finding or the fix: what was wrong in plain words,
+  found, fixed (or `open`), how serious, who found it, old or new code, commit. The meanings stand at the top of that file; between two levels take
+  the higher. Then run `python tools/bug-count.py`: it checks the list and updates the road page. Do not change older lines but for the fix.
+  The reviewer checks the ratings. A bug that waits also needs its backlog item. No real names there either: it is public.
 - **Real exports as fixtures:** blocks of the copy may be exported into `tests/TiaMcpBridge.Tests/Fixtures/SimaticML/` for tests,
   but anonymised (no customer, plant or person names, no IP addresses).
 - **Feature freeze until 1.0:** no new tools or features, only fixes, tests and documentation. A new idea goes under

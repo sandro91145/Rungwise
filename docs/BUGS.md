@@ -1,0 +1,134 @@
+# Bugs
+
+One line per bug, to see whether the project gets better (owner, 2026-12-24). `python tools/bug-count.py` checks the list, counts
+it by week and puts the numbers on the road page.
+
+**What counts:** Rungwise did something wrong, for anyone who could have met it in a build of `main`. Not a bug: a wish, a missing feature, a new
+layout, a test or a script that fails, a problem in the project itself. A bug found and fixed before its code was pushed is not listed.
+
+| How serious | Meaning |
+|---|---|
+| **serious** | A wrong or incomplete answer that looks right, lost work, or a guard (safety, backup, read-only, right project) that lets something through |
+| **annoying** | Slow, unclear, awkward, or an error that stops you, but nothing wrong is taken for true |
+| **small** | Looks or wording |
+
+- **Found by:** `owner` (add "in use" to the text when it was normal work, not a test), `VM` (its tests) or `reviewer`.
+- **Origin:** `new` when the code it is in was less than two weeks old, otherwise `old`.
+- **Who writes:** the VM adds the line when it finds a bug, and the day and commit when it is fixed. The reviewer checks every rating within
+  about an hour and may change it. Between two levels, take the higher one.
+- **Reading it:** more bugs in a week can mean harder tests, not a worse program. Look at serious bugs, at bugs the owner meets in use, and at
+  new ones.
+- **For 1.0:** two weeks of the owner's normal use without a serious bug.
+
+**Lines 1 to 106 were filled in afterwards** (reviewer, 2026-12-24) from the changelog, the backlog and the commits since 2026-12-04. Their
+ratings, origin and who found them are estimates, "found" is mostly the day of the fix, and smaller ones are surely missing.
+Commits before 2026-12-20 are in the older, private repository.
+
+| No. | Found | Fixed | How serious | Found by | Origin | What was wrong | Commit |
+|---|---|---|---|---|---|---|---|
+| 1 | 2026-12-06 | 2026-12-06 | serious | VM | old | Where used: a data type or FB used only in a declaration showed 0 uses | 7ddd4ec |
+| 2 | 2026-12-06 | 2026-12-06 | serious | VM | old | Where used: Array DBs of a data type were missing | 350a8e3 |
+| 3 | 2026-12-06 | 2026-12-06 | serious | VM | old | Where used: operands in GRAPH step actions were missing | bb9f57c |
+| 4 | 2026-12-06 | 2026-12-06 | serious | VM | old | Read-only mode still allowed upgrading a project and closing it with save | 12ed626 |
+| 5 | 2026-12-06 | 2026-12-06 | serious | VM | old | Pending changes used by the app and Claude at once: a saved status could be lost, a change applied twice | d7042f0 |
+| 6 | 2026-12-06 | 2026-12-06 | annoying | VM | old | tia_create_block and tia_add_call copied one text into every project language | 5cec322 |
+| 7 | 2026-12-06 | 2026-12-06 | annoying | VM | old | An object that cannot be read was tried again on every search | 1871d8d |
+| 8 | 2026-12-06 | 2026-12-06 | annoying | VM | old | tia_status left out a running TIA Portal V20 | 7cebeac |
+| 9 | 2026-12-06 | 2026-12-06 | annoying | VM | old | Lists, searches, backups and pending changes could give answers too big to use | 3c28caa |
+| 10 | 2026-12-06 | 2026-12-06 | annoying | VM | old | tia_write_tags stored tags that TIA Portal rejects where they are used | cd586cf |
+| 11 | 2026-12-07 | 2026-12-07 | serious | VM | old | A tag TIA Portal refused was counted as written | 6e6a251 |
+| 12 | 2026-12-07 | 2026-12-07 | serious | reviewer | new | The faster check could take a fail-safe module without a parameter value for a normal one | 64f867e |
+| 13 | 2026-12-07 | 2026-12-07 | serious | VM | old | Safety guards let a change through when TIA Portal did not answer their question | b571daa |
+| 14 | 2026-12-07 | 2026-12-07 | serious | VM | old | A pending change could be applied to another project of the same name | 2106dbc |
+| 15 | 2026-12-07 | 2026-12-07 | serious | VM | old | Backups of a project copy with the same name were listed and restored as its own | 144a0f6 |
+| 16 | 2026-12-07 | 2026-12-07 | serious | VM | old | A tag table was changed without a backup | d91842e |
+| 17 | 2026-12-07 | 2026-12-07 | serious | VM | old | An import or a restore replaced a know-how protected block | 8432213 |
+| 18 | 2026-12-07 | 2026-12-07 | serious | VM | old | A block no backup can be made of was replaced without asking | 2765493 |
+| 19 | 2026-12-07 | 2026-12-07 | serious | VM | old | A tag of a data type counted as one byte, so its overlap with fail-safe I/O was not seen | 2765493 |
+| 20 | 2026-12-07 | 2026-12-07 | annoying | VM | old | An apply cut off by a crash still showed as pending, as if nothing had happened | 65ec932 |
+| 21 | 2026-12-07 | 2026-12-07 | annoying | VM | old | Two bridges lost each other's log lines and activity entries | dc22c79 |
+| 22 | 2026-12-07 | 2026-12-07 | annoying | VM | old | One project opened under two spellings of its path counted as two | 484c37d |
+| 23 | 2026-12-07 | 2026-12-07 | annoying | VM | old | A cancelled logon did not end the wait | 6e835bc |
+| 24 | 2026-12-07 | 2026-12-07 | annoying | VM | old | Setup's Fix ended in an error without administrator rights | a53a721 |
+| 25 | 2026-12-08 | 2026-12-08 | serious | VM | old | Deleting a block did not name a use added just before | b82dd38 |
+| 26 | 2026-12-08 | 2026-12-08 | annoying | VM | old | Saved logons could be lost when two bridges saved at once | cbc97df |
+| 27 | 2026-12-08 | 2026-12-08 | annoying | VM | old | A bridge updated while it ran still connected, and TIA Portal asked about the old program | 4f28471 |
+| 28 | 2026-12-08 | 2026-12-08 | small | VM | old | A failed write left the folder it had made | e049fcc |
+| 29 | 2026-12-10 | 2026-12-10 | serious | VM | old | Read-only did not hold in the app: it could still apply and restore | 9478696 |
+| 30 | 2026-12-10 | 2026-12-10 | annoying | VM | old | A written data type stayed "not compiled" | ef6d4d4 |
+| 31 | 2026-12-10 | 2026-12-10 | annoying | VM | old | Two bridges lost entries of the change log and the remembered folders | e9f0dc3 |
+| 32 | 2026-12-10 | 2026-12-10 | annoying | VM | old | A refused Openness access was reported as "nobody answered" | 4b2aa0d |
+| 33 | 2026-12-10 | 2026-12-10 | annoying | VM | old | With read-only and review mode both on, the app and Claude were told the wrong one | c3f4b78 |
+| 34 | 2026-12-10 | 2026-12-10 | small | VM | old | Read-only answered "Unknown tool" for a tool it leaves out | 1b7760a |
+| 35 | 2026-12-10 | 2026-12-10 | small | VM | old | A killed bridge left temporary files behind | 7433597 |
+| 36 | 2026-12-10 | 2026-12-13 | serious | reviewer | new | A data type's size was kept between calls, so the fail-safe I/O check could use an old one | afa72a6 |
+| 37 | 2026-12-14 | 2026-12-14 | serious | VM | old | A failed write could say "Nothing was changed" after a real change | c953e11 |
+| 38 | 2026-12-14 | 2026-12-14 | serious | VM | old | Tags TIA Portal refused, or a source it did nothing for, still counted as a success | 0ce53ec |
+| 39 | 2026-12-14 | 2026-12-14 | serious | VM | old | An import or a restore replaced a tag table without a backup | c901522 |
+| 40 | 2026-12-14 | 2026-12-14 | serious | VM | old | Bool arrays with more dimensions were measured too short in front of fail-safe I/O | a7f5106 |
+| 41 | 2026-12-14 | 2026-12-14 | annoying | VM | old | Arguments in the wrong shape gave an unclear error | 9884567 |
+| 42 | 2026-12-14 | 2026-12-14 | annoying | VM | old | A pending change read while another program rewrites it could look empty | 4dbfff3 |
+| 43 | 2026-12-14 | 2026-12-14 | annoying | VM | old | tia_add_call left an instance DB behind when the call was wrong | a903a1e |
+| 44 | 2026-12-14 | 2026-12-14 | annoying | VM | old | tia_write_source had made the blocks before it refused the number | 552d60c |
+| 45 | 2026-12-14 | 2026-12-14 | annoying | VM | old | A big fail-safe block came in one answer of up to 700 KB | 5b97cfd |
+| 46 | 2026-12-14 | 2026-12-14 | annoying | VM | old | A big GRAPH sequence showed only the names of its steps | 1af8812 |
+| 47 | 2026-12-14 | 2026-12-14 | small | owner | old | Cut-off text in the app's lists could not be read | b0e54ff |
+| 48 | 2026-12-14 | 2026-12-14 | small | VM | old | A block only compiled to be read was reported as a change | 7a8aa4f |
+| 49 | 2026-12-17 | 2026-12-17 | annoying | VM | old | Three networks of a long STL block came back as 104 KB | dc6b647 |
+| 50 | 2026-12-17 | 2026-12-17 | annoying | VM | old | A tag array with a constant as its bound was refused near fail-safe I/O | 99a59ce |
+| 51 | 2026-12-18 | 2026-12-18 | annoying | VM | new | The offline compare reported changes that were only layout in SCL | f15c5ab |
+| 52 | 2026-12-18 | 2026-12-18 | annoying | VM | new | Offline: files deeper than 260 characters were not read in the app | 1afa2ab |
+| 53 | 2026-12-20 | 2026-12-20 | serious | VM | new | why_off: a trace ended at a timer, "not in the export" | 74cc2ff |
+| 54 | 2026-12-20 | 2026-12-20 | serious | VM | new | why_off: a network that a jump passes over was not said to be skipped | 74cc2ff |
+| 55 | 2026-12-20 | 2026-12-20 | serious | VM | new | why_off: a condition fixed to FALSE was not said to be never true | 74cc2ff |
+| 56 | 2026-12-20 | 2026-12-20 | annoying | VM | new | why_off: a plant input that a test block also writes was not named as an input | 74cc2ff |
+| 57 | 2026-12-20 | 2026-12-20 | annoying | VM | new | why_off: it did not say where the writing block is called | 74cc2ff |
+| 58 | 2026-12-20 | 2026-12-20 | annoying | VM | old | A big SCL, DB or data type source came in one answer of over 90 KB | 74cc2ff |
+| 59 | 2026-12-20 | 2026-12-20 | annoying | VM | old | A big STL block opened without its code in the app | 74cc2ff |
+| 60 | 2026-12-20 | 2026-12-20 | annoying | VM | new | Offline showed comments in the wrong language, and called another language's text a change | 16a2e4a |
+| 61 | 2026-12-20 | 2026-12-20 | serious | VM | new | Offline compare: a damaged file counted as a removed block, also a safety block | 56ec576 |
+| 62 | 2026-12-20 | 2026-12-20 | serious | VM | new | Offline: an export some folders deeper opened as a PLC, and its safety program showed as changed | 56ec576 |
+| 63 | 2026-12-20 | 2026-12-20 | serious | VM | new | Offline: half an SCL file was read as a whole block | 56ec576 |
+| 64 | 2026-12-20 | 2026-12-20 | serious | VM | new | Offline: "no uses" or "not written" did not say that files were missing | b1c678b |
+| 65 | 2026-12-20 | 2026-12-20 | serious | VM | new | Offline compare: a V20 to V21 upgrade showed 102 changed blocks and a changed safety program | c1a0c5e |
+| 66 | 2026-12-20 | 2026-12-20 | small | VM | new | The release candidate called itself 0.15.0, like the final version | c1a0c5e |
+| 67 | 2026-12-20 | 2026-12-20 | annoying | VM | old | tia_status left out a refused access while an export was open | b7fdca5 |
+| 68 | 2026-12-20 | 2026-12-20 | annoying | VM | old | With two PLCs, the app showed the same block of both as one | 90bdfec |
+| 69 | 2026-12-20 | 2026-12-20 | serious | VM | old | Where used: an address showed 0 uses when the program uses its tag | 9de7562 |
+| 70 | 2026-12-21 | 2026-12-21 | serious | VM | new | The offline safety check and compare did not say that DBs under System blocks are missing | 9162c0d |
+| 71 | 2026-12-21 | 2026-12-21 | annoying | VM | old | A block under System blocks was "not found", with advice that does not help | 04a3006 |
+| 72 | 2026-12-21 | 2026-12-21 | small | VM | new | Offline answers repeated a tag name as typed, not as the project writes it | 05e5f0c |
+| 73 | 2026-12-21 | 2026-12-21 | annoying | VM | old | Old caches and finished changes were never deleted | aadb02a |
+| 74 | 2026-12-21 | 2026-12-21 | annoying | VM | old | The app's buttons did not work with the keyboard | c66a6c6 |
+| 75 | 2026-12-21 | 2026-12-21 | annoying | VM | old | At 150% scaling the app and setup were bigger than the screen | c66a6c6 |
+| 76 | 2026-12-21 | 2026-12-21 | annoying | VM | new | A changed F-DB start value was listed under values, not under safety | 3153753 |
+| 77 | 2026-12-21 | 2026-12-21 | annoying | VM | old | With another program's access window open, the bridge asked to allow itself again | 76e8cb6 |
+| 78 | 2026-12-21 | 2026-12-21 | serious | VM | new | Offline answers came from the old files after a new export into the same folder | 7d4239c |
+| 79 | 2026-12-21 | 2026-12-21 | annoying | VM | old | A damaged search cache made every search fail | b5a2a77 |
+| 80 | 2026-12-21 | 2026-12-21 | small | VM | old | An error named the wrong setting for the Openness path | 6325efb |
+| 81 | 2026-12-22 | 2026-12-22 | annoying | VM | old | Reading an SCL block by network gave 907 KB | 592403e |
+| 82 | 2026-12-22 | 2026-12-22 | annoying | VM | new | With the smaller limit, a compare listed 1 of 235 changed objects on its first page | e52365e |
+| 83 | 2026-12-22 | 2026-12-22 | serious | VM | old | A bit or byte of an operand lost its address: #mask.%X0 read as #mask | cc4fa17 |
+| 84 | 2026-12-22 | 2026-12-22 | serious | VM | old | STL left out what a call compares: greater than and less than read the same | cc5a46b |
+| 85 | 2026-12-22 | 2026-12-22 | serious | VM | new | A safety acknowledgement was "not written by the PLC", though a call wires it | 034fa09 |
+| 86 | 2026-12-22 | 2026-12-22 | annoying | VM | new | Half of the fixed interlocks listed were message blocks, not interlocks | 034fa09 |
+| 87 | 2026-12-22 | 2026-12-22 | annoying | VM | old | When TIA Portal closed during a call, the answer told you to fix correct code | 2419501 |
+| 88 | 2026-12-22 | 2026-12-22 | serious | reviewer | old | Changes applied but never saved still showed as applied after a crash | d3e557f |
+| 89 | 2026-12-22 | 2026-12-22 | serious | VM | old | The --read-only option did not reach the app: it could still apply and restore | e5ac84a |
+| 90 | 2026-12-22 | 2026-12-22 | serious | reviewer | new | With TIA Portal run as administrator, applied changes could go back to waiting | 4f1382e |
+| 91 | 2026-12-22 | 2026-12-22 | annoying | reviewer | new | A project on a server that is off could freeze the app again and again | 4f1382e |
+| 92 | 2026-12-22 | 2026-12-22 | annoying | VM | new | Closing without saving offered 103 old versions of six blocks again | 478577b |
+| 93 | 2026-12-22 | 2026-12-22 | serious | VM | old | A block replaced during a search was left out of the answer without a word | b60fc5f |
+| 94 | 2026-12-22 | 2026-12-22 | annoying | VM | old | Listing one tag table took 30 s every few minutes | 8cac1a2 |
+| 95 | 2026-12-22 | 2026-12-22 | small | reviewer | old | The Change column in Pending changes was cut off | 21fd626 |
+| 96 | 2026-12-22 | open | serious | VM | old | An argument a tool does not have is ignored without a word, so a list looks filtered |  |
+| 97 | 2026-12-22 | open | annoying | VM | old | A lost change is still marked as changed in the app |  |
+| 98 | 2026-12-22 | open | annoying | VM | old | A tag table with many data types takes 21 s to list |  |
+| 99 | 2026-12-22 | open | small | VM | old | A write on a big project looks for a free block number twice, about 3 s |  |
+| 100 | 2026-12-23 | open | annoying | owner | new | Worth a look: a finding opens its block at network 1, not at the network it names |  |
+| 101 | 2026-12-23 | open | annoying | owner | new | Worth a look: the list ends at "and 3 more" with no way to see the rest |  |
+| 102 | 2026-12-23 | open | annoying | owner | old | After Enter opens a block, you cannot see where the keyboard focus is |  |
+| 103 | 2026-12-23 | open | annoying | owner | old | Opening a block showed only "Loading" for more than 9 seconds |  |
+| 104 | 2026-12-23 | open | small | owner | old | Escape does not close Open project |  |
+| 105 | 2026-12-23 | open | small | owner | old | White areas in the lists of the dark theme |  |
+| 106 | 2026-12-23 | open | small | owner | old | Several tabs carry the same name |  |
