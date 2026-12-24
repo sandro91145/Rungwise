@@ -301,6 +301,10 @@ before each item, act on the answers and delete answered questions once done. Cl
 - **Other languages in a block replaced by a source** (2026-12-24, bug 114): `tia_write_source` now says which languages' comments and titles are lost, but
   still loses them. Is that enough for 1.0, or should the bridge put them back afterwards (export, add the old texts of members that still exist, import
   again; a second import per block)? `tia_import_xml` over a block with XML in one language does the same and says nothing yet: the same sentence there?
+  *Reviewer (2026-12-24):* saying it is enough for 1.0. Putting the texts back needs a second import of the block, and matching old texts to changed members or
+  networks can attach a comment to the wrong one, which is worse than a missing one; put it under *After 1.0*. Yes to the same sentence in `tia_import_xml`, in the
+  pending change too, for blocks and data types: compare the languages filled in the block as it is with those in the new XML, and name the ones that go. Add the
+  line to docs/BUGS.md (old, the same rating as 114).
 
 ## Needs the owner
 
