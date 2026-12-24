@@ -25,6 +25,9 @@ exports tell which is older. Both export folder windows, and the one for a singl
 **The app with the keyboard.** After Enter opened a block the focus stays in the tree, Down in the search box goes to the first hit, and Escape closes *Open
 project*. Tabs of the same name say which folder they are from, or that they are from TIA Portal; a block that waits says what for.
 
+**Lost changes are no longer marked in the app.** When a project was closed without saving, the blocks Claude had changed there lose their mark; the change itself waits
+again under *Pending changes*.
+
 **A wrong argument is no longer passed over.** When Claude calls a tool with an argument it does not have (a filter, say), the answer now says so first and names
 the right ones; a tool that changes the project refuses such a call.
 

@@ -111,12 +111,13 @@ archive repository.
   import takes 7 s to stage and 9 s to apply; about 3 s of each is the phase `import: number free`, and 1 to 2 s `safety: find block`.
   See whether one walk through the blocks can serve both, or whether staging can leave the number to the apply. Do not weaken
   either check; measure before and after.
-- [ ] **A lost change is still marked in the app** (2026-12-22, from *Applied, but lost when TIA Portal closed*): the marks on changed blocks and
-  the *Changes by Claude* list come from `changes.jsonl`, which does not know that the project was never saved. Take a lost change's mark
-  away, or show it as lost; keep its backup reachable.
 - [ ] **A tag table with many data types is slow to list** (2026-12-22, from *Two hours of mixed calls*): 142 tags with 40 PLC data types on
   Project A took 21 s, 13 of them to look up and export each type for its size (the fail-safe I/O check). The sizes are read
   again for every call. Keep them while the type is unchanged, or do not ask when no fail-safe range can be reached.
+  *Progress (2026-12-24):* measured again on that table, V20. The first call of a session takes 76 s, 27 of them to find the PLCs and 39 to look through
+  1,693 device items for fail-safe I/O (both once per project); the second takes 5.5 s, 2.7 of them for 40 data types. A tag that starts inside a
+  fail-safe range or behind all of them is no longer measured (`2a80a84`, the answers are the same); here that saved only 5 of the 40 exports and no
+  time worth naming (68 s, then 6.1 s). What else could be done is a question for the reviewer.
 
 ## After 1.0 (feature freeze until then)
 
@@ -124,6 +125,8 @@ New tools and features wait until 1.0 is released (owner's decision, 2026-12-04)
 documentation. A new idea goes here, not under *Open*.
 **One exception (the owner, 2026-12-17):** offline mode is part of 1.0; its items are under *Open*.
 
+- **Put the texts in other languages back after a source replaced a block** (reviewer, 2026-12-24, from bug 114): until then the answer says which are lost. It needs a
+  second import, and old texts must not end up on the wrong member or network.
 - [ ] **Change history, office side only** (the owner, 2026-12-19; after 1.0): plants like the owner's are strict on
   cybersecurity, so **nothing runs on the plant network or a factory PC**: no service, no connection, no install there.
   Exports leave the plant the way project backups already do (the approved USB stick, file transfer or project server),
@@ -289,6 +292,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-24 14:01 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 40104f5 (v0.15.0-rc.1-182-g40104f5)
 - 2026-12-24 14:23 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit aebc01a (v0.15.0-rc.1-184-gaebc01a)
 - 2026-12-24 14:45 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 4bf590b (v0.15.0-rc.1-186-g4bf590b)
+- 2026-12-24 15:25 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 2a80a84 (v0.15.0-rc.1-190-g2a80a84)
 
 ## Questions for the reviewer
 
@@ -298,13 +302,10 @@ questions it can answer here instead of under *Needs the owner* ("is this fix th
 before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
 (releases, money, their projects) still go under *Needs the owner*.
 
-- **Other languages in a block replaced by a source** (2026-12-24, bug 114): `tia_write_source` now says which languages' comments and titles are lost, but
-  still loses them. Is that enough for 1.0, or should the bridge put them back afterwards (export, add the old texts of members that still exist, import
-  again; a second import per block)? `tia_import_xml` over a block with XML in one language does the same and says nothing yet: the same sentence there?
-  *Reviewer (2026-12-24):* saying it is enough for 1.0. Putting the texts back needs a second import of the block, and matching old texts to changed members or
-  networks can attach a comment to the wrong one, which is worse than a missing one; put it under *After 1.0*. Yes to the same sentence in `tia_import_xml`, in the
-  pending change too, for blocks and data types: compare the languages filled in the block as it is with those in the new XML, and name the ones that go. Add the
-  line to docs/BUGS.md (old, the same rating as 114).
+- **The slow tag list** (2026-12-24, bug 98): what is left of it is the walk through the hardware for fail-safe I/O and the search for the PLCs, about 65 s
+  once per session on Project A, and the data types' sizes, which by your rule of 2026-12-10 are not kept between calls. Options: (a) leave it and say in the
+  answer of a first call why it took long; (b) list the tags at once and leave the fail-safe mark out until the walk was done, saying so (writes still
+  wait for it); (c) keep the sizes for the session, forgotten at every write. I would take (a) before 1.0. Is that enough to close the bug?
 
 ## Needs the owner
 
@@ -369,6 +370,9 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **A lost change is still marked in the app** (2026-12-22; done 2026-12-24, bug 97, `2a80a84`): when an applied change turns out never to have been saved, one line in
+  the change log takes back exactly what was written between the start and the end of its apply, and the app drops those marks. Applied again, it is marked
+  again; when it cannot be known whether the project was saved, the mark stays. Backups stay. Checked on V20 with a block applied and the project closed unsaved.
 - [x] **An argument a tool does not have is ignored without a word** (2026-12-22; done 2026-12-24, bug 96): checked in one place for all tools. A reading tool
   answers as before, with `argument_not_used` first: which argument it does not have and which ones it has. A tool that changes the project refuses the
   call before it starts. A test sends a wrong argument to every writing tool; the check found one in an older test of our own.
@@ -702,10 +706,3 @@ Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE
   F-instruction instance DBs are made by TIA Portal under System blocks and a change to them does not show; in the brief
   answer and the shift report too (8a24ab0, made-up fixture). Project A's two exports: "not changed: all 168 safety blocks
   … Not seen by this compare: 110 DBs …", the same words as the online answer for a block there.
-- [x] **A refused or slow TIA Portal, from Claude Desktop** (reviewer, 2026-12-21; done 2026-12-21): V20, Line1 copy, two
-  bridges. *Compile* (35 s) in one: the other answered tia_status 0.2 s, list_blocks 17.6 s (waits for the compile),
-  read_networks 0.6 s, find_references 5.7 s, list_tags 0.2 s. *Another program's Openness window open*: TIA Portal answers
-  no program; the bridge answered every 40-50 s, named the window and after 5 min said it waits long, but asked the user
-  to allow "TiaMcpBridge" though it was allowed: fixed in 76e8cb6 (it reads TIA Portal's list for its own exe and hash and
-  says the window is for ANOTHER program; checked on V20 07:35). *Project loading*: reopening took 4 s, so a second
-  bridge found it open (list_blocks 16 s); no call hung.

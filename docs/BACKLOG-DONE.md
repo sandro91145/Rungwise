@@ -2,6 +2,13 @@
 
 The oldest entries of *Done* in [BACKLOG.md](BACKLOG.md), moved here when that list passes 40. Newest first.
 
+- [x] **A refused or slow TIA Portal, from Claude Desktop** (reviewer, 2026-12-21; done 2026-12-21): V20, Line1 copy, two
+  bridges. *Compile* (35 s) in one: the other answered tia_status 0.2 s, list_blocks 17.6 s (waits for the compile),
+  read_networks 0.6 s, find_references 5.7 s, list_tags 0.2 s. *Another program's Openness window open*: TIA Portal answers
+  no program; the bridge answered every 40-50 s, named the window and after 5 min said it waits long, but asked the user
+  to allow "TiaMcpBridge" though it was allowed: fixed in 76e8cb6 (it reads TIA Portal's list for its own exe and hash and
+  says the window is for ANOTHER program; checked on V20 07:35). *Project loading*: reopening took 4 s, so a second
+  bridge found it open (list_blocks 16 s); no call hung.
 - [x] **No stray files in a commit** (reviewer, 2026-12-21; done 2026-12-21): the local `pre-commit` guard refuses added
   `*.new`, `*.orig`, `*.bak`, `*.tmp`, `*.rej` files and empty source files (`.cs`, `.ps1`, `.md`, `.xml`, `.json` …). Proved once:
   a commit with an empty `.cs`, a `.cs.new` and an `.orig` was refused with all three named, nothing committed. The stray file came
