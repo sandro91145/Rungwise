@@ -252,6 +252,8 @@ namespace TiaMcpBridge.Tests
                 finally { Staging.Forced = false; }
             }
             Staging.Item Item(string id) => Staging.List().Single(i => i.Id == id);
+            // what the app marks as changed by Claude
+            string Marked() => string.Join(",", ChangeLog.Read(new[] { ChangeLog.FilePath }, DateTime.MinValue).Select(e => e.Block).Distinct().OrderBy(n => n, StringComparer.Ordinal));
             string Apply(string name) { var id = Stage(name); Call("tia_apply_pending_change", new JsonObject { ["id"] = id }); Modified(true); return id; }
             try
             {
@@ -268,6 +270,7 @@ namespace TiaMcpBridge.Tests
 
                 // two applied, not saved; TIA Portal dies while the third is applied: the error names them, all three wait
                 string a = Apply("ZZ_First"), b = Apply("ZZ_Second"), c = Stage("ZZ_Third"), d = Stage("ZZ_Fourth");
+                Assert.Equal("ZZ_First,ZZ_Saved,ZZ_Second", Marked());
                 Siemens.Engineering.FakeHooks.Compiling = _ =>
                 {
                     Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "ResetSimulation");
@@ -279,6 +282,7 @@ namespace TiaMcpBridge.Tests
                 Assert.All(new[] { a, b, c, d }, id => Assert.Equal(Staging.States.Pending, Item(id).Status));
                 Assert.Matches("^applied \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d, but never saved: TIA Portal closed before the project was saved\\. It waits again", Item(a).Result);
                 Assert.Equal(Staging.States.Applied, Item(saved).Status);
+                Assert.Equal("ZZ_Saved", Marked());                                             // the lost ones are not marked as changed any more
 #if NETFRAMEWORK
                 Assert.StartsWith("waiting for review: applied ", App.AppForm.StatusText(Item(a)));
 #endif
@@ -287,10 +291,12 @@ namespace TiaMcpBridge.Tests
                 Call("tia_apply_pending_change", new JsonObject { ["id"] = a });
                 Modified(true);
                 Assert.Equal(Staging.States.Applied, Item(a).Status);
+                Assert.Equal("ZZ_First,ZZ_Saved", Marked());                                    // applied again: marked again
                 Assert.Equal(Staging.States.Pending, Item(b).Status);                          // never by itself
                 var (_, closed) = CallRaw("tia_close_project", new JsonObject { ["save"] = false });
                 Assert.StartsWith("Project closed. One change was applied there and never saved, so it is lost too: 'ZZ_First'.", closed);
                 Assert.Contains("the project was closed without saving", Item(a).Result);
+                Assert.Equal("ZZ_Saved", Marked());
 
                 // by the user in TIA Portal, who opened it again: no unsaved changes, and the file was not saved
                 Open();
@@ -326,8 +332,10 @@ namespace TiaMcpBridge.Tests
                 Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "ResetSimulation");
                 Assert.Equal(Staging.States.Applied, Item(a).Status);
                 Assert.StartsWith("may be lost", Item(a).SaveState);
+                Assert.Equal("ZZ_First,ZZ_Saved", Marked());                                    // not known: the mark stays
                 File.Move(file + ".away", file);
                 Assert.Equal(Staging.States.Pending, Item(a).Status);                          // back, and the same: never saved
+                Assert.Equal("ZZ_Saved", Marked());
             }
             finally { TiaSession.PortalStart = start; Siemens.Engineering.FakeHooks.Compiling = null; }
         }

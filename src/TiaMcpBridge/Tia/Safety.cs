@@ -524,6 +524,11 @@ namespace TiaMcpBridge.Tia
             if (!m.Success) return null;   // %M, %DB, ... are no I/O
             var area = "IE".IndexOf(char.ToUpperInvariant(m.Groups["area"].Value[0])) >= 0 ? 'I' : 'Q';
             var start = int.Parse(m.Groups["byte"].Value, System.Globalization.CultureInfo.InvariantCulture);
+            // Two answers that no size can change, given first, because the size of a PLC data type is an export from TIA Portal (40 of them for
+            // one table of 142 tags, 2026-12-22): the tag starts inside an F range, or every F range of this area ends before it starts.
+            var inside = ranges.FirstOrDefault(r => r.Area == area && start >= r.Start && start < r.Start + r.Length);
+            if (inside != null) return inside;
+            if (!ranges.Any(r => r.Area == area && start < r.Start + r.Length)) return null;
             var width = m.Groups["size"].Success ? "XBWDL".IndexOf(char.ToUpperInvariant(m.Groups["size"].Value[0])) : 0;
             var bytes = width <= 0 ? 1 : width == 4 ? 8 : 1 << (width - 1);
             var typeSize = SizeOf(dataType);

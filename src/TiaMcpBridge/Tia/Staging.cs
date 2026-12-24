@@ -57,6 +57,8 @@ namespace TiaMcpBridge.Tia
             [JsonPropertyName("status")] public string Status { get; set; } = States.Pending;
             [JsonPropertyName("result")] public string Result { get; set; }
             [JsonPropertyName("done")] public DateTime? Done { get; set; }
+            /// <summary>When its apply began (null in changes applied before 2026-12-24): what the change log has from then to Done is this change's.</summary>
+            [JsonPropertyName("applying")] public DateTime? Applying { get; set; }
             // whether an applied change was saved: see "applied, but was the project saved?"
             [JsonPropertyName("file_time")] public long? FileTime { get; set; }
             [JsonPropertyName("portal")] public string Portal { get; set; }
@@ -456,7 +458,15 @@ namespace TiaMcpBridge.Tia
         }
 
         /// <summary>An applied change that was never saved waits again; it is never applied by itself. Its backups stay.</summary>
-        static bool WaitAgain(Item item, Item by, string why) => Change(item, i =>
+        static bool WaitAgain(Item item, Item by, string why)
+        {
+            var (from, to) = (item.Applying, item.Done);
+            if (!MarkWaiting(item, by, why)) return false;
+            if (from.HasValue && to.HasValue) ChangeLog.Lost(item, from.Value, to.Value);        // the app marks it as changed no longer
+            return true;
+        }
+
+        static bool MarkWaiting(Item item, Item by, string why) => Change(item, i =>
         {
             if (by != null)
             {
@@ -622,6 +632,7 @@ namespace TiaMcpBridge.Tia
             var again = File.Exists(marker);
             WriteWhole(marker, DateTime.Now.ToString("o") + " process " + System.Diagnostics.Process.GetCurrentProcess().Id);
             object result;
+            var began = DateTime.Now;
             try
             {
                 var payload = Payload(item);
@@ -659,6 +670,7 @@ namespace TiaMcpBridge.Tia
                     item.Result = "not applied: TIA Portal closed while it was being applied (" + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + "); it waits to be applied again";
                     Save(item);
                     Forget(marker);
+                    ChangeLog.Lost(item, began, DateTime.Now);
                     throw new UserError(lost + " The pending change " + item.Id + " was not kept there: it still waits. Open the project again, then apply it again.") { ProjectChecked = true };
                 }
                 item.Status = States.Failed;
@@ -672,6 +684,7 @@ namespace TiaMcpBridge.Tia
             item.FileTime = item.ProjectPath == null ? null : FileTimeOf(item.ProjectPath);
             item.Portal = session.PortalKey;
             item.Saved = null;
+            item.Applying = began;
             item.Result = (again ? "applied again after an interrupted apply: " : "") + Mcp.ActivityJournal.Summarize(result);
             item.Done = DateTime.Now;
             Save(item);

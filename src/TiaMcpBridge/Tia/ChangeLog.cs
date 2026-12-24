@@ -33,6 +33,30 @@ namespace TiaMcpBridge.Tia
         /// <summary>A write that started and failed without changing anything: it closes the "started" line and is not listed itself.</summary>
         public const string NotDone = "not_done";
 
+        /// <summary>
+        /// Not a change: what was written to this PLC of this project from "from" to "to" was never saved, so it is not there any more (the marks
+        /// in the app stayed on blocks that were as before, 2026-12-22). The backups stay, and tia_list_backups lists them.
+        /// </summary>
+        const string LostStatus = "lost";
+
+        internal static void Lost(Staging.Item change, DateTime from, DateTime to)
+        {
+            if (!Enabled || string.IsNullOrEmpty(change.ProjectPath)) return;
+            try
+            {
+                var o = new JsonObject
+                {
+                    ["time"] = DateTime.Now.ToString(TimeFormat), ["project"] = change.Project, ["project_path"] = change.ProjectPath, ["plc"] = change.Plc,
+                    ["block"] = change.Targets.FirstOrDefault(), ["status"] = LostStatus, ["from"] = from.ToString(TimeFormat), ["to"] = to.ToString(TimeFormat), ["process"] = OwnProcess,
+                };
+                var line = o.ToJsonString(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+                lock (Gate) SharedFile.Append(FilePath, "ChangeLog", line, MaxBytes);
+            }
+            catch (Exception e) { Log.Warn("Could not write the change log: " + e.Message); }
+        }
+
+        const string TimeFormat = "yyyy-MM-ddTHH:mm:ss.fff";
+
         public static class Kinds
         {
             public const string Created = "created", Changed = "changed", Deleted = "deleted", Restored = "restored", Tags = "tags";
@@ -65,7 +89,7 @@ namespace TiaMcpBridge.Tia
             {
                 var o = new JsonObject
                 {
-                    ["time"] = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss.fff"),
+                    ["time"] = DateTime.Now.ToString(TimeFormat),
                     ["project"] = SafeProject(session),
                     ["project_path"] = Backups.PathOf(session, plc),
                     ["plc"] = plc?.Label,
@@ -154,6 +178,7 @@ namespace TiaMcpBridge.Tia
         public static List<Entry> Read(IEnumerable<string> files, DateTime since)
         {
             var list = new List<Entry>();
+            var lost = new List<(string path, string plc, DateTime from, DateTime to)>();
             foreach (var file in files.Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 foreach (var f in new[] { file + ".1", file })
@@ -173,6 +198,12 @@ namespace TiaMcpBridge.Tia
                         try
                         {
                             if (!(JsonNode.Parse(line) is JsonObject o)) continue;
+                            if (o["status"]?.GetValue<string>() == LostStatus)
+                            {
+                                if (DateTime.TryParse(o["from"]?.GetValue<string>(), out var from) && DateTime.TryParse(o["to"]?.GetValue<string>(), out var to))
+                                    lost.Add((o["project_path"]?.GetValue<string>(), o["plc"]?.GetValue<string>(), from, to));
+                                continue;
+                            }
                             var e = new Entry
                             {
                                 Time = DateTime.TryParse(o["time"]?.GetValue<string>(), out var t) ? t : DateTime.MinValue,
@@ -192,6 +223,8 @@ namespace TiaMcpBridge.Tia
                     }
                 }
             }
+            list.RemoveAll(e => e.ProjectPath != null && lost.Any(l => e.Time >= l.from && e.Time <= l.to && string.Equals(e.Plc, l.plc, StringComparison.OrdinalIgnoreCase) &&
+                                                                       ProjectFiles.Same(e.ProjectPath, l.path)));
             list = list.OrderBy(e => e.Time).ToList();
             // a change that started and then finished is one change, one that failed without changing anything is none; a "started"
             // with nothing after it was cut off (the bridge was stopped) and stays: the block may have changed

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using TiaMcpBridge.Tia;
@@ -146,6 +147,26 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(bytes, sizes.Bytes(type));
             Assert.Equal(bytes, sizes.Bytes(type));
             Assert.True(reads <= 1);                                       // the constants are read once
+        }
+
+        [Fact]
+        public void A_tag_that_starts_inside_or_behind_all_fail_safe_IO_is_not_measured_and_every_answer_stays_the_same()
+        {
+            var ranges = new List<Safety.FRange> { new Safety.FRange { Area = 'I', Start = 100, Length = 6 }, new Safety.FRange { Area = 'I', Start = 40, Length = 4 }, new Safety.FRange { Area = 'Q', Start = 300, Length = 2 } };
+            foreach (var size in new[] { -1, 1, 8, 70 })
+                foreach (var area in new[] { "I", "Q" })
+                    for (var start = 0; start < 320; start++)
+                    {
+                        var asked = 0;
+                        var hit = Safety.Overlap(ranges, "%" + area + start + ".0", "\"ZZ_Udt\"", _ => { asked++; return size; }, out var unknown);
+                        // worked out by hand from the ranges, byte by byte
+                        var reach = ranges.Where(r => r.Area == area[0] && r.Start + r.Length > start && (size < 0 || r.Start < start + size)).ToList();
+                        Assert.Equal(reach.Count > 0, hit != null);
+                        if (hit != null) Assert.Contains(hit, reach);
+                        var inside = ranges.Any(r => r.Area == area[0] && start >= r.Start && start < r.Start + r.Length);
+                        Assert.Equal(size < 0 && reach.Count > 0 && !inside, unknown);
+                        Assert.Equal(!inside && start < (area == "I" ? 106 : 302) ? 1 : 0, asked);      // inside a range or behind the last one: no export
+                    }
         }
     }
 }
