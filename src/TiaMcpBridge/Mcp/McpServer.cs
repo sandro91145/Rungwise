@@ -444,6 +444,8 @@ namespace TiaMcpBridge.Mcp
             try
             {
                 var toolArgs = new ToolArgs(args);
+                // a write is refused before it starts: what it was asked for is not what it would do
+                if (tool.Writes && toolArgs.Unknown(tool) is string notThere) throw new UserError(notThere + ". Call it again without that argument, or with the right one.");
                 toolArgs.CheckTypes(tool.InputSchema);
                 Phases.Start(name);
                 Tia.CallMemo.Start();
@@ -453,6 +455,7 @@ namespace TiaMcpBridge.Mcp
                 finally { Tia.CallMemo.Finish(); Phases.Finish(); }
                 Log.Info("tool " + name + " ok (" + Elapsed() + " ms)");
                 value = WithSource(name, value);
+                if (toolArgs.Unknown(tool) is string unused) value = WithUnused(value, unused + ". The answer is without it: nothing was filtered or changed by it.");
                 ActivityJournal.Record(name, args, ok: true, Elapsed(), value, null);
                 return ToolResult(value, isError: false);
             }
@@ -508,6 +511,16 @@ namespace TiaMcpBridge.Mcp
             else if (tool.StartsWith("tia_", StringComparison.Ordinal) && tool != "tia_status" && global::TiaMcpBridge.Offline.OfflineExports.Opened().Count > 0)
                 dict["answer_from"] = "online: the project open in TIA Portal (not an export folder opened offline)";
             return value;
+        }
+
+        /// <summary>The answer with that note first.</summary>
+        static object WithUnused(object value, string note)
+        {
+            if (value is string text) return "NOT USED: " + note + "\n\n" + text;
+            var first = new Dictionary<string, object> { ["argument_not_used"] = note };
+            if (value is Dictionary<string, object> dict) foreach (var part in dict) first[part.Key] = part.Value;
+            else first["answer"] = value;
+            return first;
         }
 
         static JsonObject ToolResult(object value, bool isError)

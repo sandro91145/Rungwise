@@ -844,8 +844,8 @@ namespace TiaMcpBridge.Tests
             };
             var changing = ToolCatalog.Build(session, readOnly: false).Where(t => t.Writes).Select(t => t.Name).ToList();
             Assert.Equal(new string[0], changing.Except(cases.Select(c => c.tool)).Except(ReplacesNothing).Except(new[] { "tia_apply_pending_change" }));
-            foreach (var tool in new[] { "tia_copy_block", "tia_create_block" })
-                Assert.Contains("already exists", Fails(tool, new JsonObject { ["source"] = "ZZ_Fc", ["new_name"] = "ZZ_Caller", ["name"] = "ZZ_Caller", ["type"] = "FC", ["language"] = "LAD" }));
+            Assert.Contains("already exists", Fails("tia_copy_block", new JsonObject { ["source"] = "ZZ_Fc", ["new_name"] = "ZZ_Caller" }));
+            Assert.Contains("already exists", Fails("tia_create_block", new JsonObject { ["name"] = "ZZ_Caller", ["type"] = "FC", ["language"] = "LAD" }));
 
             foreach (var (target, tool, args) in cases)
             {

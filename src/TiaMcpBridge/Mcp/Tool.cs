@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.Json.Nodes;
 
 namespace TiaMcpBridge.Mcp
@@ -104,7 +106,26 @@ namespace TiaMcpBridge.Mcp
             }
         }
 
-        JsonNode Node(string name) => args.TryGetPropertyValue(name, out var n) ? n : null;
+        readonly HashSet<string> read = new HashSet<string>(StringComparer.Ordinal);
+
+        JsonNode Node(string name)
+        {
+            read.Add(name);
+            return args.TryGetPropertyValue(name, out var n) ? n : null;
+        }
+
+        /// <summary>
+        /// The arguments given that the tool does not have, in words with the ones it has, or null. tia_list_tags with name_contains
+        /// answered with every table as if it had filtered (2026-12-22). One the tool did read is known, listed or not.
+        /// </summary>
+        public string Unknown(Tool tool)
+        {
+            var has = (tool.InputSchema?["properties"] as JsonObject)?.Select(p => p.Key).ToList() ?? new List<string>();
+            var unknown = args.Where(a => a.Value != null && !has.Contains(a.Key) && !read.Contains(a.Key)).Select(a => "'" + (a.Key.Length > 60 ? a.Key.Substring(0, 60) + "…" : a.Key) + "'").ToList();
+            if (unknown.Count == 0) return null;
+            return tool.Name + " has no argument " + string.Join(", ", unknown.Take(5)) + (unknown.Count > 5 ? " and " + (unknown.Count - 5) + " more" : "") +
+                   (has.Count == 0 ? "; it takes none" : "; it has: " + string.Join(", ", has));
+        }
 
         public string Str(string name, bool required = false)
         {

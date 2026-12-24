@@ -142,3 +142,4 @@ Commits before 2026-12-20 are in the older, private repository.
 | 114 | 2026-12-24 | 2026-12-24 | serious | VM | old | tia_write_source over an existing block dropped its comments and titles in the project's other languages without a word | aebc01a |
 | 115 | 2026-12-24 | 2026-12-24 | small | VM | old | tia_list_tags could show a comment in another language than the editing language | aebc01a |
 | 116 | 2026-12-24 | 2026-12-24 | small | VM | old | Compare in a narrow window: a single changed interface member was half hidden behind the scroll bar | 6975a93 |
+| 117 | 2026-12-24 | open | small | VM | old | Offline: an export that lacks only safety blocks of a library was told to be exported again, which may change nothing |  |

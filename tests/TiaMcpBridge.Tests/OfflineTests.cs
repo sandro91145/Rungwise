@@ -641,6 +641,18 @@ namespace TiaMcpBridge.Tests
                 return Call("offline_find_references", new JsonObject { ["export"] = "Line_Types_" + type.Length, ["operand"] = "No_Such_Tag" })["incomplete"]?.GetValue<string>() ?? "";
             }
             Assert.DoesNotContain("IEC_COUNTER", Missing("IEC_COUNTER"));
+            // a complete export straight from TIA Portal lacked 11 safety blocks of a library (2026-12-24): "export it again" is no advice there
+            var safe = CopyOf(left, "Line_No_F");
+            File.WriteAllText(Path.Combine(safe, "PLC_Line_A", "Program blocks", "Line A", "ZZ_F_Gate_DB.xml"),
+                "<Document><SW.Blocks.InstanceDB ID=\"0\"><AttributeList><InstanceOfName>ZZ_F_Gate</InstanceOfName><InstanceOfType>FB</InstanceOfType><Name>ZZ_F_Gate_DB</Name><Number>900</Number><ProgrammingLanguage>F_DB</ProgrammingLanguage></AttributeList></SW.Blocks.InstanceDB></Document>");
+            File.Copy(Path.Combine(Fixture, "..", "Versions", "V20", "PLC_1", "Program blocks", "ZZ_Versions", "ZZ_Scale.xml"), Path.Combine(safe, "PLC_Line_A", "Program blocks", "ZZ_Scale.xml"));
+            Call("offline_open", new JsonObject { ["folder"] = safe });
+            var line = Call("offline_find_references", new JsonObject { ["export"] = "Line_No_F", ["operand"] = "No_Such_Tag" })["incomplete"]!.GetValue<string>();
+            Assert.Contains("ZZ_F_Gate", line);
+            Assert.Contains("a safety block, as its instance DB shows", line);
+            Assert.EndsWith("Look at those blocks in TIA Portal; when a new export lacks them too, it leaves them out.", line);
+            Assert.EndsWith("Copy or export the folder again to be sure.", Missing("TON_Motors"));
+
             Assert.Contains("TON_Motor (in Conveyor_Ctrl)", Missing("TON_Motor"));               // a block of the project
         }
 

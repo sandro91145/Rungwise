@@ -2,6 +2,12 @@
 
 The oldest entries of *Done* in [BACKLOG.md](BACKLOG.md), moved here when that list passes 40. Newest first.
 
+- [x] **Two exports of one PLC a week apart, in plain words for a shift report** (reviewer, 2026-12-21; done 2026-12-21): Project A's two
+  real exports differ in one value only, so a copy of its export got a made-up week (a TON preset, a negation, an F-DB start value, a
+  tag moved to another input, a DB removed and one added, a network title). The markdown read like a tool: "only on the left (removed)",
+  the F-DB change under *values* and again as `Input disctime: Time → Time := T#500MS`, "1 objects", a footer about the bridge. Fixed
+  with a test: removed / added / unchanged, the F-DB value first under *safety*, "tag table …", one sentence on who changes a safety
+  block. Left as TIA Portal says it: "negation removed on en", "TON PT". Read by the owner: *Needs the owner*.
 - [x] **The app without a mouse** (reviewer, 2026-12-21; done 2026-12-21): Tab reached every button, but Enter and Space did not
   press one and no focus showed; Tab also stopped at seven controls that do nothing (logo, separators, status, welcome page, split
   bars) and ran content first, header last; six icon buttons had no name. At 150% the app opened at 1996 x 1269 and could not be made

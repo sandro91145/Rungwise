@@ -67,9 +67,12 @@ namespace TiaMcpBridge.Offline
             var unread = UnreadableIn(export, plc).Count();
             if (unread > 0) parts.Add(unread + (unread == 1 ? " file" : " files") + " could not be read" + Where);
             if (blocks && !export.Items.Any(i => i.Plc == plc && i.IsBlock)) parts.Add("there are no program blocks in it");
-            if (names && Missing(export, plc) is string missing) parts.Add(missing);
+            var onlySafety = false;
+            if (names && Missing(export, plc, out onlySafety) is string missing) parts.Add(missing);
             var line = parts.Count == 0 ? null : "INCOMPLETE: " + export.Name + "/" + plc + ": " + string.Join("; ", parts) +
-                       ". So something can look unused, not written or removed that is only missing here. Copy or export the folder again to be sure.";
+                       ". So something can look unused, not written or removed that is only missing here. " +
+                       (onlySafety && parts.Count == 1 ? "Look at those blocks in TIA Portal; when a new export lacks them too, it leaves them out."
+                                                       : "Copy or export the folder again to be sure.");
             lock (known) known[key] = line;
             return line;
         }
@@ -150,8 +153,13 @@ namespace TiaMcpBridge.Offline
             @"^(?:IEC_L?TIMER|IEC_U?[SDL]?COUNTER|(?:TON|TOF|TP|TONR)_L?TIME|(?:CTU|CTD|CTUD)_U?[SDL]?INT|R_TRIG|F_TRIG|Error_?Struct)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         /// <summary>Blocks and data types the code names that are not in the export, or null. A deleted block leaves the same trace.</summary>
-        internal static string Missing(OfflineExport export, string plc)
+        internal static string Missing(OfflineExport export, string plc) => Missing(export, plc, out _);
+
+        /// <param name="onlySafety">Every one of them has an F-DB as its instance: a complete export straight from TIA Portal lacked
+        /// 11 such library blocks (2026-12-24), so "export again" alone would send people round in circles.</param>
+        static string Missing(OfflineExport export, string plc, out bool onlySafety)
         {
+            onlySafety = false;
             var there = new HashSet<string>(export.Items.Where(i => i.Plc == plc && !i.IsTagTable).Select(i => i.Name), StringComparer.OrdinalIgnoreCase);
             foreach (var u in UnreadableIn(export, plc)) there.Add(Path.GetFileNameWithoutExtension(u.Key.TrimEnd('/')));       // counted as unreadable already
             var gone = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
@@ -170,10 +178,12 @@ namespace TiaMcpBridge.Offline
                 if (u.Block != null && !by.Contains(u.Block, StringComparer.OrdinalIgnoreCase)) by.Add(u.Block);
             }
             if (gone.Count == 0) return null;
+            var safety = new HashSet<string>(export.Items.Where(i => i.Plc == plc && i.IsSafety && i.InstanceOf != null).Select(i => i.InstanceOf), StringComparer.OrdinalIgnoreCase);
+            onlySafety = gone.Keys.All(safety.Contains);
             return gone.Count + (gone.Count == 1 ? " block or data type is" : " blocks or data types are") + " named in the code, but not in this export: " +
                    string.Join("; ", gone.OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase).Take(10)
                                          .Select(g => g.Key + " (in " + string.Join(", ", g.Value.Take(3)) + (g.Value.Count > 3 ? ", …" : "") + ")")) +
-                   (gone.Count > 10 ? "; and " + (gone.Count - 10) + " more" : "") + " (not copied along, or deleted in the project but still named)";
+                   (gone.Count > 10 ? "; and " + (gone.Count - 10) + " more" : "") + " (" + (onlySafety ? (gone.Count == 1 ? "a safety block, as its instance DB shows" : "all safety blocks, as their instance DBs show") + "; " : "") + "not copied along, or deleted in the project but still named)";
         }
     }
 }

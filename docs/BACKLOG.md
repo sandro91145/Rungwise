@@ -25,20 +25,6 @@ archive repository.
   tools with `tools/Call-Bridge.ps1` as Claude Desktop would; only the Claude Desktop part waits for the owner). For an
   item that needs the owner only in part, do the part you can, write what is left under *Needs the owner*, and go on.
 
-- [ ] **Offline 5: a real export, on the VM only** (owner, 2026-12-17): make a VCI export of the `ProjectA_Zap_Test`
-  copy (never the archive) into a folder outside the checkout (e.g. `C:\TIA-MCP-exports`); if TIA Portal can't, ask
-  under *Needs the owner* for the owner's zip. Run all offline tools over it and a compare against a second export with
-  one changed block: times, counts, anything unreadable. Nothing from it goes in the repository, only counts and times.
-  *Progress (2026-12-17):* a VCI export needs TIA Portal's menu (nobody to click it), so the copy was exported block by
-  block with `tia_export_xml` (25 min, 1,556 files, 83 MB; only the F-OB refused, as it should be) into
-  `C:\TIA-MCP-exports`. Offline over it: `offline_open` 1.7 s (1,286 blocks, 217 data types, 53 tag tables with 2,170
-  tags, 7,232 FBD, 640 F_FBD, 26 GRAPH, 26 STL, 16 SCL networks, nothing unreadable); every object read, 1,564 calls in
-  19 s, no error, each answer under 50 KB, no GRAPH sequence cut to names only; a search 2.4 s the first time; a compare
-  with one changed FBD constant 2.4 s (found it: "network 2: 1 → 3"), against a re-export where every file differs in
-  its export time 4.6 s, all the same. Fixed on the way: a `limit` asked for is given in full (155 of 1,556 before), and
-  the compare runs in parallel with a quick check of the export header (14.3 s before). Left: a real VCI export, with
-  its `.vci` and `.liblink` files: asked under *Needs the owner*.
-  **Ready (2026-12-23):** the owner's real VCI export is in `C:\TIA-MCP-exports\Exp_2026-12-09\Exp` (267 `.liblink`, 3 `.vci`, 26 files with GRAPH).
 - **Offline mode, the reference** (the six items above build it): read exported SimaticML / VCI folders without TIA Portal** (the owner, 2026-12-09; **moved before 1.0 by the owner, 2026-12-17**).
   Every tool today needs a project open in TIA Portal. Read a folder of exported files instead (SimaticML blocks,
   types and tag tables, VCI / source-control exports, `.liblink` library links) and answer from it, read only:
@@ -71,11 +57,6 @@ archive repository.
   folders, FBD / F_FBD / GRAPH / SCL blocks, instance DBs, `.liblink` files); timing and the full compare run against
   the owner's export, results written here without its contents.
 
-- [ ] **A GRAPH sequence from the owner's export, offline** (reviewer, 2026-12-14): the owner's export (outside
-  the repo, never committed) has 52 GRAPH networks. Using it only on the VM, run the new GRAPH reading (`SimaticMl.Parse`
-  and the step/transition rows of `tia_read_block`) over each GRAPH file and check none fails and none is cut to
-  names only. Write counts and times here, no names from the export. Ask under *Needs the owner* for a copy first.
-  **Ready (2026-12-23):** the export is in `C:\TIA-MCP-exports\Exp_2026-12-09\Exp`.
 - [ ] **Three more real projects** (the owner, 2026-12-14: archives in the VM, outside the repository): unpacked as `_Zap_Test` copies in
   `C:\Projects`, the archives stay untouched. Read every block, GRAPH sequence and tag table of each on V20 and fix what fails. Then run
   the release candidate on one of them (*Another project*). Only counts and times here, no plant data in the repository.
@@ -311,6 +292,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-24 13:42 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 954f7dc (v0.15.0-rc.1-181-g954f7dc)
 - 2026-12-24 14:01 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 40104f5 (v0.15.0-rc.1-182-g40104f5)
 - 2026-12-24 14:23 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit aebc01a (v0.15.0-rc.1-184-gaebc01a)
+- 2026-12-24 14:45 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 4bf590b (v0.15.0-rc.1-186-g4bf590b)
 
 ## Questions for the reviewer
 
@@ -335,7 +317,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   the last session the owner had started was closed, as it should. Not tried yet: the OFF shortcut.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-22-8cac1a2` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-24-4bf590b` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [x] **Log on to Project C once**: done 2026-12-23, about 22:35 UTC: logged on and open in TIA Portal V20 for the session.
 - [x] **A copy of your export with GRAPH networks**: done 2026-12-23: in `C:\TIA-MCP-exports\Exp_2026-12-09\Exp`, 26 files with GRAPH.
 - [x] **A VCI export of a PLC for offline mode**: done 2026-12-23: the same folder, with 267 `.liblink` and 3 `.vci` files.
@@ -387,6 +369,12 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Offline 5: a real VCI export, and its GRAPH sequences offline** (owner, 2026-12-17, and reviewer, 2026-12-14; done 2026-12-24): the owner's export, only on the VM:
+  1,180 blocks, 48 data types, 53 tag tables with 2,170 tags, 267 library links, nothing unreadable. Opened in 11.4 s the first time, 1.3 s the second; every check
+  1.5 s or less; all 1,548 objects read in 36 s without an error, no answer over 31 KB. Against a copy with one FBD constant changed: 2.2 s, exactly that one
+  change. All 26 GRAPH sequences (841 steps) read, every step listed, none cut to names. **Found:** each check began with INCOMPLETE. That is true (11 blocks
+  named in the code have no file), but they are all safety blocks of a library with only their F-DBs in the export, and "export the folder again" was poor
+  advice; the line now says they are safety blocks and to look at them in TIA Portal (bug 117). Why TIA Portal's export lacks them is not known.
 - [x] **The app with the keyboard, and small things around opening files** (owner, 2026-12-23; done 2026-12-24): a block opened with Enter leaves the focus in
   the tree (the drawing took it when the pointer rested over it), and the splitters are no Tab stops. Escape closes *Open project* and *Choose TIA Portal*
   (*Log on* did already; Setup and the dashboard are main windows and stay). Down in the search box goes to the first hit, Enter opens it. Tabs of the same
@@ -722,9 +710,3 @@ Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE
   `*.new`, `*.orig`, `*.bak`, `*.tmp`, `*.rej` files and empty source files (`.cs`, `.ps1`, `.md`, `.xml`, `.json` …). Proved once:
   a commit with an empty `.cs`, a `.cs.new` and an `.orig` was refused with all three named, nothing committed. The stray file came
   from a script writing `<file>.new` next to the source; such files now go to the scratchpad (DEVELOPMENT.md).
-- [x] **Two exports of one PLC a week apart, in plain words for a shift report** (reviewer, 2026-12-21; done 2026-12-21): Project A's two
-  real exports differ in one value only, so a copy of its export got a made-up week (a TON preset, a negation, an F-DB start value, a
-  tag moved to another input, a DB removed and one added, a network title). The markdown read like a tool: "only on the left (removed)",
-  the F-DB change under *values* and again as `Input disctime: Time → Time := T#500MS`, "1 objects", a footer about the bridge. Fixed
-  with a test: removed / added / unchanged, the F-DB value first under *safety*, "tag table …", one sentence on who changes a safety
-  block. Left as TIA Portal says it: "negation removed on en", "TON PT". Read by the owner: *Needs the owner*.

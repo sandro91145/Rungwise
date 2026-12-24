@@ -223,13 +223,13 @@ namespace TiaMcpBridge.Tests
             var never = new ManualResetEventSlim();
             var tools = new List<Tool>
             {
-                new Tool { Name = "tia_apply_pending_change", Title = "apply", Description = "apply", InputSchema = new Schema().Build(), Writes = true,
+                new Tool { Name = "tia_apply_pending_change", Title = "apply", Description = "apply", InputSchema = new Schema().Str("id", "the change").Build(), Writes = true,
                            Handler = a => { JobProgress.Set("compiling ZZ_Motor"); never.Wait(20000); return "applied"; } },
                 new Tool { Name = "tia_list_blocks", Title = "list", Description = "list", InputSchema = new Schema().Build(),
                            Handler = a => { never.Wait(20000); return "blocks"; } },
                 new Tool { Name = "tia_status", Title = "status", Description = "status", InputSchema = new Schema().Build(), Handler = a => "idle" },
             };
-            var server = new McpServer(tools, "test") { CallTimeout = TimeSpan.FromMilliseconds(300), LongWait = TimeSpan.FromMilliseconds(600) };
+            var server = new McpServer(tools, "test") { CallTimeout = TimeSpan.FromMilliseconds(300), LongWait = TimeSpan.FromSeconds(3) };      // room for a busy PC between the first two answers
             var input = new Pipe();
             var output = new Collector();
             var run = new Thread(() => server.Run(input, output)) { IsBackground = true };
@@ -247,7 +247,7 @@ namespace TiaMcpBridge.Tests
             Assert.Contains("partly changed", early);
             Assert.DoesNotContain("waiting_long", early);
 
-            Thread.Sleep(700);
+            Thread.Sleep(3000);
             input.Send(CallLine(3, "tia_status"));
             var late = Text(output.WaitFor(3, 2000));
             Assert.Contains("waiting_long", late);

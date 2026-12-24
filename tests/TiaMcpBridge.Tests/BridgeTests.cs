@@ -1252,5 +1252,30 @@ END_FUNCTION_BLOCK
             Call("tia_close_project", new JsonObject { ["save"] = false });
             Assert.Null(Call("tia_open_project", new JsonObject { ["path"] = upgraded })!["upgraded_from"]);
         }
+
+        [Fact]
+        public void An_argument_a_tool_does_not_have_is_named_and_a_write_with_one_is_refused()
+        {
+            // found 2026-12-22: tia_list_tags with name_contains answered with every table as if it had filtered
+            ConnectWithPlc();
+            Call("tia_write_tags", new JsonObject { ["table"] = "ZZ_Tags", ["tags"] = new JsonArray(new JsonObject { ["name"] = "ZZ_a", ["data_type"] = "Bool", ["address"] = "%M1.0" }) });
+            var right = Call("tia_list_tags", new JsonObject { ["table"] = "ZZ_Tags" })!.AsObject();
+            Assert.False(right.ContainsKey("argument_not_used"));
+            var wrong = Call("tia_list_tags", new JsonObject { ["table"] = "ZZ_Tags", ["name_contains"] = "xyz" })!.AsObject();
+            Assert.Equal("argument_not_used", wrong.First().Key);
+            Assert.StartsWith("tia_list_tags has no argument 'name_contains'; it has: ", wrong["argument_not_used"]!.GetValue<string>());
+            wrong.Remove("argument_not_used");
+            Assert.Equal(right.ToJsonString(), wrong.ToJsonString());                             // the answer itself is as before
+            Assert.DoesNotContain("argument_not_used", CallRaw("tia_list_tags", new JsonObject { ["name_contains"] = null }).text);     // sent as null: not given
+
+            foreach (var tool in server.Tools.Where(t => t.Writes))
+            {
+                var args = new JsonObject { ["zz_no_such"] = 1 };
+                var (isError, text) = CallRaw(tool.Name, args);
+                Assert.True(isError, tool.Name);
+                Assert.Contains(tool.Name + " has no argument 'zz_no_such'", text);
+            }
+            Assert.Equal("Demo", Call("tia_project_info")!["project"]!["name"]!.GetValue<string>());           // tia_close_project was among them
+        }
     }
 }
