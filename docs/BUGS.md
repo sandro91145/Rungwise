@@ -137,4 +137,4 @@ Commits before 2026-12-20 are in the older, private repository.
 | 109 | 2026-12-23 | open | annoying | VM | old | Compare of exports: "library blocks have another version" although one export only has links instead of the blocks |  |
 | 110 | 2026-12-24 | 2026-12-24 | serious | reviewer | new | App, compare of exports: with the newer export picked first, the sides said Before and After but the changes read backwards (3 → 1) | e076886 |
 | 111 | 2026-12-24 | 2026-12-24 | annoying | reviewer | new | App: a last used folder on a server that is off froze the window when opening an export | e076886 |
-| 112 | 2026-12-24 | open | serious | VM | old | Importing a PLC data type over a library type instance was not refused; TIA Portal then silently cuts its link to the library |  |
+| 112 | 2026-12-24 | 2026-12-24 | serious | VM | old | Importing a PLC data type over a library type instance was not refused; TIA Portal then silently cuts its link to the library | 40104f5 |
