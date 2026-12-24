@@ -2,6 +2,18 @@
 
 The oldest entries of *Done* in [BACKLOG.md](BACKLOG.md), moved here when that list passes 40. Newest first.
 
+- [x] **Reading a whole PLC in one sitting, timed** (reviewer, 2026-12-21; done 2026-12-21): Project B copy, V20, read only,
+  tia_read_networks for all 351 code blocks (the ~650 included the DBs), GRAPH blocks as XML; 6 passes, 1 + 2 + 3 in three
+  bridges. 0.6-0.74 s a block (median), at most 1.9 s; a pass 4-4.5 min; only the expected refusals (17 GRAPH, the F-OB).
+  Memory levels off: the bridge 42 → 90 → 109 → 115 MB private over three passes; TIA Portal 2.4 GB at opening, 3.5 GB at
+  most, 3.35 GB from the second three passes on, and it keeps that after the bridge ends or the project closes (its own
+  cache, not the bridge's). TIA Portal's window answered while reading (once a second, 485 samples): median 15 ms, p95
+  237 ms, max 0.9 s. Nothing to fix.
+- [x] **System blocks in an offline compare** (reviewer, 2026-12-21; done 2026-12-21): the compare's safety line now ends
+  "Not seen by this compare: N DBs the safety blocks use that the exports do not hold (…)", saying the F-I/O DBs and
+  F-instruction instance DBs are made by TIA Portal under System blocks and a change to them does not show; in the brief
+  answer and the shift report too (8a24ab0, made-up fixture). Project A's two exports: "not changed: all 168 safety blocks
+  … Not seen by this compare: 110 DBs …", the same words as the online answer for a block there.
 - [x] **A refused or slow TIA Portal, from Claude Desktop** (reviewer, 2026-12-21; done 2026-12-21): V20, Line1 copy, two
   bridges. *Compile* (35 s) in one: the other answered tia_status 0.2 s, list_blocks 17.6 s (waits for the compile),
   read_networks 0.6 s, find_references 5.7 s, list_tags 0.2 s. *Another program's Openness window open*: TIA Portal answers

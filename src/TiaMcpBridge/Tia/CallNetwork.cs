@@ -99,7 +99,7 @@ namespace TiaMcpBridge.Tia
         internal static XElement Access(XNamespace ns, string operand, string type, int uid)
         {
             var o = (operand ?? "").Trim();
-            if (o.Length == 0) throw new UserError("An empty operand was given.");
+            if (o.Length == 0) throw new UserError("An empty operand was given. Give every parameter a tag, a constant or #local, or leave the parameter out.");
             if (o.StartsWith("%", StringComparison.Ordinal))
                 throw new UserError("'" + o + "': use the tag's symbolic name (\"Name\") instead of an absolute address.");
             if (o.StartsWith("#", StringComparison.Ordinal))
@@ -135,7 +135,7 @@ namespace TiaMcpBridge.Tia
                 current.Append(c);
             }
             parts.Add(current.ToString());
-            if (quoted || depth != 0 || parts.Any(p => p.Trim().Length == 0)) throw new UserError("'" + original + "' is not a valid operand.");
+            if (quoted || depth != 0 || parts.Any(p => p.Trim().Length == 0)) throw new UserError("'" + original + "' is not a valid operand. Write it as \"Tag\", \"DB\".member, #local or a constant (TRUE, 10, T#5s).");
             return new XElement(ns + "Symbol", parts.Select(p => Component(ns, p.Trim(), original)));
         }
 
@@ -296,8 +296,8 @@ namespace TiaMcpBridge.Tia
                 blockType = Regex.IsMatch(source, @"FUNCTION_BLOCK\s+""?" + Regex.Escape(callee) + @"\b", RegexOptions.IgnoreCase) ? "FB" : "FC";
                 calleeFolder = pendingCallee.Folder;
             }
-            if (blockType != "FB" && blockType != "FC") throw new UserError("'" + callee + "' is a " + blockType + "; only FBs and FCs can be called.");
-            if (pins == null) throw new UserError("The interface of '" + callee + "' could not be read.");
+            if (blockType != "FB" && blockType != "FC") throw new UserError("'" + callee + "' is a " + blockType + "; only FBs and FCs can be called. tia_list_blocks shows the kind of each block.");
+            if (pins == null) throw new UserError("The interface of '" + callee + "' could not be read. Compile that block (tia_compile) and try again.");
 
             var assignments = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             if (parameters != null)

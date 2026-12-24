@@ -290,7 +290,14 @@ namespace TiaMcpBridge.Tia
         static void WriteWhole(string path, string text) => SharedFile.WriteWhole(path, text);
 
         /// <summary>Reads a file without keeping the other process from replacing it meanwhile.</summary>
-        static string ReadShared(string path) => SharedFile.ReadShared(path);
+        static string ReadShared(string path)
+        {
+            FilesRead++;
+            return SharedFile.ReadShared(path);
+        }
+
+        /// <summary>Staged files this thread has read: a test counts them (a clock measured the disk instead).</summary>
+        [ThreadStatic] internal static int FilesRead;
 
         public static void Save(Item item) =>
             WriteWhole(item.JsonPath, JsonSerializer.Serialize(item, new JsonSerializerOptions { WriteIndented = true }));
@@ -561,7 +568,7 @@ namespace TiaMcpBridge.Tia
             if (current.Status == States.Applied || current.Status == States.Discarded)
             {
                 item.Status = current.Status;
-                throw new UserError("This change was already " + current.Status + "; it cannot be discarded.");
+                throw new UserError("This change was already " + current.Status + "; it cannot be discarded." + (current.Status == States.Applied ? " To undo it, restore the backup made before it (tia_list_backups, tia_restore_backup)." : ""));
             }
             current.Status = States.Discarded;
             current.Done = DateTime.Now;
@@ -615,7 +622,7 @@ namespace TiaMcpBridge.Tia
                 item.Status = onDisk.Status;   // applied or discarded meanwhile (e.g. in another window or by Claude)
             else if (onDisk?.Status == States.Pending)
                 item.Status = States.Pending;  // listed as interrupted before the claim; under it (the lock is ours) it is pending again
-            if (item.Status != States.Pending) throw new UserError("Change " + item.Id + " is " + item.Status + ", not pending.");
+            if (item.Status != States.Pending) throw new UserError("Change " + item.Id + " is " + item.Status + ", not pending. tia_pending_changes lists the ones that wait.");
             // a change applies only to the project it was made for: found by id among every staged change, it once went into
             // whatever project was open, also another copy or the other TIA Portal version's upgrade of it (reviewer, 2026-12-07)
             var openName = SafeProject(session);

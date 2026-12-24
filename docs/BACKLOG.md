@@ -98,19 +98,12 @@ archive repository.
   questions DAILY-USE.md starts with on Line1. Time each step and note every message a new user would not understand;
   fix the words. Nothing may need knowledge the README does not give.
 
-- [ ] **Every refusal and error, read once** (reviewer, 2026-12-21, batch 2): list every UserError text in src/; each must
-  say in plain words what happened and what to do next, and never name a developer term. Fix the ones that do not; a
-  test that lists them and checks for the words the offline plain-word test already bans.
 - [ ] **The app at 150 % and 200 % scaling** (reviewer, 2026-12-21, batch 2): set the VM user's display scaling to 150 %
   and 200 %, open every window and view of the app (tree, compare, pending changes, activity, export views): nothing cut
   off or overlapping, keyboard still works. Fix what is wrong; set the scaling back.
 - [ ] **A big DB, read and staged** (reviewer, 2026-12-21, batch 2): a made-up global DB of 10,000 members (arrays and
   structs) on a test project: read it, page through it, stage start-value changes to 50 members in review mode, compare
   in the app, apply. Time each step and keep every answer under the size limit.
-- [ ] **A write on a big project looks for a free block number twice** (2026-12-22, from *Backup and restore, round trip*): on Project B an
-  import takes 7 s to stage and 9 s to apply; about 3 s of each is the phase `import: number free`, and 1 to 2 s `safety: find block`.
-  See whether one walk through the blocks can serve both, or whether staging can leave the number to the apply. Do not weaken
-  either check; measure before and after.
 - [ ] **A tag table with many data types is slow to list** (2026-12-22, from *Two hours of mixed calls*): 142 tags with 40 PLC data types on
   Project A took 21 s, 13 of them to look up and export each type for its size (the fail-safe I/O check). The sizes are read
   again for every call. Keep them while the type is unchanged, or do not ask when no fail-safe range can be reached.
@@ -293,6 +286,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-24 14:23 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit aebc01a (v0.15.0-rc.1-184-gaebc01a)
 - 2026-12-24 14:45 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 4bf590b (v0.15.0-rc.1-186-g4bf590b)
 - 2026-12-24 15:25 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 2a80a84 (v0.15.0-rc.1-190-g2a80a84)
+- 2026-12-24 15:51 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit d67e36f (v0.15.0-rc.1-192-gd67e36f)
 
 ## Questions for the reviewer
 
@@ -370,6 +364,12 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **A write on a big project looks for a free block number twice** (2026-12-22; done 2026-12-24, bug 99, `bb8c2b7`): both checks stay, but each reads the
+  numbers first and a name only where the number is the one asked for. Staging a new block on Project B (V20), first write after opening: 47 s before, 20 s after; the
+  check itself 24 s before, 2 s after. The apply was not timed again. `safety: find block` is as it was.
+- [x] **Every refusal and error, read once** (reviewer, 2026-12-21, batch 2; done 2026-12-24): all 270 read. None named a developer term; 26 did not say what to do
+  next (or that nothing was changed) and now do. A new test goes through every refusal in `src/`, `ToolCatalog.cs` too, for the banned words; whether
+  a text says what to do next no test can tell.
 - [x] **A lost change is still marked in the app** (2026-12-22; done 2026-12-24, bug 97, `2a80a84`): when an applied change turns out never to have been saved, one line in
   the change log takes back exactly what was written between the start and the end of its apply, and the app drops those marks. Applied again, it is marked
   again; when it cannot be known whether the project was saved, the mark stays. Backups stay. Checked on V20 with a block applied and the project closed unsaved.
@@ -694,15 +694,3 @@ Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE
 - [x] **"modified" right after opening** (found 2026-12-21; done 2026-12-21): TIA Portal sets the mark itself: the bridge
   reads it straight after Openness' own Open returns, with nothing in between (Project B copy, read only). tia_close_project
   already said so; now the open answer and tia_project_info carry a `modified_note` too (4ce6143; checked on V20).
-- [x] **Reading a whole PLC in one sitting, timed** (reviewer, 2026-12-21; done 2026-12-21): Project B copy, V20, read only,
-  tia_read_networks for all 351 code blocks (the ~650 included the DBs), GRAPH blocks as XML; 6 passes, 1 + 2 + 3 in three
-  bridges. 0.6-0.74 s a block (median), at most 1.9 s; a pass 4-4.5 min; only the expected refusals (17 GRAPH, the F-OB).
-  Memory levels off: the bridge 42 → 90 → 109 → 115 MB private over three passes; TIA Portal 2.4 GB at opening, 3.5 GB at
-  most, 3.35 GB from the second three passes on, and it keeps that after the bridge ends or the project closes (its own
-  cache, not the bridge's). TIA Portal's window answered while reading (once a second, 485 samples): median 15 ms, p95
-  237 ms, max 0.9 s. Nothing to fix.
-- [x] **System blocks in an offline compare** (reviewer, 2026-12-21; done 2026-12-21): the compare's safety line now ends
-  "Not seen by this compare: N DBs the safety blocks use that the exports do not hold (…)", saying the F-I/O DBs and
-  F-instruction instance DBs are made by TIA Portal under System blocks and a change to them does not show; in the brief
-  answer and the shift report too (8a24ab0, made-up fixture). Project A's two exports: "not changed: all 168 safety blocks
-  … Not seen by this compare: 110 DBs …", the same words as the online answer for a block there.

@@ -25,6 +25,11 @@ exports tell which is older. Both export folder windows, and the one for a singl
 **The app with the keyboard.** After Enter opened a block the focus stays in the tree, Down in the search box goes to the first hit, and Escape closes *Open
 project*. Tabs of the same name say which folder they are from, or that they are from TIA Portal; a block that waits says what for.
 
+**An XML import says which languages' texts are lost.** When the new XML of a block or data type has no comments or titles in a language the old one had, the answer and the
+pending change name that language. The backup still has the texts.
+
+**Refusals say what to do next.** 26 messages that only said what was wrong now also say how to go on.
+
 **Lost changes are no longer marked in the app.** When a project was closed without saving, the blocks Claude had changed there lose their mark; the change itself waits
 again under *Pending changes*.
 

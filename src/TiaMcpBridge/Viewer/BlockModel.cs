@@ -215,7 +215,7 @@ namespace TiaMcpBridge.Viewer
         {
             var doc = PutFirst(XDocument.Parse(xml), culture);
             var block = doc.Root?.Elements().FirstOrDefault(e => L(e).StartsWith("SW.", StringComparison.Ordinal))
-                        ?? throw new UserError("There is no block in this file.");
+                        ?? throw new UserError("There is no block in this file. Open the file of a block that TIA Portal exported.");
             var attributes = Kid(block, "AttributeList");
             var result = new BlockDocument
             {

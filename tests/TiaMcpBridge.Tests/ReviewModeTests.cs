@@ -465,15 +465,11 @@ namespace TiaMcpBridge.Tests
             Assert.Equal("… and 24 more (all in the Pending changes list)", lines.Last());
             Assert.All(lines, l => Assert.True(l.Length <= 112, l));
 
-            // the fastest of three: in a full test run on a busy machine one run took 1.1 s (2026-12-18); ordering only reads
-            var ordering = TimeSpan.MaxValue;
-            List<Staging.Item> order = null;
-            for (var round = 0; round < 3; round++)
-            {
-                var watch = System.Diagnostics.Stopwatch.StartNew();
-                order = Staging.InApplyOrder(Staging.List(pendingOnly: true));
-                if (watch.Elapsed < ordering) ordering = watch.Elapsed;
-            }
+            // ordering reads each staged file a fixed number of times, not again in every round. Counted, not timed: the clock showed how busy
+            // the disk was (0.2 s alone, 1.5 s beside the other suite, 2026-12-24)
+            var before = Staging.FilesRead;
+            var order = Staging.InApplyOrder(Staging.List(pendingOnly: true));
+            var read = Staging.FilesRead - before;
             Assert.Equal(38, order.Count);
             for (var i = 1; i <= 10; i++)
                 Assert.True(order.FindIndex(o => o.Targets.Contains("Fb" + i)) < order.FindIndex(o => o.Targets.Contains("Caller" + i)), "Fb" + i + " before Caller" + i);
@@ -497,7 +493,7 @@ namespace TiaMcpBridge.Tests
             foreach (var item in order.Where(o => Staging.Find(o.Id).Status == Staging.States.Applied))
                 Assert.Throws<UserError>(() => Staging.Apply(session, item));
             Assert.Single(Staging.InApplyOrder(Staging.List(pendingOnly: true)));
-            Assert.True(ordering < TimeSpan.FromSeconds(1), "InApplyOrder took " + ordering);   // 0.5 s before, with every dependency asked in every round
+            Assert.True(read > 0 && read <= 4 * 39, "InApplyOrder read " + read + " files for 39 changes");
         }
 
         [Fact]

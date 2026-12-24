@@ -278,7 +278,7 @@ namespace TiaMcpBridge.Tia
                     if (!GetProcesses().Any(p => Convert.ToInt32(Late.Get(p, "Id")) == id))
                         throw new UserError("TIA Portal (process " + id + ") closed while the bridge was attaching to it: it crashed or was closed. " +
                             "Call tia_open_project again, or start TIA Portal yourself and call tia_connect.");
-                    if (DateTime.UtcNow > deadline) throw new UserError("Could not attach to the TIA Portal that was started (process " + id + "): " + e.Message);
+                    if (DateTime.UtcNow > deadline) throw new UserError("Could not attach to the TIA Portal that was started (process " + id + "): " + e.Message + " Wait until TIA Portal is ready, then call tia_connect.");
                     Thread.Sleep(PollInterval);
                 }
             }
@@ -305,7 +305,7 @@ namespace TiaMcpBridge.Tia
                 if (!GetProcesses().Any(p => Convert.ToInt32(Late.Get(p, "Id")) == id))
                 {
                     Disconnect();
-                    throw new UserError("TIA Portal closed before " + projectFile.Name + " was open.");
+                    throw new UserError("TIA Portal closed before " + projectFile.Name + " was open: it crashed or was closed. Call tia_open_project again.");
                 }
                 var message = OpennessPrompt.OpenProjectMessage(self);
                 if (message != null) throw NotOpened(projectFile, self, message, attached: true);

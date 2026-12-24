@@ -35,7 +35,7 @@ namespace TiaMcpBridge.Tia
 
         internal static XElement BlockElement(XDocument doc) =>
             doc.Root?.Elements().FirstOrDefault(e => e.Name.LocalName.StartsWith("SW.Blocks.", StringComparison.Ordinal))
-            ?? throw new UserError("The export does not contain a block.");
+            ?? throw new UserError("What TIA Portal exported does not contain a block. Compile the block in TIA Portal and try again.");
 
         internal static string Language(XElement block) =>
             block.Element(block.Name.Namespace + "AttributeList")?.Elements().FirstOrDefault(e => e.Name.LocalName == "ProgrammingLanguage")?.Value;
@@ -268,7 +268,7 @@ namespace TiaMcpBridge.Tia
             var doc = XDocument.Parse(blockXml, LoadOptions.PreserveWhitespace);
             var units = Units(doc);
             before = units.Count;
-            if (units.Count == 0) throw new UserError("The block has no networks to edit.");
+            if (units.Count == 0) throw new UserError("The block has no networks to edit. Nothing was changed. tia_read_block shows what is in it.");
             var count = units.Count;
 
             var replace = new Dictionary<int, XElement>();
@@ -294,11 +294,11 @@ namespace TiaMcpBridge.Tia
                 switch (e.Action)
                 {
                     case "replace":
-                        if (replace.ContainsKey(e.Network) || deleted.Contains(e.Network)) throw new UserError("Network " + e.Network + " is changed twice.");
+                        if (replace.ContainsKey(e.Network) || deleted.Contains(e.Network)) throw new UserError("Network " + e.Network + " is changed twice. Nothing was changed. Give one edit for each network.");
                         replace[e.Network] = unit;
                         break;
                     case "delete":
-                        if (replace.ContainsKey(e.Network) || !deleted.Add(e.Network)) throw new UserError("Network " + e.Network + " is changed twice.");
+                        if (replace.ContainsKey(e.Network) || !deleted.Add(e.Network)) throw new UserError("Network " + e.Network + " is changed twice. Nothing was changed. Give one edit for each network.");
                         break;
                     case "insert_before":
                         (insertBefore.TryGetValue(e.Network, out var b) ? b : insertBefore[e.Network] = new List<XElement>()).Add(unit);
@@ -322,7 +322,7 @@ namespace TiaMcpBridge.Tia
                 else if (!deleted.Contains(i)) result.Add(new XElement(units[i - 1]));
                 if (insertAfter.TryGetValue(i, out var ia)) result.AddRange(ia);
             }
-            if (result.Count == 0) throw new UserError("The edits would delete every network; a block needs at least one.");
+            if (result.Count == 0) throw new UserError("The edits would delete every network; a block needs at least one. Nothing was changed. Keep one, or delete the block with tia_delete_block.");
 
             // put the new list where the networks were
             var anchor = units[0].PreviousNode;
@@ -412,7 +412,7 @@ namespace TiaMcpBridge.Tia
             found = PlcOps.FindBlockOrType(plc, name);
             if (pending != null) return Staging.Payload(pending);   // the newest version of the block is the one waiting for review
             if (found == null) throw new UserError(PlcOps.UnderSystemBlocks(plc, name) ?? "No block named '" + name + "' in " + plc.Label + " (and none waiting as a pending import). Use tia_list_blocks.");
-            if (found.IsType) throw new UserError("'" + name + "' is a PLC data type; it has no networks.");
+            if (found.IsType) throw new UserError("'" + name + "' is a PLC data type; it has no networks. Change it with tia_write_source.");
             if (PlcOps.IsKnowHowProtected(found)) throw new UserError(PlcOps.KnowHowProtected(name));
             var xml = ExportOrLastImported(session, plc, found, out var exportNote);
             if (exportNote != null) note?.Invoke(exportNote);

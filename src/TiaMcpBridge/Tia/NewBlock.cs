@@ -70,7 +70,7 @@ namespace TiaMcpBridge.Tia
                                         "in the \"Name : Type\" form, put a name with spaces in quotes: \"\\\"Mit Lücke\\\" : Bool\").");
                 if (PlcOps.LongNameProblem(m.Name, "member") is string tooLong)
                     throw new UserError("interface." + section + ": '" + PlcOps.Shown(m.Name.Trim()) + "' " + tooLong + ".");
-                if (string.IsNullOrWhiteSpace(m.Type)) throw new UserError("interface." + section + ": '" + m.Name + "' has no data type.");
+                if (string.IsNullOrWhiteSpace(m.Type)) throw new UserError("interface." + section + ": '" + m.Name + "' has no data type. Write it as 'Name : Type', e.g. \"Start : Bool\".");
                 m.Name = m.Name.Trim();
                 m.Type = m.Type.Trim();
                 list.Add(m);
@@ -293,7 +293,7 @@ namespace TiaMcpBridge.Tia
             if (language != "LAD" && language != "FBD") throw new UserError("'language' must be LAD or FBD (for SCL use tia_write_source).");
             if (PlcOps.FindBlockOrType(plc, name) != null) throw new UserError("A block named '" + name + "' already exists. Choose another name, or change it with tia_edit_networks.");
             if (Staging.Pending(plc).Any(i => i.Targets.Contains(name, StringComparer.OrdinalIgnoreCase)))
-                throw new UserError("'" + name + "' is already waiting as a pending change.");
+                throw new UserError("'" + name + "' is already waiting as a pending change. Apply or discard that one first (tia_pending_changes), or choose another name.");
 
             var keys = (kind == "FB" ? FbSections : FcSections).Select(s => s.key).ToList();
             var sections = new Dictionary<string, List<Member>>(StringComparer.OrdinalIgnoreCase);
@@ -306,8 +306,8 @@ namespace TiaMcpBridge.Tia
                     sections[key] = ParseMembers(kv.Value, key);
                 }
             var duplicates = sections.Values.SelectMany(m => m).GroupBy(m => m.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
-            if (duplicates.Count > 0) throw new UserError("The interface declares " + string.Join(", ", duplicates) + " more than once.");
-            if (kind == "FB" && !string.IsNullOrWhiteSpace(returnType)) throw new UserError("Only an FC has a return value.");
+            if (duplicates.Count > 0) throw new UserError("The interface declares " + string.Join(", ", duplicates) + " more than once. Every name may be there only once, in all sections together.");
+            if (kind == "FB" && !string.IsNullOrWhiteSpace(returnType)) throw new UserError("Only an FC has a return value. Leave it out and give the FB an output instead.");
             CheckStartValues(kind, sections);
             CheckRetain(kind, sections);
 

@@ -785,7 +785,7 @@ namespace TiaMcpBridge.Tia
             newName = newName.Trim();
             var nameProblem = BlockNameProblem(newName);
             if (nameProblem != null) throw new UserError("'" + newName + "' " + nameProblem);
-            if (FindBlockOrType(plc, newName) != null) throw new UserError("A block or data type named '" + newName + "' already exists.");
+            if (FindBlockOrType(plc, newName) != null) throw new UserError("A block or data type named '" + newName + "' already exists. Choose another new_name.");
             var found = RequireBlockOrType(plc, source);
             Phases.Mark("find names");
             Safety.RefuseExisting(plc, source, "copies");
@@ -963,7 +963,7 @@ namespace TiaMcpBridge.Tia
             extension = (extension ?? "scl").Trim().TrimStart('.').ToLowerInvariant();
             if (!SourceExtensions.Contains(extension))
                 throw new UserError("source_type must be one of: " + string.Join(", ", SourceExtensions) + ".");
-            if (string.IsNullOrWhiteSpace(source)) throw new UserError("The source is empty.");
+            if (string.IsNullOrWhiteSpace(source)) throw new UserError("The source is empty. Nothing was changed. Give the whole block, from FUNCTION_BLOCK to END_FUNCTION_BLOCK.");
 
             var units = DeclaredUnits(source);
             if (units.Count == 0)
@@ -1347,7 +1347,7 @@ namespace TiaMcpBridge.Tia
                 {
                     var group = NumberGroup(found.Item);
                     if (AllBlocks(plc).Any(b => b.item != found.Item && NumberGroup(b.item) == group && Late.TryGet(b.item, "Number") is int n && n == number.Value))
-                        throw new UserError(group + " " + number + " is already used.");
+                        throw new UserError(group + " " + number + " is already used. Choose another number.");
                     numberElement.Value = number.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
                     var auto = attributes.Elements().FirstOrDefault(e => e.Name.LocalName == "AutoNumber");
                     if (auto != null) auto.Value = "false";
@@ -1629,7 +1629,7 @@ namespace TiaMcpBridge.Tia
                              .FirstOrDefault(t => string.Equals(Late.Str(t, "Name"), table.Trim(), StringComparison.OrdinalIgnoreCase))
                          ?? throw new UserError("Tag table '" + table + "' was not found. tia_list_tags lists the tag tables.");
             var name = Late.Str(target, "Name");
-            if (Late.TryGet(target, "IsDefault") is bool d && d) throw new UserError("The default tag table cannot be deleted.");
+            if (Late.TryGet(target, "IsDefault") is bool d && d) throw new UserError("The default tag table cannot be deleted: TIA Portal always keeps it. Nothing was deleted.");
             var count = Late.Items(Late.TryGet(target, "Tags")).Count;
             RefuseSafetyTags(session, plc, Enumerable.Empty<(string, string, string)>(), name, "deletes");
             var uses = KnownUsesNote(session, plc, Late.Items(Late.TryGet(target, "Tags")).Select(t => Late.Str(t, "Name")), "tag table " + name);
@@ -1865,7 +1865,7 @@ namespace TiaMcpBridge.Tia
                 compiler = Late.GetService(plc.DeviceItem, OpennessNames.Compilable);
                 scope = "device";
             }
-            if (compiler == null) throw new UserError("This TIA Portal version cannot compile " + scope + " through Openness.");
+            if (compiler == null) throw new UserError("This TIA Portal version cannot compile " + scope + " through Openness. Ask the user to compile it in TIA Portal.");
 
             Log.Info("Compiling " + plc.Label + " (" + scope + ")...");
             var result = Late.Call(compiler, "Compile");
@@ -2192,7 +2192,7 @@ namespace TiaMcpBridge.Tia
                 (string type, string address, string comments)? before = null;
                 try
                 {
-                    if (string.IsNullOrWhiteSpace(name)) throw new UserError("Every tag needs a 'name'.");
+                    if (string.IsNullOrWhiteSpace(name)) throw new UserError("Every tag needs a 'name'. This one was not written.");
                     var dataType = o["data_type"]?.GetValue<string>();
                     var address = o["address"]?.GetValue<string>();
                     var comment = o["comment"]?.GetValue<string>();
@@ -2201,7 +2201,7 @@ namespace TiaMcpBridge.Tia
                     before = TagState(tag);
                     if (tag == null)
                     {
-                        if (string.IsNullOrWhiteSpace(dataType)) throw new UserError("'data_type' is required for a new tag.");
+                        if (string.IsNullOrWhiteSpace(dataType)) throw new UserError("'data_type' is required for a new tag, e.g. Bool or Int.");
                         tag = Late.Call(composition, "Create", name, dataType, address ?? "");
                         done.Add("the tag was created");
                         row["status"] = "created";
@@ -2438,7 +2438,7 @@ namespace TiaMcpBridge.Tia
         static void WriteComment(object multilingualText, string text, string culture)
         {
             var items = Late.Items(Late.TryGet(multilingualText, "Items"));
-            if (items.Count == 0) throw new UserError("Comments cannot be written through this Openness version.");
+            if (items.Count == 0) throw new UserError("Comments cannot be written through this Openness version. Ask the user to enter the comment in TIA Portal.");
             var item = items.FirstOrDefault(i => culture != null &&
                                                  string.Equals(Late.TryGet(Late.TryGet(i, "Language"), "Culture")?.ToString(), culture, StringComparison.OrdinalIgnoreCase))
                        ?? items[0];

@@ -3615,6 +3615,44 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void Every_refusal_in_the_source_is_in_plain_words()
+        {
+            // reviewer, 2026-12-21: every UserError, wherever it is, also over several lines and in ToolCatalog.cs
+            var words = new System.Text.RegularExpressions.Regex(@"(?<![\w.'])(XML|SimaticML|pars(e|ed|er|ing)|exceptions?|DTO|null|index(ed|es)?|serializ\w*|JSON|regex|enum|namespace|schema|stack trace)(?![\w'])",
+                                                                 System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            // an array's index, and answers to whoever sent or asked for XML (Claude)
+            var fine = new System.Text.RegularExpressions.Regex(@"name\[index\]|: an index that is|: the index |format='xml'|\(format xml\)|for replace / insert\) xml|^The xml |is not valid XML: |" +
+                                                                @"^The XML is not valid: |Check the XML\.|<Number> in the XML|<Namespace />");
+            var src = Path.Combine(RepositoryRoot(), "src", "TiaMcpBridge");
+            var refusals = 0;
+            var found = new System.Collections.Generic.List<string>();
+            foreach (var file in Directory.GetFiles(src, "*.cs", SearchOption.AllDirectories)
+                                          .Where(f => !f.Substring(src.Length).Split(Path.DirectorySeparatorChar).Any(d => d == "obj" || d == "bin")))
+            {
+                var code = File.ReadAllText(file);
+                for (var at = code.IndexOf("new UserError(", StringComparison.Ordinal); at >= 0; at = code.IndexOf("new UserError(", at + 1, StringComparison.Ordinal))
+                {
+                    refusals++;
+                    var depth = 0;
+                    for (var i = code.IndexOf('(', at); i < code.Length; i++)
+                    {
+                        if (code[i] == '(') depth++;
+                        else if (code[i] == ')' && --depth == 0) break;
+                        else if (code[i] == '"')
+                        {
+                            var start = ++i;
+                            while (i < code.Length && code[i] != '"') i += code[i] == '\\' ? 2 : 1;
+                            var text = code.Substring(start, Math.Min(i, code.Length) - start);
+                            if (text.Contains(" ") && words.IsMatch(text) && !fine.IsMatch(text)) found.Add(Path.GetFileName(file) + ": " + text);
+                        }
+                    }
+                }
+            }
+            Assert.True(refusals > 250, "only " + refusals + " refusals found: the search no longer works");
+            Assert.True(found.Count == 0, "Say it in a technician's words:\n" + string.Join("\n", found));
+        }
+
+        [Fact]
         public void Online_and_app_texts_hold_no_developer_words_a_technician_would_stumble_over()
         {
             // reviewer, 2026-12-18: the same check as offline, for the online tools' refusals and notes and the app
