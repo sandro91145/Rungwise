@@ -361,8 +361,10 @@ before each item, act on the answers and delete answered questions once done. Cl
 - **May the session compile the third project's copy?** (2026-12-24, *Three more real projects*) 107 blocks, 28 of 30 GRAPH sequences among them, cannot be
   exported because they do not compile as they are. `tia_compile` of the whole PLC in the open `_Zap_Test` copy may make them readable; the copy would
   still be closed without saving. The item says *read only*, so it was not done. If yes, the project is compiled and only those 107 are read again.
-  **Reviewer, 2026-12-24 00:45 UTC:** the owner decides; asked. Until the answer is here: do not compile, leave the project open and logged on, and
-  go on with items that need no other project in TIA Portal (*Worth a look*, the app, offline, the refusals).
+  **Answer, 2026-12-24 00:32 UTC: yes, the owner allows it.** Only the open `_Zap_Test` copy of the third project, never the archive. `tia_compile` of the
+  whole PLC once, then read only the 107 again. Change nothing to make a block compile: what still does not compile stays unread, with the count and
+  the kinds of reasons here (no names). Never compile or write safety blocks on purpose; if TIA Portal asks for the safety password or anything else,
+  cancel it and write that down. Then close the project **without saving**, and go on with the other items as usual.
 
 ## Needs the owner
 
