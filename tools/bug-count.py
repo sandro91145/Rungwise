@@ -52,6 +52,9 @@ def main():
     for x in weeks:
         print(x["from"], "to", x["to"], dict(zip(LEVELS, x["found"])), "new", x["new"], "owner", x["owner"], "fixed", x["fixed"])
     print(len(bugs), "bugs,", len(data["open"]), "open")
+    days = re.search(r"const ABILITY=\{days:\[(.*?)\]", html)
+    if days and (datetime.date.today() - day(days.group(1).split(",")[-1].strip('" '))).days >= 7:
+        print("The estimates of what Claude can do (const ABILITY on the road page) are a week old: look at them again (reviewer).")
 
 
 if __name__ == "__main__":

@@ -91,6 +91,15 @@ details.fin[open] summary::before{content:"▾ "}
 .k1{background:var(--b1)!important}.k2{background:var(--b2)!important}.k3{background:var(--b3)!important}
 .leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;margin-bottom:10px}
 .leg i,.sev i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px}
+/* ability: the first estimate, and what was gained since */
+.abil{--was:light-dark(#7d8f87,#64776f)}
+.abil .bar{grid-template-columns:12.5em minmax(0,1fr) 6em}
+.abil .bar.all span:first-child{font-weight:700}
+.abil .track{display:flex;gap:2px;background:var(--rule);border-radius:0 4px 4px 0;height:22px}
+.abil .track i{height:22px;border-radius:0;background:var(--was)}.abil .track i.up{background:var(--tick)}.abil .track i:last-child{border-radius:0 4px 4px 0}
+.abil .bar b small{font-weight:600;color:var(--mute);margin-left:6px}
+.abil .leg i.was{background:var(--was)}.abil .leg i.up{background:var(--tick)}
+@media(max-width:600px){.abil .bar{grid-template-columns:7.5em minmax(0,1fr) 5em}}
 .bugtab{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px;font-variant-numeric:tabular-nums}
 .bugtab th,.bugtab td{text-align:right;padding:5px 4px;border-bottom:1px solid var(--rule)}
 .bugtab th:first-child,.bugtab td:first-child{text-align:left}
@@ -130,6 +139,19 @@ details.fin[open] summary::before{content:"▾ "}
   <div class="cols" id="cols"></div>
 </div></section>
 
+<section class="band" style="padding-top:0"><div class="wrap pace bugs abil" style="align-items:start">
+  <div>
+    <h2>What Claude can do with it</h2>
+    <p>How much of each job Claude gets right with the bridge. 100% would be never missing anything.</p>
+    <p class="foot" style="margin-top:8px">Estimates by Claude, the reviewer, not measurements. Your two weeks of normal use give the first real numbers.</p>
+  </div>
+  <div>
+    <div class="leg" id="abilleg"></div>
+    <div class="bars" id="abilbars"></div>
+    <details class="fin"><summary>Show every estimate</summary><div id="abiltab"></div></details>
+  </div>
+</div></section>
+
 <section class="band" style="padding-top:0"><div class="wrap pace bugs" style="align-items:start">
   <div>
     <h2 id="bugh">Bugs</h2>
@@ -159,8 +181,8 @@ details.fin[open] summary::before{content:"▾ "}
 <script>
 {
 /* ===== DATA: edit here when items finish. An item: [text, who ("vm" | "you"), done day or ""] ===== */
-const ASOF="24 Dec, 16:05 UTC · work now in Rungwise";
-const FIGS=[["835","tests passing"],["408","backlog items done"],["12","open for the VM"],["2","of your tasks hold up 1.0"],["810","commits since v0.14.2"]];
+const ASOF="24 Dec, 16:10 UTC · work now in Rungwise";
+const FIGS=[["835","tests passing"],["408","backlog items done"],["12","open for the VM"],["2","of your tasks hold up 1.0"],["811","commits since v0.14.2"]];
 const DAYS=[["4 Dec",48],["5 Dec",3],["6 Dec",17],["7 Dec",139],["8 Dec",23],["9 Dec",7],["10 Dec",73],["13 Dec",3],["14 Dec",95],["17 Dec",55],["18 Dec",92],["19 Dec",13],["20 Dec",21],["21 Dec",27],["22 Dec",13],["23 Dec",13],["24 Dec",12]];
 const OPEN=5;
 const COLS=[
@@ -187,6 +209,15 @@ const YOU=[
 const YOU_GROUPS={"1":"On the VM: unblocks the VM's work","2":"Short tests with the newest build (C:\\TIA-MCP-builds, the newest folder)","3":"Decisions"};
 /* VM items that cannot finish before one of yours */
 const WAITS=["What a long wait looks like in Claude Desktop","The release candidate installed from GitHub, as a user would","A technician’s first hour, from the README","A new user’s first day on Claude Desktop, end to end"];
+/* percent per estimate, null = not asked yet. Add a day only when an estimate changes, with a reason in the report; tools/bug-count.py says when a week has passed */
+const ABILITY={days:["2026-12-07","2026-12-19","2026-12-24"],rows:[
+ ["Reviewing code, overall",[70,80,83]],
+ ["Finding and explaining code",[90,92,94]],
+ ["Spotting logic problems",[60,65,67]],
+ ["Reviewing a whole project",[50,57,62]],
+ ["Comparing two versions",[null,90,95]],
+ ["Changing code (not safety)",[null,null,80]],
+]};
 /* written by tools/bug-count.py from docs/BUGS.md; do not edit by hand */
 const BUGS={"weeks": [{"from": "2026-12-06", "to": "2026-12-06", "found": [5, 5, 0], "new": 0, "owner": 0, "fixed": 10}, {"from": "2026-12-07", "to": "2026-12-13", "found": [12, 11, 3], "new": 2, "owner": 0, "fixed": 26}, {"from": "2026-12-14", "to": "2026-12-20", "found": [13, 17, 3], "new": 14, "owner": 1, "fixed": 33}, {"from": "2026-12-21", "to": "2026-12-27", "found": [15, 23, 11], "new": 15, "owner": 7, "fixed": 47}], "open": [["annoying", "A tag table with many data types takes 21 s to list"], ["small", "A write on a big project looks for a free block number twice, about 3 s"]], "total": 118};
 /* ===== end of DATA ===== */
@@ -232,6 +263,11 @@ document.getElementById('bugbars').innerHTML=BUGS.weeks.map((w,i)=>`<div class="
 document.getElementById('bugtab').innerHTML='<table class="bugtab"><tr><th>Found</th><th>Serious</th><th>Annoying</th><th>Small</th><th>From new code</th><th>Found by you</th><th>Fixed</th></tr>'+BUGS.weeks.map((w,i)=>`<tr><td>${wk(w,i)}</td>${[...w.found,w.new,w.owner,w.fixed].map(n=>`<td>${n}</td>`).join('')}</tr>`).join('')+'</table>';
 document.getElementById('bugopenh').textContent=`Show the ${BUGS.open.length} open bugs`;
 document.getElementById('bugopen').innerHTML=BUGS.open.map(b=>`<li><span class="txt">${esc(b[1])}</span><span class="where sev"><i class="k${SEV.indexOf(b[0])+1}"></i>${b[0]}</span></li>`).join('');
+
+document.getElementById('abilleg').innerHTML='<span><i class="was"></i>First estimate</span> <span><i class="up"></i>Gained since</span>';
+document.getElementById('abilbars').innerHTML=ABILITY.rows.map(([t,v],i)=>{const k=v.findIndex(x=>x!==null),was=v[k],now=v[v.length-1],up=now-was;
+ return `<div class="bar ${i?'':'all'}" title="${t}: ${was}% on ${dm(ABILITY.days[k])}, ${now}% on ${dm(ABILITY.days[v.length-1])}"><span>${t}</span><span class="track"><i style="width:${Math.min(was,now)}%"></i>${up>0?`<i class="up" style="width:${up}%"></i>`:''}</span><b>${now}%<small>${k===v.length-1?'new':(up>=0?'+':'−')+Math.abs(up)}</small></b></div>`}).join('');
+document.getElementById('abiltab').innerHTML='<table class="bugtab"><tr><th></th>'+ABILITY.days.map(d=>`<th>${dm(d)}</th>`).join('')+'</tr>'+ABILITY.rows.map(([t,v])=>`<tr><td>${t}</td>${v.map(x=>`<td>${x===null?'–':x+'%'}</td>`).join('')}</tr>`).join('')+'</table>';
 
 const max=Math.max(...DAYS.map(d=>d[1]),OPEN);
 document.getElementById('bars').innerHTML=DAYS.map(d=>`<div class="bar"><span>${d[0]}</span><i style="width:${(d[1]/max*100).toFixed(1)}%"></i><b>${d[1]}</b></div>`).join('')+`<div class="bar"><span>Open</span><i style="width:${(OPEN/max*100).toFixed(1)}%;background:transparent;border:2px dashed currentColor"></i><b>${OPEN}</b></div>`;
