@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
@@ -102,6 +103,24 @@ namespace TiaMcpBridge.Tests
             var blocks = ProjectTree.Build(session).Children.Single().Children[0];
             Assert.Contains("END_FUNCTION", ProjectTree.Open(session, blocks.Children.Single(b => b.Name == "Big_STL")).Source);
             Assert.Contains("#last := TRUE;", ProjectTree.Open(session, blocks.Children.Single(b => b.Name == "Big_SCL")).Source);
+        }
+
+        [Fact]
+        public void Tabs_of_the_same_name_say_where_they_are_from()
+        {
+            string At(params string[] parts) => Path.Combine(parts);
+            // the owner, 2026-12-23: three tabs called "Main", two export files and the project's block
+            var tabs = new List<(string, string, string)>
+            {
+                ("Main", At("exports", "Monday", "PLC_1", "Program blocks", "Main.xml"), null),
+                ("Main", At("exports", "Friday", "PLC_1", "Program blocks", "Main.xml"), null),
+                ("Main", null, "TIA Portal"),
+                ("Motor", At("exports", "Friday", "PLC_1", "Program blocks", "Motor.xml"), null),
+            };
+            Assert.Equal(new[] { "Monday", "Friday", "TIA Portal", null }, ProjectTree.TabPlaces(tabs));
+            // one file and the project's block: the file's own folder; the same file twice has nothing to tell apart
+            Assert.Equal(new[] { "Program blocks", "TIA Portal" }, ProjectTree.TabPlaces(tabs.Skip(1).Take(2).ToList()));
+            Assert.Equal(new[] { "Program blocks", "Program blocks" }, ProjectTree.TabPlaces(new[] { tabs[0], tabs[0] }));
         }
     }
 }

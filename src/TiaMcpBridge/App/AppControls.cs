@@ -22,6 +22,9 @@ namespace TiaMcpBridge.App
 
         public TiaSession Session { get; } = new TiaSession();
         public bool Busy { get; private set; }
+        /// <summary>What is being done now, in words for the person who waits ("reading the project"), or null.</summary>
+        public string Doing => doing;
+        volatile string doing;
 
         public TiaWorker(Control ui)
         {
@@ -38,16 +41,18 @@ namespace TiaMcpBridge.App
         }
 
         /// <summary>Runs work on the TIA thread, then onDone (or onError) on the UI thread.</summary>
-        public void Run<T>(Func<TiaSession, T> work, Action<T> onDone, Action<Exception> onError)
+        public void Run<T>(Func<TiaSession, T> work, Action<T> onDone, Action<Exception> onError, string what = null)
         {
             queue.Add(() =>
             {
+                doing = what;
                 Busy = true;
                 T result = default;
                 Exception error = null;
                 try { result = work(Session); }
                 catch (Exception e) { error = e; }
                 Busy = false;
+                doing = null;
                 if (ui.IsDisposed) return;
                 try { ui.BeginInvoke(new Action(() => { if (error == null) onDone(result); else onError(error); })); }
                 catch (InvalidOperationException) { /* window closed */ }
@@ -153,7 +158,9 @@ namespace TiaMcpBridge.App
             AutoScroll = true;
             BackColor = Theme.Current.DiagramBack;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            MouseEnter += (s, e) => Focus();
+            // a click, not the pointer passing over it: a block opened with Enter under a resting mouse took the focus from the tree,
+            // and nothing showed where it was (owner, 2026-12-23). Windows sends the wheel to what is under the pointer anyway.
+            MouseDown += (s, e) => Focus();
         }
 
         public BlockView View
@@ -504,7 +511,7 @@ namespace TiaMcpBridge.App
                         : "Single step";
                     return;
                 }
-                networksInfo.Text = canvas.NetworkCount + (block.Graph != null ? " sections" : " networks") + (canvas.CollapsedCount > 0 ? " · " + canvas.CollapsedCount + " collapsed" : "");
+                networksInfo.Text = canvas.NetworkCount + (block.Graph != null ? " section" : " network") + (canvas.NetworkCount == 1 ? "" : "s") + (canvas.CollapsedCount > 0 ? " · " + canvas.CollapsedCount + " collapsed" : "");
             }
             interfaceToggle.Click += (s, e) =>
             {

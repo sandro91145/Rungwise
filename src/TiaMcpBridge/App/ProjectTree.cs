@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using TiaMcpBridge.Tia;
 
@@ -28,6 +29,28 @@ namespace TiaMcpBridge.App
     {
         /// <summary>A block's name for a tab or a list; with its PLC when the project has more than one (mirror PLCs have the same block names).</summary>
         internal static string NameWithPlc(string name, string plc, int plcs) => plcs > 1 && !string.IsNullOrEmpty(plc) ? name + " (" + plc + ")" : name;
+
+        /// <summary>
+        /// What tells tabs of the same name apart, one text (or null) per tab: for files the folder where their paths part, else
+        /// <paramref name="tabs"/>' own place, e.g. "TIA Portal". Seen by the owner (2026-12-23): three tabs called "Main".
+        /// </summary>
+        internal static List<string> TabPlaces(IList<(string title, string file, string place)> tabs)
+        {
+            string[] Folders(string file) => (Path.GetDirectoryName(file) ?? "").Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries).Reverse().ToArray();
+            var result = new List<string>();
+            foreach (var (title, file, place) in tabs)
+            {
+                var same = tabs.Where(t => string.Equals(t.title, title, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (same.Count < 2) { result.Add(null); continue; }
+                if (file == null) { result.Add(place); continue; }
+                var mine = Folders(file);
+                var others = same.Where(t => t.file != null && !string.Equals(t.file, file, StringComparison.OrdinalIgnoreCase)).Select(t => Folders(t.file)).ToList();
+                // from the file upwards: the first folder that no other one has at that height
+                var at = Enumerable.Range(0, mine.Length).FirstOrDefault(i => others.All(o => i >= o.Length || !string.Equals(o[i], mine[i], StringComparison.OrdinalIgnoreCase)));
+                result.Add(mine.Length > 0 ? mine[at] : place);
+            }
+            return result;
+        }
 
         /// <summary>How many PLCs the tree shows.</summary>
         internal static int PlcCount(TreeItem root) => root?.Children.Count(c => c.Kind == TreeKind.Plc) ?? 0;

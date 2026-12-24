@@ -39,10 +39,13 @@ namespace TiaMcpBridge.Offline
             }.Where(p => p != null).ToList();
             var texts = Names(safe.Where(k => kind(k) == 1).Select(k => left[k].Name), "only in comments or titles");
             // a library block is only a link in an export: it does not say whether the block behind it is a safety block
-            var links = both.Count(k => kind(k) == 2 && (left[k].IsLibraryLink || right[k].IsLibraryLink));
+            var links = both.Count(k => kind(k) == 2 && left[k].IsLibraryLink && right[k].IsLibraryLink);
+            // a VCI export holds links, one made block by block the blocks themselves: that is no other version (2026-12-23)
+            var mixed = both.Count(k => left[k].IsLibraryLink != right[k].IsLibraryLink);
             return (parts.Count > 0 ? "CHANGED. " + string.Join("; ", parts) + (texts == null ? "" : "; " + texts)
                                     : "not changed: all " + safe.Count + " safety blocks and F-DBs in the exports hold the same code and values on both sides" + (texts == null ? "" : " (" + texts + ")")) +
                    (links > 0 ? ". " + links + " library blocks have another version, and an export does not say whether they are safety blocks" : "") +
+                   (mixed > 0 ? ". " + mixed + (mixed == 1 ? " library block is" : " library blocks are") + " only a link in one of the exports, so whether " + (mixed == 1 ? "it" : "they") + " changed cannot be seen" : "") +
                    ". Compared by content: " + NoSignature;
         }
 

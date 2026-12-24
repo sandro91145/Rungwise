@@ -392,6 +392,13 @@ namespace TiaMcpBridge.App
         public DocPage(string title) { Text = title; Dock = DockStyle.Fill; Visible = false; }
         public string ToolTipText { get; set; }
         public bool Closable { get; set; } = true;
+        /// <summary>The file shown, and where the page is from when there is none: they tell tabs of the same name apart.</summary>
+        public string File { get; set; }
+        public string Place { get; set; }
+        /// <summary>What the status bar says while this page is in front (a compare's result), or null.</summary>
+        public string Status { get; set; }
+        /// <summary>The tab's text: the title, with its place when another tab has the same.</summary>
+        public string Shown { get; internal set; }
     }
 
     /// <summary>Flat tab strip (accent underline, close buttons) with the page content below.</summary>
@@ -421,10 +428,18 @@ namespace TiaMcpBridge.App
         {
             pages.Add(page);
             body.Controls.Add(page);
-            page.TextChanged += (s, e) => strip.Invalidate();
+            page.TextChanged += (s, e) => NameTabs();
+            NameTabs();
             strip.TabStop = true;
             Selected = page;
             return page;
+        }
+
+        void NameTabs()
+        {
+            var places = ProjectTree.TabPlaces(pages.Select(p => (p.Text, p.File, p.Place)).ToList());
+            for (var i = 0; i < pages.Count; i++) pages[i].Shown = pages[i].Text + (places[i] == null ? "" : " · " + places[i]);
+            strip.Invalidate();
         }
 
         public void Remove(DocPage page)
@@ -433,6 +448,7 @@ namespace TiaMcpBridge.App
             if (index < 0) return;
             pages.Remove(page);
             body.Controls.Remove(page);
+            NameTabs();
             strip.TabStop = pages.Count > 0;
             if (selected == page) Selected = pages.Count == 0 ? null : pages[Math.Min(index, pages.Count - 1)];
             strip.Invalidate();
@@ -476,7 +492,7 @@ namespace TiaMcpBridge.App
             List<(DocPage page, Rectangle tab, Rectangle close)> TabLayout()
             {
                 var result = new List<(DocPage, Rectangle, Rectangle)>();
-                var widths = host.pages.Select(p => Math.Min(260, TextRenderer.MeasureText(p.Text ?? "", Font).Width + (p.Closable ? 46 : 28))).ToList();
+                var widths = host.pages.Select(p => Math.Min(260, TextRenderer.MeasureText(p.Shown ?? p.Text ?? "", Font).Width + (p.Closable ? 46 : 28))).ToList();
                 var total = widths.Sum();
                 var available = Math.Max(100, Width - 12);
                 var scale = total > available ? (float)available / total : 1f;
@@ -506,7 +522,7 @@ namespace TiaMcpBridge.App
                     var active = page == host.selected;
                     if (!active && i == hover) Theme.FillRounded(g, p.Hover, new RectangleF(tab.X, tab.Y + 2, tab.Width, tab.Height - 6), 6);
                     var textRect = new Rectangle(tab.X + 12, tab.Y, tab.Width - (page.Closable ? 40 : 24), tab.Height - 2);
-                    TextRenderer.DrawText(g, page.Text, active ? Theme.Semibold(9f) : Font, textRect, active ? p.Text : p.Muted,
+                    TextRenderer.DrawText(g, page.Shown ?? page.Text, active ? Theme.Semibold(9f) : Font, textRect, active ? p.Text : p.Muted,
                         TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
                     if (active) using (var b = new SolidBrush(p.Accent)) g.FillRectangle(b, tab.X + 8, Height - 3, tab.Width - 16, 3);
                     if (active && Focused && ShowFocusCues) Theme.DrawRounded(g, p.Accent, new RectangleF(tab.X + 1.5f, tab.Y + 2.5f, tab.Width - 3, tab.Height - 8), 5, 2f);

@@ -2,6 +2,24 @@
 
 The oldest entries of *Done* in [BACKLOG.md](BACKLOG.md), moved here when that list passes 40. Newest first.
 
+- [x] **The app without a mouse** (reviewer, 2026-12-21; done 2026-12-21): Tab reached every button, but Enter and Space did not
+  press one and no focus showed; Tab also stopped at seven controls that do nothing (logo, separators, status, welcome page, split
+  bars) and ran content first, header last; six icon buttons had no name. At 150% the app opened at 1996 x 1269 and could not be made
+  smaller than 1342 x 821, the setup window over 1080 pixels high. Fixed with tests (`KeyboardTests`, net48): header, search box (Ctrl+F),
+  tree, documents, lists; Enter/Space and a focus ring on buttons; arrows and Ctrl+F4 on tab strips; all three windows fitted to the
+  screen. Checked on the real window through MSAA: every button named, role push button. Keystrokes into the real window were not
+  sent (the VM desktop is shared with this session's own window); a person with a keyboard should try it once (*Needs the owner*).
+- [x] **A week of use does not fill the disk** (reviewer, 2026-12-21; done 2026-12-21): measured on the VM after 17 days of
+  unattended tests: log and activity journal capped (5 MB plus one old file each, change log 2 MB), cross-reference cache 147 MB
+  (seven project copies, never cleaned), finished pending changes 20 MB (about 1,700, all read on every refresh of the app), backups
+  15 MB (kept, see *Needs the owner*), review builds kept to the newest by `Build-Review.ps1`. Fixed with made-up tests: a project's cache
+  unused for 60 days is deleted (the one in use never), applied or discarded changes 30 days after they finished (pending and failed
+  stay). README *Where files are* states each limit and the measurement. Nothing on the VM was old enough to be deleted yet.
+- [x] **Names and comments with accents, spaces and odd signs** (reviewer, 2026-12-21; done 2026-12-21): a made-up export with
+  spaces, `/`, `ç`, `é` and umlauts in names, quotes in a comment and folders with spaces, through read, search in three letter cases,
+  why_off and compare (the long-path test already covered other alphabets). Two answers named a tag as typed, not as written
+  (`tag_notes`, the first line of `why_off`): fixed in `05e5f0c`. On Project B with that build, a tag typed in lower case: 2 uses
+  offline and online, as written; a GRAPH block typed in lower case read both ways with its German step names unchanged.
 - [x] **Online: blocks under System blocks are not seen** (found 2026-12-21; done 2026-12-21): on the Line1 copy, read only,
   `tia_read_block`, `tia_read_networks` and `tia_export_xml` said "no block named … Use tia_list_blocks" for `ACK_GL_DB` and an F-I/O DB;
   `tia_find_references` already found their uses. Fixed in `04a3006` with a made-up test: the answer names the folder under System

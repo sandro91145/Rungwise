@@ -127,6 +127,105 @@ namespace TiaMcpBridge.Tests
                     Assert.True(form.MinimumSize.Width <= area.Width && form.MinimumSize.Height <= area.Height, form.MinimumSize.ToString());
                 });
         }
+
+        static object Do(object target, string method, params object[] args) =>
+            target.GetType().GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)
+                  .First(m => m.Name == method && m.GetParameters().Length == args.Length).Invoke(target, args);
+
+        [Fact]
+        public void Opened_blocks_leave_the_focus_where_it_was_have_no_stop_without_a_ring_and_tabs_of_their_own_name()
+        {
+            // the owner, 2026-12-23: after Enter opened a block nothing showed the focus; two files' tabs were both called "Main"
+            var root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "tia-mcp-tests", "keys-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var files = new[] { "Monday", "Friday" }.Select(day =>
+                {
+                    var folder = System.IO.Directory.CreateDirectory(System.IO.Path.Combine(root, day, "Program blocks")).FullName;
+                    var file = System.IO.Path.Combine(folder, "Main.xml");
+                    System.IO.File.Copy(System.IO.Path.Combine(AppContext.BaseDirectory, "Fixtures", "SimaticML", "Main.xml"), file);
+                    return file;
+                }).ToArray();
+                OnUi(form =>
+                {
+                    var tree = All(form).OfType<TreeView>().First();
+                    tree.Select();
+                    foreach (var file in files) Do(form, "OpenXmlFile", file, 0, 0);
+                    Application.DoEvents();
+                    Assert.Same(tree, FocusedIn(form));
+                    var host = All(form).OfType<TabHost>().First(h => h.Pages.Any(p => p.File != null));
+                    Assert.Equal(new[] { "Main · Monday", "Main · Friday" }, host.Pages.Where(p => p.File != null).Select(p => p.Shown).ToArray());
+                    Assert.DoesNotContain(TabOrder(form), c => c is SplitContainer);
+
+                    // a compare's result stands in the status bar only while its tab is in front
+                    Do(form, "ShowFileCompare", files[0], files[1], "Left", "Right");
+                    var texts = new Func<bool>(() => All(form).Any(c => (c.Text ?? "").StartsWith("Compare Main:", StringComparison.Ordinal) && !(c is DocPage)) ||
+                        All(form).OfType<StatusStrip>().Any(st => st.Items.Cast<ToolStripItem>().Any(i => i.Text.StartsWith("Compare Main:", StringComparison.Ordinal))));
+                    Assert.True(texts());
+                    host.Selected = host.Pages.First(p => p.File == files[0]);
+                    Assert.False(texts());
+                    host.Selected = host.Pages.First(p => p.Status != null);
+                    Assert.True(texts());
+                });
+            }
+            finally { try { System.IO.Directory.Delete(root, true); } catch { } }
+        }
+
+        [Fact]
+        public void Down_in_the_search_box_goes_to_the_first_hit_and_Escape_closes_Open_project()
+        {
+            OnUi(form =>
+            {
+                var project = new TreeItem { Kind = TreeKind.Project, Name = "Line1" };
+                var plc = new TreeItem { Kind = TreeKind.Plc, Name = "PLC_1", Plc = "PLC_1" };
+                var folder = new TreeItem { Kind = TreeKind.Folder, Name = "Motors", Plc = "PLC_1" };
+                foreach (var name in new[] { "Belt", "Motor_1", "Motor_2" }) folder.Children.Add(new TreeItem { Kind = TreeKind.Block, Name = name, Plc = "PLC_1", BlockType = "FB" });
+                plc.Children.Add(folder);
+                project.Children.Add(plc);
+                form.GetType().GetField("projectRoot", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(form, project);
+                Do(form, "RenderTree", null, null);
+                var box = All(form).OfType<TextBox>().First(t => (t.AccessibleName ?? "").Contains("(Ctrl+F)"));
+                box.Select();
+                box.Text = "motor_";                                        // the search waits a moment before it filters: Down does not
+                Do(box, "OnKeyDown", new KeyEventArgs(Keys.Down));
+                var tree = All(form).OfType<TreeView>().First();
+                Assert.Equal("Motor_1", ((TreeItem)tree.SelectedNode.Tag).Name);   // not the folder "Motors"
+                Assert.Same(tree, FocusedIn(form));
+
+                var dialog = (Form)Activator.CreateInstance(typeof(AppForm).Assembly.GetType("TiaMcpBridge.App.OpenProjectDialog"), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
+                                                            null, new object[] { new List<string>() }, null);
+                using (dialog) Assert.Equal("Cancel", ((Button)dialog.CancelButton).Text);
+            });
+        }
+
+        [Fact]
+        public void A_block_that_waits_for_TIA_Portal_says_what_for()
+        {
+            // the owner, 2026-12-23: "Loading Main..." alone for more than 9 seconds, behind the reading of the project
+            Assert.Equal("Loading Main...", AppForm.LoadingText("Main", "opening Main", null, 0));
+            Assert.EndsWith("the app is still reading the project.", AppForm.LoadingText("Main", "opening Main", "reading the project", 0));
+            Assert.Equal("Loading Main...", AppForm.LoadingText("Main", "opening Main", "opening Main", 1));
+            Assert.Contains("The first block after a project was opened takes longer", AppForm.LoadingText("Main", "opening Main", "opening Main", 4));
+        }
+
+        [Fact]
+        public void A_single_changed_member_is_whole_above_the_scroll_bar_and_under_the_words_of_the_two_sides()
+        {
+            // seen 2026-12-24 in a narrow window: the only line was half behind the bar, and its columns said "Now" where the side said "After"
+            OnUi(form =>
+            {
+                var xml = System.IO.File.ReadAllText(System.IO.Directory.GetFiles(AppContext.BaseDirectory, "Conveyor_Ctrl.xml", System.IO.SearchOption.AllDirectories).First());
+                var view = new CompareView(Viewer.SimaticMl.Parse(xml), Viewer.SimaticMl.Parse(xml.Replace("<StartValue>100</StartValue>", "<StartValue>120</StartValue>")), "a", "b", "Before", "After")
+                    { Dock = DockStyle.None, Size = new Size(900, 500) };
+                form.Controls.Add(view);
+                view.BringToFront();
+                Application.DoEvents();
+                var list = All(view).OfType<ListView>().First(l => l.Columns[0].Text == "Interface");
+                Assert.Equal(new[] { "Before", "After" }, list.Columns.Cast<ColumnHeader>().Skip(3).Select(c => c.Text).ToArray());
+                Assert.Single(list.Items);
+                Assert.True(list.Items[0].Bounds.Bottom <= list.ClientSize.Height, list.Items[0].Bounds + " in " + list.ClientSize);
+            });
+        }
     }
 }
 #endif

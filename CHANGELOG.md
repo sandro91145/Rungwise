@@ -22,6 +22,12 @@ blocks with a fixed interlock first, what is never used last. Opened, a line say
 export is incomplete), the change itself in the list ("network 2: fct at the call of FC_Alarm: 1 → 3"), and *Before* and *After* when the dates of the two
 exports tell which is older. Both export folder windows, and the one for a single block, start at the last folder used.
 
+**The app with the keyboard.** After Enter opened a block the focus stays in the tree, Down in the search box goes to the first hit, and Escape closes *Open
+project*. Tabs of the same name say which folder they are from, or that they are from TIA Portal; a block that waits says what for.
+
+**Two wrong notes gone from the compare.** TIA Portal's own types such as `IEC_TIMER` are no longer called missing, and a library block that is only a link in
+one of the exports is no longer said to have another version.
+
 **Names as the project writes them.** A search typed in another letter case (`vanne ouverte/ç` for `Vanne ouverte/Ç`) always found the
 uses, but `tag_notes` and the first line of `why_off` repeated the name as typed. They now name the tag as written. A test reads names with
 spaces, `/`, `ç`, `é` and umlauts, comments with quotes, and folders with spaces through every offline tool and the compare.

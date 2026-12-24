@@ -25,34 +25,6 @@ archive repository.
   tools with `tools/Call-Bridge.ps1` as Claude Desktop would; only the Claude Desktop part waits for the owner). For an
   item that needs the owner only in part, do the part you can, write what is left under *Needs the owner*, and go on.
 
-- [ ] **Two small things in *Open an export folder*** (2026-12-23, the same test): the folder window starts at the desktop every time; start at the
-  last export folder used (both export buttons), if it still exists. And with a TIA project connected, its tree stands next to the export's tree: make
-  it plain at a glance which one is the export.
-- [ ] **The compare of two export folders, easier to read** (owner, 2026-12-23, agreed after trying it in the app, build `8cac1a2`, dark theme: it found
-  exactly the one change, opened the block at the changed network and marked the value; the side-by-side view itself is good):
-  - **The safety text above the list is a wall of text.** One short line instead ("Safety program: no change found. Check the F-signature in TIA
-    Portal."), the rest behind a click. A changed safety program or an incomplete export stays first and in full. The same words as in the ticket table.
-  - **The list says only "1 network changed".** Show the change itself there, e.g. "network 2: `fct` 1 → 3"; with several, the first and "and 2 more".
-  - **White areas in the dark theme:** right of the last column in the list's header (also under *Pending changes* and *What changed*), and the small
-    square where two scroll bars meet. Look at it on screen in both themes.
-  - **The second folder window** says "(the same folder again: its two PLCs side by side)", which reads as if the same folder had to be picked twice.
-    Say it only as an extra, e.g. "Now the newer export. (To compare two PLCs of one export, pick the same folder again.)"
-  - **"Before" and "After" instead of "Left" and "Right"** in the app, when the dates of the exports show which is older; otherwise as now.
-  - The arrow on *Previous* points right; *Next change* points down. *Previous* should point up.
-  *Progress (2026-12-24), this item and the one above:* written and tested; left is a look at them on screen, in both themes.
-- [ ] **The app with the keyboard, and small things around opening files** (2026-12-23, the owner's keyboard and two-file tests, build `8cac1a2`, done with
-  computer use while the owner watched; the two-file compare works, and a click on a line under *What changed* goes to that network):
-  - **After Enter has opened a block, the focus is gone:** the next two Tabs show no ring anywhere and the tree row loses its highlight. Also one Tab
-    without a ring between a *Compare:* tab and *Review*.
-  - **Escape does not close *Open project*;** only Tab to *Cancel* and Space did. Check every other window of the app for the same.
-  - **Down in the search box does nothing;** it should go to the first hit in the tree, and Enter there should open it.
-  - **Opening a block of the connected project showed only "Loading Main..." for more than 9 seconds** (a scratch project of 4 blocks; the block was
-    marked inconsistent). Say what it waits for, and find out why it takes that long there.
-  - **Tabs with the same name:** three were called *Main* (two export files and the project's block). Tell them apart, e.g. by export folder.
-  - The status bar still said "Compare Main: 1 network changed" after another block was opened.
-  - *Open an exported block* starts in the backups folder every time: start at the last folder used, as for the export folders.
-- [ ] **Two wrong notes in the compare of a VCI export with a bridge export** (2026-12-24, bugs 108 and 109): a system data type such as `IEC_TIMER` is
-  named as missing from the export, and "library blocks have another version" is said when one export has links and the other the blocks themselves.
 - [ ] **Offline 5: a real export, on the VM only** (owner, 2026-12-17): make a VCI export of the `ProjectA_Zap_Test`
   copy (never the archive) into a folder outside the checkout (e.g. `C:\TIA-MCP-exports`); if TIA Portal can't, ask
   under *Needs the owner* for the owner's zip. Run all offline tools over it and a compare against a second export with
@@ -338,6 +310,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-24 00:41 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 56b19e4 (v0.15.0-rc.1-177-g56b19e4)
 - 2026-12-24 13:42 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 954f7dc (v0.15.0-rc.1-181-g954f7dc)
 - 2026-12-24 14:01 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 40104f5 (v0.15.0-rc.1-182-g40104f5)
+- 2026-12-24 14:23 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit aebc01a (v0.15.0-rc.1-184-gaebc01a)
 
 ## Questions for the reviewer
 
@@ -414,6 +387,18 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **The app with the keyboard, and small things around opening files** (owner, 2026-12-23; done 2026-12-24): a block opened with Enter leaves the focus in
+  the tree (the drawing took it when the pointer rested over it), and the splitters are no Tab stops. Escape closes *Open project* and *Choose TIA Portal*
+  (*Log on* did already; Setup and the dashboard are main windows and stay). Down in the search box goes to the first hit, Enter opens it. Tabs of the same
+  name say where they are from ("Main · Monday", "Main · TIA Portal"). A compare's result stands in the status bar only while its tab is in front. **"Loading
+  Main..." for 9 seconds:** measured on that scratch project, the block itself takes 2.5 s the first time after opening a project and 0.2 s after that,
+  marked inconsistent or not; the rest was most likely the queue (the app reads the project first). The tab now says what it waits for.
+- [x] **Two wrong notes in the compare of a VCI export with a bridge export** (done 2026-12-24, bugs 108 and 109): `IEC_TIMER` and TIA Portal's other timer, counter
+  and edge types are no longer called missing (a block of the project such as `TON_Motor` still is); a library block that is a link in one export and the
+  block itself in the other is said to be just that, not "another version". Tested with made-up exports; the real pair comes with *Offline 5*.
+- [x] **The compare of two export folders, easier to read, and two small things in *Open an export folder*** (owner, 2026-12-23; done 2026-12-24): looked at in
+  both themes in pictures of the app's window: no white areas, the corner between two scroll bars blends in, *Previous* points up. Found and
+  fixed there: a single changed member was half hidden behind the scroll bar, and its column said "Now" where the side said "After".
 - [x] **Three project languages, V20** (2026-12-23; done 2026-12-24): a block, a tag table and a DB with texts in en-US (editing), de-DE and pt-PT, every
   kind of write on them in review mode, applied. Kept: tag comments, copies, `tia_add_call`, new networks, and every network not touched. **Two paths lost
   the other languages without a word, both fixed:** `tia_edit_networks` replacing a network with XML in one language (it now keeps the languages the XML does
@@ -743,21 +728,3 @@ Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE
   the F-DB change under *values* and again as `Input disctime: Time → Time := T#500MS`, "1 objects", a footer about the bridge. Fixed
   with a test: removed / added / unchanged, the F-DB value first under *safety*, "tag table …", one sentence on who changes a safety
   block. Left as TIA Portal says it: "negation removed on en", "TON PT". Read by the owner: *Needs the owner*.
-- [x] **The app without a mouse** (reviewer, 2026-12-21; done 2026-12-21): Tab reached every button, but Enter and Space did not
-  press one and no focus showed; Tab also stopped at seven controls that do nothing (logo, separators, status, welcome page, split
-  bars) and ran content first, header last; six icon buttons had no name. At 150% the app opened at 1996 x 1269 and could not be made
-  smaller than 1342 x 821, the setup window over 1080 pixels high. Fixed with tests (`KeyboardTests`, net48): header, search box (Ctrl+F),
-  tree, documents, lists; Enter/Space and a focus ring on buttons; arrows and Ctrl+F4 on tab strips; all three windows fitted to the
-  screen. Checked on the real window through MSAA: every button named, role push button. Keystrokes into the real window were not
-  sent (the VM desktop is shared with this session's own window); a person with a keyboard should try it once (*Needs the owner*).
-- [x] **A week of use does not fill the disk** (reviewer, 2026-12-21; done 2026-12-21): measured on the VM after 17 days of
-  unattended tests: log and activity journal capped (5 MB plus one old file each, change log 2 MB), cross-reference cache 147 MB
-  (seven project copies, never cleaned), finished pending changes 20 MB (about 1,700, all read on every refresh of the app), backups
-  15 MB (kept, see *Needs the owner*), review builds kept to the newest by `Build-Review.ps1`. Fixed with made-up tests: a project's cache
-  unused for 60 days is deleted (the one in use never), applied or discarded changes 30 days after they finished (pending and failed
-  stay). README *Where files are* states each limit and the measurement. Nothing on the VM was old enough to be deleted yet.
-- [x] **Names and comments with accents, spaces and odd signs** (reviewer, 2026-12-21; done 2026-12-21): a made-up export with
-  spaces, `/`, `ç`, `é` and umlauts in names, quotes in a comment and folders with spaces, through read, search in three letter cases,
-  why_off and compare (the long-path test already covered other alphabets). Two answers named a tag as typed, not as written
-  (`tag_notes`, the first line of `why_off`): fixed in `05e5f0c`. On Project B with that build, a tag typed in lower case: 2 uses
-  offline and online, as written; a GRAPH block typed in lower case read both ways with its German step names unchanged.

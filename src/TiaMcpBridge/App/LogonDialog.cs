@@ -284,7 +284,8 @@ namespace TiaMcpBridge.App
             buttons.Controls.Add(open);
             buttons.Controls.Add(B("Browse...", (s, e) => Browse()));
             buttons.Controls.Add(B("Remove", (s, e) => RemoveSelected()));
-            buttons.Controls.Add(B("Cancel", (s, e) => DialogResult = DialogResult.Cancel));
+            var cancel = B("Cancel", (s, e) => DialogResult = DialogResult.Cancel);
+            buttons.Controls.Add(cancel);
 
             var body = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16, 6, 16, 8) };
             body.Controls.Add(list);
@@ -292,6 +293,7 @@ namespace TiaMcpBridge.App
             body.Controls.Add(title);
             Controls.Add(body);
             AcceptButton = open;
+            CancelButton = cancel;   // Escape
 
             HandleCreated += (s, e) => Theme.ApplyTitleBar(this);
             Load += (s, e) => Theme.Apply(this);

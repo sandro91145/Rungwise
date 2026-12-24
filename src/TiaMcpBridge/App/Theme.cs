@@ -264,6 +264,7 @@ namespace TiaMcpBridge.App
                     else l.BackColor = Color.Transparent;
                     break;
                 case SplitContainer sc:
+                    sc.TabStop = false;        // the mouse moves it: a Tab stop there showed no ring
                     sc.BackColor = p.Window;   // the splitter shows as a quiet gap between surfaces
                     sc.Panel1.BackColor = p.Window;
                     sc.Panel2.BackColor = p.Window;
@@ -374,6 +375,12 @@ namespace TiaMcpBridge.App
             if (lv.View != View.Details || Equals(lv.Tag, "theme:styled")) { lv.Invalidate(); return; }
             lv.Tag = lv.Tag ?? "theme:styled";
             lv.OwnerDraw = true;
+            // reached with Tab, a list without a current row showed nothing: its first row is the current one then
+            lv.GotFocus += (s, e) =>
+            {
+                if (Control.MouseButtons == MouseButtons.None && lv.FocusedItem == null && lv.SelectedItems.Count == 0 && lv.Items.Count > 0)
+                    lv.Items[0].Selected = lv.Items[0].Focused = true;
+            };
             lv.DrawColumnHeader += (s, e) =>
             {
                 var pal = Current;

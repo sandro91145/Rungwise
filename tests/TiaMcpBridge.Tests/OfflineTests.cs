@@ -614,6 +614,37 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_link_in_one_export_and_the_block_in_the_other_is_no_other_version_and_a_system_type_is_not_missing()
+        {
+            // bugs 108 and 109: a VCI export (links) compared with one made block by block (the blocks themselves)
+            var left = CopyFixture();
+            var right = CopyOf(left, "Line_Export_Blocks");
+            string Valve(string export) => Path.Combine(export, "PLC_Line_A", "Program blocks", "Line A", "Valves", "libValve_Ctrl");
+            string Safety(string l, string r) => Call("offline_compare", new JsonObject { ["left"] = l, ["right"] = r })["safety_program"]!.GetValue<string>();
+            File.Delete(Valve(right) + ".liblink");
+            File.WriteAllText(Valve(right) + ".scl", "FUNCTION_BLOCK \"libValve_Ctrl\"\nVERSION : 1.0\nBEGIN\nEND_FUNCTION_BLOCK\n");
+            var said = Safety(left, right);
+            Assert.DoesNotContain("have another version", said);
+            Assert.Contains("1 library block is only a link in one of the exports, so whether it changed cannot be seen", said);
+            var newer = CopyOf(left, "Line_Export_Newer");
+            Replace(Valve(newer) + ".liblink", "b81e4d02", "4c07aaaa");
+            said = Safety(left, newer);
+            Assert.Contains("1 library blocks have another version", said);                    // two links: as before
+            Assert.DoesNotContain("only a link in one", said);
+
+            string Missing(string type)
+            {
+                var export = CopyOf(left, "Line_Types_" + type.Length);
+                Replace(Path.Combine(export, "PLC_Line_A", "Program blocks", "Line A", "Conveyors", "Conveyor_Ctrl.xml"), "<Section Name=\"Static\">",
+                        "<Section Name=\"Static\">\r\n    <Member Name=\"zzTimer\" Datatype=\"&quot;" + type + "&quot;\" />");
+                Call("offline_open", new JsonObject { ["folder"] = export });
+                return Call("offline_find_references", new JsonObject { ["export"] = "Line_Types_" + type.Length, ["operand"] = "No_Such_Tag" })["incomplete"]?.GetValue<string>() ?? "";
+            }
+            Assert.DoesNotContain("IEC_COUNTER", Missing("IEC_COUNTER"));
+            Assert.Contains("TON_Motor (in Conveyor_Ctrl)", Missing("TON_Motor"));               // a block of the project
+        }
+
+        [Fact]
         public void With_very_much_different_the_changed_objects_keep_half_of_the_first_page()
         {
             // two real PLCs against each other, 2026-12-22: the long lists beside them left 1 of 235 changed objects on the first page

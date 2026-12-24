@@ -139,7 +139,11 @@ namespace TiaMcpBridge.App
             var search = new SearchBox("Search blocks, data types, tag tables (Ctrl+F)") { Dock = DockStyle.Top };
             treeFilter = search.Box;
             treeFilter.TextChanged += (s, e) => { filterTimer.Stop(); filterTimer.Start(); };
-            treeFilter.KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) treeFilter.Clear(); };
+            treeFilter.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Escape) treeFilter.Clear();
+                else if (e.KeyCode == Keys.Down) { e.Handled = e.SuppressKeyPress = true; GoToFirstHit(); }
+            };
             filterTimer.Tick += (s, e) => { filterTimer.Stop(); RenderTree(null, null); };
             var treeHeader = new Label { Text = "PROJECT IN TIA PORTAL", Dock = DockStyle.Top, Height = 26, Font = Theme.Semibold(8f), ForeColor = Color.FromArgb(90, 90, 90), TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(2, 0, 0, 0) };
             var side = new SurfacePanel { Dock = DockStyle.Fill, Padding = new Padding(12, 10, 8, 8) };
@@ -151,6 +155,8 @@ namespace TiaMcpBridge.App
             // ---------------------------------------------------------------- documents
             documents = new TabHost { Dock = DockStyle.Fill };
             documents.CloseRequested += CloseTab;
+            // a compare's result stays with its tab: it still stood there after another block was opened (owner, 2026-12-23)
+            documents.SelectedChanged += page => ShowStatus(page?.Status ?? general);
             documents.TabMouseUp += (page, e) =>
             {
                 if (e.Button != MouseButtons.Right) return;
@@ -398,6 +404,8 @@ namespace TiaMcpBridge.App
                 dialog.Controls.Add(list);
                 dialog.Controls.Add(ok);
                 dialog.AcceptButton = ok;
+                dialog.KeyPreview = true;
+                dialog.KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) dialog.DialogResult = DialogResult.Cancel; };
                 return dialog.ShowDialog(this) == DialogResult.OK ? Convert.ToInt32(processes[list.SelectedIndex]["process_id"]) : (int?)null;
             }
         }
@@ -415,7 +423,7 @@ namespace TiaMcpBridge.App
                     // no TIA Portal running: it is started as its own program with the project (it keeps running when this window closes)
                     s.OpenProject(path, upgrade: false);
                     return true;
-                }, _ => { connected = true; SetupSettings.AddRecentProject(path); LoadTree(); }, e => Fail("Could not open the project", e));
+                }, _ => { connected = true; SetupSettings.AddRecentProject(path); LoadTree(); }, e => Fail("Could not open the project", e), "opening the project");
             }
         }
 
@@ -447,7 +455,7 @@ namespace TiaMcpBridge.App
                 }
                 else Fail("Could not read the project", e);
                 UpdateButtons();
-            });
+            }, "reading the project");
         }
 
         /// <summary>Shows the project tree, filtered by the search box (matches stay inside their folders).</summary>
@@ -471,6 +479,18 @@ namespace TiaMcpBridge.App
                 }
             }
             tree.EndUpdate();
+        }
+
+        /// <summary>Down in the search box: the first block, data type or tag table the search found, where Enter opens it.</summary>
+        void GoToFirstHit()
+        {
+            if (filterTimer.Enabled) { filterTimer.Stop(); RenderTree(null, null); }
+            var filter = treeFilter.Text.Trim();
+            var hit = AllNodes(tree.Nodes).FirstOrDefault(n => n.Tag is TreeItem i && (i.Kind == TreeKind.Block || i.Kind == TreeKind.Type || i.Kind == TreeKind.TagTable) &&
+                                                               (filter.Length == 0 || i.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0) && (filter.Length > 0 || n.IsVisible));
+            tree.SelectedNode = hit ?? tree.SelectedNode ?? tree.Nodes.Cast<TreeNode>().FirstOrDefault();
+            hit?.EnsureVisible();
+            tree.Focus();
         }
 
         static TreeItem FilterTree(TreeItem item, string filter)
@@ -533,7 +553,7 @@ namespace TiaMcpBridge.App
         {
             var key = item.Plc + "|" + item.Kind + "|" + item.Name;
             var page = documents.Pages.FirstOrDefault(p => p.Name == key);
-            if (page == null) page = documents.Add(new DocPage(TitleOf(item)) { Name = key, Tag = item, ToolTipText = item.Plc + " / " + item.Text });
+            if (page == null) page = documents.Add(new DocPage(TitleOf(item)) { Name = key, Tag = item, Place = "TIA Portal", ToolTipText = item.Plc + " / " + item.Text });
             documents.Selected = page;
             if (focus != null)
             {
@@ -542,7 +562,19 @@ namespace TiaMcpBridge.App
                 if (loaded is BlockDocumentView || loaded is RichTextBox) { ApplyFocus(loaded, focus); return; }
                 pendingFocus[page] = focus;
             }
-            ShowMessage(page, "Loading " + item.Name + "...");
+            // a block waits its turn behind what TIA Portal is already doing: "Loading Main..." alone stood there for 9 seconds (owner, 2026-12-23)
+            var mine = "opening " + item.Name;
+            var since = System.Diagnostics.Stopwatch.StartNew();
+            var shown = LoadingText(item.Name, mine, worker.Doing, 0);
+            ShowMessage(page, shown);
+            var waiting = new System.Windows.Forms.Timer { Interval = 500 };
+            waiting.Tick += (s, e) =>
+            {
+                if (page.IsDisposed) { waiting.Dispose(); return; }
+                var now = LoadingText(item.Name, mine, worker.Doing, since.Elapsed.TotalSeconds);
+                if (now != shown) ShowMessage(page, shown = now);
+            };
+            waiting.Start();
             var change = ChangeFor(item);
             var pending = PendingFor(item);
             PendingPreview preview = null;
@@ -552,8 +584,14 @@ namespace TiaMcpBridge.App
                 if (pending != null) preview = PendingPreview.Build(s, pending);
                 else if (change != null && change.Kind != Tia.ChangeLog.Kinds.Deleted) ProjectTree.AttachChange(s, opened, change.BeforeBackup);
                 return opened;
-            }, opened => ShowOpened(page, opened, pending != null ? null : change, preview), e => ShowMessage(page, "Could not open " + item.Name + ": " + Offline.PlainWords.Said(e)));
+            }, opened => { waiting.Dispose(); ShowOpened(page, opened, pending != null ? null : change, preview); },
+               e => { waiting.Dispose(); ShowMessage(page, "Could not open " + item.Name + ": " + Offline.PlainWords.Said(e)); }, mine);
         }
+
+        internal static string LoadingText(string name, string mine, string doing, double seconds) =>
+            "Loading " + name + "..." +
+            (doing != null && doing != mine ? "\n\nIt waits its turn: the app is still " + doing + "." :
+             doing == mine && seconds >= 3 ? "\n\nTIA Portal is exporting it. The first block after a project was opened takes longer." : "");
 
         static void ApplyFocus(Control content, Usage focus)
         {
@@ -732,13 +770,13 @@ namespace TiaMcpBridge.App
             if (change == null) return;
             var item = FindTreeItem(change.Plc, change.Block);
             if (item == null || change.Kind == Tia.ChangeLog.Kinds.Deleted) { OpenChange(change); return; }
-            SetStatus("Comparing " + item.Name + "...");
+            ShowStatus("Comparing " + item.Name + "...");
             worker.Run(s =>
             {
                 var opened = ProjectTree.Open(s, item);
                 ProjectTree.AttachChange(s, opened, change.BeforeBackup);
                 return opened;
-            }, opened => OpenCompare(item, change, opened), e => Fail("Could not compare " + item.Name, e));
+            }, opened => OpenCompare(item, change, opened), e => Fail("Could not compare " + item.Name, e), "comparing " + item.Name);
         }
 
         // ==================================================================== review mode: pending changes
@@ -848,7 +886,7 @@ namespace TiaMcpBridge.App
         {
             if (item == null) return;
             if (!connected) { SetStatus("Connect to TIA Portal to compare the change with the project."); return; }
-            SetStatus("Preparing the review of " + string.Join(", ", item.Targets) + "...");
+            ShowStatus("Preparing the review of " + string.Join(", ", item.Targets) + "...");
             worker.Run(s => PendingPreview.Build(s, item), preview =>
             {
                 var key = "pending|" + item.Id;
@@ -866,8 +904,8 @@ namespace TiaMcpBridge.App
                     wrapper.Controls.Add(banner);
                 }
                 SetContent(page, wrapper);
-                SetStatus("Review " + string.Join(", ", item.Targets) + ": left what is in TIA Portal now, right Claude's proposal.");
-            }, e => Fail("Could not prepare the review", e));
+                SetPageStatus(page, "Review " + string.Join(", ", item.Targets) + ": left what is in TIA Portal now, right Claude's proposal.");
+            }, e => Fail("Could not prepare the review", e), "preparing a review");
         }
 
         void ClosePendingTab(Staging.Item item)
@@ -916,7 +954,7 @@ namespace TiaMcpBridge.App
                 changes.Poll(true);
                 if (failed.Count == 0) SetStatus("Applied " + items.Count + " changes to TIA Portal. Compile the PLC to check them.");
                 else ShowInfo("Not applied: " + string.Join("; ", failed));
-            }, e => Fail("Could not apply the changes", e));
+            }, e => Fail("Could not apply the changes", e), "applying the changes");
         }
 
         void DiscardPending(Staging.Item item)
@@ -937,7 +975,7 @@ namespace TiaMcpBridge.App
             var page = documents.Pages.FirstOrDefault(p => p.Name == key) ?? documents.Add(new DocPage("Compare: " + TitleOf(item)) { Name = key, ToolTipText = "Before and now: " + item.Plc + " / " + item.Name });
             documents.Selected = page;
             SetContent(page, new CompareView(opened.Before, opened.After, opened.BeforeLabel, "now in TIA Portal"));
-            SetStatus("Compare " + item.Name + ": " + opened.Diff?.Summary);
+            SetPageStatus(page, "Compare " + item.Name + ": " + opened.Diff?.Summary);
         }
 
         BlockDocumentView BlockView(BlockDocument block)
@@ -962,7 +1000,7 @@ namespace TiaMcpBridge.App
         /// <summary>network, line: where to go in the block, 0 for its start.</summary>
         void OpenXmlFile(string path, int network = 0, int line = 0)
         {
-            var page = documents.Add(new DocPage(Path.GetFileNameWithoutExtension(path)) { Name = "file|" + path, ToolTipText = path });
+            var page = documents.Add(new DocPage(Path.GetFileNameWithoutExtension(path)) { Name = "file|" + path, File = path, ToolTipText = path });
             try
             {
                 var ext = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
@@ -1128,7 +1166,7 @@ namespace TiaMcpBridge.App
             panel.Controls.Add(bar);
             panel.Controls.Add(head);
             SetContent(page, panel);
-            SetStatus("Compared " + answer["left"] + " with " + answer["right"] + ": " + rows.Count + " objects differ");
+            SetPageStatus(page, "Compared " + answer["left"] + " with " + answer["right"] + ": " + rows.Count + " objects differ");
         }
 
         void CompareFiles(string path)
@@ -1158,19 +1196,19 @@ namespace TiaMcpBridge.App
                 {
                     // the tags, not "no differences" of a block without networks (seen on a real export, 2026-12-19)
                     SetContent(page, new CompareView(Path.GetFileNameWithoutExtension(path), leftTags, rightTags, path, other, leftLabel, rightLabel));
-                    SetStatus("Compare " + Path.GetFileNameWithoutExtension(path) + ": " + CompareView.LineSummary(BlockDiff.Lines(leftTags, rightTags)));
+                    SetPageStatus(page, "Compare " + Path.GetFileNameWithoutExtension(path) + ": " + CompareView.LineSummary(BlockDiff.Lines(leftTags, rightTags)));
                 }
                 else if (xml)
                 {
                     var before = SimaticMl.Parse(File.ReadAllText(Offline.OfflineExport.Io(path)), Offline.OfflineExport.LanguageFor(path));
                     var after = SimaticMl.Parse(File.ReadAllText(Offline.OfflineExport.Io(other)), Offline.OfflineExport.LanguageFor(other));
                     SetContent(page, new CompareView(before, after, path, other, leftLabel, rightLabel));
-                    SetStatus("Compare " + (before.Name ?? Path.GetFileName(path)) + ": " + BlockDiff.Compare(before, after).Summary);
+                    SetPageStatus(page, "Compare " + (before.Name ?? Path.GetFileName(path)) + ": " + BlockDiff.Compare(before, after).Summary);
                 }
                 else
                 {
                     SetContent(page, new CompareView(Path.GetFileName(path), File.ReadAllText(Offline.OfflineExport.Io(path)), File.ReadAllText(Offline.OfflineExport.Io(other)), path, other, leftLabel, rightLabel));
-                    SetStatus("Compare " + Path.GetFileName(path) + " with " + other);
+                    SetPageStatus(page, "Compare " + Path.GetFileName(path) + " with " + other);
                 }
             }
             catch (Exception e) { ShowMessage(page, "Could not compare " + path + " with " + other + ": " + Offline.PlainWords.Why(e)); }
@@ -1291,7 +1329,7 @@ namespace TiaMcpBridge.App
                                   + " · double-click to open" + (result.address.Length > 0 ? " · " + result.address : "");
                 xrefShown = (query, contains);
                 RunPendingSearch();
-            }, e => { xrefBusy = false; xrefStatus.Text = "Search failed: " + Offline.PlainWords.Said(e); RunPendingSearch(); });
+            }, e => { xrefBusy = false; xrefStatus.Text = "Search failed: " + Offline.PlainWords.Said(e); RunPendingSearch(); }, "reading the blocks to find uses");
         }
 
         void RunPendingSearch()
@@ -1335,7 +1373,7 @@ namespace TiaMcpBridge.App
                     compileList.Items.Add(item);
                 }
                 LoadTree(); // consistency marks change after compiling
-            }, e => { compileSummary.Text = "Compile failed: " + Offline.PlainWords.Said(e); compileSummary.ForeColor = ErrorColor; });
+            }, e => { compileSummary.Text = "Compile failed: " + Offline.PlainWords.Said(e); compileSummary.ForeColor = ErrorColor; }, "compiling " + plc);
         }
 
         void OpenFromCompileMessage()
@@ -1379,7 +1417,22 @@ namespace TiaMcpBridge.App
             pill.Parent?.PerformLayout();
         }
 
+        /// <summary>What the status bar says of the app as a whole; a page in front with its own line (a compare) shows that.</summary>
+        string general = "";
+
         void SetStatus(string text)
+        {
+            general = text;
+            ShowStatus(text);
+        }
+
+        void SetPageStatus(DocPage page, string text)
+        {
+            page.Status = text;
+            if (documents.Selected == page) ShowStatus(text);
+        }
+
+        void ShowStatus(string text)
         {
             status.Text = text;
             UpdatePill();

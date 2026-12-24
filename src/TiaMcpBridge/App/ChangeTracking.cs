@@ -297,7 +297,7 @@ namespace TiaMcpBridge.App
             }
 
             Controls.Add(sides);
-            if (diff.Interface.Count > 0) Controls.Add(InterfaceList());
+            if (diff.Interface.Count > 0) Controls.Add(InterfaceList(beforeSide, afterSide));
             if (!code && WordList(before, after) is Control words) Controls.Add(words);
             Controls.Add(bar);
             Load += (s, e) =>
@@ -507,14 +507,14 @@ namespace TiaMcpBridge.App
             return list;
         }
 
-        Control InterfaceList()
+        Control InterfaceList(string beforeSide, string afterSide)
         {
             var list = new ListView { Dock = DockStyle.Top, View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, BorderStyle = BorderStyle.None };
             list.Columns.Add("Interface", 90);
             list.Columns.Add("Section", 90);
             list.Columns.Add("Member", 260);
-            list.Columns.Add("Before", 300);
-            list.Columns.Add("Now", 300);
+            list.Columns.Add(beforeSide, 300);         // the words above the two sides
+            list.Columns.Add(afterSide, 300);
             CellTips.Attach(list);
             foreach (var c in diff.Interface)
             {
@@ -522,7 +522,12 @@ namespace TiaMcpBridge.App
                 item.ForeColor = c.Kind == DiffKind.Added ? Color.FromArgb(16, 124, 16) : c.Kind == DiffKind.Removed ? Color.FromArgb(196, 43, 28) : Color.FromArgb(180, 110, 0);
                 list.Items.Add(item);
             }
-            list.Height = Math.Min(diff.Interface.Count, 6) * 20 + 30;
+            // room for the bar at the bottom: a single changed member was half behind it in a narrow window
+            void Fit() => list.Height = Math.Min(diff.Interface.Count, 6) * 20 + 30 +
+                                        (list.Columns.Cast<ColumnHeader>().Sum(c => c.Width) > list.Width ? SystemInformation.HorizontalScrollBarHeight : 0);
+            list.SizeChanged += (s, e) => Fit();
+            list.ColumnWidthChanged += (s, e) => Fit();
+            Fit();
             return list;
         }
 

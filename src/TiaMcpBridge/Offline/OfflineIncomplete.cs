@@ -144,6 +144,11 @@ namespace TiaMcpBridge.Offline
             return apart;
         }
 
+        /// <summary>TIA Portal's own timer, counter and edge types, which some exports name in quotes like a block (2026-12-23: a complete
+        /// export was called incomplete for IEC_TIMER). Exact names only: a block of the project may be called TON_Motor.</summary>
+        static readonly System.Text.RegularExpressions.Regex SystemType = new System.Text.RegularExpressions.Regex(
+            @"^(?:IEC_L?TIMER|IEC_U?[SDL]?COUNTER|(?:TON|TOF|TP|TONR)_L?TIME|(?:CTU|CTD|CTUD)_U?[SDL]?INT|R_TRIG|F_TRIG|Error_?Struct)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
         /// <summary>Blocks and data types the code names that are not in the export, or null. A deleted block leaves the same trace.</summary>
         internal static string Missing(OfflineExport export, string plc)
         {
@@ -160,7 +165,7 @@ namespace TiaMcpBridge.Offline
                 var end = op.StartsWith("\"", StringComparison.Ordinal) ? op.IndexOf('"', 1) : -1;
                 if (end <= 1) continue;
                 var name = op.Substring(1, end - 1);
-                if (there.Contains(name)) continue;
+                if (there.Contains(name) || SystemType.IsMatch(name)) continue;
                 if (!gone.TryGetValue(name, out var by)) gone[name] = by = new List<string>();
                 if (u.Block != null && !by.Contains(u.Block, StringComparer.OrdinalIgnoreCase)) by.Add(u.Block);
             }
