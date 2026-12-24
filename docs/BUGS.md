@@ -127,18 +127,18 @@ Commits before 2026-12-20 are in the older, private repository.
 | 99 | 2026-12-22 | open | small | VM | old | A write on a big project looks for a free block number twice, about 3 s |  |
 | 100 | 2026-12-23 | 2026-12-24 | annoying | owner | new | Worth a look: a finding opens its block at network 1, not at the network it names | 846ecfd |
 | 101 | 2026-12-23 | 2026-12-24 | annoying | owner | new | Worth a look: the list ends at "and 3 more" with no way to see the rest | 846ecfd |
-| 102 | 2026-12-23 | open | annoying | owner | old | After Enter opens a block, you cannot see where the keyboard focus is |  |
-| 103 | 2026-12-23 | open | annoying | owner | old | Opening a block showed only "Loading" for more than 9 seconds |  |
-| 104 | 2026-12-23 | open | small | owner | old | Escape does not close Open project |  |
-| 105 | 2026-12-23 | open | small | owner | old | White areas in the lists of the dark theme |  |
-| 106 | 2026-12-23 | open | small | owner | old | Several tabs carry the same name |  |
+| 102 | 2026-12-23 | 2026-12-24 | annoying | owner | old | After Enter opens a block, you cannot see where the keyboard focus is | 6975a93 |
+| 103 | 2026-12-23 | 2026-12-24 | annoying | owner | old | Opening a block showed only "Loading" for more than 9 seconds | 6975a93 |
+| 104 | 2026-12-23 | 2026-12-24 | small | owner | old | Escape does not close Open project | 6975a93 |
+| 105 | 2026-12-23 | 2026-12-24 | small | owner | old | White areas in the lists of the dark theme | 6975a93 |
+| 106 | 2026-12-23 | 2026-12-24 | small | owner | old | Several tabs carry the same name | 6975a93 |
 | 107 | 2026-12-23 | 2026-12-24 | small | VM | new | The ticket table still said "only on the left" in some rows, and one row was named just "tags" | 846ecfd |
-| 108 | 2026-12-23 | open | annoying | VM | old | Compare of exports: a system data type (`IEC_TIMER`) was named as missing, so a complete export could be called incomplete |  |
-| 109 | 2026-12-23 | open | annoying | VM | old | Compare of exports: "library blocks have another version" although one export only has links instead of the blocks |  |
+| 108 | 2026-12-23 | 2026-12-24 | annoying | VM | old | Compare of exports: a system data type (`IEC_TIMER`) was named as missing, so a complete export could be called incomplete | 6975a93 |
+| 109 | 2026-12-23 | 2026-12-24 | annoying | VM | old | Compare of exports: "library blocks have another version" although one export only has links instead of the blocks | 6975a93 |
 | 110 | 2026-12-24 | 2026-12-24 | serious | reviewer | new | App, compare of exports: with the newer export picked first, the sides said Before and After but the changes read backwards (3 → 1) | e076886 |
 | 111 | 2026-12-24 | 2026-12-24 | annoying | reviewer | new | App: a last used folder on a server that is off froze the window when opening an export | e076886 |
 | 112 | 2026-12-24 | 2026-12-24 | serious | VM | old | Importing a PLC data type over a library type instance was not refused; TIA Portal then silently cuts its link to the library | 40104f5 |
 | 113 | 2026-12-24 | 2026-12-24 | serious | VM | old | tia_edit_networks: a network replaced with XML in one language lost its title and comment in the project's other languages | aebc01a |
 | 114 | 2026-12-24 | 2026-12-24 | serious | VM | old | tia_write_source over an existing block dropped its comments and titles in the project's other languages without a word | aebc01a |
 | 115 | 2026-12-24 | 2026-12-24 | small | VM | old | tia_list_tags could show a comment in another language than the editing language | aebc01a |
-| 116 | 2026-12-24 | open | small | VM | old | Compare in a narrow window: a single changed interface member was half hidden behind the scroll bar |  |
+| 116 | 2026-12-24 | 2026-12-24 | small | VM | old | Compare in a narrow window: a single changed interface member was half hidden behind the scroll bar | 6975a93 |
