@@ -690,6 +690,18 @@ namespace TiaMcpBridge.Tests
             Assert.Contains("lost in 'ZZ_Texts' (de-DE)", said["pending_change"]!["summary"]!.GetValue<string>());            // the user sees it before applying
             var applied = Call("tia_apply_pending_change", new JsonObject { ["id"] = said["pending_change"]!["id"]!.GetValue<string>() })!;
             Assert.EndsWith("(de-DE). The backup still has them.", applied["other_languages_lost"]!.GetValue<string>());
+
+            // the same for XML over a block (reviewer, 2026-12-24): only the languages the new XML has no text in
+            Import("<MultiLanguageText Lang=\"de-DE\">Drehzahl</MultiLanguageText><MultiLanguageText Lang=\"pt-PT\">Velocidade</MultiLanguageText>");
+            JsonNode Xml(string german) => Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = db.Replace("GERMAN", german) })!;
+            var all = Xml("<MultiLanguageText Lang=\"de-DE\">Neu</MultiLanguageText><MultiLanguageText Lang=\"pt-PT\">Nova</MultiLanguageText>");
+            Assert.Null(all["other_languages_lost"]);
+            Call("tia_discard_pending_change", new JsonObject { ["id"] = all["pending_change"]!["id"]!.GetValue<string>() });
+            var one = Xml("<MultiLanguageText Lang=\"de-DE\">Neu</MultiLanguageText>");
+            Assert.Equal("What is imported has no comments or titles in pt-PT: the texts 'ZZ_Texts' has in that language are lost.", one["other_languages_lost"]!.GetValue<string>());
+            Assert.Contains("ZZ_Texts (replaces the existing one) · What is imported has no comments or titles in pt-PT", one["pending_change"]!["summary"]!.GetValue<string>());
+            applied = Call("tia_apply_pending_change", new JsonObject { ["id"] = one["pending_change"]!["id"]!.GetValue<string>() })!;
+            Assert.EndsWith("are lost. The backup still has them.", applied["other_languages_lost"]!.GetValue<string>());
         }
 
         [Fact]

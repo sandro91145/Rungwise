@@ -855,12 +855,15 @@ namespace TiaMcpBridge.Tia
             var group = NumberGroup(type);
             var name = attributes.Elements().FirstOrDefault(e => e.Name.LocalName == "Name")?.Value;
 
+            // Usually the number is free, and that needs no names: only the numbers of this range are read, and a name where the number is the same.
+            // (Every name and number of the PLC took about 3 s on a real project, when staging and again when applying, 2026-12-22.)
+            var same = AllBlocks(plc).Where(b => NumberGroup(b.item) == group && Late.TryGet(b.item, "Number") as int? == number)
+                                     .Any(b => !string.Equals(Late.Str(b.item, "Name"), name, StringComparison.OrdinalIgnoreCase));
+            if (!same && (!withPending || !PendingNumbersOf(plc, group, type).Contains(number))) return;
+
             var others = BlockNumbers(plc).Where(b => b.group == group && !string.Equals(b.name, name, StringComparison.OrdinalIgnoreCase)).ToList();
             var taken = new HashSet<int>(others.Where(b => b.number.HasValue).Select(b => b.number.Value));
-            var pending = new HashSet<int>();
-            if (withPending)
-                foreach (var t in group == "DB" ? new[] { "GlobalDB", "InstanceDB" } : new[] { type })
-                    pending.UnionWith(NewBlock.PendingNumbers(plc, t));
+            var pending = withPending ? PendingNumbersOf(plc, group, type) : new HashSet<int>();
             if (!taken.Contains(number) && !pending.Contains(number)) return;
 
             var owner = others.FirstOrDefault(b => b.number == number);
@@ -869,6 +872,13 @@ namespace TiaMcpBridge.Tia
                                 (owner.item != null ? "'" + owner.name + "'" : "taken by a new block that waits as a pending change") +
                                 ". TIA Portal would import a second " + group + " " + number + " without a word. Change <Number> in the XML" +
                                 (free > 0 ? " to " + free + " (the next free one)" : "") + " and import it again.");
+        }
+
+        static HashSet<int> PendingNumbersOf(PlcRef plc, string group, string type)
+        {
+            var pending = new HashSet<int>();
+            foreach (var t in group == "DB" ? new[] { "GlobalDB", "InstanceDB" } : new[] { type }) pending.UnionWith(NewBlock.PendingNumbers(plc, t));
+            return pending;
         }
 
         /// <summary>
@@ -1434,6 +1444,26 @@ namespace TiaMcpBridge.Tia
                    ". The bridge has no copy of it either (it was not imported by the bridge, or was changed since), so no copy of its current version can be kept";
         }
 
+        /// <summary>The languages with at least one comment or title in this SimaticML.</summary>
+        static List<string> FilledLanguages(string xml)
+        {
+            if (string.IsNullOrWhiteSpace(xml)) return new List<string>();
+            try
+            {
+                return System.Xml.Linq.XDocument.Parse(xml).Descendants()
+                    .Where(e => Viewer.SimaticMl.CultureOf(e) != null && !string.IsNullOrWhiteSpace(Viewer.SimaticMl.CultureText(e)))
+                    .Select(Viewer.SimaticMl.CultureOf).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c, StringComparer.Ordinal).ToList();
+            }
+            catch (System.Xml.XmlException) { return new List<string>(); }
+        }
+
+        /// <summary>The same for XML that replaces a block or data type (reviewer, 2026-12-24): the languages it has texts in now and the new XML has none in.</summary>
+        static string LanguagesNotInXml(string name, string before, string xml)
+        {
+            var gone = FilledLanguages(before).Except(FilledLanguages(xml), StringComparer.OrdinalIgnoreCase).ToList();
+            return gone.Count == 0 ? null : "What is imported has no comments or titles in " + string.Join(", ", gone) + ": the texts '" + name + "' has in " + (gone.Count == 1 ? "that language" : "those languages") + " are lost.";
+        }
+
         /// <summary>
         /// Says which languages' comments and titles go when a source replaces these blocks, or null. Seen on V20 with three project
         /// languages (2026-12-24): a source has one language, the editing language, and TIA Portal drops the others without a word.
@@ -1446,14 +1476,7 @@ namespace TiaMcpBridge.Tia
             foreach (var (name, xml) in before)
             {
                 if (string.IsNullOrWhiteSpace(xml)) continue;
-                List<string> filled;
-                try
-                {
-                    filled = System.Xml.Linq.XDocument.Parse(xml).Descendants()
-                        .Where(e => Viewer.SimaticMl.CultureOf(e) != null && !string.IsNullOrWhiteSpace(Viewer.SimaticMl.CultureText(e)))
-                        .Select(Viewer.SimaticMl.CultureOf).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c, StringComparer.Ordinal).ToList();
-                }
-                catch (System.Xml.XmlException) { continue; }
+                var filled = FilledLanguages(xml);
                 // without a known editing language, one language alone may be the one the source is written in
                 var others = editing != null ? filled.Where(c => !string.Equals(c, editing, StringComparison.OrdinalIgnoreCase)).ToList() : filled.Count > 1 ? filled : new List<string>();
                 if (others.Count > 0) parts.Add("'" + name + "' (" + string.Join(", ", others) + ")");
@@ -2505,22 +2528,25 @@ namespace TiaMcpBridge.Tia
             {
                 if (kind != "block" && kind != "type" && kind != "tagtable") throw new UserError("kind must be 'block', 'type' or 'tagtable'.");
                 var name = NameInXml(xml) ?? "(unnamed)";
-                if (backup && !allowWithoutBackup && kind != "tagtable" && FindBlockOrType(plc, name) is Found toReplace && BackupFailure(session, plc, toReplace) is string noBackup)
+                string xmlNow = null;
+                if (backup && kind != "tagtable" && FindBlockOrType(plc, name) is Found toReplace && BackupFailure(session, plc, toReplace, out xmlNow) is string noBackup && !allowWithoutBackup)
                     throw NoBackup(name, noBackup, tool);
+                var languagesGone = tool == "tia_import_xml" ? LanguagesNotInXml(name, xmlNow, xml) : null;
                 var stagedResult = Staging.Staged(Staging.Stage(session, plc, tool, Staging.Kinds.Xml, xml, i =>
                 {
                     i.AllowWithoutBackup = allowWithoutBackup;
                     i.Targets = new List<string> { name };
                     i.XmlKind = kind;
                     i.Folder = string.IsNullOrEmpty(folder) ? null : folder;
-                    i.Summary = reviewSummary ?? name + ((kind == "tagtable" ? FindTagTable(plc, name).item != null : FindBlockOrType(plc, name) != null) ? " (replaces the existing one)" : " (new)");
+                    i.Summary = reviewSummary ?? name + ((kind == "tagtable" ? FindTagTable(plc, name).item != null : FindBlockOrType(plc, name) != null) ? " (replaces the existing one)" : " (new)") + (languagesGone == null ? "" : " · " + languagesGone);
                 }));
                 Phases.Mark("import: staged");
+                if (languagesGone != null) stagedResult["other_languages_lost"] = languagesGone;
                 if (fitted != null) stagedResult["fitted"] = fitted;
                 return stagedResult;
             }
             object backupInfo = null;
-            string backupId = null;
+            string backupId = null, languagesLost = null;
             var existedBefore = false;
             string stampBefore = null;
             var importName = NameInXml(xml);
@@ -2532,7 +2558,13 @@ namespace TiaMcpBridge.Tia
                 if (backup && existing != null)
                 {
                     var entry = Backup(session, plc, existing, "before replacement by " + tool, out var failure);
-                    if (entry != null) { backupInfo = entry.Describe(); backupId = entry.Id; }
+                    if (entry != null)
+                    {
+                        backupInfo = entry.Describe();
+                        backupId = entry.Id;
+                        if (tool == "tia_import_xml" && entry.XmlPath != null && File.Exists(entry.XmlPath) && LanguagesNotInXml(importName, File.ReadAllText(entry.XmlPath), xml) is string gone)
+                            languagesLost = gone + " The backup still has them.";
+                    }
                     else if (!allowWithoutBackup) throw NoBackup(importName, failure, tool);
                     else backupInfo = "not backed up, as the user allowed: " + failure;
                 }
@@ -2610,6 +2642,7 @@ namespace TiaMcpBridge.Tia
                     ["backup"] = backupInfo,
                 };
                 if (fitted != null) done["fitted"] = fitted;
+                if (languagesLost != null) done["other_languages_lost"] = languagesLost;
                 return done;
             }
             }
