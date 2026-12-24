@@ -1061,9 +1061,9 @@ namespace TiaMcpBridge.App
                 var rows = new List<Offline.OfflineCompare.Row>();
                 try
                 {
-                    var second = string.Equals(left, right, StringComparison.OrdinalIgnoreCase) ? null : right;
-                    var answer = Offline.OfflineCompare.Compare(left, second, null, null, null, null, objects: rows);
-                    BeginInvoke((Action)(() => ShowExportCompare(page, answer, rows, left, second)));
+                    var (first, second) = (left, string.Equals(left, right, StringComparison.OrdinalIgnoreCase) ? null : right);
+                    var answer = Offline.OfflineReport.OldestFirst(ref first, ref second, rows);
+                    BeginInvoke((Action)(() => ShowExportCompare(page, answer, rows, first, second)));
                 }
                 catch (Exception e) { BeginInvoke((Action)(() => ShowMessage(page, "Could not compare: " + Offline.PlainWords.Why(e)))); }
             });
@@ -1076,16 +1076,15 @@ namespace TiaMcpBridge.App
             var program = answer.TryGetValue("safety_program", out var said) ? (string)said : null;
             var (safety, full, _) = program == null ? ("no safety block in the exports", false, 0) : Offline.OfflineReport.SafetyLine(program);
             var incomplete = answer.TryGetValue("incomplete", out var lost) ? Offline.OfflineIncomplete.ForPeople((string)lost) : null;
-            var older = Offline.OfflineReport.Older((string)answer["left"], left, (string)answer["right"], right);
-            string Side(int side) => older == 0 ? (side < 0 ? "Left" : "Right") : side == older ? "Before" : "After";
-            string State(string state) => older == 0 || !state.StartsWith("only ", StringComparison.Ordinal) ? state : (state == "only left") == (older < 0) ? "removed" : "added";
-            var (onlyBefore, onlyAfter) = older > 0 ? (answer["only_right"], answer["only_left"]) : (answer["only_left"], answer["only_right"]);
+            var dated = Offline.OfflineReport.Older((string)answer["left"], left, (string)answer["right"], right) < 0;      // OldestFirst: never the other way round
+            string Side(int side) => side < 0 ? (dated ? "Before" : "Left") : dated ? "After" : "Right";
+            string State(string state) => !dated ? state : state == "only left" ? "removed" : state == "only right" ? "added" : state;
             var head = new Label
             {
                 Dock = DockStyle.Top, Padding = new Padding(12, 8, 12, 4), Font = Theme.Font(9f), UseMnemonic = false,
                 Text = (incomplete == null ? "" : incomplete + "\n") + (full ? "Safety program: " + safety + ".\n" : "") +
                        Offline.OfflineReport.Heading((string)answer["left"], left, (string)answer["right"], right ?? left).Replace("\\", "") + "\n" + (full ? "" : "Safety program: " + safety + ".\n") +
-                       answer["changed"] + " changed, " + onlyBefore + (older == 0 ? " only left, " : " removed, ") + onlyAfter + (older == 0 ? " only right, " : " added, ") +
+                       answer["changed"] + " changed, " + answer["only_left"] + (dated ? " removed, " : " only left, ") + answer["only_right"] + (dated ? " added, " : " only right, ") +
                        answer["texts_only"] + " only in comments or titles, " + answer["same"] + " the same. Double-click one to see it side by side. Read only.",
             };
             var more = new Label

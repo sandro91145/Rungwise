@@ -2873,6 +2873,12 @@ namespace TiaMcpBridge.Tests
             (row, older) = Compared();
             Assert.Equal("network 1: AND in2: \"Guard_Ok\" → \"Guard_Locked\" and 1 more", row.Shown);
             Assert.Equal(1, older);
+            // the newer one picked first: still older to newer, so the change reads the right way round (reviewer, 2026-12-24)
+            Date(right, 24);
+            var (first, second, ordered) = (right, left, new List<OfflineCompare.Row>());
+            OfflineReport.OldestFirst(ref first, ref second, ordered);
+            Assert.Equal((left, right), (first, second));
+            Assert.Equal("network 1: AND in2: \"Guard_Ok\" → \"Guard_Locked\" and 1 more", Assert.Single(ordered).Shown);
             Date(right, 17);
             Assert.Equal(0, Compared().older);                                                          // one day: the dates do not tell
             Assert.Equal(0, OfflineReport.Older("x/A", left, "x/B", null));                             // two PLCs of one export

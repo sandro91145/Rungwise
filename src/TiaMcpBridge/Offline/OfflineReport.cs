@@ -197,6 +197,19 @@ namespace TiaMcpBridge.Offline
             return a.Year < 1990 || b.Year < 1990 ? 0 : a.Date.CompareTo(b.Date);
         }
 
+        /// <summary>
+        /// The app's compare, the older export on the left whichever was picked first: else "Before" and "After" are right and the
+        /// changes read backwards, "3 → 1" for a value that went from 1 to 3 (reviewer, 2026-12-24).
+        /// </summary>
+        internal static Dictionary<string, object> OldestFirst(ref string left, ref string right, List<OfflineCompare.Row> rows)
+        {
+            var answer = OfflineCompare.Compare(left, right, null, null, null, null, objects: rows);
+            if (Older((string)answer["left"], left, (string)answer["right"], right) <= 0) return answer;
+            (left, right) = (right, left);
+            rows.Clear();
+            return OfflineCompare.Compare(left, right, null, null, null, null, objects: rows);
+        }
+
         static DateTime Newest(string exportOrFolder, string label)
         {
             var export = OfflineExports.FindOrOpen(exportOrFolder);

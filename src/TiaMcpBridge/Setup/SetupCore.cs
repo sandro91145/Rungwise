@@ -34,10 +34,18 @@ namespace TiaMcpBridge.Setup
         public string LastExportFolder { get; set; }
         public string LastBlockFolder { get; set; }
 
-        /// <summary>The folder, if it is still there; null starts the window at its usual place (an unplugged stick, a deleted folder).</summary>
+        /// <summary>
+        /// The folder, if it is still there; null starts the window at its usual place (an unplugged stick, a deleted folder). Asked on the
+        /// window's thread, and Windows takes many seconds to give up on a server that is off: after a second it counts as gone.
+        /// </summary>
         public static string Existing(string folder)
         {
-            try { return !string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder) ? folder : null; }
+            if (string.IsNullOrWhiteSpace(folder)) return null;
+            try
+            {
+                var there = System.Threading.Tasks.Task.Run(() => Directory.Exists(folder));
+                return there.Wait(TimeSpan.FromSeconds(1)) && there.Result ? folder : null;
+            }
             catch (Exception) { return null; }
         }
 
