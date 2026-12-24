@@ -124,6 +124,10 @@ archive repository.
   **Ready (2026-12-23 22:35 UTC):** the owner logged on to the third project's `_Zap_Test` copy and left it open in TIA Portal V20. **Do this before any
   item that opens another project:** closing it, or ending that TIA Portal, loses the logon, and then the owner has to come back. Attach to the open
   project, check first that it is the `_Zap_Test` copy, read only, and close it without saving when done.
+  *Progress (2026-12-24 00:20 UTC):* third project read, read only, with build `845ac56`: 1,461 blocks and data types and 13 tag tables, 1,954 calls in
+  about 40 min (median 1 s a block, longest 13.8 s; the PC was busy with the test suites for part of it), each answer under 50 KB. 1,353 of the 1,461 came back.
+  Refused in plain words: the F-OB, as it should be, and **107 blocks that do not compile in the project as it is, 28 of its 30 GRAPH sequences among
+  them**. Left: those 107, see *Questions for the reviewer*. The project is still open and logged on: do not close it before the answer.
 - [ ] **What a long wait looks like in Claude Desktop** (reviewer, 2026-12-14): an MCP client sees the progress texts
   only after 40 s. On the F-CPU copy with TIA Portal freshly started, ask Claude Desktop for the block list and note
   what the user sees during the 34 s; if it looks hung, make the first answer (or `tia_status`) say what to expect.
@@ -341,6 +345,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-22 16:53 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit db3c459 (v0.15.0-rc.1-155-gdb3c459)
 - 2026-12-22 17:35 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b60fc5f (v0.15.0-rc.1-157-gb60fc5f)
 - 2026-12-22 20:57 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 8cac1a2 (v0.15.0-rc.1-162-g8cac1a2)
+- 2026-12-23 23:32 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 845ac56 (v0.15.0-rc.1-171-g845ac56)
 
 ## Questions for the reviewer
 
@@ -349,6 +354,10 @@ questions it can answer here instead of under *Needs the owner* ("is this fix th
 "which message is clearer?"), then go on with the next item. The reviewer answers below each question; read this section
 before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
 (releases, money, their projects) still go under *Needs the owner*.
+
+- **May the session compile the third project's copy?** (2026-12-24, *Three more real projects*) 107 blocks, 28 of 30 GRAPH sequences among them, cannot be
+  exported because they do not compile as they are. `tia_compile` of the whole PLC in the open `_Zap_Test` copy may make them readable; the copy would
+  still be closed without saving. The item says *read only*, so it was not done. If yes, the project is compiled and only those 107 are read again.
 
 ## Needs the owner
 
