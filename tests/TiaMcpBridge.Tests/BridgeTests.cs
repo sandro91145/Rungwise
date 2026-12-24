@@ -952,7 +952,7 @@ END_FUNCTION_BLOCK
                 JobProgress.Seen = null;
                 TiaSession.PlcProgressEvery = every;
             }
-            Assert.StartsWith("Checking which I/O addresses are fail-safe (reads the hardware", seen[0]);
+            Assert.StartsWith("Checking which I/O addresses are fail-safe (looks through the hardware", seen[0]);
             Assert.Contains("Checking which I/O addresses are fail-safe: device 2 of 2", seen);
             Assert.Equal("Listing tags", JobProgress.Current);   // the call's own text again afterwards
             JobProgress.Restore(null);

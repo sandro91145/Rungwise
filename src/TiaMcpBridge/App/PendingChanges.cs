@@ -41,8 +41,10 @@ namespace TiaMcpBridge.App
                             try { before.Append(PlcOps.GenerateSource(plc, found.Item, item.SourceType ?? "scl").Replace("\r", "")).Append('\n'); }
                             catch (Exception e) { before.Append("// \"" + name + "\" exists but cannot be shown as source (" + Offline.PlainWords.Said(e) + ")\n"); }
                         }
-                        p.BeforeText = before.ToString();
-                        p.AfterText = payload.Replace("\r", "");
+                        // TIA Portal writes "VAR " with a blank behind it and empty lines at the end: not a change
+                        string NoTail(string text) => string.Join("\n", text.Split('\n').Select(l => l.TrimEnd())).TrimEnd('\n');
+                        p.BeforeText = NoTail(before.ToString());
+                        p.AfterText = NoTail(payload.Replace("\r", ""));
                         p.BeforeLabel = p.BeforeText.Length == 0 ? "does not exist yet" : "current source";
                         break;
                     }

@@ -370,6 +370,8 @@ namespace TiaMcpBridge.Tia
         internal static TimeSpan CacheTime = TimeSpan.FromSeconds(60);
         // on a project with 117 devices the walk takes 30 s, and every second list of a tag table waited for it (two hours of mixed calls, 2026-12-22)
         static readonly TimeSpan ListingCacheTime = TimeSpan.FromMinutes(15);
+        /// <summary>A walk through the hardware longer than this is named in the answer of the list that waited for it (tests set it).</summary>
+        internal static TimeSpan LongWalk = TimeSpan.FromSeconds(5);
 
         /// <summary>When the ranges a list used were read, if that is longer ago than a change would accept; otherwise null.</summary>
         public static DateTime? OlderIoCheck(TiaSession session, PlcRef plc)
@@ -395,7 +397,7 @@ namespace TiaMcpBridge.Tia
             var ownPaths = new HashSet<string>(own.Select(PathOf), StringComparer.Ordinal);
             // 12-19 s of the first tag list on V20 (1005 device items), after finding the PLCs (2026-12-14): say what it waits for
             const string checking = "Checking which I/O addresses are fail-safe";
-            JobProgress.Set(checking + " (reads the hardware of every station; on a project with much hardware this takes a while)");
+            JobProgress.Set(checking + " (looks through the hardware of every station; with much hardware this takes a while, and lists in the next 15 minutes do not wait for it again)");
             var devices = Phases.Timed("F-I/O: devices", () => TiaSession.AllDevicesOf(session.Project).ToList());
             var said = watch.Elapsed;
             for (var i = 0; i < devices.Count; i++)

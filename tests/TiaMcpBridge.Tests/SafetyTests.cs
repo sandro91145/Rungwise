@@ -469,6 +469,16 @@ namespace TiaMcpBridge.Tests
             }
             finally { TiaMcpBridge.Tia.Safety.CacheTime = time; }
             Assert.Null(Listed()["safety_io_read"]);
+
+            // a list that waited long for the hardware says so (39 s on a big project, bug 98); the next one did not wait
+            var longWalk = TiaMcpBridge.Tia.Safety.LongWalk;
+            TiaMcpBridge.Tia.Safety.ForgetIo(session.Project);
+            Assert.Null(Listed()["took_long"]);
+            TiaMcpBridge.Tia.Safety.ForgetIo(session.Project);
+            TiaMcpBridge.Tia.Safety.LongWalk = TimeSpan.Zero;
+            try { Assert.Contains("looking through the hardware for fail-safe I/O", Listed()["took_long"]!.GetValue<string>()); }
+            finally { TiaMcpBridge.Tia.Safety.LongWalk = longWalk; }
+            Assert.Null(Listed()["took_long"]);
         }
 
         [Fact]

@@ -291,7 +291,11 @@ namespace TiaMcpBridge.Viewer
             {
                 if ((long)a * b > 25_000_000)
                 {
-                    // too big to compare exactly: line them up by position (still correct, just less clever)
+                    // too big for the table: follow the few differences instead; with too many of them, pair what is equal at the same place
+                    // (never call equal lines changed: 50 new start values in a DB of 10,650 lines read "10648 lines changed", 2026-12-24)
+                    var few = FewDifferences(a, b, (i, j) => equal(pre + i, pre + j), 3000);
+                    if (few != null) pairs.AddRange(few.Select(p => (pre + p.o, pre + p.n)));
+                    else for (var i = 0; i < Math.Min(a, b); i++) if (equal(pre + i, pre + i)) pairs.Add((pre + i, pre + i));
                 }
                 else
                 {
@@ -308,6 +312,49 @@ namespace TiaMcpBridge.Viewer
                 }
             }
             for (var k = 0; k < suf; k++) pairs.Add((n - suf + k, m - suf + k));
+            return pairs;
+        }
+
+        /// <summary>The equal pairs of two long lists that differ in at most <paramref name="most"/> places (Myers' shortest edit), or null.</summary>
+        internal static List<(int o, int n)> FewDifferences(int n, int m, Func<int, int, bool> equal, int most)
+        {
+            // reach[k + most + 1]: how far down the old list the diagonal k (old - new) got with d differences; before[d]: as it was before step d
+            var reach = new int[2 * most + 3];
+            var before = new List<int[]>();
+            for (var d = 0; d <= most; d++)
+            {
+                var kept = new int[2 * d + 3];                                                      // the diagonals -d-1 .. d+1
+                Array.Copy(reach, most - d, kept, 0, kept.Length);
+                before.Add(kept);
+                for (var k = -d; k <= d; k += 2)
+                {
+                    var down = k == -d || k != d && kept[k - 1 + d + 1] < kept[k + 1 + d + 1];
+                    var x = down ? kept[k + 1 + d + 1] : kept[k - 1 + d + 1] + 1;
+                    var y = x - k;
+                    while (x >= 0 && y >= 0 && x < n && y < m && equal(x, y)) { x++; y++; }
+                    reach[k + most + 1] = x;
+                    if (x >= n && y >= m) return Back(before, n, m);
+                }
+            }
+            return null;
+        }
+
+        static List<(int o, int n)> Back(List<int[]> before, int x, int y)
+        {
+            var pairs = new List<(int o, int n)>();
+            for (var d = before.Count - 1; d >= 0; d--)
+            {
+                var kept = before[d];
+                var k = x - y;
+                var down = k == -d || k != d && kept[k - 1 + d + 1] < kept[k + 1 + d + 1];
+                var fromX = d == 0 ? 0 : down ? kept[k + 1 + d + 1] : kept[k - 1 + d + 1];
+                var fromY = d == 0 ? 0 : fromX - (down ? k + 1 : k - 1);
+                var startX = d == 0 ? 0 : down ? fromX : fromX + 1;
+                while (x > startX) { x--; y--; pairs.Add((x, y)); }
+                x = fromX;
+                y = fromY;
+            }
+            pairs.Reverse();
             return pairs;
         }
 

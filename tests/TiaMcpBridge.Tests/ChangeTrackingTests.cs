@@ -494,6 +494,52 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_few_changes_in_a_very_long_text_are_shown_as_those_few()
+        {
+            // a DB of 10,000 members on V20 (2026-12-24): 50 new start values and one difference at the top read "10648 lines changed"
+            var old = Enumerable.Range(0, 10650).Select(i => "   Value" + i + " := " + i + ";").ToList();
+            var now = old.ToList();
+            now[0] += " // first";
+            for (var i = 100; i < 10100; i += 200) now[i] = "   Value" + i + " := 9;";
+            now.Insert(5000, "   Added := 1;");
+            now.RemoveAt(9001);
+            var lines = BlockDiff.Lines(string.Join("\n", old), string.Join("\n", now));
+            Assert.Equal(51, lines.Count(l => l.kind == DiffKind.Changed));
+            Assert.Equal("   Added := 1;", Assert.Single(lines, l => l.kind == DiffKind.Added).after);
+            Assert.Equal("   Value9000 := 9000;", Assert.Single(lines, l => l.kind == DiffKind.Removed).before);
+            Assert.Equal(old, lines.Where(l => l.before != null).Select(l => l.before));
+            Assert.Equal(now, lines.Where(l => l.after != null).Select(l => l.after));
+
+            // too many differences to follow: still no equal line is called changed
+            for (var i = 1; i < now.Count; i++) now[i] = i % 2 == 0 && i < old.Count ? old[i] : "   Other" + i + " := 0;";
+            lines = BlockDiff.Lines(string.Join("\n", old), string.Join("\n", now));
+            Assert.DoesNotContain(lines, l => l.kind == DiffKind.Changed && l.before == l.after);
+            Assert.True(lines.Count(l => l.kind == DiffKind.Same) > 5000);
+        }
+
+        [Fact]
+        public void Following_the_few_differences_finds_as_many_equal_lines_as_the_exact_table()
+        {
+            var random = new Random(20261224);
+            for (var round = 0; round < 400; round++)
+            {
+                int n = random.Next(0, 25), m = random.Next(0, 25), letters = random.Next(1, 6);
+                var a = Enumerable.Range(0, n).Select(_ => random.Next(letters)).ToArray();
+                var b = Enumerable.Range(0, m).Select(_ => random.Next(letters)).ToArray();
+                var table = new int[n + 1, m + 1];
+                for (var i = n - 1; i >= 0; i--)
+                    for (var j = m - 1; j >= 0; j--)
+                        table[i, j] = a[i] == b[j] ? table[i + 1, j + 1] + 1 : Math.Max(table[i + 1, j], table[i, j + 1]);
+                var pairs = BlockDiff.FewDifferences(n, m, (i, j) => a[i] == b[j], 60);
+                Assert.Equal(table[0, 0], pairs.Count);
+                Assert.All(pairs, p => Assert.Equal(a[p.o], b[p.n]));
+                for (var k = 1; k < pairs.Count; k++) Assert.True(pairs[k].o > pairs[k - 1].o && pairs[k].n > pairs[k - 1].n);
+                var differences = n + m - 2 * table[0, 0];
+                if (differences > 0) Assert.Null(BlockDiff.FewDifferences(n, m, (i, j) => a[i] == b[j], differences - 1));
+            }
+        }
+
+        [Fact]
         public void Code_is_compared_line_by_line()
         {
             var lines = BlockDiff.Lines("a := 1;\nb := 2;\nc := 3;\n", "a := 1;\nb := 5;\nc := 3;\nd := 4;\n");
