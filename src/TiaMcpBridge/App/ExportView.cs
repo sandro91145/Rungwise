@@ -87,6 +87,9 @@ namespace TiaMcpBridge.App
             };
             var sides = new SplitContainer { Dock = DockStyle.Fill, SplitterWidth = 6 };
             sides.Panel1.Controls.Add(Tree);
+            // next to it stands the project's tree when TIA Portal is connected: which one is which (the owner, 2026-12-23)
+            sides.Panel1.Controls.Add(new Label { Dock = DockStyle.Top, Height = 28, Padding = new Padding(8, 0, 0, 0), TextAlign = ContentAlignment.MiddleLeft, Font = Theme.Semibold(8f), UseMnemonic = false, AutoEllipsis = true,
+                Text = "EXPORTED FILES, NOT TIA PORTAL" });
             sides.Panel2.Controls.Add(Findings);
             sides.Panel2.Controls.Add(new Label { Dock = DockStyle.Top, Height = 28, Padding = new Padding(8, 0, 0, 0), TextAlign = ContentAlignment.MiddleLeft, Font = Theme.Font(9f), UseMnemonic = false, AutoEllipsis = true,
                 Text = "Worth a look: a list to check, not a verdict. Click a line to open it; double-click a finding to go to its network." });

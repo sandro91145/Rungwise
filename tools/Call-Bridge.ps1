@@ -34,7 +34,7 @@ try {
         $callArgs = @{}; if ($c.args) { $c.args.PSObject.Properties | ForEach-Object { $callArgs[$_.Name] = $_.Value } }
         $w = [Diagnostics.Stopwatch]::StartNew()
         $text = Invoke-Tool $c.tool $callArgs
-        while ($text -match 'continues in the background|"busy": true') { "   (meanwhile) " + (Show $text); $text = Invoke-Tool 'tia_status' @{ wait_seconds = 50 } }
+        while ($text -match 'continues in the background|"busy":\s*true') { "   (meanwhile) " + (Show $text); $text = Invoke-Tool 'tia_status' @{ wait_seconds = 50 } }
         "== {0} {1} ({2:n1} s)" -f $c.tool, ($callArgs | ConvertTo-Json -Compress -Depth 10), $w.Elapsed.TotalSeconds
         Show $text
     }

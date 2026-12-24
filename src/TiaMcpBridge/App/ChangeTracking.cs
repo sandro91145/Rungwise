@@ -268,7 +268,7 @@ namespace TiaMcpBridge.App
                 codeRight.BringToFront();
                 for (var i = 0; i < lines.Count; i++) if (lines[i].kind != DiffKind.Same && (i == 0 || lines[i - 1].kind == DiffKind.Same)) changedRows.Add(i);
                 FillCode();
-                buttons.Controls.Add(new FlatButton("Previous", "chevron-right", (s, e) => Jump(-1), "Previous change"));
+                buttons.Controls.Add(new FlatButton("Previous", "chevron-up", (s, e) => Jump(-1), "Previous change"));
                 buttons.Controls.Add(new FlatButton("Next change", "chevron-down", (s, e) => Jump(1), "Next change") { Primary = true });
                 sync.Tick += (s, e) => SyncCode();
             }
@@ -290,7 +290,7 @@ namespace TiaMcpBridge.App
                     Fold();
                 }, "Unchanged networks are folded to their title line");
                 buttons.Controls.Add(toggle);
-                buttons.Controls.Add(new FlatButton("Previous", "chevron-right", (s, e) => Jump(-1), "Previous change"));
+                buttons.Controls.Add(new FlatButton("Previous", "chevron-up", (s, e) => Jump(-1), "Previous change"));
                 buttons.Controls.Add(new FlatButton("Next change", "chevron-down", (s, e) => Jump(1), "Next change") { Primary = true });
                 Fold();
                 sync.Tick += (s, e) => SyncCanvases();

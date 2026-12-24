@@ -133,3 +133,5 @@ Commits before 2026-12-20 are in the older, private repository.
 | 105 | 2026-12-23 | open | small | owner | old | White areas in the lists of the dark theme |  |
 | 106 | 2026-12-23 | open | small | owner | old | Several tabs carry the same name |  |
 | 107 | 2026-12-23 | 2026-12-24 | small | VM | new | The ticket table still said "only on the left" in some rows, and one row was named just "tags" | 846ecfd |
+| 108 | 2026-12-23 | open | annoying | VM | old | Compare of exports: a system data type (`IEC_TIMER`) was named as missing, so a complete export could be called incomplete |  |
+| 109 | 2026-12-23 | open | annoying | VM | old | Compare of exports: "library blocks have another version" although one export only has links instead of the blocks |  |

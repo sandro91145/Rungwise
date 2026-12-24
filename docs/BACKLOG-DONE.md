@@ -2,6 +2,16 @@
 
 The oldest entries of *Done* in [BACKLOG.md](BACKLOG.md), moved here when that list passes 40. Newest first.
 
+- [x] **Every `offline_check` kind on Project B, false alarms counted** (reviewer, 2026-12-20; done 2026-12-21): on V20, Project B's copy
+  against its export, read only; each finding checked against TIA Portal's own cross-reference list (the probe) or the network TIA Portal
+  returns. `all` 7.6 s the first time, the rest 0.0 to 0.6 s. True / false of 10 checked per kind: written twice 10 / 0 (27 found; 8 of
+  the 10 are a coil and a reset coil of one bit, the note says which wins); never used 10 / 0 (156: 4 tags, 1 FC, 3 DBs, 2 data types,
+  and the one uncalled F-DB); interlocks 10 / 0 (69: 5 in safety blocks, the constant is on that pin in TIA Portal; most look meant so);
+  timers and limits 10 / 0 (454: presets, compares, one GRAPH transition); why_off 10 / 0 (the writer of each of 10 outputs as TIA
+  Portal lists it, 3 written nowhere in both; the conditions of 3 match the network); call_tree 10 / 0 (6 standard, 4 safety calls);
+  safety: the same 4 calls, and all 60 DBs it names as used but not exported are under System blocks; GRAPH: no finding, nothing to
+  count. No false finding, nothing to fix. TIA Portal marked the copy as changed on opening, so the read-only bridge would not close
+  it (as it should); closed without saving by a normal bridge.
 - [x] **The safety program offline, checked against TIA Portal** (reviewer, 2026-12-20; done 2026-12-21): on V20, the Line1 copy against its
   export, read only. The same 108 safety blocks and F-DBs in both; for 44 names TIA Portal's cross-reference has 841 places and the export's search
   lacks none (its extra places are mostly inside the FB itself). The safety OB and its calls: the same five calls of the main safety block, in the

@@ -1425,6 +1425,7 @@ namespace TiaMcpBridge.Tests
             var diag = Assert.Single(objects, o => o.Name == "Line_Diag");
             Assert.Equal("changed", diag.State);
             Assert.Equal("1 line differs", diag.Summary);
+            Assert.StartsWith("line ", diag.Shown);                                       // the line itself, not only their number
             Assert.True(File.Exists(diag.Left!.FullPath) && File.Exists(diag.Right!.FullPath));
             Assert.StartsWith(right, diag.Right.FullPath);
             var gone = Assert.Single(objects, o => o.Name == "F_Guard_Data");
@@ -2840,6 +2841,41 @@ namespace TiaMcpBridge.Tests
             Assert.True(at.All(i => i > 0) && at.SequenceEqual(at.OrderBy(i => i)), string.Join(", ", at) + "\n" + text);
             Assert.DoesNotContain("not_compared", text);
             Assert.DoesNotContain("..", text);
+        }
+
+        [Fact]
+        public void The_apps_folder_compare_shows_the_change_itself_and_knows_which_export_is_older()
+        {
+            // the owner, 2026-12-23: the list said only "1 network changed", and "Left" and "Right" although the dates say which is older
+            var left = CopyFixture();
+            var right = CopyOf(left, "Newer");
+            var logic = File.ReadAllText(Path.Combine(Fixture, "..", "Fbd", "Door_Logic.xml"));
+            foreach (var folder in new[] { left, right }) File.WriteAllText(Path.Combine(folder, "PLC_Line_A", "Program blocks", "Door_Logic.xml"), logic);
+            var door = Path.Combine(right, "PLC_Line_A", "Program blocks", "Door_Logic.xml");
+            Replace(door, "T#2S", "T#3S");
+            void Date(string folder, int day)
+            {
+                foreach (var f in Directory.GetFiles(folder, "*", SearchOption.AllDirectories)) File.SetLastWriteTime(f, new DateTime(2026, 12, day, 12, 0, 0));
+            }
+            Date(left, 17);
+            Date(right, 24);
+            (OfflineCompare.Row row, int older) Compared()
+            {
+                var rows = new List<OfflineCompare.Row>();
+                var answer = OfflineCompare.Compare(left, right, null, null, null, null, objects: rows);
+                return (Assert.Single(rows), OfflineReport.Older((string)answer["left"], left, (string)answer["right"], right));
+            }
+            var (row, older) = Compared();
+            Assert.Equal("network 2: TON PT: T#2S → T#3S", row.Shown);
+            Assert.Equal(-1, older);
+            Replace(door, "<Component Name=\"Guard_Ok\" />", "<Component Name=\"Guard_Locked\" />");
+            Date(right, 11);
+            (row, older) = Compared();
+            Assert.Equal("network 1: AND in2: \"Guard_Ok\" → \"Guard_Locked\" and 1 more", row.Shown);
+            Assert.Equal(1, older);
+            Date(right, 17);
+            Assert.Equal(0, Compared().older);                                                          // one day: the dates do not tell
+            Assert.Equal(0, OfflineReport.Older("x/A", left, "x/B", null));                             // two PLCs of one export
         }
 
         [Theory]

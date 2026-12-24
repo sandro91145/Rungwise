@@ -27,6 +27,10 @@ namespace TiaMcpBridge.Offline
             public string Folder { get; set; }
             public string Name { get; set; }
             public string Summary { get; set; }
+            /// <summary>The change itself ("network 2: fct at the call of FC_Alarm: 1 → 3 and 2 more"); null when only the summary is known.</summary>
+            public string Change { get; set; }
+            /// <summary>What the app's list shows: the change, but for a tag table on fail-safe I/O the line that says so.</summary>
+            public string Shown => Change == null || Safety && Type == "TagTable" ? Summary ?? "" : Change;
             public bool Safety { get; set; }
             public OfflineItem Left { get; set; }
             public OfflineItem Right { get; set; }
@@ -150,6 +154,8 @@ namespace TiaMcpBridge.Offline
             }
             if (objects != null)
             {
+                var changedRows = objects.Where(r => r.State == "changed" && !r.Left.IsLibraryLink && !r.Right.IsLibraryLink).Take(MaxChangesShown).ToList();
+                System.Threading.Tasks.Parallel.ForEach(changedRows, r => r.Change = FirstChange(r.Left, r.Right, codeOnly));
                 foreach (var k in left1.Keys.Except(right1.Keys))
                     objects.Add(new Row { State = "only left", Type = left1[k].Type, Folder = left1[k].Folder, Name = left1[k].Name, Safety = left1[k].IsSafety, Left = left1[k] });
                 foreach (var k in right1.Keys.Except(left1.Keys))
@@ -331,6 +337,22 @@ namespace TiaMcpBridge.Offline
             }
             answer["hint"] = "offline_compare with name=... shows one object's differences" + (byName ? "" : "; match='name' pairs objects of the same name in different folders") + ".";
             return answer;
+        }
+
+        /// <summary>Two PLCs that differ in more objects are no list to read line by line; the rest keeps its summary.</summary>
+        const int MaxChangesShown = 400;
+
+        /// <summary>The first change in words, and how many more; null when it cannot be told.</summary>
+        static string FirstChange(OfflineItem x, OfflineItem y, bool codeOnly)
+        {
+            try
+            {
+                var lines = Differences(x, y, codeOnly, Kind.Changed);
+                if (lines.Count == 0) return null;
+                var first = System.Text.RegularExpressions.Regex.Replace(lines[0], @"(^|: )call ""([^""]+)"" ([\w.\[\]]+): ", "$1$3 at the call of $2: ");
+                return first + (lines.Count == 1 ? "" : " and " + (lines.Count - 1) + " more");
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException)) { return null; }
         }
 
         const string OtherLanguage = "only comments or titles in a language the project is not edited in differ";
@@ -976,6 +998,22 @@ namespace TiaMcpBridge.Offline
             answer["sources"] = new[] { x.Source, y.Source };
             if (kind == Kind.Same || x.IsLibraryLink) return answer;
 
+            var lines = Differences(x, y, codeOnly, kind);
+            // each line of a safety block says so: a technician must not plan a change there (reviewer, 2026-12-17)
+            if (x.IsSafety || y.IsSafety) lines = lines.Select(l => "safety block, " + l).ToList();
+            if (lines.Count > MaxDetailLines)
+            {
+                answer["differences_left_out"] = (lines.Count - MaxDetailLines) + " more differences are not listed.";
+                lines = lines.Take(MaxDetailLines).ToList();
+            }
+            answer["differences"] = lines;
+            Tia.PlcOps.FitAnswer(answer, lines);
+            return answer;
+        }
+
+        /// <summary>What differs between two objects, one line each.</summary>
+        static List<string> Differences(OfflineItem x, OfflineItem y, bool codeOnly, Kind kind)
+        {
             List<string> lines;
             if (x.Lines.HasValue) lines = SclLines(OfflineExport.ReadText(x.FullPath), OfflineExport.ReadText(y.FullPath), codeOnly);
             else if (x.IsTagTable) lines = TagLines(x, y);
@@ -995,16 +1033,7 @@ namespace TiaMcpBridge.Offline
                 lines.AddRange(AttributeLines(x.FullPath, y.FullPath));
                 if (kind == Kind.TextsOnly && lines.Count == 0) lines.Add("comments or titles of networks or members differ (texts only, no code)");
             }
-            // each line of a safety block says so: a technician must not plan a change there (reviewer, 2026-12-17)
-            if (x.IsSafety || y.IsSafety) lines = lines.Select(l => "safety block, " + l).ToList();
-            if (lines.Count > MaxDetailLines)
-            {
-                answer["differences_left_out"] = (lines.Count - MaxDetailLines) + " more differences are not listed.";
-                lines = lines.Take(MaxDetailLines).ToList();
-            }
-            answer["differences"] = lines;
-            Tia.PlcOps.FitAnswer(answer, lines);
-            return answer;
+            return lines;
         }
 
         /// <summary>The lines of two SCL sources that differ, with their numbers on each side.</summary>

@@ -31,16 +31,6 @@ archive repository.
   tools with `tools/Call-Bridge.ps1` as Claude Desktop would; only the Claude Desktop part waits for the owner). For an
   item that needs the owner only in part, do the part you can, write what is left under *Needs the owner*, and go on.
 
-- [ ] **"Worth a look" as a short list of questions** (owner, 2026-12-23, agreed after trying *Open an export folder* in the app, build `8cac1a2`,
-  on ProjectA: it works, but 13 double writes and 62 fixed interlocks all look equally important). In the app's export view:
-  - **Closed groups first:** one line per group with its number; a click (or Enter, arrows) opens it, and then shows **all** its entries. Today it
-    ends at "... and 3 more" with no way to see the rest.
-  - **The owner's order:** 1. safety blocks with a fixed or bypassed interlock; 2. other interlocks fixed to TRUE or FALSE; 3. outputs and data
-    written in more than one place; 4. GRAPH steps with no way in or out; 5. unused tags and blocks, last. Kinds not named here go between 4 and 5.
-    `offline_check what=all` gives the same order.
-  - **One line per group saying why it matters,** in plain words, e.g. "An interlock fixed to TRUE never blocks. Check that this is on purpose."
-  - **A finding opens its block at the network it names.** Seen: a finding for network 9 of a block with 113 networks opened at network 1.
-  Not now, for after 1.0: marking a finding as "checked, fine" (it has to come back when that network changes).
 - [ ] **Two small things in *Open an export folder*** (2026-12-23, the same test): the folder window starts at the desktop every time; start at the
   last export folder used (both export buttons), if it still exists. And with a TIA project connected, its tree stands next to the export's tree: make
   it plain at a glance which one is the export.
@@ -55,6 +45,7 @@ archive repository.
     Say it only as an extra, e.g. "Now the newer export. (To compare two PLCs of one export, pick the same folder again.)"
   - **"Before" and "After" instead of "Left" and "Right"** in the app, when the dates of the exports show which is older; otherwise as now.
   - The arrow on *Previous* points right; *Next change* points down. *Previous* should point up.
+  *Progress (2026-12-24), this item and the one above:* written and tested; left is a look at them on screen, in both themes.
 - [ ] **The app with the keyboard, and small things around opening files** (2026-12-23, the owner's keyboard and two-file tests, build `8cac1a2`, done with
   computer use while the owner watched; the two-file compare works, and a click on a line under *What changed* goes to that network):
   - **After Enter has opened a block, the focus is gone:** the next two Tabs show no ring anywhere and the tree row loses its highlight. Also one Tab
@@ -66,6 +57,8 @@ archive repository.
   - **Tabs with the same name:** three were called *Main* (two export files and the project's block). Tell them apart, e.g. by export folder.
   - The status bar still said "Compare Main: 1 network changed" after another block was opened.
   - *Open an exported block* starts in the backups folder every time: start at the last folder used, as for the export folders.
+- [ ] **Two wrong notes in the compare of a VCI export with a bridge export** (2026-12-24, bugs 108 and 109): a system data type such as `IEC_TIMER` is
+  named as missing from the export, and "library blocks have another version" is said when one export has links and the other the blocks themselves.
 - [ ] **Offline 5: a real export, on the VM only** (owner, 2026-12-17): make a VCI export of the `ProjectA_Zap_Test`
   copy (never the archive) into a folder outside the checkout (e.g. `C:\TIA-MCP-exports`); if TIA Portal can't, ask
   under *Needs the owner* for the owner's zip. Run all offline tools over it and a compare against a second export with
@@ -124,13 +117,12 @@ archive repository.
   should); long overviews and the 110/115-step sequences fixed (`b9774fa`, `0246bcb`). Second project (V20, 2026-12-17): 1,504
   blocks, 26 GRAPH (none cut to names only), 53 tag tables, 1,993 calls in 33 min, only the F-OB refused; first search 81.6 s,
   later 4.4 s; first tag table 62.4 s, the others about 1 s; long STL network reads fixed (`dc6b647`). Left: the third project.
-  **Ready (2026-12-23 22:35 UTC):** the owner logged on to the third project's `_Zap_Test` copy and left it open in TIA Portal V20. **Do this before any
-  item that opens another project:** closing it, or ending that TIA Portal, loses the logon, and then the owner has to come back. Attach to the open
-  project, check first that it is the `_Zap_Test` copy, read only, and close it without saving when done.
-  *Progress (2026-12-24 00:20 UTC):* third project read, read only, with build `845ac56`: 1,461 blocks and data types and 13 tag tables, 1,954 calls in
-  about 40 min (median 1 s a block, longest 13.8 s; the PC was busy with the test suites for part of it), each answer under 50 KB. 1,353 of the 1,461 came back.
-  Refused in plain words: the F-OB, as it should be, and **107 blocks that do not compile in the project as it is, 28 of its 30 GRAPH sequences among
-  them**. Left: those 107, see *Questions for the reviewer*. The project is still open and logged on: do not close it before the answer.
+  *Third project (V20, 2026-12-24, builds `845ac56` and `56b19e4`, read only):* 1,461 blocks and data types, 30 GRAPH, 13 tag tables. First 107 were refused
+  because they did not compile, 28 GRAPH sequences among them. After one compile of the whole PLC in the test copy (allowed by the owner), only 4 of them
+  are still refused for that reason (1 FBD, 3 GRAPH), and the F-OB, as it should be: **1,456 of 1,461 read**. About 2,070 calls, median 1 s a block, longest 13.8 s,
+  no other error, longest answer 50 KB (the block list apart). TIA Portal asked for nothing. The compile's own counts and the reasons for the 4 are not known:
+  the script that made the call stopped waiting too early (`Call-Bridge.ps1`, fixed). Closed without saving; the project file is unchanged.
+  Left: the release candidate on one of the three.
 - [ ] **What a long wait looks like in Claude Desktop** (reviewer, 2026-12-14): an MCP client sees the progress texts
   only after 40 s. On the F-CPU copy with TIA Portal freshly started, ask Claude Desktop for the block list and note
   what the user sees during the 34 s; if it looks hung, make the first answer (or `tia_status`) say what to expect.
@@ -349,6 +341,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-22 17:35 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit b60fc5f (v0.15.0-rc.1-157-gb60fc5f)
 - 2026-12-22 20:57 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 8cac1a2 (v0.15.0-rc.1-162-g8cac1a2)
 - 2026-12-23 23:32 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 845ac56 (v0.15.0-rc.1-171-g845ac56)
+- 2026-12-24 00:41 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 56b19e4 (v0.15.0-rc.1-177-g56b19e4)
 
 ## Questions for the reviewer
 
@@ -357,14 +350,6 @@ questions it can answer here instead of under *Needs the owner* ("is this fix th
 "which message is clearer?"), then go on with the next item. The reviewer answers below each question; read this section
 before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
 (releases, money, their projects) still go under *Needs the owner*.
-
-- **May the session compile the third project's copy?** (2026-12-24, *Three more real projects*) 107 blocks, 28 of 30 GRAPH sequences among them, cannot be
-  exported because they do not compile as they are. `tia_compile` of the whole PLC in the open `_Zap_Test` copy may make them readable; the copy would
-  still be closed without saving. The item says *read only*, so it was not done. If yes, the project is compiled and only those 107 are read again.
-  **Answer, 2026-12-24 00:32 UTC: yes, the owner allows it.** Only the open `_Zap_Test` copy of the third project, never the archive. `tia_compile` of the
-  whole PLC once, then read only the 107 again. Change nothing to make a block compile: what still does not compile stays unread, with the count and
-  the kinds of reasons here (no names). Never compile or write safety blocks on purpose; if TIA Portal asks for the safety password or anything else,
-  cancel it and write that down. Then close the project **without saving**, and go on with the other items as usual.
 
 ## Needs the owner
 
@@ -424,6 +409,9 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **"Worth a look" as a short list of questions** (2026-12-24, `846ecfd`): closed groups in the owner's order, each with its reason and all its entries;
+  Enter opens a finding at its network. Seen on a real export of 1,556 objects, dark theme; an opened finding also in the light one. In a narrow window
+  the end of a finding is cut off (scroll sideways to read it).
 - [x] **The ticket table, as the owner wants it** (owner, 2026-12-23; done 2026-12-23): `offline_compare format=markdown` (no `brief` needed any more)
   gives the owner's form: PLC and dates in the heading (folders too when the dates are the same), the number of changes with one short safety
   line, then *What / Block / Change* in plain words, and "Not compared: N DBs" at the end. A changed safety program or an incomplete
@@ -768,13 +756,3 @@ Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE
   `0.15.0-rc.2 (release candidate, not released yet: the owner decides when)` with a short opening, *What you will notice* (offline,
   with TIA Portal, in the app), *What is refused now* (nothing new; read-only close no longer suggests `save`) and *Before you update*.
   Every source commit since `v0.15.0-rc.1` has its paragraph. No version changed, no tag.
-- [x] **Every `offline_check` kind on Project B, false alarms counted** (reviewer, 2026-12-20; done 2026-12-21): on V20, Project B's copy
-  against its export, read only; each finding checked against TIA Portal's own cross-reference list (the probe) or the network TIA Portal
-  returns. `all` 7.6 s the first time, the rest 0.0 to 0.6 s. True / false of 10 checked per kind: written twice 10 / 0 (27 found; 8 of
-  the 10 are a coil and a reset coil of one bit, the note says which wins); never used 10 / 0 (156: 4 tags, 1 FC, 3 DBs, 2 data types,
-  and the one uncalled F-DB); interlocks 10 / 0 (69: 5 in safety blocks, the constant is on that pin in TIA Portal; most look meant so);
-  timers and limits 10 / 0 (454: presets, compares, one GRAPH transition); why_off 10 / 0 (the writer of each of 10 outputs as TIA
-  Portal lists it, 3 written nowhere in both; the conditions of 3 match the network); call_tree 10 / 0 (6 standard, 4 safety calls);
-  safety: the same 4 calls, and all 60 DBs it names as used but not exported are under System blocks; GRAPH: no finding, nothing to
-  count. No false finding, nothing to fix. TIA Portal marked the copy as changed on opening, so the read-only bridge would not close
-  it (as it should); closed without saving by a normal bridge.

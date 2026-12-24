@@ -18,6 +18,10 @@ safety change. What a value means is only said where a comment in the export say
 blocks with a fixed interlock first, what is never used last. Opened, a line says why it matters and lists every finding (it stopped at
 "and 3 more"); a finding opens its block at the network it names. `offline_check what=all` has the same order.
 
+**The compare of two export folders is easier to read.** One short line on the safety program instead of a paragraph (all of it when it changed or an
+export is incomplete), the change itself in the list ("network 2: fct at the call of FC_Alarm: 1 → 3"), and *Before* and *After* when the dates of the two
+exports tell which is older. Both export folder windows, and the one for a single block, start at the last folder used.
+
 **Names as the project writes them.** A search typed in another letter case (`vanne ouverte/ç` for `Vanne ouverte/Ç`) always found the
 uses, but `tag_notes` and the first line of `why_off` repeated the name as typed. They now name the tag as written. A test reads names with
 spaces, `/`, `ç`, `é` and umlauts, comments with quotes, and folders with spaces through every offline tool and the compare.

@@ -111,7 +111,7 @@ that works without it. Nothing here changes the PLC, the project or the export.
    above it). On the left is the PLC as TIA Portal shows it, on the right what is worth a look, one line per kind with its
    number: a click (or Enter) opens it, with why it matters and every finding; a double-click opens the block at that network. Or ask Claude: "open the export in C:\Exports\Line_A_2026-12-18".
 4. **Compare with last week.** In the app: the button *Compare two export folders*, first the older folder, then the newer
-   one; a double-click shows one block side by side. Or ask Claude: "compare C:\Exports\Line_A_2026-12-11 with
+   one; the list names each change, and a double-click shows the block side by side. Or ask Claude: "compare C:\Exports\Line_A_2026-12-11 with
    C:\Exports\Line_A_2026-12-18, briefly".
 5. **Read the answer from the top.**
    - If it starts with **INCOMPLETE**, one export lacks a block or data type that its code names: it was not exported

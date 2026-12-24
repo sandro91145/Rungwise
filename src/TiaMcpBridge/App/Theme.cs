@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -293,6 +294,8 @@ namespace TiaMcpBridge.App
             void Set()
             {
                 try { SetWindowTheme(c.Handle, IsDark ? "DarkMode_Explorer" : "Explorer", null); } catch { /* older Windows */ }
+                if (!corners.TryGetValue(c, out var corner)) corners.Add(c, corner = new ScrollCorner());
+                if (corner.Handle != c.Handle) { corner.ReleaseHandle(); corner.AssignHandle(c.Handle); }
             }
             if (c.IsHandleCreated) Set();
             else if (!hooked.TryGetValue(c, out _))
@@ -300,6 +303,60 @@ namespace TiaMcpBridge.App
                 hooked.Add(c, new object());
                 c.HandleCreated += (s, e) => Set();
             }
+        }
+
+        static readonly ConditionalWeakTable<Control, ScrollCorner> corners = new ConditionalWeakTable<Control, ScrollCorner>();
+
+        /// <summary>The square where two scroll bars meet: Windows leaves it white in the dark theme (the owner, 2026-12-23).</summary>
+        sealed class ScrollCorner : NativeWindow
+        {
+            protected override void WndProc(ref Message m)
+            {
+                base.WndProc(ref m);
+                if (m.Msg != 0x85 /* WM_NCPAINT */ || Handle == IntPtr.Zero) return;
+                const int both = 0x100000 | 0x200000;       // WS_HSCROLL and WS_VSCROLL
+                if ((GetWindowLong(Handle, -16) & both) != both || !GetWindowRect(Handle, out var w)) return;
+                var dc = GetWindowDC(Handle);
+                if (dc == IntPtr.Zero) return;
+                try
+                {
+                    using (var g = Graphics.FromHdc(dc))
+                    using (var back = new SolidBrush(Current.Surface))
+                    {
+                        int width = SystemInformation.VerticalScrollBarWidth, height = SystemInformation.HorizontalScrollBarHeight;
+                        g.FillRectangle(back, w.Right - w.Left - width, w.Bottom - w.Top - height, width, height);
+                    }
+                }
+                finally { ReleaseDC(Handle, dc); }
+            }
+
+            [StructLayout(LayoutKind.Sequential)] struct Box { public int Left, Top, Right, Bottom; }
+            [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd, int index);
+            [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out Box box);
+            [DllImport("user32.dll")] static extern IntPtr GetWindowDC(IntPtr hwnd);
+            [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+        }
+
+        /// <summary>The last column reaches the right edge: Windows paints the header white where no column is (the owner, 2026-12-23).</summary>
+        static void FillLastColumn(ListView lv)
+        {
+            var own = lv.Columns.Count == 0 ? 0 : lv.Columns[lv.Columns.Count - 1].Width;
+            var busy = false;
+            void Fill()
+            {
+                if (busy || lv.Columns.Count == 0) return;
+                busy = true;
+                try
+                {
+                    var last = lv.Columns[lv.Columns.Count - 1];
+                    var width = Math.Max(own, lv.ClientSize.Width - lv.Columns.Cast<ColumnHeader>().Where(c => c != last).Sum(c => c.Width));
+                    if (width > 0 && last.Width != width) last.Width = width;
+                }
+                finally { busy = false; }
+            }
+            lv.ClientSizeChanged += (s, e) => Fill();
+            lv.ColumnWidthChanged += (s, e) => { if (!busy && e.ColumnIndex == lv.Columns.Count - 1) own = lv.Columns[e.ColumnIndex].Width; Fill(); };
+            Fill();
         }
 
         static readonly ConditionalWeakTable<Control, object> hooked = new ConditionalWeakTable<Control, object>();
@@ -325,6 +382,7 @@ namespace TiaMcpBridge.App
                 var r = new Rectangle(e.Bounds.X + 8, e.Bounds.Y, e.Bounds.Width - 12, e.Bounds.Height);
                 TextRenderer.DrawText(e.Graphics, e.Header.Text, Semibold(8.5f), r, pal.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             };
+            FillLastColumn(lv);
             lv.DrawItem += (s, e) => { };
             lv.DrawSubItem += (s, e) =>
             {
@@ -499,6 +557,9 @@ namespace TiaMcpBridge.App
                         break;
                     case "chevron-right":
                         g.DrawLines(pen, new[] { new PointF(X(6), Y(3.5f)), new PointF(X(10.5f), Y(8)), new PointF(X(6), Y(12.5f)) });
+                        break;
+                    case "chevron-up":
+                        g.DrawLines(pen, new[] { new PointF(X(3.5f), Y(10.5f)), new PointF(X(8), Y(6)), new PointF(X(12.5f), Y(10.5f)) });
                         break;
                     case "chevron-down":
                         g.DrawLines(pen, new[] { new PointF(X(3.5f), Y(6)), new PointF(X(8), Y(10.5f)), new PointF(X(12.5f), Y(6)) });

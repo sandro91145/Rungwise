@@ -141,7 +141,7 @@ namespace TiaMcpBridge.App
             treeFilter.TextChanged += (s, e) => { filterTimer.Stop(); filterTimer.Start(); };
             treeFilter.KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) treeFilter.Clear(); };
             filterTimer.Tick += (s, e) => { filterTimer.Stop(); RenderTree(null, null); };
-            var treeHeader = new Label { Text = "PROJECT", Dock = DockStyle.Top, Height = 26, Font = Theme.Semibold(8f), ForeColor = Color.FromArgb(90, 90, 90), TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(2, 0, 0, 0) };
+            var treeHeader = new Label { Text = "PROJECT IN TIA PORTAL", Dock = DockStyle.Top, Height = 26, Font = Theme.Semibold(8f), ForeColor = Color.FromArgb(90, 90, 90), TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(2, 0, 0, 0) };
             var side = new SurfacePanel { Dock = DockStyle.Fill, Padding = new Padding(12, 10, 8, 8) };
             side.Controls.Add(tree);
             side.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 10 });
@@ -951,9 +951,10 @@ namespace TiaMcpBridge.App
         {
             using (var dialog = new OpenFileDialog { Title = "Open an exported block or a backup", Filter = "Exported block (*.xml)|*.xml|All files (*.*)|*.*", Multiselect = true })
             {
-                var backups = Backups.SearchRoots().FirstOrDefault();
-                if (backups != null) dialog.InitialDirectory = backups;
+                var start = SetupSettings.Existing(SetupSettings.Load().LastBlockFolder) ?? Backups.SearchRoots().FirstOrDefault();
+                if (start != null) dialog.InitialDirectory = start;
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                SetupSettings.RememberFolder(Path.GetDirectoryName(dialog.FileName), export: false);
                 foreach (var f in dialog.FileNames) OpenXmlFile(f);
             }
         }
@@ -1006,8 +1007,9 @@ namespace TiaMcpBridge.App
         void OpenExportFolder()
         {
             string folder;
-            using (var dialog = new FolderBrowserDialog { Description = "Open an export folder (the one TIA Portal exported into)", ShowNewFolderButton = false })
+            using (var dialog = new FolderBrowserDialog { Description = "Open an export folder (the one TIA Portal exported into)", ShowNewFolderButton = false, SelectedPath = SetupSettings.Existing(SetupSettings.Load().LastExportFolder) ?? "" })
                 if (dialog.ShowDialog(this) == DialogResult.OK) folder = dialog.SelectedPath; else return;
+            SetupSettings.RememberFolder(folder, export: true);
             var key = "export|" + folder;
             var page = documents.Pages.FirstOrDefault(p => p.Name == key) ?? documents.Add(new DocPage("Export: " + Path.GetFileName(folder)) { Name = key, ToolTipText = folder });
             documents.Selected = page;
@@ -1044,10 +1046,11 @@ namespace TiaMcpBridge.App
                     return dialog.ShowDialog(this) == DialogResult.OK ? dialog.SelectedPath : null;
                 }
             }
-            var left = Pick("Compare two export folders: the first (left) export folder, e.g. the older one", null);
+            var left = Pick("Compare two export folders: first the older export.", SetupSettings.Existing(SetupSettings.Load().LastExportFolder));
             if (left == null) return;
-            var right = Pick("The second (right) export folder (the same folder again: its two PLCs side by side)", left);
+            var right = Pick("Now the newer export. (To compare two PLCs of one export, pick the same folder again.)", left);
             if (right == null) return;
+            SetupSettings.RememberFolder(right, export: true);
             var key = "exportcompare|" + left + "|" + right;
             var page = documents.Pages.FirstOrDefault(p => p.Name == key)
                        ?? documents.Add(new DocPage("Compare: " + Path.GetFileName(left) + " / " + Path.GetFileName(right)) { Name = key, ToolTipText = left + "\n" + right });
@@ -1058,28 +1061,53 @@ namespace TiaMcpBridge.App
                 var rows = new List<Offline.OfflineCompare.Row>();
                 try
                 {
-                    var answer = Offline.OfflineCompare.Compare(left, string.Equals(left, right, StringComparison.OrdinalIgnoreCase) ? null : right, null, null, null, null, objects: rows);
-                    BeginInvoke((Action)(() => ShowExportCompare(page, answer, rows)));
+                    var second = string.Equals(left, right, StringComparison.OrdinalIgnoreCase) ? null : right;
+                    var answer = Offline.OfflineCompare.Compare(left, second, null, null, null, null, objects: rows);
+                    BeginInvoke((Action)(() => ShowExportCompare(page, answer, rows, left, second)));
                 }
                 catch (Exception e) { BeginInvoke((Action)(() => ShowMessage(page, "Could not compare: " + Offline.PlainWords.Why(e)))); }
             });
         }
 
-        void ShowExportCompare(DocPage page, Dictionary<string, object> answer, List<Offline.OfflineCompare.Row> rows)
+        void ShowExportCompare(DocPage page, Dictionary<string, object> answer, List<Offline.OfflineCompare.Row> rows, string left, string right)
         {
             var panel = new Panel { Dock = DockStyle.Fill };
-            // what is checked first after a change; where the signature is stays in the tool's answer
+            // the words of the ticket table: one short line on the safety program, all of it only when something is to say (the owner, 2026-12-23)
             var program = answer.TryGetValue("safety_program", out var said) ? (string)said : null;
-            if (program != null && program.IndexOf(". Compared by content", StringComparison.Ordinal) is int cut && cut > 0) program = program.Substring(0, cut);
+            var (safety, full, _) = program == null ? ("no safety block in the exports", false, 0) : Offline.OfflineReport.SafetyLine(program);
             var incomplete = answer.TryGetValue("incomplete", out var lost) ? Offline.OfflineIncomplete.ForPeople((string)lost) : null;
+            var older = Offline.OfflineReport.Older((string)answer["left"], left, (string)answer["right"], right);
+            string Side(int side) => older == 0 ? (side < 0 ? "Left" : "Right") : side == older ? "Before" : "After";
+            string State(string state) => older == 0 || !state.StartsWith("only ", StringComparison.Ordinal) ? state : (state == "only left") == (older < 0) ? "removed" : "added";
+            var (onlyBefore, onlyAfter) = older > 0 ? (answer["only_right"], answer["only_left"]) : (answer["only_left"], answer["only_right"]);
             var head = new Label
             {
-                Dock = DockStyle.Top, Height = (program == null ? 48 : 66) + (incomplete == null ? 0 : 36), Padding = new Padding(12, 0, 0, 0), TextAlign = ContentAlignment.MiddleLeft, Font = Theme.Font(9f),
-                UseMnemonic = false, AutoEllipsis = true,
-                Text = (incomplete == null ? "" : incomplete + "\n") + answer["left"] + "  /  " + answer["right"] + "\n" + (program == null ? "" : "Safety program: " + program + "\n") + answer["same"] + " the same, " + answer["changed"] + " changed, " + answer["texts_only"] +
-                       " only comments or titles, " + answer["only_left"] + " only left, " + answer["only_right"] + " only right" +
-                       ". Double-click one to see it side by side. Read only.",
+                Dock = DockStyle.Top, Padding = new Padding(12, 8, 12, 4), Font = Theme.Font(9f), UseMnemonic = false,
+                Text = (incomplete == null ? "" : incomplete + "\n") + (full ? "Safety program: " + safety + ".\n" : "") +
+                       Offline.OfflineReport.Heading((string)answer["left"], left, (string)answer["right"], right ?? left).Replace("\\", "") + "\n" + (full ? "" : "Safety program: " + safety + ".\n") +
+                       answer["changed"] + " changed, " + onlyBefore + (older == 0 ? " only left, " : " removed, ") + onlyAfter + (older == 0 ? " only right, " : " added, ") +
+                       answer["texts_only"] + " only in comments or titles, " + answer["same"] + " the same. Double-click one to see it side by side. Read only.",
             };
+            var more = new Label
+            {
+                Dock = DockStyle.Top, Padding = new Padding(12, 0, 12, 6), Font = Theme.Font(9f), UseMnemonic = false, Visible = false, ForeColor = Color.FromArgb(90, 90, 90),
+                Text = left + (right == null ? "" : "\n" + right) + (program == null ? "" : "\nSafety program: " + program + "."),
+            };
+            void Fit(Label label)
+            {
+                if (label.Width > 60) label.Height = TextRenderer.MeasureText(label.Text, label.Font, new Size(label.Width - label.Padding.Horizontal, 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + label.Padding.Vertical + 4;
+            }
+            foreach (var label in new[] { head, more }) { label.SizeChanged += (s, e) => Fit(label); label.VisibleChanged += (s, e) => Fit(label); }
+            var bar = new Bar { Dock = DockStyle.Top, Height = 36, Padding = new Padding(10, 0, 8, 0) };
+            FlatButton details = null;
+            details = new FlatButton("What was compared", "chevron-right", (s, e) =>
+            {
+                more.Visible = !more.Visible;
+                details.Text = more.Visible ? "Less" : "What was compared";
+            }, "The two folders, and what the line on the safety program covers and what not") { Margin = new Padding(0, 4, 6, 0) };
+            var barButtons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+            barButtons.Controls.Add(details);
+            bar.Controls.Add(barButtons);
             var list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, BorderStyle = BorderStyle.None };
             list.Columns.Add("", 100);
             list.Columns.Add("Type", 110);
@@ -1087,14 +1115,18 @@ namespace TiaMcpBridge.App
             list.Columns.Add("Name", 240);
             list.Columns.Add("What differs", 600);
             foreach (var r in Offline.OfflineCompare.InOrder(rows))
-                list.Items.Add(new ListViewItem(new[] { r.State, r.Type, r.Folder, r.Name + (r.Safety ? " (safety)" : ""), r.Summary ?? "" }) { Tag = r });
-            list.DoubleClick += (s, e) =>
+                list.Items.Add(new ListViewItem(new[] { State(r.State), r.Type, r.Folder, r.Name + (r.Safety ? " (safety)" : ""), r.Shown }) { Tag = r });
+            list.DoubleClick += (s, e) => OpenRow();
+            void OpenRow()
             {
                 if (!(list.SelectedItems.Count == 1 && list.SelectedItems[0].Tag is Offline.OfflineCompare.Row row)) return;
-                if (row.Left != null && row.Right != null && !row.Left.IsLibraryLink) ShowFileCompare(row.Left.FullPath, row.Right.FullPath, "Left", "Right");
+                if (row.Left != null && row.Right != null && !row.Left.IsLibraryLink) ShowFileCompare(row.Left.FullPath, row.Right.FullPath, Side(-1), Side(1));
                 else if ((row.Left ?? row.Right).FullPath is string file && File.Exists(file)) OpenXmlFile(file);
-            };
+            }
+            list.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.Handled = true; OpenRow(); } };
             panel.Controls.Add(list);
+            panel.Controls.Add(more);
+            panel.Controls.Add(bar);
             panel.Controls.Add(head);
             SetContent(page, panel);
             SetStatus("Compared " + answer["left"] + " with " + answer["right"] + ": " + rows.Count + " objects differ");

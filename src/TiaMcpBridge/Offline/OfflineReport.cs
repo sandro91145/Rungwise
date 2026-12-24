@@ -83,7 +83,7 @@ namespace TiaMcpBridge.Offline
         }
 
         /// <summary>"ProjectA: 17 Dec 2026 → 24 Dec 2026"; with one date for both the folders tell them apart.</summary>
-        static string Heading(string left, string leftExport, string right, string rightExport)
+        internal static string Heading(string left, string leftExport, string right, string rightExport)
         {
             var (a, b) = (OfflineExports.FindOrOpen(leftExport), OfflineExports.FindOrOpen(rightExport));
             var (plcA, plcB) = (left.Substring(a.Name.Length + 1), right.Substring(b.Name.Length + 1));
@@ -185,13 +185,27 @@ namespace TiaMcpBridge.Offline
         /// caller named it (two open exports can have the same name); the label ("Line_Export/PLC_1") names the PLC.</summary>
         static string Dated(string exportOrFolder, string label, string format = "yyyy-MM-dd")
         {
+            var newest = Newest(exportOrFolder, label);
+            return newest.Year < 1990 ? "date unknown" : newest.ToString(format, CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>-1 when the left export is the older one, 1 when it is the newer one, 0 when their dates do not tell (one day, one export).</summary>
+        internal static int Older(string left, string leftExport, string right, string rightExport)
+        {
+            if (string.IsNullOrWhiteSpace(rightExport)) return 0;
+            var (a, b) = (Newest(leftExport, left), Newest(rightExport, right));
+            return a.Year < 1990 || b.Year < 1990 ? 0 : a.Date.CompareTo(b.Date);
+        }
+
+        static DateTime Newest(string exportOrFolder, string label)
+        {
             var export = OfflineExports.FindOrOpen(exportOrFolder);
             var plc = label.Substring(export.Name.Length + 1);
             var newest = DateTime.MinValue;
             foreach (var path in export.Items.Where(i => i.Plc == plc).Select(i => i.FullPath).Where(p => p != null).Distinct())
                 try { var t = File.GetLastWriteTime(OfflineExport.Io(path)); if (t > newest) newest = t; }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
-            return newest.Year < 1990 ? "date unknown" : newest.ToString(format, CultureInfo.InvariantCulture);
+            return newest;
         }
 
         /// <summary>Text that stays inside its table cell.</summary>

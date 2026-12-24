@@ -30,6 +30,29 @@ namespace TiaMcpBridge.Setup
         /// <summary>Changes of single blocks that were marked as seen: change key → time of the last seen change.</summary>
         public Dictionary<string, DateTime> SeenChanges { get; set; } = new Dictionary<string, DateTime>();
 
+        /// <summary>Where the app's windows for an export folder and for an exported block start next time.</summary>
+        public string LastExportFolder { get; set; }
+        public string LastBlockFolder { get; set; }
+
+        /// <summary>The folder, if it is still there; null starts the window at its usual place (an unplugged stick, a deleted folder).</summary>
+        public static string Existing(string folder)
+        {
+            try { return !string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder) ? folder : null; }
+            catch (Exception) { return null; }
+        }
+
+        public static void RememberFolder(string folder, bool export)
+        {
+            if (string.IsNullOrWhiteSpace(folder)) return;
+            try
+            {
+                var settings = Load();
+                if (export) settings.LastExportFolder = folder; else settings.LastBlockFolder = folder;
+                settings.Save();
+            }
+            catch (Exception e) { Log.Warn("Could not remember the folder: " + e.Message); }
+        }
+
         /// <summary>Puts a project on top of the app's "Recently used" list (at most 10).</summary>
         public static void AddRecentProject(string projectPath)
         {

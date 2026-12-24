@@ -130,6 +130,13 @@ namespace TiaMcpBridge.Tests
             var path = Path.Combine(dir, "settings.json");
             new SetupSettings { TiaVersion = 20, ReadOnly = true, ClaudeCode = false }.Save(path);
             var loaded = SetupSettings.Load(path);
+            // the app's folder windows start at the last folder used, if it still exists (the owner, 2026-12-23)
+            Assert.Null(SetupSettings.Existing(null));
+            Assert.Null(SetupSettings.Existing(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))));
+            Assert.Equal(Path.GetTempPath(), SetupSettings.Existing(Path.GetTempPath()));
+            SetupSettings.RememberFolder("export-folder", export: true);
+            SetupSettings.RememberFolder("block-folder", export: false);
+            Assert.Equal(("export-folder", "block-folder"), (SetupSettings.Load().LastExportFolder, SetupSettings.Load().LastBlockFolder));
             Assert.Equal(20, loaded.TiaVersion);
             Assert.True(loaded.ReadOnly);
             Assert.False(loaded.ClaudeCode);
