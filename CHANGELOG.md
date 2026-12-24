@@ -25,6 +25,11 @@ exports tell which is older. Both export folder windows, and the one for a singl
 **The app with the keyboard.** After Enter opened a block the focus stays in the tree, Down in the search box goes to the first hit, and Escape closes *Open
 project*. Tabs of the same name say which folder they are from, or that they are from TIA Portal; a block that waits says what for.
 
+**A few changes in a very long block are shown as those few.** The compare of two texts of more than about 5,000 lines (a DB with 10,000 members) marked nearly every line as changed,
+equal ones too. This also goes for the compare of two exports.
+
+**A first tag list that takes long says why.** On a project with much hardware it looks through all of it for fail-safe I/O; the progress text and the answer say so.
+
 **An XML import says which languages' texts are lost.** When the new XML of a block or data type has no comments or titles in a language the old one had, the answer and the
 pending change name that language. The backup still has the texts.
 

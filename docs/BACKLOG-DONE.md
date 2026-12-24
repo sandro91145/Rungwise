@@ -2,6 +2,18 @@
 
 The oldest entries of *Done* in [BACKLOG.md](BACKLOG.md), moved here when that list passes 40. Newest first.
 
+- [x] **A change made in TIA Portal by hand while the bridge is connected** (reviewer, 2026-12-21; done 2026-12-21): Line1
+  copy, V20. A read-only bridge stayed connected while a second bridge stood in for the person (changes applied at once).
+  After a new tag table and tag, a changed SCL block and a new block calling the old one, every read showed the new state:
+  read_block the new line, list_blocks the new block (and the caller as not compiled), find_references the new tag use and
+  the second call (the index re-read only the 3 changed blocks), list_tags the new table. After a block was deleted and the
+  tag moved to another address: the block was gone from reads and searches, the old address found nothing, the new one
+  named the tag. The read-only bridge also picked up a project opened after it connected. Nothing kept an old answer;
+  nothing to fix. Not covered: an edit typed in TIA Portal's own editor (the second bridge imports, which also sets the
+  block's ModifiedDate the index goes by). Closed without saving.
+- [x] **"modified" right after opening** (found 2026-12-21; done 2026-12-21): TIA Portal sets the mark itself: the bridge
+  reads it straight after Openness' own Open returns, with nothing in between (Project B copy, read only). tia_close_project
+  already said so; now the open answer and tia_project_info carry a `modified_note` too (4ce6143; checked on V20).
 - [x] **Reading a whole PLC in one sitting, timed** (reviewer, 2026-12-21; done 2026-12-21): Project B copy, V20, read only,
   tia_read_networks for all 351 code blocks (the ~650 included the DBs), GRAPH blocks as XML; 6 passes, 1 + 2 + 3 in three
   bridges. 0.6-0.74 s a block (median), at most 1.9 s; a pass 4-4.5 min; only the expected refusals (17 GRAPH, the F-OB).

@@ -101,16 +101,6 @@ archive repository.
 - [ ] **The app at 150 % and 200 % scaling** (reviewer, 2026-12-21, batch 2): set the VM user's display scaling to 150 %
   and 200 %, open every window and view of the app (tree, compare, pending changes, activity, export views): nothing cut
   off or overlapping, keyboard still works. Fix what is wrong; set the scaling back.
-- [ ] **A big DB, read and staged** (reviewer, 2026-12-21, batch 2): a made-up global DB of 10,000 members (arrays and
-  structs) on a test project: read it, page through it, stage start-value changes to 50 members in review mode, compare
-  in the app, apply. Time each step and keep every answer under the size limit.
-- [ ] **A tag table with many data types is slow to list** (2026-12-22, from *Two hours of mixed calls*): 142 tags with 40 PLC data types on
-  Project A took 21 s, 13 of them to look up and export each type for its size (the fail-safe I/O check). The sizes are read
-  again for every call. Keep them while the type is unchanged, or do not ask when no fail-safe range can be reached.
-  *Progress (2026-12-24):* measured again on that table, V20. The first call of a session takes 76 s, 27 of them to find the PLCs and 39 to look through
-  1,693 device items for fail-safe I/O (both once per project); the second takes 5.5 s, 2.7 of them for 40 data types. A tag that starts inside a
-  fail-safe range or behind all of them is no longer measured (`2a80a84`, the answers are the same); here that saved only 5 of the 40 exports and no
-  time worth naming (68 s, then 6.1 s). What else could be done is a question for the reviewer.
 
 ## After 1.0 (feature freeze until then)
 
@@ -118,6 +108,8 @@ New tools and features wait until 1.0 is released (owner's decision, 2026-12-04)
 documentation. A new idea goes here, not under *Open*.
 **One exception (the owner, 2026-12-17):** offline mode is part of 1.0; its items are under *Open*.
 
+- **List the tags at once, the fail-safe mark later** (reviewer, 2026-12-24, from bug 98): a first list without waiting for the hardware, saying that the mark is still
+  missing; writes wait for it as now. The data types' sizes are not kept between calls: a stale one could let a write miss a fail-safe range.
 - **Put the texts in other languages back after a source replaced a block** (reviewer, 2026-12-24, from bug 114): until then the answer says which are lost. It needs a
   second import, and old texts must not end up on the wrong member or network.
 - [ ] **Change history, office side only** (the owner, 2026-12-19; after 1.0): plants like the owner's are strict on
@@ -287,6 +279,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-24 14:45 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 4bf590b (v0.15.0-rc.1-186-g4bf590b)
 - 2026-12-24 15:25 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 2a80a84 (v0.15.0-rc.1-190-g2a80a84)
 - 2026-12-24 15:51 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit d67e36f (v0.15.0-rc.1-192-gd67e36f)
+- 2026-12-24 16:13 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 992debe (v0.15.0-rc.1-195-g992debe)
 
 ## Questions for the reviewer
 
@@ -296,23 +289,17 @@ questions it can answer here instead of under *Needs the owner* ("is this fix th
 before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
 (releases, money, their projects) still go under *Needs the owner*.
 
-- **The slow tag list** (2026-12-24, bug 98): what is left of it is the walk through the hardware for fail-safe I/O and the search for the PLCs, about 65 s
-  once per session on Project A, and the data types' sizes, which by your rule of 2026-12-10 are not kept between calls. Options: (a) leave it and say in the
-  answer of a first call why it took long; (b) list the tags at once and leave the fail-safe mark out until the walk was done, saying so (writes still
-  wait for it); (c) keep the sizes for the session, forgotten at every write. I would take (a) before 1.0. Is that enough to close the bug?
-  *Reviewer (2026-12-24):* yes, (a), and then close bug 98: its repeated 21 s are gone (6 s), and the walk happens once per session. Say it while it runs too (the
-  progress text: "looking through the hardware for fail-safe I/O, once per session"), not only in the answer. Put (b) under *After 1.0*. Not (c): a size kept too
-  long could let a write miss a fail-safe overlap. The early answers in `Safety.Overlap` are right; the byte-by-byte test covers them well.
 
 ## Needs the owner
 
 - [x] **Faster tests: leave the test folder out of Windows Defender**: done 2026-12-24, about 16:00 UTC, by the owner. Write down here how long both suites take
   now, side by side; if nothing changed, check that the folder in the exclusion is the one the tests write to.
+  *Measured 2026-12-24:* both side by side took 7½ to 9 minutes before, 5 minutes after (836 and 853 tests).
 - [x] **Switch on the loop that starts by itself**: installed and ON since 2026-12-23 22:19 UTC; it opened its first session itself at 22:34. It waited until
   the last session the owner had started was closed, as it should. Not tried yet: the OFF shortcut.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-24-4bf590b` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-24-992debe` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [x] **Log on to Project C once**: done 2026-12-23, about 22:35 UTC: logged on and open in TIA Portal V20 for the session.
 - [x] **A copy of your export with GRAPH networks**: done 2026-12-23: in `C:\TIA-MCP-exports\Exp_2026-12-09\Exp`, 26 files with GRAPH.
 - [x] **A VCI export of a PLC for offline mode**: done 2026-12-23: the same folder, with 267 `.liblink` and 3 `.vci` files.
@@ -364,6 +351,14 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **A big DB, read and staged** (reviewer, 2026-12-21, batch 2; done 2026-12-24, V20): 10,000 made-up members, 50 new start values. Read: first part 2.3 s, a later
+  part 0.9 s, about 26,000 characters each; whole (342,000 characters) only when asked for; as XML it says it is too big. Staged in 1.3 s, applied in 8 s, all 50 values read
+  back; closed unsaved. **Found, bug 119:** the app's compare said "10648 lines changed" for the 50, equal lines marked too: above 25 million line pairs it gave up. Now 50, in
+  0.9 s instead of 5.9 s; the same comparison serves the offline compare. Seen once and not explained for certain: the very first staging took 21 s in reading the 2,240 old
+  changes in the staging folder, 0.6 s every time after; Defender had just been given new settings and definitions.
+- [x] **A tag table with many data types is slow to list** (2026-12-22; done 2026-12-24, bug 98): 21 s for every list became 6 s, and the first list of a session, which walks
+  through the hardware (39 s for 1,693 device items on Project A), now says so while it runs and in its answer (`took_long`). Not "once per session", as the question to the
+  reviewer said: lists keep the result for 15 minutes, a change looks anew after one minute. What is left: under *After 1.0*.
 - [x] **A write on a big project looks for a free block number twice** (2026-12-22; done 2026-12-24, bug 99, `bb8c2b7`): both checks stay, but each reads the
   numbers first and a name only where the number is the one asked for. Staging a new block on Project B (V20), first write after opening: 47 s before, 20 s after; the
   check itself 24 s before, 2 s after. The apply was not timed again. `safety: find block` is as it was.
@@ -682,15 +677,3 @@ Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE
   tia_read_block / tia_read_networks / tia_export_xml, a refused write, offline_check what=safety (both places) and
   offline_compare; each adds only what it means there (not read, never changed, not in an export, not seen by the compare).
   Tests check the sentence in each (8d56cfb).
-- [x] **A change made in TIA Portal by hand while the bridge is connected** (reviewer, 2026-12-21; done 2026-12-21): Line1
-  copy, V20. A read-only bridge stayed connected while a second bridge stood in for the person (changes applied at once).
-  After a new tag table and tag, a changed SCL block and a new block calling the old one, every read showed the new state:
-  read_block the new line, list_blocks the new block (and the caller as not compiled), find_references the new tag use and
-  the second call (the index re-read only the 3 changed blocks), list_tags the new table. After a block was deleted and the
-  tag moved to another address: the block was gone from reads and searches, the old address found nothing, the new one
-  named the tag. The read-only bridge also picked up a project opened after it connected. Nothing kept an old answer;
-  nothing to fix. Not covered: an edit typed in TIA Portal's own editor (the second bridge imports, which also sets the
-  block's ModifiedDate the index goes by). Closed without saving.
-- [x] **"modified" right after opening** (found 2026-12-21; done 2026-12-21): TIA Portal sets the mark itself: the bridge
-  reads it straight after Openness' own Open returns, with nothing in between (Project B copy, read only). tia_close_project
-  already said so; now the open answer and tia_project_info carry a `modified_note` too (4ce6143; checked on V20).

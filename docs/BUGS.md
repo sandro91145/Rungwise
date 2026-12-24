@@ -123,7 +123,7 @@ Commits before 2026-12-20 are in the older, private repository.
 | 95 | 2026-12-22 | 2026-12-22 | small | reviewer | old | The Change column in Pending changes was cut off | 21fd626 |
 | 96 | 2026-12-22 | 2026-12-24 | serious | VM | old | An argument a tool does not have is ignored without a word, so a list looks filtered | 4a9b5f4 |
 | 97 | 2026-12-22 | 2026-12-24 | annoying | VM | old | A lost change is still marked as changed in the app | 2a80a84 |
-| 98 | 2026-12-22 | open | annoying | VM | old | A tag table with many data types takes 21 s to list |  |
+| 98 | 2026-12-22 | 2026-12-24 | annoying | VM | old | A tag table with many data types takes 21 s to list | a6658b0 |
 | 99 | 2026-12-22 | 2026-12-24 | small | VM | old | A write on a big project looks for a free block number twice, about 3 s | bb8c2b7 |
 | 100 | 2026-12-23 | 2026-12-24 | annoying | owner | new | Worth a look: a finding opens its block at network 1, not at the network it names | 846ecfd |
 | 101 | 2026-12-23 | 2026-12-24 | annoying | owner | new | Worth a look: the list ends at "and 3 more" with no way to see the rest | 846ecfd |
@@ -144,3 +144,4 @@ Commits before 2026-12-20 are in the older, private repository.
 | 116 | 2026-12-24 | 2026-12-24 | small | VM | old | Compare in a narrow window: a single changed interface member was half hidden behind the scroll bar | 6975a93 |
 | 117 | 2026-12-24 | 2026-12-24 | small | VM | old | Offline: an export that lacks only safety blocks of a library was told to be exported again, which may change nothing | 4a9b5f4 |
 | 118 | 2026-12-24 | 2026-12-24 | serious | reviewer | old | tia_import_xml over a block or data type dropped its comments and titles in the languages the new XML does not have, without a word | bb8c2b7 |
+| 119 | 2026-12-24 | 2026-12-24 | serious | VM | old | The compare of two very long texts (over about 5,000 lines each) called nearly every line changed, equal ones too: 50 new start values in a big DB read "10648 lines changed" | a6658b0 |
