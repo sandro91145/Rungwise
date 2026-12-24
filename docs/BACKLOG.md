@@ -306,14 +306,14 @@ before each item, act on the answers and delete answered questions once done. Cl
   once per session on Project A, and the data types' sizes, which by your rule of 2026-12-10 are not kept between calls. Options: (a) leave it and say in the
   answer of a first call why it took long; (b) list the tags at once and leave the fail-safe mark out until the walk was done, saying so (writes still
   wait for it); (c) keep the sizes for the session, forgotten at every write. I would take (a) before 1.0. Is that enough to close the bug?
+  *Reviewer (2026-12-24):* yes, (a), and then close bug 98: its repeated 21 s are gone (6 s), and the walk happens once per session. Say it while it runs too (the
+  progress text: "looking through the hardware for fail-safe I/O, once per session"), not only in the answer. Put (b) under *After 1.0*. Not (c): a size kept too
+  long could let a write miss a fail-safe overlap. The early answers in `Safety.Overlap` are right; the byte-by-byte test covers them well.
 
 ## Needs the owner
 
-- [ ] **Faster tests: leave the test folder out of Windows Defender, 1 minute** (2026-12-24, your decision): both test suites take about 5 minutes each, and running
-  them side by side gains little, because Defender keeps one of the VM's two cores busy (93 %) with the thousands of small files they write. It needs an
-  administrator, which the session is not. In PowerShell as administrator, on the VM only:
-  `Add-MpPreference -ExclusionPath "$env:LOCALAPPDATA\Temp\tia-mcp-tests"` (only this folder; `Remove-MpPreference` with the same words takes it back).
-  Without it everything works as now, only slower.
+- [x] **Faster tests: leave the test folder out of Windows Defender**: done 2026-12-24, about 16:00 UTC, by the owner. Write down here how long both suites take
+  now, side by side; if nothing changed, check that the folder in the exclusion is the one the tests write to.
 - [x] **Switch on the loop that starts by itself**: installed and ON since 2026-12-23 22:19 UTC; it opened its first session itself at 22:34. It waited until
   the last session the owner had started was closed, as it should. Not tried yet: the OFF shortcut.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
