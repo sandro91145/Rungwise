@@ -2,6 +2,15 @@
 
 The oldest entries of *Done* in [BACKLOG.md](BACKLOG.md), moved here when that list passes 40. Newest first.
 
+- [x] **Online: blocks under System blocks are not seen** (found 2026-12-21; done 2026-12-21): on the Line1 copy, read only,
+  `tia_read_block`, `tia_read_networks` and `tia_export_xml` said "no block named … Use tia_list_blocks" for `ACK_GL_DB` and an F-I/O DB;
+  `tia_find_references` already found their uses. Fixed in `04a3006` with a made-up test: the answer names the folder under System
+  blocks and points to TIA Portal; a write under such a name is refused. Checked on the copy with that build: both named with their
+  folder, an unknown name answered as before. Whether a VCI export holds them waits for the owner's export (*Offline 5*).
+- [x] **Release notes for a second release candidate** (reviewer, 2026-12-20; done 2026-12-21): CHANGELOG.md has a heading
+  `0.15.0-rc.2 (release candidate, not released yet: the owner decides when)` with a short opening, *What you will notice* (offline,
+  with TIA Portal, in the app), *What is refused now* (nothing new; read-only close no longer suggests `save`) and *Before you update*.
+  Every source commit since `v0.15.0-rc.1` has its paragraph. No version changed, no tag.
 - [x] **Every `offline_check` kind on Project B, false alarms counted** (reviewer, 2026-12-20; done 2026-12-21): on V20, Project B's copy
   against its export, read only; each finding checked against TIA Portal's own cross-reference list (the probe) or the network TIA Portal
   returns. `all` 7.6 s the first time, the rest 0.0 to 0.6 s. True / false of 10 checked per kind: written twice 10 / 0 (27 found; 8 of

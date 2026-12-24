@@ -144,5 +144,37 @@ namespace TiaMcpBridge.Tests
             Assert.True(watch.ElapsedMilliseconds < 3000, "took " + watch.ElapsedMilliseconds + " ms");
             Assert.Single(diff, d => d.kind == DiffKind.Changed);
         }
+
+        static string Texts(string composition, params string[] cultureAndText) =>
+            "<MultilingualText ID=\"1\" CompositionName=\"" + composition + "\"><ObjectList>" + string.Concat(Enumerable.Range(0, cultureAndText.Length / 2).Select(i =>
+                "<MultilingualTextItem ID=\"2\" CompositionName=\"Items\"><AttributeList><Culture>" + cultureAndText[2 * i] + "</Culture><Text>" + cultureAndText[2 * i + 1] +
+                "</Text></AttributeList></MultilingualTextItem>")) + "</ObjectList></MultilingualText>";
+
+        static string UnitWith(string texts) =>
+            "<SW.Blocks.CompileUnit ID=\"3\" CompositionName=\"CompileUnits\"><AttributeList><NetworkSource /><ProgrammingLanguage>FBD</ProgrammingLanguage></AttributeList>" +
+            (texts.Length == 0 ? "" : "<ObjectList>" + texts + "</ObjectList>") + "</SW.Blocks.CompileUnit>";
+
+        [Fact]
+        public void A_replaced_network_keeps_the_texts_in_the_languages_the_new_xml_does_not_name()
+        {
+            // seen on V20 with three project languages, 2026-12-24: XML with only the English texts emptied the German and Portuguese ones
+            var block = "<Document><SW.Blocks.FC ID=\"0\"><AttributeList><Name>ZZ_L3</Name></AttributeList><ObjectList>" +
+                        UnitWith(Texts("Comment", "de-DE", "Hinweis", "en-US", "Note", "pt-PT", "Nota") + Texts("Title", "de-DE", "Titel", "en-US", "Title", "pt-PT", "")) +
+                        "</ObjectList></SW.Blocks.FC></Document>";
+            string After(string texts)
+            {
+                var merged = XDocument.Parse(NetworkEdit.Merge(block, new[] { new NetworkEdit.Edit { Action = "replace", Network = 1, Xml = UnitWith(texts) } }, out _, out _));
+                var ids = merged.Descendants().Select(e => (string)e.Attribute("ID")).Where(i => i != null).ToList();
+                Assert.Equal(ids.Count, ids.Distinct().Count());
+                return string.Join("; ", merged.Descendants("MultilingualText").OrderBy(t => (string)t.Attribute("CompositionName")).Select(t => (string)t.Attribute("CompositionName") + " " +
+                    string.Join(", ", t.Descendants("MultilingualTextItem").OrderBy(SimaticMl.CultureOf, StringComparer.Ordinal).Select(i => SimaticMl.CultureOf(i) + "=" + SimaticMl.CultureText(i)))));
+            }
+            Assert.Equal("Comment de-DE=Hinweis, en-US=New note, pt-PT=Nota; Title de-DE=Titel, en-US=New title",
+                         After(Texts("Comment", "en-US", "New note") + Texts("Title", "en-US", "New title")));
+            // sent empty with its language: emptied, as asked; not sent at all: as it was
+            Assert.Equal("Comment de-DE=, en-US=New note, pt-PT=Nota; Title de-DE=Titel, en-US=Title, pt-PT=",
+                         After(Texts("Comment", "de-DE", "", "en-US", "New note")));
+            Assert.Equal("Comment de-DE=Hinweis, en-US=Note, pt-PT=Nota; Title de-DE=Titel, en-US=Title, pt-PT=", After(""));
+        }
     }
 }

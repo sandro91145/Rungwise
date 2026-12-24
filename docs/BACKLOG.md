@@ -18,12 +18,6 @@ archive repository.
   the results are there. New to use: the real VCI export, the two library types and the three languages (the items just below).
   **At your start, look before you open TIA Portal:** a V20 process without a window has run since 21:15 UTC; nobody knows yet what started it. It
   is not yours: do not end it; if it holds a project you need, write that under *Needs the owner*. The app (build `8cac1a2`) may still be open.
-- [ ] **The library type guard against real type instances, V20** (2026-12-23, the owner made them): in the Line1 `_Test` copy, `ZZ_Callee` (FB) and
-  `ZZ_Udt_Motor` (PLC data type) are released types, 0.0.1, saved, compiled with 0 errors. Every write tool against both: each must be refused in
-  plain words, nothing changed. Also: how much the type check adds to `tia_list_blocks`, and that reading them works as before.
-- [ ] **Three project languages, V20** (2026-12-23, the owner added them): `ZZ_Lang_Scratch_Test` now has en-US (editing), de-DE and pt-PT. Repeat the
-  language round of 2026-12-06 with three languages: a text in one language never changes or empties the others.
-
 - **Note from the reviewer, 2026-12-21 12:15:** at 10:29 the loop stopped, judging every open item to need the owner.
   These can be done alone, without Claude Desktop's window or a click: *Looking at other programs, carefully* (made-up
   tests plus timing on the VM), *A tag table changed between two exports, line by line* (made-up fixtures first, then
@@ -343,6 +337,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-23 23:32 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 845ac56 (v0.15.0-rc.1-171-g845ac56)
 - 2026-12-24 00:41 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 56b19e4 (v0.15.0-rc.1-177-g56b19e4)
 - 2026-12-24 13:42 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 954f7dc (v0.15.0-rc.1-181-g954f7dc)
+- 2026-12-24 14:01 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 40104f5 (v0.15.0-rc.1-182-g40104f5)
 
 ## Questions for the reviewer
 
@@ -352,8 +347,17 @@ questions it can answer here instead of under *Needs the owner* ("is this fix th
 before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
 (releases, money, their projects) still go under *Needs the owner*.
 
+- **Other languages in a block replaced by a source** (2026-12-24, bug 114): `tia_write_source` now says which languages' comments and titles are lost, but
+  still loses them. Is that enough for 1.0, or should the bridge put them back afterwards (export, add the old texts of members that still exist, import
+  again; a second import per block)? `tia_import_xml` over a block with XML in one language does the same and says nothing yet: the same sentence there?
+
 ## Needs the owner
 
+- [ ] **Faster tests: leave the test folder out of Windows Defender, 1 minute** (2026-12-24, your decision): both test suites take about 5 minutes each, and running
+  them side by side gains little, because Defender keeps one of the VM's two cores busy (93 %) with the thousands of small files they write. It needs an
+  administrator, which the session is not. In PowerShell as administrator, on the VM only:
+  `Add-MpPreference -ExclusionPath "$env:LOCALAPPDATA\Temp\tia-mcp-tests"` (only this folder; `Remove-MpPreference` with the same words takes it back).
+  Without it everything works as now, only slower.
 - [x] **Switch on the loop that starts by itself**: installed and ON since 2026-12-23 22:19 UTC; it opened its first session itself at 22:34. It waited until
   the last session the owner had started was closed, as it should. Not tried yet: the OFF shortcut.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
@@ -410,6 +414,15 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE.md`.
 
+- [x] **Three project languages, V20** (2026-12-23; done 2026-12-24): a block, a tag table and a DB with texts in en-US (editing), de-DE and pt-PT, every
+  kind of write on them in review mode, applied. Kept: tag comments, copies, `tia_add_call`, new networks, and every network not touched. **Two paths lost
+  the other languages without a word, both fixed:** `tia_edit_networks` replacing a network with XML in one language (it now keeps the languages the XML does
+  not name; one sent empty is emptied), and `tia_write_source` over an existing block (a source has only the editing language: the answer and the pending
+  change now say which languages go and that the backup has them). `tia_list_tags` shows the editing language's comment first.
+- [x] **The library type guard against real type instances, V20** (2026-12-23; done 2026-12-24): both types in the Line1 copy against every write tool: 11
+  of 12 attempts refused in plain words. **One got through, fixed (`40104f5`):** `tia_import_xml kind=type` over `ZZ_Udt_Motor`; applied, V20 took it and silently
+  cut the link to the library. Now refused on V20, also when it was staged by an older build. Reading works as before; a copy of a type instance is a plain
+  block. The check costs 2.3 to 3.4 s in a list of all 947 objects (8 to 11 s in all), 1 to 4 ms in one of five. Both copies closed without saving.
 - [x] **"Worth a look" as a short list of questions** (2026-12-24, `846ecfd`): closed groups in the owner's order, each with its reason and all its entries;
   Enter opens a finding at its network. Seen on a real export of 1,556 objects, dark theme; an opened finding also in the light one. In a narrow window
   the end of a finding is cut off (scroll sideways to read it).
@@ -748,12 +761,3 @@ Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE
   why_off and compare (the long-path test already covered other alphabets). Two answers named a tag as typed, not as written
   (`tag_notes`, the first line of `why_off`): fixed in `05e5f0c`. On Project B with that build, a tag typed in lower case: 2 uses
   offline and online, as written; a GRAPH block typed in lower case read both ways with its German step names unchanged.
-- [x] **Online: blocks under System blocks are not seen** (found 2026-12-21; done 2026-12-21): on the Line1 copy, read only,
-  `tia_read_block`, `tia_read_networks` and `tia_export_xml` said "no block named … Use tia_list_blocks" for `ACK_GL_DB` and an F-I/O DB;
-  `tia_find_references` already found their uses. Fixed in `04a3006` with a made-up test: the answer names the folder under System
-  blocks and points to TIA Portal; a write under such a name is refused. Checked on the copy with that build: both named with their
-  folder, an unknown name answered as before. Whether a VCI export holds them waits for the owner's export (*Offline 5*).
-- [x] **Release notes for a second release candidate** (reviewer, 2026-12-20; done 2026-12-21): CHANGELOG.md has a heading
-  `0.15.0-rc.2 (release candidate, not released yet: the owner decides when)` with a short opening, *What you will notice* (offline,
-  with TIA Portal, in the app), *What is refused now* (nothing new; read-only close no longer suggests `save`) and *Before you update*.
-  Every source commit since `v0.15.0-rc.1` has its paragraph. No version changed, no tag.

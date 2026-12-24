@@ -138,3 +138,6 @@ Commits before 2026-12-20 are in the older, private repository.
 | 110 | 2026-12-24 | 2026-12-24 | serious | reviewer | new | App, compare of exports: with the newer export picked first, the sides said Before and After but the changes read backwards (3 → 1) | e076886 |
 | 111 | 2026-12-24 | 2026-12-24 | annoying | reviewer | new | App: a last used folder on a server that is off froze the window when opening an export | e076886 |
 | 112 | 2026-12-24 | 2026-12-24 | serious | VM | old | Importing a PLC data type over a library type instance was not refused; TIA Portal then silently cuts its link to the library | 40104f5 |
+| 113 | 2026-12-24 | open | serious | VM | old | tia_edit_networks: a network replaced with XML in one language lost its title and comment in the project's other languages |  |
+| 114 | 2026-12-24 | open | serious | VM | old | tia_write_source over an existing block dropped its comments and titles in the project's other languages without a word |  |
+| 115 | 2026-12-24 | open | small | VM | old | tia_list_tags could show a comment in another language than the editing language |  |

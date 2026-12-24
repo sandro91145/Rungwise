@@ -987,10 +987,14 @@ namespace TiaMcpBridge.Tia
             {
                 // review mode: the checks above ran; the change waits in the app
                 var names = units.Select(u => (string)u["name"]).Distinct().ToList();
-                if (!allowWithoutBackup)
-                    foreach (var n in names)
-                        if (FindBlockOrType(plc, n) is Found replaced && BackupFailure(session, plc, replaced) is string noBackup)
-                            throw NoBackup(n, noBackup, "tia_write_source");
+                var texts = new List<(string name, string xml)>();
+                foreach (var n in names)
+                {
+                    if (!(FindBlockOrType(plc, n) is Found replaced)) continue;
+                    if (BackupFailure(session, plc, replaced, out var xmlNow) is string noBackup && !allowWithoutBackup) throw NoBackup(n, noBackup, "tia_write_source");
+                    texts.Add((n, xmlNow));
+                }
+                var languagesLost = OtherLanguagesLost(session, texts);
                 var staged = Staging.Stage(session, plc, "tia_write_source", Staging.Kinds.Source, source, i =>
                 {
                     i.AllowWithoutBackup = allowWithoutBackup;
@@ -1001,10 +1005,13 @@ namespace TiaMcpBridge.Tia
                     i.Compile = compile;
                     i.CompileAll = compileAll;
                     i.Folder = string.IsNullOrWhiteSpace(folder) ? null : folder.Trim('/');
-                    i.Summary = string.Join(", ", names.Select(n => n + (FindBlockOrType(plc, n) != null ? " (replaces the existing one)" : " (new)")));
+                    i.Summary = string.Join(", ", names.Select(n => n + (FindBlockOrType(plc, n) != null ? " (replaces the existing one)" : " (new)"))) +
+                                (languagesLost == null ? "" : " · " + languagesLost);
                 });
                 Phases.Mark("staged");
-                return Staging.Staged(staged);
+                var stagedAnswer = Staging.Staged(staged);
+                if (languagesLost != null) stagedAnswer["other_languages_lost"] = languagesLost;
+                return stagedAnswer;
             }
 
             sourceName = string.IsNullOrWhiteSpace(sourceName) ? "mcp_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") : SafeFileName(sourceName);
@@ -1022,6 +1029,7 @@ namespace TiaMcpBridge.Tia
             var riskyNames = new HashSet<string>(risky.Select(r => (string)r["name"]), StringComparer.Ordinal);
             var backups = new List<Dictionary<string, object>>();
             var backupWarnings = new List<string>();
+            var textsBefore = new List<(string name, string xml)>();
             var existedBefore = new HashSet<string>(StringComparer.Ordinal);
             var stampsBefore = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var unitName in units.Select(u => (string)u["name"]).Distinct())
@@ -1032,7 +1040,11 @@ namespace TiaMcpBridge.Tia
                 stampsBefore[unitName] = StampOf(existing);
                 var mandatory = riskyNames.Contains(unitName);
                 var entry = Backup(session, plc, existing, mandatory ? "before language change by tia_write_source" : "before replacement by tia_write_source", out var failure);
-                if (entry != null) backups.Add(entry.Describe());
+                if (entry != null)
+                {
+                    backups.Add(entry.Describe());
+                    if (!entry.IsSource) textsBefore.Add((unitName, File.ReadAllText(entry.XmlPath)));
+                }
                 else if (mandatory)
                     throw new UserError("Nothing was changed: '" + unitName + "' could not be backed up before replacing it (" + failure + ").");
                 else if (!allowWithoutBackup) throw NoBackup(unitName, failure, "tia_write_source");
@@ -1130,6 +1142,7 @@ namespace TiaMcpBridge.Tia
             }
 
             result["generated"] = true;
+            if (OtherLanguagesLost(session, textsBefore) is string lost) result["other_languages_lost"] = lost + " The backup still has them.";
             var unitNames = units.Select(u => (string)u["name"]).Distinct().ToList();
             // generated: logged now, so a later step that fails (moving, numbering, compiling) does not leave the change unlogged
             foreach (var n in unitNames)
@@ -1400,10 +1413,14 @@ namespace TiaMcpBridge.Tia
         /// as <see cref="Backup"/>). Review mode asks this when staging, so a replace that would have no backup is refused before the
         /// user sees it waiting (reviewer, 2026-12-07).
         /// </summary>
-        internal static string BackupFailure(TiaSession session, PlcRef plc, Found found)
+        internal static string BackupFailure(TiaSession session, PlcRef plc, Found found) => BackupFailure(session, plc, found, out _);
+
+        /// <param name="xml">The export it made to find out, or null.</param>
+        static string BackupFailure(TiaSession session, PlcRef plc, Found found, out string xml)
         {
+            xml = null;
             string xmlError, sourceError;
-            try { if (!string.IsNullOrWhiteSpace(ExportXml(found.Item, false))) return null; xmlError = "TIA Portal exported nothing"; }
+            try { xml = ExportXml(found.Item, false); if (!string.IsNullOrWhiteSpace(xml)) return null; xmlError = "TIA Portal exported nothing"; }
             catch (Exception e) when (!(e is LateBindingException)) { xmlError = Offline.PlainWords.Said(e); }
             var extension = SourceExtension(found);
             if (extension == null) sourceError = (Late.Str(found.Item, "ProgrammingLanguage") ?? "these") + " blocks have no text source";
@@ -1415,6 +1432,35 @@ namespace TiaMcpBridge.Tia
             if (Backups.LastImported(session, plc, found.Item) != null) return null;
             return "Export: " + xmlError + "; source: " + sourceError +
                    ". The bridge has no copy of it either (it was not imported by the bridge, or was changed since), so no copy of its current version can be kept";
+        }
+
+        /// <summary>
+        /// Says which languages' comments and titles go when a source replaces these blocks, or null. Seen on V20 with three project
+        /// languages (2026-12-24): a source has one language, the editing language, and TIA Portal drops the others without a word.
+        /// </summary>
+        static string OtherLanguagesLost(TiaSession session, IEnumerable<(string name, string xml)> before)
+        {
+            string editing = null;
+            try { editing = session.EditingCulture(); } catch { /* optional */ }
+            var parts = new List<string>();
+            foreach (var (name, xml) in before)
+            {
+                if (string.IsNullOrWhiteSpace(xml)) continue;
+                List<string> filled;
+                try
+                {
+                    filled = System.Xml.Linq.XDocument.Parse(xml).Descendants()
+                        .Where(e => Viewer.SimaticMl.CultureOf(e) != null && !string.IsNullOrWhiteSpace(Viewer.SimaticMl.CultureText(e)))
+                        .Select(Viewer.SimaticMl.CultureOf).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c, StringComparer.Ordinal).ToList();
+                }
+                catch (System.Xml.XmlException) { continue; }
+                // without a known editing language, one language alone may be the one the source is written in
+                var others = editing != null ? filled.Where(c => !string.Equals(c, editing, StringComparison.OrdinalIgnoreCase)).ToList() : filled.Count > 1 ? filled : new List<string>();
+                if (others.Count > 0) parts.Add("'" + name + "' (" + string.Join(", ", others) + ")");
+            }
+            return parts.Count == 0 ? null
+                : "A source has comments and titles in one language only" + (editing == null ? "" : ", " + editing) + ": the texts in other languages are lost in " +
+                  string.Join(", ", parts) + ".";
         }
 
         /// <summary>The tools that take allow_without_backup: a replace without a backup only when the user agreed (reviewer, 2026-12-07).</summary>
@@ -1966,6 +2012,8 @@ namespace TiaMcpBridge.Tia
             var found = Walk(TagRoot(plc), "TagTables", "")
                 .Where(x => string.IsNullOrEmpty(table) || string.Equals(Late.Str(x.item, "Name"), table, StringComparison.OrdinalIgnoreCase))
                 .Select(x => (t: x.item, x.folder, tags: Late.Items(Late.TryGet(x.item, "Tags")))).ToList();
+            string culture = null;
+            try { culture = session?.EditingCulture(); } catch { /* optional */ }
             string tagsLeftOut = null;
             var allTags = found.Sum(x => x.tags.Count);
             if (from > 1 && string.IsNullOrEmpty(table)) throw new UserError("'from' goes on inside one tag table: name it with 'table'.");
@@ -1993,7 +2041,7 @@ namespace TiaMcpBridge.Tia
                             ["name"] = Phases.Timed("tags: name, type, address", () => Late.Str(tag, "Name")),
                             ["data_type"] = Phases.Timed("tags: name, type, address", () => Late.Str(tag, "DataTypeName")),
                             ["address"] = Phases.Timed("tags: name, type, address", () => Late.Str(tag, "LogicalAddress")),
-                            ["comment"] = Phases.Timed("tags: comment", () => ReadComment(Late.TryGet(tag, "Comment"))),
+                            ["comment"] = Phases.Timed("tags: comment", () => ReadComment(Late.TryGet(tag, "Comment"), culture)),
                         };
                         // fail-safe I/O: read-only for the bridge
                         if (Safety.IsIoAddress((string)d["address"]) &&
@@ -2219,7 +2267,7 @@ namespace TiaMcpBridge.Tia
         /// Every tag of the PLC with its table, read once per tool call (CallMemo): the safety check and the name check
         /// both need them (seen on V20: 947 tags, each walk 0.6 s, 3.3 s right after other writes).
         /// </summary>
-        static List<(string table, bool isDefault, object tag, string name)> AllTags(PlcRef plc) =>
+        internal static List<(string table, bool isDefault, object tag, string name)> AllTags(PlcRef plc) =>
             CallMemo.Get("tags|" + plc.Label, () =>
             {
                 var list = new List<(string, bool, object, string)>();
@@ -2350,14 +2398,18 @@ namespace TiaMcpBridge.Tia
             return size == want && !hasBit ? null : address + " does not fit " + type + " (" + bytes + (bytes == 1 ? " byte" : " bytes") + "): use " + Suggest(want);
         }
 
-        static string ReadComment(object multilingualText)
+        /// <summary>The comment in the project's editing language, else the first one that has a text.</summary>
+        static string ReadComment(object multilingualText, string culture)
         {
+            string first = null;
             foreach (var item in Late.Items(Late.TryGet(multilingualText, "Items")))
             {
                 var text = Late.Str(item, "Text");
-                if (!string.IsNullOrEmpty(text)) return text;
+                if (string.IsNullOrEmpty(text)) continue;
+                if (culture == null || string.Equals(Late.TryGet(Late.TryGet(item, "Language"), "Culture")?.ToString(), culture, StringComparison.OrdinalIgnoreCase)) return text;
+                first = first ?? text;
             }
-            return null;
+            return first;
         }
 
         static void WriteComment(object multilingualText, string text, string culture)

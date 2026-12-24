@@ -657,5 +657,54 @@ namespace TiaMcpBridge.Tests
             Call("tia_apply_pending_change", new JsonObject { ["id"] = item.Id });                  // same name: as before
             Assert.True(BlockExists("Pump"));
         }
+
+        void ProjectLanguages(string cultures) => Late.Call(Late.Get(session.CurrentProjectOrNull(), "LanguageSettings"), "Use", cultures);
+
+        [Fact]
+        public void Replacing_a_block_with_a_source_says_which_languages_texts_are_lost()
+        {
+            // seen on V20, 2026-12-24: a source has one language; the German and Portuguese comments were gone without a word
+            ProjectLanguages("en-US,de-DE,pt-PT");
+            const string db = "<Document><SW.Blocks.GlobalDB ID=\"0\"><AttributeList><Interface><Sections xmlns=\"http://www.siemens.com/automation/Openness/SW/Interface/v5\">" +
+                "<Section Name=\"Static\"><Member Name=\"speed\" Datatype=\"Int\"><Comment><MultiLanguageText Lang=\"en-US\">Speed</MultiLanguageText>GERMAN</Comment></Member></Section></Sections></Interface>" +
+                "<Name>ZZ_Texts</Name><Number>20</Number><ProgrammingLanguage>DB</ProgrammingLanguage></AttributeList><ObjectList><MultilingualText ID=\"1\" CompositionName=\"Title\"><ObjectList>" +
+                "<MultilingualTextItem ID=\"2\" CompositionName=\"Items\"><AttributeList><Culture>pt-PT</Culture><Text /></AttributeList></MultilingualTextItem></ObjectList></MultilingualText></ObjectList>" +
+                "</SW.Blocks.GlobalDB></Document>";
+            var source = new JsonObject { ["source"] = "DATA_BLOCK \"ZZ_Texts\"\nVERSION : 0.1\nSTRUCT\n   speed : Int := 5;\nEND_STRUCT;\nBEGIN\nEND_DATA_BLOCK\n" };
+            JsonNode Copy(JsonNode n) => JsonNode.Parse(n.ToJsonString())!;
+            string Import(string german)
+            {
+                var staged = Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = db.Replace("GERMAN", german) })!;
+                Call("tia_apply_pending_change", new JsonObject { ["id"] = staged["pending_change"]!["id"]!.GetValue<string>() });
+                return null;
+            }
+
+            Import("");                                                                    // only the editing language has texts: nothing to say
+            var quiet = Call("tia_write_source", (JsonObject)Copy(source))!;
+            Assert.Null(quiet["other_languages_lost"]);
+            Call("tia_discard_pending_change", new JsonObject { ["id"] = quiet["pending_change"]!["id"]!.GetValue<string>() });
+
+            Import("<MultiLanguageText Lang=\"de-DE\">Drehzahl</MultiLanguageText>");
+            var said = Call("tia_write_source", (JsonObject)Copy(source))!;
+            Assert.Equal("A source has comments and titles in one language only, en-US: the texts in other languages are lost in 'ZZ_Texts' (de-DE).", said["other_languages_lost"]!.GetValue<string>());
+            Assert.Contains("lost in 'ZZ_Texts' (de-DE)", said["pending_change"]!["summary"]!.GetValue<string>());            // the user sees it before applying
+            var applied = Call("tia_apply_pending_change", new JsonObject { ["id"] = said["pending_change"]!["id"]!.GetValue<string>() })!;
+            Assert.EndsWith("(de-DE). The backup still has them.", applied["other_languages_lost"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void A_tags_comment_is_shown_in_the_editing_language()
+        {
+            ProjectLanguages("en-US,de-DE");
+            var staged = Call("tia_write_tags", new JsonObject { ["table"] = "ZZ_T", ["tags"] = new JsonArray(new JsonObject { ["name"] = "ZZ_a", ["data_type"] = "Bool", ["address"] = "%M30.0", ["comment"] = "Motor on" }) })!;
+            Call("tia_apply_pending_change", new JsonObject { ["id"] = staged["pending_change"]!["id"]!.GetValue<string>() });
+            var tag = PlcOps.AllTags(session.ResolvePlc(null)).Single(t => t.name == "ZZ_a").tag;
+            var items = Late.Items(Late.Get(Late.Get(tag, "Comment"), "Items")).ToList();
+            Late.Set(items[0], "Text", "Motor ein");                                       // German stands first in the list
+            string Shown() => Call("tia_list_tags", new JsonObject { ["table"] = "ZZ_T" })!["tables"]![0]!["tags"]![0]!["comment"]!.GetValue<string>();
+            Assert.Equal("Motor on", Shown());
+            Late.Set(items[1], "Text", "");
+            Assert.Equal("Motor ein", Shown());                                            // none in the editing language: the one there is
+        }
     }
 }

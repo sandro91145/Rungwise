@@ -260,9 +260,22 @@ namespace Siemens.Engineering
         public FileInfo Path { get; }
         public bool IsModified { get; internal set; }
         public int SaveCount { get; private set; }
+        public LanguageSettings LanguageSettings { get; } = new LanguageSettings();
         public DeviceComposition Devices { get; } = new DeviceComposition();
         public void Save() { SaveCount++; IsModified = false; }
         public void Close() => owner.Remove(this);
+    }
+
+    /// <summary>Empty unless a test calls Use: then the first language is the editing language.</summary>
+    public sealed class LanguageSettings
+    {
+        public Language EditingLanguage { get; private set; }
+        public List<Language> ActiveLanguages { get; } = new List<Language>();
+        public void Use(string cultures)
+        {
+            foreach (var c in cultures.Split(',')) ActiveLanguages.Add(new Language { Culture = new System.Globalization.CultureInfo(c) });
+            EditingLanguage = ActiveLanguages[0];
+        }
     }
 
     public sealed class MultilingualText

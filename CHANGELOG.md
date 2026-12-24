@@ -91,6 +91,10 @@ than Claude Desktop takes. A LAD, FBD or DB block that gets too big once its XML
 **A project nobody edited.** TIA Portal marks some projects as changed as soon as they are opened. `tia_close_project` now says so, and in
 read-only mode it no longer names two options that read-only mode refuses.
 
+**Projects in several languages.** A network replaced with `tia_edit_networks` keeps its title and comment in the languages the new XML
+does not name; they were emptied. A source written over an existing block (`tia_write_source`) has only the editing language: the answer
+and the pending change now say which other languages' comments and titles go, and the backup still has them.
+
 **Refused access is said again.** When someone answered TIA Portal's *Openness access* window with No, `tia_status` left that out while an
 export was open offline.
 
@@ -119,9 +123,10 @@ PLC; the same block of two mirror PLCs looked alike, and counted as one block.
 
 ## What is refused now
 
-Nothing new is refused. In read-only mode, `tia_close_project` no longer suggests closing with `save=true` or
-`save=false`, which read-only mode refuses: a project with unsaved changes stays open for you to close in TIA Portal, and the
-answer says when TIA Portal itself marked it as changed on opening.
+In read-only mode, `tia_close_project` no longer suggests closing with `save=true` or `save=false`, which read-only mode refuses: a
+project with unsaved changes stays open for you to close in TIA Portal, and the answer says when TIA Portal itself marked it as changed on
+opening. One thing is newly refused:
+
 - Importing a PLC data type (`tia_import_xml kind=type`) over one that is an instance of a library type. TIA Portal V20 accepted such an
   import and silently cut the link to the library; every other way to change one was refused already.
 

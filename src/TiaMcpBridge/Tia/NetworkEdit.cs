@@ -314,7 +314,11 @@ namespace TiaMcpBridge.Tia
             for (var i = 1; i <= count; i++)
             {
                 if (insertBefore.TryGetValue(i, out var ib)) result.AddRange(ib);
-                if (replace.TryGetValue(i, out var r)) result.Add(r);
+                if (replace.TryGetValue(i, out var r))
+                {
+                    KeepOtherLanguages(units[i - 1], r);
+                    result.Add(r);
+                }
                 else if (!deleted.Contains(i)) result.Add(new XElement(units[i - 1]));
                 if (insertAfter.TryGetValue(i, out var ia)) result.AddRange(ia);
             }
@@ -330,6 +334,30 @@ namespace TiaMcpBridge.Tia
             Renumber(doc);
             after = result.Count;
             return doc.Declaration != null ? doc.Declaration + Environment.NewLine + doc.Root : doc.ToString(SaveOptions.None);
+        }
+
+        /// <summary>
+        /// The title and comment of a replaced network stay in every language the new XML does not name. Seen on V20 with three
+        /// project languages (2026-12-24): XML with only the English texts emptied the German and Portuguese ones. A text sent
+        /// empty (with its Culture) is still emptied.
+        /// </summary>
+        static void KeepOtherLanguages(XElement old, XElement now)
+        {
+            IEnumerable<XElement> Kids(XElement e, string name) => e?.Elements().Where(x => x.Name.LocalName == name) ?? Enumerable.Empty<XElement>();
+            var oldList = Kids(old, "ObjectList").FirstOrDefault();
+            foreach (var text in Kids(oldList, "MultilingualText"))
+            {
+                var filled = Kids(Kids(text, "ObjectList").FirstOrDefault(), "MultilingualTextItem").Where(i => !string.IsNullOrEmpty(SimaticMl.CultureText(i))).ToList();
+                if (filled.Count == 0) continue;
+                var list = Kids(now, "ObjectList").FirstOrDefault();
+                if (list == null) now.Add(list = new XElement(now.Name.Namespace + "ObjectList"));
+                var same = Kids(list, "MultilingualText").FirstOrDefault(t => (string)t.Attribute("CompositionName") == (string)text.Attribute("CompositionName"));
+                if (same == null) { list.Add(new XElement(text)); continue; }
+                var items = Kids(same, "ObjectList").FirstOrDefault();
+                if (items == null) same.Add(items = new XElement(same.Name.Namespace + "ObjectList"));
+                var named = new HashSet<string>(Kids(items, "MultilingualTextItem").Select(SimaticMl.CultureOf).Where(c => c != null), StringComparer.OrdinalIgnoreCase);
+                foreach (var item in filled.Where(i => SimaticMl.CultureOf(i) is string c && !named.Contains(c))) items.Add(new XElement(item));
+            }
         }
 
         /// <summary>SimaticML IDs (hexadecimal) must be unique in the document: number them again in document order.</summary>
