@@ -122,6 +122,8 @@ PLC; the same block of two mirror PLCs looked alike, and counted as one block.
 Nothing new is refused. In read-only mode, `tia_close_project` no longer suggests closing with `save=true` or
 `save=false`, which read-only mode refuses: a project with unsaved changes stays open for you to close in TIA Portal, and the
 answer says when TIA Portal itself marked it as changed on opening.
+- Importing a PLC data type (`tia_import_xml kind=type`) over one that is an instance of a library type. TIA Portal V20 accepted such an
+  import and silently cut the link to the library; every other way to change one was refused already.
 
 ## Before you update
 

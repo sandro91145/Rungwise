@@ -279,7 +279,7 @@ namespace TiaMcpBridge.Tia
         }
 
         static readonly Regex XmlLanguage = new Regex(@"<ProgrammingLanguage>\s*(?<l>[A-Za-z_]+)\s*</ProgrammingLanguage>");
-        static readonly Regex XmlName = new Regex(@"<SW\.Blocks\.\w+\b[^>]*>\s*<AttributeList>[\s\S]*?<Name>(?<n>[^<]+)</Name>");
+        static readonly Regex XmlName = new Regex(@"<SW\.(?:Blocks|Types)\.\w+\b[^>]*>\s*<AttributeList>[\s\S]*?<Name>(?<n>[^<]+)</Name>");
 
         /// <summary>
         /// Refuses SimaticML that would create or replace a safety block: an F language anywhere in it (the block's or a

@@ -397,6 +397,11 @@ namespace TiaMcpBridge.Tests
             RefusedType("tia_write_source", new JsonObject { ["source"] = "FUNCTION_BLOCK \"Valve\"\nBEGIN\nEND_FUNCTION_BLOCK\n" });
             Assert.Contains("type 'UDT_Valve' V2.1.0",
                 RefusedType("tia_write_source", new JsonObject { ["source"] = "TYPE \"UDT_Valve\"\nVERSION : 0.1\nSTRUCT\n   Close : Bool;\nEND_STRUCT;\nEND_TYPE\n" }));
+            // the import of a data type was not checked: only <SW.Blocks...> names were read from the XML (2026-12-24)
+            Assert.Contains("type 'UDT_Valve' V2.1.0", RefusedType("tia_import_xml", new JsonObject
+            {
+                ["kind"] = "type", ["xml"] = Fixture("V20_ZZ_Udt_Motor.xml").Replace("ZZ_Udt_Motor", "UDT_Valve"),
+            }));
             RefusedType("tia_edit_networks", new JsonObject { ["name"] = "Valve", ["edits"] = new JsonArray(new JsonObject { ["action"] = "delete", ["network"] = 1 }) });
             RefusedType("tia_add_call", new JsonObject { ["block"] = "Valve", ["call"] = "Helper" });
             Assert.Contains("never deletes", RefusedType("tia_delete_block", new JsonObject { ["name"] = "Valve" }));
