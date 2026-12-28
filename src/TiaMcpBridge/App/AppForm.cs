@@ -448,14 +448,20 @@ namespace TiaMcpBridge.App
             }
         }
 
+        /// <summary>The first read of a big project takes a while: until then nobody knows whether one is open.</summary>
+        bool reading;
+
         void LoadTree()
         {
             if (!connected) { Connect(); return; }
+            reading = true;
+            UpdatePill();
             SetStatus("Reading the project...");
             var expanded = new HashSet<string>(AllNodes(tree.Nodes).Where(n => n.IsExpanded).Select(n => n.FullPath));
             var selected = tree.SelectedNode?.FullPath;
             worker.Run(ProjectTree.Build, root =>
             {
+                reading = false;
                 projectRoot = root;
                 changes?.SetProject(root.Name, root.Path);
                 RenderTree(expanded, selected);
@@ -468,6 +474,7 @@ namespace TiaMcpBridge.App
                 ReloadChangedTabs();
             }, e =>
             {
+                reading = false;
                 tree.Nodes.Clear();
                 if (e is UserError && e.Message.Contains("No project is open"))
                 {
@@ -1432,6 +1439,7 @@ namespace TiaMcpBridge.App
         {
             var version = OpennessRuntime.Loaded?.Major > 0 ? "V" + OpennessRuntime.Loaded.Major : "TIA Portal";
             if (connected && projectRoot != null) pill.Set(StatusPill.State.Connected, version + " · " + projectRoot.Name);
+            else if (connected && reading) pill.Set(StatusPill.State.Busy, version + " · reading...");
             else if (connected) pill.Set(StatusPill.State.Connected, version + " · no project");
             else if (worker.Busy) pill.Set(StatusPill.State.Busy, "Connecting...");
             else pill.Set(StatusPill.State.Offline, "Not connected");

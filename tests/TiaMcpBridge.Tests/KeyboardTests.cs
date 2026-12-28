@@ -189,6 +189,28 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void The_header_does_not_say_no_project_while_the_project_is_read()
+        {
+            OnUi(form =>
+            {
+                const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                var type = typeof(AppForm);
+                void Set(string field, object value) => type.GetField(field, hidden).SetValue(form, value);
+                string Pill()
+                {
+                    type.GetMethod("UpdatePill", hidden).Invoke(form, null);
+                    return ((Control)type.GetField("pill", hidden).GetValue(form)).Text;
+                }
+                Set("connected", true);
+                Set("reading", true);
+                Assert.EndsWith("reading...", Pill());
+                Set("reading", false);
+                Assert.EndsWith("no project", Pill());
+                Set("connected", false);
+            });
+        }
+
+        [Fact]
         public void Setup_scrolls_when_the_screen_is_too_low_for_it()
         {
             Exception failed = null;
