@@ -53,6 +53,14 @@ What the bridge keeps in its data folder (see *Where files are*: pending changes
 
 **Going back to an older version** works the same way, and your backups, pending changes, saved logons and settings stay usable (tested going from this version back to v0.14.2 and forward again). Before you install it, quit Claude Desktop (tray icon → Quit) and close the TIA MCP Bridge app: the older installer cannot replace files a running bridge holds, so it stops with "Could not replace … because it is in use" and changes nothing. After you switch versions, the first search for cross-references in a project takes longer, because each version rebuilds that project's index in its own format (about a minute for a large project). The older version does not have the newer checks and answers. For example, it lists a change whose apply was interrupted as still pending (applying it again there is safe), and its cross-references leave out declarations.
 
+**Which bridge answers?** You can have two without noticing: the Claude Desktop extension and the installed program (setup window) are separate, and each is updated on its own.
+- Ask Claude: *"Call tia_status and show me bridge_version."* Ask in Claude Desktop and in Claude Code: each may use another one. The app shows its version in the title bar.
+- **The extension:** Claude Desktop → *Settings → Extensions* shows its version. Install the new `.mcpb`, or remove it there.
+- **The installed program** (`%LOCALAPPDATA%\Programs\TiaMcpBridge`), used by Claude Code and by the `tia-portal` entry in `claude_desktop_config.json`: *Install / Update* from the new version replaces it; *Uninstall* removes it with its entries.
+- **An entry made by hand** for a program file somewhere else: `claude mcp list` shows it in Claude Code, `claude mcp remove <name>` removes it.
+
+Then restart Claude Desktop, and type `/mcp` in open Claude Code sessions. All versions use the same data folder, so removing an old one loses nothing.
+
 **Uninstall:** *Uninstall* in the setup window (or `TiaMcpBridge.exe --uninstall`) removes the program folder, the Start menu entry and the bridge's entries in Claude Desktop's and Claude Code's configuration. It keeps, and names in its answer:
 - the data folder (see [Where files are](#where-files-are)): backups, pending changes, the history of Claude's changes, settings, the cross-reference cache, the log and your **saved project logons** (`logons.json`, encrypted for your Windows user). A new install finds all of it again. Delete the folder yourself if you no longer need it, or just `logons.json` to drop the logons.
 - `claude_desktop_config.json.bak` next to each Claude Desktop config it changed: the file as it was before.
@@ -454,6 +462,7 @@ asks again.
 | The TIA tools don't appear in Claude Desktop | Microsoft Store version: install the **extension** (`.mcpb`), see [Install](#2-install). Then check *Settings → Extensions*. |
 | `No TIA Portal Openness installation … found` | Re-run the TIA Portal setup and add the *TIA Openness* option, or pass `--openness-dll`. |
 | Access denied / security exception on connect | Your user must be in `Siemens TIA Openness` (adding it needs an administrator), then log off and on. `tia_status` says whether you are in it. |
+| Claude answers as an older version would, or a new option is missing | An old bridge may still be registered next to the new one: see *Which bridge answers?* under [Install](#2-install). |
 | Connect hangs | Look in TIA Portal for the Openness access prompt and click *Yes*. It may be behind other windows: TIA Portal's button in the taskbar flashes, and Claude says so within seconds (`tia_status` names any TIA Portal window that waits for an answer). It appears again after each update. |
 | `No running TIA Portal V19 was found`, but one is running | The bridge uses another version (the message names the one that runs). Set the version (setup, extension settings or `--tia-version`) and restart Claude, or close and reopen the app window. See [Every TIA Portal version](#every-tia-portal-version). |
 | Protected project: no Log on window | Update to v0.7.1 or later. Look for the flashing taskbar entry. Alternatively, open the project in TIA Portal, log on there, then ask Claude to connect. |

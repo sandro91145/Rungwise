@@ -149,9 +149,16 @@ archive repository.
   *Result, the update:* a new version of a `ZZ_` FB and a tag table, staged by rc.2 on a test copy of Line1 (V20). Today's app (`5fc656f`) listed both, its compare showed the FB now and as proposed, and today's
   bridge applied both: backup made, block and tag read back as proposed. Closed without saving, my changes discarded. **Not as asked:** rc.2 was built here from its commit `de9e5e3`; the file from GitHub was only
   downloaded and its hash checked, as it is not on TIA Portal's list and would have needed the owner's click.
-- [ ] **5. From an old version to today's, settings and all**: the Claude Code window on the VM still uses bridge 0.14.1, so a user can have two versions without knowing. Take settings, staged changes, backups
+- [x] **5. From an old version to today's, settings and all** (done 2026-12-28): the Claude Code window on the VM still uses bridge 0.14.1, so a user can have two versions without knowing. Take settings, staged changes, backups
   and saved indexes written by 0.14.1 or 0.14.2 (in a copy of the data folder, never the real one) and use them with today's build: nothing lost, nothing misread, a clear word where something is too old.
   Say in the README how to see which bridge answers and how to remove an old one. Do not change Claude's settings on the VM: write down where the old one is registered.
+  *Result:* the VM's own data folder, in use since 4 December, copied and read with today's program (`5fc656f`; the program loaded without TIA Portal, no bridge started). Staged changes 2,241 of 2,241 with the same
+  state, PLC, blocks and summary, 358 of them in the shape v0.14.2 and earlier wrote (no project path); backups 719 of 719 (93 in the old shape; counted in the real folder, only read, as one path got too long
+  in the deeper copy); change log 2,911 lines, exactly the 1,384 changes they make once "started" and "finished" are joined; activity 45,998 of 45,998; settings the same; 8 saved passwords of 9 logons readable
+  (whether the ninth ever had one was not checked). Applying a change in the old shape is a unit test (`Data_left_by_v0_14_2_is_read_by_todays_bridge`), not done again on TIA Portal here. Cross-reference indexes of
+  older formats (15 of the 18 files) are not used and built again, and the progress text says "Building the cross-reference index". No bug found. README: *Which bridge answers?*, and a troubleshooting row.
+  *Where the old one is registered on the VM (0.14.1, `%LOCALAPPDATA%\Programs\TiaMcpBridge`, nothing changed):* `tia-portal` in `.claude.json` (Claude Code) **and** `tia-portal` in `claude_desktop_config.json`, next to
+  the extension, which is rc.2: Claude Desktop starts both. Two more entries, `tia-dev`, name the `dist` folder of the old checkout.
 - [ ] **6. Planted faults: how many does Claude's toolbox find?** Finding logic faults is the weakest part (the reviewer's estimate: 67 %), and nobody has counted. Make 20 small made-up `ZZ_` blocks, each with one
   typical fault a technician would know: two coils on one output, an interlock wired to TRUE, a timer whose time is 0, a set without a reset, a step nobody can leave, a sensor used the wrong way round,
   a limit compared with the wrong unit, and so on, in LAD, FBD, SCL and GRAPH. Write the list of faults down **before** you run anything. Count which ones `offline_check`, `why is it off` and *Worth a look*
@@ -387,6 +394,8 @@ before each item, act on the answers and delete answered questions once done. Cl
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
 - **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-28-5fc656f` (`.mcpb` and `.zip`). Nothing is installed by it.
+- [ ] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start 0.14.1. When it suits you: quit Claude Desktop, run
+  `TiaMcpBridge.exe` from the newest build above → *Setup* → *Install / Update*; then all use the new one. TIA Portal asks once for *Openness access*. Nothing waits for this.
 - [x] **Log on to Project C once**: done 2026-12-23, about 22:35 UTC: logged on and open in TIA Portal V20 for the session.
 - [x] **A copy of your export with GRAPH networks**: done 2026-12-23: in `C:\TIA-MCP-exports\Exp_2026-12-09\Exp`, 26 files with GRAPH.
 - [x] **A VCI export of a PLC for offline mode**: done 2026-12-23: the same folder, with 267 `.liblink` and 3 `.vci` files.
