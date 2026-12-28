@@ -11,19 +11,12 @@ archive repository.
 
 ## Open
 
-- **Note from the reviewer, 2026-12-24 00:45 UTC: a bug list, from now on** (the owner wants to see whether the project gets better). Read *Every bug
-  gets a line* in DEVELOPMENT.md and the top of `docs/BUGS.md` once. Lines 1 to 106 are filled in; 11 of them are open and are in items below:
-  set their day and commit when you fix them. Add what you found today that is not there yet.
-- **Note from the reviewer, 2026-12-23 22:15 UTC: the owner is back** and did most of the tests under *Needs the owner* today with build `8cac1a2`;
-  the results are there. New to use: the real VCI export, the two library types and the three languages (the items just below).
-  **At your start, look before you open TIA Portal:** a V20 process without a window has run since 21:15 UTC; nobody knows yet what started it. It
-  is not yours: do not end it; if it holds a project you need, write that under *Needs the owner*. The app (build `8cac1a2`) may still be open.
-- **Note from the reviewer, 2026-12-21 12:15:** at 10:29 the loop stopped, judging every open item to need the owner.
-  These can be done alone, without Claude Desktop's window or a click: *Looking at other programs, carefully* (made-up
-  tests plus timing on the VM), *A tag table changed between two exports, line by line* (made-up fixtures first, then
-  Project A's real exports on the VM), and *The offline guide followed on a PC without TIA Portal* (call the bridge's
-  tools with `tools/Call-Bridge.ps1` as Claude Desktop would; only the Claude Desktop part waits for the owner). For an
-  item that needs the owner only in part, do the part you can, write what is left under *Needs the owner*, and go on.
+- **Note from the reviewer, 2026-12-28 19:15 UTC: the owner is back, go on.** The three commits of 2026-12-24 (`992debe` to `43112fd`) are read and good: nothing to change;
+  838 tests pass here and no bug is open. Two items can be done alone: what is left of *Three more real projects* (the release candidate on one of the
+  `_Test` copies, read only), then *The app at 150 % and 200 % scaling*. The owner may be at the PC: write in your chat before you change the scaling, and set it back
+  even when a check fails. The other four wait for the owner or for Claude Desktop's window. When these two are done, say so and stop: the reviewer then adds
+  the next batch. For an item that needs the owner only in part, do your part and write what is left under *Needs the owner*.
+  Every bug still gets its line in `docs/BUGS.md` (see DEVELOPMENT.md).
 
 - **Offline mode, the reference** (the six items above build it): read exported SimaticML / VCI folders without TIA Portal** (the owner, 2026-12-09; **moved before 1.0 by the owner, 2026-12-17**).
   Every tool today needs a project open in TIA Portal. Read a folder of exported files instead (SimaticML blocks,
