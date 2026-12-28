@@ -154,3 +154,4 @@ Commits before 2026-12-20 are in the older, private repository.
 | 126 | 2026-12-28 | open | small | owner | old | With no TIA Portal running, the status line of the app said "No TIA Portal V21 is running" to someone who uses V20 | |
 | 127 | 2026-12-28 | open | annoying | owner | old | A failed change in the list began with the technical "Error when calling method…", and the real reason was cut off | |
 | 128 | 2026-12-28 | open | annoying | owner | old | The block list described 500 rows and sent the 155 that fit, and checked 100 blocks for "compiled" without being asked: part of a first answer that took 4 minutes | |
+| 129 | 2026-12-28 | open | serious | VM | old | tia_list_blocks with a folder also listed and counted folders whose name only starts the same: `Line 1` gave the blocks of `Line 10` too | |

@@ -230,10 +230,11 @@ namespace TiaMcpBridge.Tia
         public const int MaxGraphChars = 50000;
 
         /// <summary>
-        /// tia_list_blocks reads whether a block is consistent for this many rows only: it costs a call into TIA Portal a block
-        /// (V20, F-CPU copy: 12 s of an 18.9 s list of 500 blocks; reviewer, 2026-12-07). A longer list says so.
+        /// tia_list_blocks reads whether a block is consistent only when asked, or for a list of at most this many items: it costs a
+        /// call into TIA Portal a block (V20, F-CPU copy: 12 s of an 18.9 s list of 500 blocks, 2026-12-07; half of the first answer's
+        /// list for 100 rows nobody had asked about, 2026-12-28). A longer list says that it was not read.
         /// </summary>
-        public const int ConsistencyRows = 100;
+        public const int ConsistencyRows = 25;
 
         /// <summary>Drops rows from the end until the whole answer, measured as it is sent, fits MaxListChars. True when rows were dropped.</summary>
         internal static bool FitAnswer<T>(Dictionary<string, object> answer, List<T> rows)
@@ -248,44 +249,50 @@ namespace TiaMcpBridge.Tia
             return dropped;
         }
 
+        /// <summary>Whether a folder path is the wanted folder or below it: "Line 1" is not the start of "Line 10".</summary>
+        static bool InFolder(string path, string wanted) =>
+            wanted.Length == 0 || string.Equals(path, wanted, StringComparison.OrdinalIgnoreCase) || path.StartsWith(wanted + "/", StringComparison.OrdinalIgnoreCase);
+
         /// <param name="limit">Rows asked for; without it at most 500, and only as many as fit MaxListChars.</param>
-        public static object ListBlocks(PlcRef plc, string folder, string nameContains, bool includeTypes, int? limit, bool includeFolders = true)
+        /// <param name="checkCompiled">Read for every row whether it is compiled; otherwise only for a short list.</param>
+        public static object ListBlocks(PlcRef plc, string folder, string nameContains, bool includeTypes, int? limit, bool includeFolders = true, bool checkCompiled = false)
         {
             var maxRows = limit ?? 500;
+            var wanted = (folder ?? "").Replace('\\', '/').Trim().Trim('/');
             // one walk gives the blocks and the folders with their counts: two took 2.9 of 7.7 s on 921 blocks (V20, 2026-12-20)
             var blockFolders = new List<(string path, int count)>();
             var typeFolders = new List<(string path, int count)>();
             var blocks = Phases.Timed("list: walk the folders", () => Walk(BlockRoot(plc), "Blocks", "", blockFolders).ToList());
             var types = includeTypes ? Phases.Timed("list: walk the type folders", () => Walk(TypeRoot(plc), "Types", "", typeFolders).ToList()) : new List<(object item, string folder)>();
-            if (!string.IsNullOrWhiteSpace(folder))
+            if (wanted.Length > 0)
             {
-                var wanted = folder.Trim().Trim('/');
-                if (!blockFolders.Concat(typeFolders).Any(f => f.path.StartsWith(wanted, StringComparison.OrdinalIgnoreCase)))
+                if (!blockFolders.Concat(typeFolders).Any(f => InFolder(f.path, wanted)))
                     throw new UserError("There is no folder '" + wanted + "'" + (includeTypes ? "" : " under Program blocks") + ".",
                         new Dictionary<string, object> { ["folders"] = blockFolders.Select(f => f.path).Take(300).ToList() });
             }
-            var rows = new List<Dictionary<string, object>>();
-            var total = 0;
+            var hits = new List<(object item, string path, bool isType, string language)>();
             var counts = new SortedDictionary<string, SortedDictionary<string, int>>(StringComparer.Ordinal);
             var blockHits = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var typeHits = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             void Add(object item, string path, bool isType)
             {
-                if (!string.IsNullOrEmpty(folder) && !path.StartsWith(folder.Trim('/'), StringComparison.OrdinalIgnoreCase)) return;
+                if (!InFolder(path, wanted)) return;
                 if (!string.IsNullOrEmpty(nameContains) &&
                     (Late.Str(item, "Name") ?? "").IndexOf(nameContains, StringComparison.OrdinalIgnoreCase) < 0) return;
-                total++;
                 var type = isType ? "UDT" : item.GetType().Name;
                 var language = isType ? "-" : Phases.Timed("list: language", () => Late.Str(item, "ProgrammingLanguage")) ?? "-";
                 if (!counts.TryGetValue(type, out var byLanguage)) counts[type] = byLanguage = new SortedDictionary<string, int>(StringComparer.Ordinal);
                 byLanguage[language] = byLanguage.TryGetValue(language, out var c) ? c + 1 : 1;
                 (isType ? typeHits : blockHits).Add(path ?? "");
-                if (rows.Count < maxRows) rows.Add(Phases.Timed("list: describe", () => Describe(new Found { Item = item, Folder = path, IsType = isType }, rows.Count < ConsistencyRows, language == "-" ? null : language)));
+                hits.Add((item, path, isType, language == "-" ? null : language));
             }
 
             foreach (var (b, path) in blocks) Add(b, path, false);
             foreach (var (t, path) in types) Add(t, path, true);
+            var total = hits.Count;
+            var readCompiled = checkCompiled || total <= ConsistencyRows;
+            var rows = new List<Dictionary<string, object>>();
 
             var answer = new Dictionary<string, object>
             {
@@ -298,14 +305,25 @@ namespace TiaMcpBridge.Tia
             };
             foreach (var key in new[] { "folders", "type_folders" })
                 if (answer[key] == null) answer.Remove(key);
+            // only what is sent is described: 500 were, and the 155 that fit were sent (Line1, 2026-12-28, bug 128). FitAnswer below
+            // still measures the whole answer.
+            var chars = limit == null ? Mcp.McpServer.AnswerChars(answer) : 0;
+            foreach (var hit in hits.Take(maxRows))
+            {
+                var row = Phases.Timed("list: describe", () => Describe(new Found { Item = hit.item, Folder = hit.path, IsType = hit.isType }, readCompiled, hit.language));
+                rows.Add(row);
+                if (limit != null) continue;
+                chars += Mcp.McpServer.AnswerChars(row) + 1 - (row.TryGetValue("library_type", out var own) && ((string)own).EndsWith(OnlyThroughType, StringComparison.Ordinal) ? OnlyThroughType.Length : 0);
+                if (chars > MaxListChars) break;
+            }
             // said once, not on each of 34 rows (Line1, one long chat, 2026-12-21: 1.6 KB of a 19 KB list)
             var typed = rows.Where(r => r.TryGetValue("library_type", out var t) && t is string s && s.EndsWith(OnlyThroughType, StringComparison.Ordinal)).ToList();
             foreach (var r in typed) r["library_type"] = ((string)r["library_type"]).Substring(0, ((string)r["library_type"]).Length - OnlyThroughType.Length);
             if (typed.Count > 0) answer["library_type_note"] = "Items with library_type change only through the type, in TIA Portal.";
-            var leftOutForSize = limit == null && FitAnswer(answer, rows);
-            if (rows.Count > ConsistencyRows)
-                answer["consistency"] = "checked for the first " + ConsistencyRows + " of " + rows.Count + " items only (a block that is not compiled has consistent=false): " +
-                                        "filter with folder or name_contains for the rest, or run tia_compile.";
+            var leftOutForSize = limit == null && (FitAnswer(answer, rows) || rows.Count < Math.Min(total, maxRows));
+            if (!readCompiled)
+                answer["consistency"] = "Not read whether these items are compiled (it takes TIA Portal long for many): pass check_compiled=true, or list one folder " +
+                                        "(up to " + ConsistencyRows + " items are always checked). An item that is not compiled then has consistent=false.";
             if (total > rows.Count)
             {
                 answer["truncated"] = true;
@@ -315,12 +333,25 @@ namespace TiaMcpBridge.Tia
             return answer;
 
             // only the folders the filter asked for: below 'folder', and with a name filter only folders holding a match
-            List<Dictionary<string, object>> ShownFolders(List<(string path, int count)> all, HashSet<string> hits, string countName)
+            // the total with all folders below next to a folder's own count: Claude added them up by itself, once wrongly (2026-12-28)
+            List<Dictionary<string, object>> ShownFolders(List<(string path, int count)> all, HashSet<string> holding, string countName)
             {
+                var totals = new Dictionary<string, (int count, bool parent)>(StringComparer.Ordinal);
+                foreach (var f in all)
+                    for (var (path, own) = (f.path, true); path.Length > 0; (path, own) = (path.LastIndexOf('/') is var cut && cut > 0 ? path.Substring(0, cut) : "", false))
+                    {
+                        totals.TryGetValue(path, out var sum);
+                        totals[path] = (sum.count + f.count, sum.parent || !own);
+                    }
                 var shown = all
-                    .Where(f => string.IsNullOrWhiteSpace(folder) || f.path.StartsWith(folder.Trim().Trim('/'), StringComparison.OrdinalIgnoreCase))
-                    .Where(f => string.IsNullOrEmpty(nameContains) || hits.Contains(f.path))
-                    .Take(300).Select(f => new Dictionary<string, object> { ["folder"] = f.path, [countName] = f.count }).ToList();
+                    .Where(f => InFolder(f.path, wanted))
+                    .Where(f => string.IsNullOrEmpty(nameContains) || holding.Contains(f.path))
+                    .Take(300).Select(f =>
+                    {
+                        var row = new Dictionary<string, object> { ["folder"] = f.path, [countName] = f.count };
+                        if (totals[f.path].parent) row["with_subfolders"] = totals[f.path].count;
+                        return row;
+                    }).ToList();
                 return shown.Count == 0 ? null : shown;
             }
         }

@@ -82,6 +82,7 @@ namespace TiaMcpBridge.Tests
             Assert.True(chars < 60000, "the whole-PLC list is " + chars + " characters");
             Assert.Equal(700, all!["count"]!.GetValue<int>());
             var shown = all["items"]!.AsArray().Count;
+            Assert.True(chars > PlcOps.MaxListChars * 0.85, "the short answer is not filled: " + chars + " characters");
             Assert.InRange(shown, 50, 699);
             Assert.True(all["truncated"]!.GetValue<bool>());
             var note = all["left_out"]!.GetValue<string>();
@@ -99,10 +100,9 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
-        public void Consistency_is_read_for_the_first_100_rows_and_a_longer_list_says_so()
+        public void Whether_blocks_are_compiled_is_read_for_a_short_list_or_when_asked()
         {
-            // reading IsConsistent costs a call into TIA Portal a block (V20, F-CPU copy: 12 s of 18.9 s for 500 blocks); the
-            // reviewer's answer: the first 100 rows of the answer, and the answer says so
+            // reading IsConsistent costs a call into TIA Portal a block: half of the time of the first list on Line1 (2026-12-28)
             ManyBlocks(150);
             var plc = session.ResolvePlc(null);
             foreach (var row in Call("tia_list_blocks", new JsonObject { ["limit"] = 150 }).answer!["items"]!.AsArray())
@@ -112,16 +112,35 @@ namespace TiaMcpBridge.Tests
             }
 
             var (all, _) = Call("tia_list_blocks", new JsonObject { ["limit"] = 150 });
-            var items = all!["items"]!.AsArray();
-            Assert.Equal(150, items.Count);
-            Assert.All(items.Take(PlcOps.ConsistencyRows), r => Assert.False(r!["consistent"]!.GetValue<bool>()));
-            Assert.All(items.Skip(PlcOps.ConsistencyRows), r => Assert.Null(r!["consistent"]));
-            Assert.Contains("checked for the first 100 of 150 items only", all["consistency"]!.GetValue<string>());
-            Assert.Contains("tia_compile", all["consistency"]!.GetValue<string>());
+            Assert.Equal(150, all!["items"]!.AsArray().Count);
+            Assert.All(all["items"]!.AsArray(), r => Assert.Null(r!["consistent"]));
+            Assert.StartsWith("Not read whether these items are compiled", all["consistency"]!.GetValue<string>());
+            Assert.Contains("check_compiled=true", all["consistency"]!.GetValue<string>());
+
+            var (asked, _) = Call("tia_list_blocks", new JsonObject { ["limit"] = 150, ["check_compiled"] = true });
+            Assert.All(asked!["items"]!.AsArray(), r => Assert.False(r!["consistent"]!.GetValue<bool>()));
+            Assert.Null(asked["consistency"]);
 
             var (folder, _) = Call("tia_list_blocks", new JsonObject { ["folder"] = "Line 3/Station_Conveyor_Section_5" });
-            Assert.Null(folder!["consistency"]);                                                    // a short list keeps today's answer
+            Assert.Null(folder!["consistency"]);                                                    // a short list is always checked
             Assert.All(folder["items"]!.AsArray(), r => Assert.False(r!["consistent"]!.GetValue<bool>()));
+        }
+
+        [Fact]
+        public void A_folder_is_not_the_start_of_another_name_and_says_its_total_with_the_folders_below()
+        {
+            ManyBlocks(182);                                                                        // 7 lines x 13 sections x 2
+            var (one, _) = Call("tia_list_blocks", new JsonObject { ["folder"] = "Line 3/Station_Conveyor_Section_1" });
+            Assert.Equal(2, one!["count"]!.GetValue<int>());                                        // not Section_10, _11 and _12 as well
+            Assert.All(one["items"]!.AsArray(), r => Assert.Equal("Line 3/Station_Conveyor_Section_1", r!["folder"]!.GetValue<string>()));
+            Assert.Single(one["folders"]!.AsArray());
+            Assert.Null(one["folders"]![0]!["with_subfolders"]);                                    // nothing below it
+
+            var (line, _) = Call("tia_list_blocks", new JsonObject { ["folder"] = "Line 3" });
+            Assert.Equal(26, line!["count"]!.GetValue<int>());
+            var top = line["folders"]!.AsArray().Single(f => f!["folder"]!.GetValue<string>() == "Line 3")!;
+            Assert.Equal(0, top["blocks"]!.GetValue<int>());
+            Assert.Equal(26, top["with_subfolders"]!.GetValue<int>());
         }
 
         [Fact]

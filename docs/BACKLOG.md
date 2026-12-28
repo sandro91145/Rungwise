@@ -114,20 +114,24 @@ archive repository.
 
 ### Batch 3 (reviewer, 2026-12-28)
 
-- [ ] **1. The access window hides behind Claude Desktop** (the owner's test, bug 125): the bridge knows that TIA Portal's *Openness access* window is open
+- [x] **1. The access window hides behind Claude Desktop** (done 2026-12-28) (the owner's test, bug 125): the bridge knows that TIA Portal's *Openness access* window is open
   (`OpennessPrompt`), but nothing shows it to the user, and `tia_connect` says so only when its 40 s are over. Two changes. (a) As soon as the window is seen, let TIA Portal's
   own window flash in the taskbar (`FlashWindowEx`, as `LogonDialog` does), once per window. **Only flash:** do not bring it to the front and do not give it the focus, so that nobody
   answers a security question with an Enter meant for another program; never click or answer it. (b) `tia_connect` answers within about 3 s of seeing the window, while the
   attach goes on in the background: what to click, where, and that the window may be behind others. Also new for the comment in `OpennessPrompt`: V20 gave up after 220 s on
   2026-12-28. Test both with a window of your own that has that title, and see the real one only in an announced window.
   *Progress (2026-12-28, `5f25d01`):* both done, tried with own windows of that title (found, the right taskbar button, no focus taken) and in the server: the answer comes at the next look, every
-  0.5 s, for any call that attaches. Next: the real window, announced.
+  0.5 s, for any call that attaches.
+  *Result (V20, the real window, announced, 22:35 UTC):* `tia_connect` answered after 1.1 s; Windows reported TIA Portal's own taskbar button flashing from 0.8 s; Claude Desktop kept the
+  focus. The bridge was stopped and that TIA Portal ended, nobody answered the window.
 - [ ] **2. The first answer in seconds, not minutes** (the owner's test, bug 128): the question "Connect to TIA Portal and list the blocks of my PLC" took about 4 minutes on Line1. In the
   bridge: attach 52 s (the owner's click in it), finding the PLC among 69 devices 16.2 s, the block list 11.4 s. The rest was Claude, working out an overview by folder. Measure first, then:
   (a) `tia_list_blocks` describes up to 500 rows and then sends the 155 that fit: describe only what is sent; (b) half of the list is `IsConsistent` for 100 rows that nobody
   asked for: read it only when asked or when the list is short, and say so in the answer; (c) give each folder its total with all folders below it next to its own count, so that Claude does
   not add up by itself (a run on another bridge got one folder wrong that way); (d) the search for the PLC: look at the devices that can be a PLC first. It still has to know **every** PLC before anything
   is written, and must say when it has not looked at all devices yet. Write the times before and after here.
+  *Before (V20, Line1 copy, TIA Portal just started, `27129bf`):* first list 43.5 s: finding the PLC 28.2 s (devices 6.7, their 1,005 items 15.3, software container 5.9), "compiled" for 100 rows
+  8.0 s, the rest of describing 500 rows 2.9 s. The same list again 5.3 s. *Progress:* (a), (b) and (c) are in; found on the way: bug 129. Next: (d), measured with `HwProbe <pid> plcs`.
 - [ ] **3. Failed changes and the status line in plain words** (the owner's screenshots, bugs 126 and 127): in *Pending changes* a failed line starts with "Error when calling method 'Import' of
   type 'Siemens.Engineering…'" and the real reason is cut off. Put the reason first, in plain words, and the technical text behind it or in the details. Go through every kind of failed change in the
   list on the VM. And the status line said "No TIA Portal V21 is running" to someone who only uses V20: when none runs, name no version, or name all that are installed.
@@ -339,6 +343,9 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-28 20:19 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 204a2ae (v0.15.0-rc.1-208-g204a2ae)
 - 2026-12-28 20:31 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 0710f9b (v0.15.0-rc.1-210-g0710f9b)
 - 2026-12-28 20:34 UTC · V20 Whitelist **removed** Entry (14) (hash fI+AJZpM...), V21 AllowList **removed** Entry (4) (hash fI+AJZpM...) · `C:\Users\tia\AppData\Local\Temp\claude\s\810502032638\scratchpad\rc1\TiaMcpBridge.exe`
+- 2026-12-28 22:35 UTC · started **not on the list**, under the announcement 2026-12-28 22:35 to 23:20 UTC · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-item1\TiaMcpBridge.exe` · hash HtzeOy0P...
+- 2026-12-28 22:35 UTC · started **not on the list**, under the announcement 2026-12-28 22:35 to 23:20 UTC · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-item1\TiaMcpBridge.exe` · hash HtzeOy0P...
+- 2026-12-28 22:36 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-item1\TiaMcpBridge.exe` · commit 27129bf (v0.15.0-rc.2-5-g27129bf)
 
 ## Questions for the reviewer
 
@@ -351,8 +358,6 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 ## Needs the owner
 
-- **Do not answer an Openness prompt on the VM, 2026-12-28 22:35 to 23:20 UTC** (batch 3, item 1: does TIA Portal's taskbar button flash, and does
-  the answer come at once; an empty test project, nothing is written). The session ends that TIA Portal itself.
 - [x] **Faster tests: leave the test folder out of Windows Defender**: done 2026-12-24, about 16:00 UTC, by the owner. Write down here how long both suites take
   now, side by side; if nothing changed, check that the folder in the exclusion is the one the tests write to.
   *Measured 2026-12-24:* both side by side took 7½ to 9 minutes before, 5 minutes after (836 and 853 tests).

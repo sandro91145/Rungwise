@@ -200,7 +200,7 @@ namespace TiaMcpBridge.Mcp
                         job.AnsweredLate = true;
                         Log.Info("tool " + name + " continues in the background after " + job.Seconds + " s" + (asked != null ? ": TIA Portal asks for access" : ""));
                         answer = asked != null ? Reply(id, ToolResult("'" + job.Title + "' waits for the user. Action needed: " + asked + " TIA Portal's button in " +
-                            "the taskbar flashes. Tell the user this now, before the next call. The call goes on in the background and finishes by itself " +
+                            "the taskbar flashes. Tell the user this now, before the next call. The call continues in the background and finishes by itself " +
                             "after the answer (it is NOT cancelled): then call tia_status with wait_seconds=40 for the result. Do not start it again.", isError: false)) : Reply(id, ToolResult("'" + job.Title + "' takes longer than " + (int)CallTimeout.TotalSeconds +
                             " s and continues in the background (it is NOT cancelled). " + ProgressText(late: true) +
                             (MayBePartlyChanged(job) is string partly ? partly + " " : "") +

@@ -13,6 +13,8 @@ using Siemens.Engineering.SW;
 // HwProbe <pid>   reads the hardware of the project open in TIA Portal V20 process <pid> (path must contain "_Test") and
 //                 times, over all device items, the ways the bridge can tell F modules (Safety.IsFModule) and PLC software
 //                 (TiaSession.DiscoverPlcs) apart. Changes nothing.
+// HwProbe <pid> plcs   only the search for the PLCs, device by device: the kinds of devices, what each step costs, and whether the
+//                 items' Classification (CPU) finds the same PLCs. In a new process each time, or the second way is the warm one.
 static class Program
 {
     const string Api = @"C:\Program Files\Siemens\Automation\Portal V20\PublicAPI\V20";
@@ -24,8 +26,8 @@ static class Program
             var file = Path.Combine(Api, new AssemblyName(e.Name).Name + ".dll");
             return File.Exists(file) ? Assembly.LoadFrom(file) : null;
         };
-        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid>"); return 2; }
-        try { return Probe.Run(pid); }
+        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs]"); return 2; }
+        try { return args.Length > 1 ? Probe.Plcs(pid) : Probe.Run(pid); }
         catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
     }
 }
@@ -73,6 +75,51 @@ static class Probe
             var topOnly = Pass("GetService<SoftwareContainer> on depth 1 and 2 only", items, i => true, k => items[k].depth <= 2
                 ? items[k].item.GetService<SoftwareContainer>()?.Software is PlcSoftware : false);
             Console.WriteLine("PLCs found that way: " + topOnly.Count(x => x) + " of " + plc.Count(x => x));
+        }
+        return 0;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static int Plcs(int pid)
+    {
+        var process = TiaPortal.GetProcesses().FirstOrDefault(p => p.Id == pid) ?? throw new InvalidOperationException("No TIA Portal V20 process " + pid + ".");
+        using (var portal = process.Attach())
+        {
+            var project = portal.Projects.First();
+            if (project.Path.FullName.IndexOf("_Test", StringComparison.OrdinalIgnoreCase) < 0)
+                throw new InvalidOperationException("Refused: only projects whose path contains _Test.");
+            long devicesMs = 0, typeMs = 0, topMs = 0, belowMs = 0, classMs = 0, serviceMs = 0;
+            var clock = new Stopwatch();
+            T Time<T>(ref long sum, Func<T> step) { clock.Restart(); try { return step(); } finally { sum += clock.ElapsedTicks; } }
+            var kinds = new SortedDictionary<string, (int devices, int items, int cpus, int plcs, int plcsNotCpu, int cpuDepth)>(StringComparer.Ordinal);
+            foreach (var device in Time(ref devicesMs, () => Devices(project).ToList()))
+            {
+                var type = Time(ref typeMs, () => { try { return device.TypeIdentifier ?? "(none)"; } catch (Exception e) { return e.GetType().Name; } });
+                // GSD devices: only the kind, not each maker's file
+                if (type.StartsWith("GSD", StringComparison.OrdinalIgnoreCase) || type.StartsWith("System:Device.GSD", StringComparison.OrdinalIgnoreCase)) type = type.Split('/', '.')[0] + " (GSD)";
+                kinds.TryGetValue(type, out var k);
+                k.devices++;
+                var level = Time(ref topMs, () => device.DeviceItems.ToList());
+                for (var depth = 1; level.Count > 0; depth++)
+                {
+                    foreach (var item in level)
+                    {
+                        k.items++;
+                        var cpu = Time(ref classMs, () => { try { return item.Classification.ToString() == "CPU"; } catch { return false; } });
+                        var plc = Time(ref serviceMs, () => item.GetService<SoftwareContainer>()?.Software is PlcSoftware);
+                        if (cpu) { k.cpus++; k.cpuDepth = Math.Max(k.cpuDepth, depth); }
+                        if (plc) { k.plcs++; if (!cpu) k.plcsNotCpu++; }
+                    }
+                    level = Time(ref belowMs, () => level.SelectMany(i => i.DeviceItems).ToList());
+                }
+                kinds[type] = k;
+            }
+            foreach (var k in kinds)
+                Console.WriteLine(k.Key + ": " + k.Value.devices + " devices, " + k.Value.items + " items, " + k.Value.cpus + " classified CPU (deepest at " + k.Value.cpuDepth + "), " +
+                                  k.Value.plcs + " with PLC software, " + k.Value.plcsNotCpu + " of them not classified CPU");
+            long Ms(long ticks) => ticks * 1000 / Stopwatch.Frequency;
+            Console.WriteLine("devices " + Ms(devicesMs) + " ms, their type " + Ms(typeMs) + " ms, items at the top " + Ms(topMs) + " ms, items below " + Ms(belowMs) +
+                              " ms, Classification " + Ms(classMs) + " ms, software container " + Ms(serviceMs) + " ms");
         }
         return 0;
     }

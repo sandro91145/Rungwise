@@ -262,19 +262,19 @@ Rules:
                 {
                     Name = "tia_list_blocks",
                     Title = "List blocks",
-                    Description = "Lists program blocks (OB, FB, FC, DB) and PLC data types (UDT) with folder, number and language, and the folders that match " +
-                                  "the filters with their block count. consistent=false: not compiled (read for the first " + PlcOps.ConsistencyRows + " items only; " +
-                                  "the answer says so).",
+                    Description = "Lists program blocks (OB, FB, FC, DB) and PLC data types (UDT) with folder, number and language, and the folders " +
+                                  "with their own count and the total with_subfolders. consistent=false: not compiled (read for short lists or with check_compiled).",
                     InputSchema = new Schema()
                         .Str("plc", PlcArg)
-                        .Str("folder", "Only items in this folder (and below), e.g. 'Conveyors/Motors'.")
+                        .Str("folder", "Only this folder and below, e.g. 'Conveyors/Motors'.")
                         .Str("name_contains", "Only items whose name contains this text.")
                         .Bool("include_types", "Also list PLC data types.", true)
-                        .Int("limit", "Most items to return (default: up to 500, as many as keep the answer short).", 500)
-                        .Bool("include_folders", "Also list the folders that match the filters (false keeps a quick lookup short).", true)
+                        .Int("limit", "Most items to return (default: as many as fit).", 500)
+                        .Bool("include_folders", "Also list the folders.", true)
+                        .Bool("check_compiled", "Also read 'consistent' (slow).", false)
                         .Build(),
                     Handler = a => (object)NoPlc(s, a, "items") ?? PlcOps.ListBlocks(s.ResolvePlc(a.Str("plc")), a.Str("folder"), a.Str("name_contains"),
-                        a.Bool("include_types", true), a.Int("limit"), a.Bool("include_folders", true)),
+                        a.Bool("include_types", true), a.Int("limit"), a.Bool("include_folders", true), a.Bool("check_compiled", false)),
                 },
                 new Tool
                 {
