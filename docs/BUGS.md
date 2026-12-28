@@ -145,3 +145,5 @@ Commits before 2026-12-20 are in the older, private repository.
 | 117 | 2026-12-24 | 2026-12-24 | small | VM | old | Offline: an export that lacks only safety blocks of a library was told to be exported again, which may change nothing | 4a9b5f4 |
 | 118 | 2026-12-24 | 2026-12-24 | serious | reviewer | old | tia_import_xml over a block or data type dropped its comments and titles in the languages the new XML does not have, without a word | bb8c2b7 |
 | 119 | 2026-12-24 | 2026-12-24 | serious | VM | old | The compare of two very long texts (over about 5,000 lines each) called nearly every line changed, equal ones too: 50 new start values in a big DB read "10648 lines changed" | a6658b0 |
+| 120 | 2026-12-28 | 2026-12-28 | annoying | VM | old | At 125 % to 200 % Windows scaling only the texts of the app grew: texts in the drawings were cut off, columns, tabs and icons stayed small, and on a laptop at 150 % three buttons were hidden | 5d9657a |
+| 121 | 2026-12-28 | 2026-12-28 | annoying | VM | old | In a narrow window of the app the buttons for files and export folders were hidden behind Review, at any scaling | 5d9657a |

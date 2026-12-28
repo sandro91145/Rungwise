@@ -50,7 +50,7 @@ archive repository.
   folders, FBD / F_FBD / GRAPH / SCL blocks, instance DBs, `.liblink` files); timing and the full compare run against
   the owner's export, results written here without its contents.
 
-- [ ] **Three more real projects** (the owner, 2026-12-14: archives in the VM, outside the repository): unpacked as `_Zap_Test` copies in
+- [x] **Three more real projects** (done 2026-12-28) (the owner, 2026-12-14: archives in the VM, outside the repository): unpacked as `_Zap_Test` copies in
   `C:\Projects`, the archives stay untouched. Read every block, GRAPH sequence and tag table of each on V20 and fix what fails. Then run
   the release candidate on one of them (*Another project*). Only counts and times here, no plant data in the repository.
   *Progress:* first project (V20, 2026-12-14): 1,258 blocks, 17 GRAPH, 1,609 calls in 23 min, only the F-OB refused (as it
@@ -62,7 +62,11 @@ archive repository.
   are still refused for that reason (1 FBD, 3 GRAPH), and the F-OB, as it should be: **1,456 of 1,461 read**. About 2,070 calls, median 1 s a block, longest 13.8 s,
   no other error, longest answer 50 KB (the block list apart). TIA Portal asked for nothing. The compile's own counts and the reasons for the 4 are not known:
   the script that made the call stopped waiting too early (`Call-Bridge.ps1`, fixed). Closed without saving; the project file is unchanged.
-  Left: the release candidate on one of the three.
+  *The release candidate on the second project (V20, 2026-12-28, a build of rc.1's commit `763d7e6`, started `--read-only`):* opened in 79 s; 103 calls in 176 s:
+  all 26 GRAPH sequences, 4 blocks of every other kind and language, the tag tables, three refusals; median 0.8 s, longest 66 s (the first question, TIA Portal
+  still loading). Nothing failed: the F-OB was refused as it should be, and so were writing, saving and closing with save. First search 114 s, later ones 3.4 s.
+  Today's `main` (`72ed851`) gave the same answers to the same calls in 117 s, its lists about a third shorter; it differs only where it was fixed since (rc.1
+  finds 0 uses of a `%M` address that is used once, and names library types differently). Nothing was written.
 - [ ] **What a long wait looks like in Claude Desktop** (reviewer, 2026-12-14): an MCP client sees the progress texts
   only after 40 s. On the F-CPU copy with TIA Portal freshly started, ask Claude Desktop for the block list and note
   what the user sees during the 34 s; if it looks hung, make the first answer (or `tia_status`) say what to expect.
@@ -95,6 +99,8 @@ archive repository.
 - [ ] **The app at 150 % and 200 % scaling** (reviewer, 2026-12-21, batch 2): set the VM user's display scaling to 150 %
   and 200 %, open every window and view of the app (tree, compare, pending changes, activity, export views): nothing cut
   off or overlapping, keyboard still works. Fix what is wrong; set the scaling back.
+  *Progress (2026-12-28):* at a real 150 % (1920x1080) nothing but the texts grew: bugs 120 and 121, fixed. Next: every window again with the new build at 150 %
+  and 200 %. This screen (1918x878) offers 125 % at most; the resolution has to be set too, and back.
 
 ## After 1.0 (feature freeze until then)
 
@@ -274,6 +280,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-24 15:25 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 2a80a84 (v0.15.0-rc.1-190-g2a80a84)
 - 2026-12-24 15:51 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit d67e36f (v0.15.0-rc.1-192-gd67e36f)
 - 2026-12-24 16:13 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 992debe (v0.15.0-rc.1-195-g992debe)
+- 2026-12-28 19:24 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\810502032638\scratchpad\rc1\TiaMcpBridge.exe` · commit 763d7e6 (v0.15.0-rc.1)
+- 2026-12-28 19:24 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 72ed851 (v0.15.0-rc.1-199-g72ed851)
 
 ## Questions for the reviewer
 
