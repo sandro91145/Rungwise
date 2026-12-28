@@ -25,6 +25,10 @@ exports tell which is older. Both export folder windows, and the one for a singl
 **The app with the keyboard.** After Enter opened a block the focus stays in the tree, Down in the search box goes to the first hit, and Escape closes *Open
 project*. Tabs of the same name say which folder they are from, or that they are from TIA Portal; a block that waits says what for.
 
+**The app at 125 %, 150 % and 200 % Windows scaling.** Only the texts grew before: columns, tabs, bars and icons kept their size, the texts in LAD, FBD and GRAPH
+drawings were cut off at the bottom, and on a laptop at 150 % the three buttons for files and export folders were hidden behind *Review*. Now everything grows
+together. In a narrow window, at any scaling, buttons shrink to their icons instead of disappearing.
+
 **A few changes in a very long block are shown as those few.** The compare of two texts of more than about 5,000 lines (a DB with 10,000 members) marked nearly every line as changed,
 equal ones too. This also goes for the compare of two exports.
 

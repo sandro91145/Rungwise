@@ -188,7 +188,7 @@ namespace TiaMcpBridge.App
             AutoScroll = true;
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            AutoScrollMinSize = new Size((int)diagram.Width + 8, (int)diagram.Height + 8);
+            AutoScrollMinSize = new Size((int)((diagram.Width + 8) * Theme.UiScale), (int)((diagram.Height + 8) * Theme.UiScale));
             BackColor = Theme.Current.Surface;
         }
 
@@ -206,14 +206,15 @@ namespace TiaMcpBridge.App
             var hit = hits.FirstOrDefault(h => h.Key == selected);
             if (hit == null || ClientSize.Height == 0) return;
             var top = -AutoScrollPosition.Y;
-            if (hit.Y < top || hit.Y + hit.H > top + ClientSize.Height)
-                AutoScrollPosition = new Point(-AutoScrollPosition.X, (int)Math.Max(0, hit.Y - ClientSize.Height / 3f));
+            var f = Theme.UiScale;
+            if (hit.Y * f < top || (hit.Y + hit.H) * f > top + ClientSize.Height)
+                AutoScrollPosition = new Point(-AutoScrollPosition.X, (int)Math.Max(0, hit.Y * f - ClientSize.Height / 3f));
         }
 
         GraphHit HitAt(Point p)
         {
-            var x = p.X - AutoScrollPosition.X;
-            var y = p.Y - AutoScrollPosition.Y;
+            var x = (p.X - AutoScrollPosition.X) / Theme.UiScale;
+            var y = (p.Y - AutoScrollPosition.Y) / Theme.UiScale;
             // a step wins over the transition below it when both are hit
             return hits.FirstOrDefault(h => h.Key[0] == 'S' && h.Contains(x, y)) ?? hits.FirstOrDefault(h => h.Contains(x, y));
         }
@@ -250,6 +251,7 @@ namespace TiaMcpBridge.App
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TranslateTransform(AutoScrollPosition.X, AutoScrollPosition.Y);
+            g.ScaleTransform(Theme.UiScale, Theme.UiScale);
             foreach (var h in hits)
             {
                 // the selected step and its transitions are marked, like TIA Portal's frame
@@ -324,8 +326,8 @@ namespace TiaMcpBridge.App
             g.Clear(hover && Enabled ? p.Hover : p.SurfaceAlt);
             using (var line = new Pen(p.Border)) g.DrawLine(line, 0, Height - 1, Width, Height - 1);
             var color = Enabled ? p.Text : p.Muted;
-            Icons.Draw(g, open && Enabled ? "chevron-down" : "chevron-right", new RectangleF(8, (Height - 12) / 2f, 12, 12), p.Muted, 1.6f);
-            TextRenderer.DrawText(g, Text + "  (" + count + ")", Font, new Rectangle(26, 0, Width - 30, Height), color,
+            Icons.Draw(g, open && Enabled ? "chevron-down" : "chevron-right", new RectangleF(Theme.Px(8), (Height - Theme.Px(12)) / 2f, Theme.Px(12), Theme.Px(12)), p.Muted, 1.6f);
+            TextRenderer.DrawText(g, Text + "  (" + count + ")", Font, new Rectangle(Theme.Px(26), 0, Width - Theme.Px(30), Height), color,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 
@@ -358,7 +360,7 @@ namespace TiaMcpBridge.App
         {
             var p = Theme.Current;
             e.Graphics.Clear(selected ? p.AccentSoft : hover ? p.Hover : p.Surface);
-            TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(28, 0, Width - 32, Height), p.Text,
+            TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(Theme.Px(28), 0, Width - Theme.Px(32), Height), p.Text,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 
@@ -381,7 +383,7 @@ namespace TiaMcpBridge.App
         {
             var p = Theme.Current;
             e.Graphics.Clear(p.Surface);
-            TextRenderer.DrawText(e.Graphics, Text, Bold ? Theme.Semibold(9.5f) : Theme.Font(8.5f), new Rectangle(Bold ? 10 : 14, 0, Width - 16, Height),
+            TextRenderer.DrawText(e.Graphics, Text, Bold ? Theme.Semibold(9.5f) : Theme.Font(8.5f), new Rectangle(Theme.Px(Bold ? 10 : 14), 0, Width - Theme.Px(16), Height),
                 Bold ? p.Text : p.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 

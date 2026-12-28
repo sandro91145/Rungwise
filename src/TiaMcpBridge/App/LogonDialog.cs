@@ -26,8 +26,7 @@ namespace TiaMcpBridge.App
         {
             Text = "Log on - " + request.ProjectName;
             Font = Theme.Font(9f);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.None;   // Theme.ScaleToScreen, once the controls are there
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = false;
             ShowIcon = false;
@@ -100,6 +99,7 @@ namespace TiaMcpBridge.App
             AcceptButton = ok;
             CancelButton = cancel;
 
+            Theme.ScaleToScreen(this);
             HandleCreated += (s, e) => Theme.ApplyTitleBar(this);
             Load += (s, e) => Theme.Apply(this);
             Shown += (s, e) =>
@@ -236,7 +236,7 @@ namespace TiaMcpBridge.App
             BackColor = Color.Transparent;
         }
 
-        protected override void OnPaint(PaintEventArgs e) => Icons.Draw(e.Graphics, icon, new RectangleF(1, 1, 20, 20), Theme.Current.Accent, 1.8f);
+        protected override void OnPaint(PaintEventArgs e) => Icons.Draw(e.Graphics, icon, new RectangleF(1, 1, Width - 2, Height - 2), Theme.Current.Accent, 1.8f);
     }
 
     /// <summary>"Open project" with the recently used projects, like TIA Portal's start page.</summary>
@@ -249,8 +249,7 @@ namespace TiaMcpBridge.App
         {
             Text = "Open project";
             Font = Theme.Font(9f);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.None;   // Theme.ScaleToScreen, once the controls are there
             StartPosition = FormStartPosition.CenterParent;
             ClientSize = new Size(760, 380);
             MinimumSize = new Size(520, 300);
@@ -295,6 +294,7 @@ namespace TiaMcpBridge.App
             AcceptButton = open;
             CancelButton = cancel;   // Escape
 
+            Theme.ScaleToScreen(this);
             HandleCreated += (s, e) => Theme.ApplyTitleBar(this);
             Load += (s, e) => Theme.Apply(this);
         }

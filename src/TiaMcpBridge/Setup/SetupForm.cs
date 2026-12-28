@@ -31,8 +31,7 @@ namespace TiaMcpBridge.Setup
         {
             Text = "TIA MCP Bridge Setup";
             Font = new Font("Segoe UI", 9F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.None;   // Theme.ScaleToScreen, once the controls are there
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(800, 720);
             MinimumSize = new Size(700, 560);
@@ -137,6 +136,7 @@ namespace TiaMcpBridge.Setup
             root.Controls.Add(output);
 
             FormClosed += (s, e) => { if (deleteInstallDirOnClose) SetupActions.ScheduleInstallDirDeletion(); };
+            App.Theme.ScaleToScreen(this);
             HandleCreated += (s, e) => App.Theme.ApplyTitleBar(this);
             Load += (s, e) => { App.Theme.Apply(this); App.Theme.FitToScreen(this); };
             Shown += (s, e) => RefreshChecks();
@@ -223,6 +223,7 @@ namespace TiaMcpBridge.Setup
                 }
             }
             checksTable.ResumeLayout();
+            App.Theme.ScaleToScreen(checksTable);
             App.Theme.Apply(checksTable);
 
             // version list

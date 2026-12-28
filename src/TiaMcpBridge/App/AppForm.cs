@@ -69,8 +69,7 @@ namespace TiaMcpBridge.App
         {
             Text = "TIA MCP Bridge " + BridgeVersion.Text;
             Font = Theme.Font(9f);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.None;   // Theme.ScaleToScreen, once the controls are there
             StartPosition = FormStartPosition.CenterScreen;
             var area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1400, 900);
             ClientSize = new Size(Math.Min(1320, area.Width - 40), Math.Min(820, area.Height - 60));
@@ -106,17 +105,38 @@ namespace TiaMcpBridge.App
             var rightGroup = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, Padding = new Padding(0, 12, 0, 0) };
             reviewButton = new FlatButton("Review: off", "lock", (s, e) => ToggleReviewMode(),
                 "Review first: Claude's changes do not go into TIA Portal directly; they wait under 'Pending changes' until you apply them.");
+            var activityButton = new FlatButton("Activity", "activity", (s, e) => StartSelf("--dashboard"), "Activity & backups: what Claude did, restore earlier versions of blocks");
             rightGroup.Controls.AddRange(new Control[]
             {
                 reviewButton,
                 pill,
-                new FlatButton("Activity", "activity", (s, e) => StartSelf("--dashboard"), "Activity & backups: what Claude did, restore earlier versions of blocks"),
+                activityButton,
                 new FlatButton("", "gear", (s, e) => StartSelf("--setup"), "Setup") { IconOnly = true },
                 themeButton,
             });
             header.Controls.Add(actions);
             header.Controls.Add(rightGroup);
             header.Controls.Add(brand);
+            // a narrow window: buttons shrink to their icons (the hover text says what they do) before the last ones are hidden behind
+            // "Review", as the three for files and exports were at 150% (2026-12-28)
+            var fitting = false;
+            void FitHeader()
+            {
+                if (fitting) return;
+                fitting = true;
+                try
+                {
+                    var words = new[] { activityButton, refreshButton, openProjectButton, connectButton, compileButton };
+                    foreach (var button in words) button.IconOnly = false;
+                    brand.Width = Theme.Px(230);
+                    bool Fits() => actions.PreferredSize.Width <= header.ClientSize.Width - header.Padding.Horizontal - brand.Width - rightGroup.PreferredSize.Width;
+                    foreach (var button in words) { if (Fits()) break; button.IconOnly = true; }
+                    if (!Fits()) brand.Width = Theme.Px(38);   // the logo
+                }
+                finally { fitting = false; }
+            }
+            header.SizeChanged += (s, e) => FitHeader();
+            rightGroup.SizeChanged += (s, e) => FitHeader();
 
             infoBar = new Banner { Dock = DockStyle.Top, Visible = false };
 
@@ -306,13 +326,13 @@ namespace TiaMcpBridge.App
             Theme.Changed += themeChanged;
             FormClosed += (s, e) => Theme.Changed -= themeChanged;
             HandleCreated += (s, e) => Theme.ApplyTitleBar(this);
+            Theme.ScaleToScreen(this);
 
             Load += (s, e) =>
             {
                 Theme.FitToScreen(this);
-                var scale = CurrentAutoScaleDimensions.Width / 96f;   // 1.5 at 150%: the side panel and the bottom list keep their room
-                main.SplitterDistance = (int)(330 * scale);
-                right.SplitterDistance = Math.Max((int)(220 * scale), right.Height - (int)(230 * scale));
+                main.SplitterDistance = Theme.Px(330);   // the side panel and the bottom list keep their room at 150% too
+                right.SplitterDistance = Math.Max(Theme.Px(220), right.Height - Theme.Px(230));
                 ShowWelcome();
                 UpdateButtons();
                 if (!File.Exists(SetupPaths.InstalledExe) && !SetupPaths.RunningFromInstallDir)
@@ -404,6 +424,7 @@ namespace TiaMcpBridge.App
                 dialog.Controls.Add(list);
                 dialog.Controls.Add(ok);
                 dialog.AcceptButton = ok;
+                Theme.ScaleToScreen(dialog);
                 dialog.KeyPreview = true;
                 dialog.KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) dialog.DialogResult = DialogResult.Cancel; };
                 return dialog.ShowDialog(this) == DialogResult.OK ? Convert.ToInt32(processes[list.SelectedIndex]["process_id"]) : (int?)null;
@@ -1251,6 +1272,7 @@ namespace TiaMcpBridge.App
         {
             foreach (Control c in page.Controls.Cast<Control>().ToList()) { page.Controls.Remove(c); c.Dispose(); }
             content.Dock = DockStyle.Fill;
+            Theme.ScaleToScreen(content);
             page.Controls.Add(content);
             Theme.Apply(content);
         }
@@ -1501,14 +1523,15 @@ namespace TiaMcpBridge.App
 
         static ImageList BuildIcons()
         {
-            var list = new ImageList { ImageSize = new Size(16, 16), ColorDepth = ColorDepth.Depth32Bit };
+            var list = new ImageList { ImageSize = new Size(Theme.Px(16), Theme.Px(16)), ColorDepth = ColorDepth.Depth32Bit };
             void Badge(string key, Color color, string letters)
             {
-                var bmp = new Bitmap(16, 16);
+                var bmp = new Bitmap(Theme.Px(16), Theme.Px(16));
                 using (var g = Graphics.FromImage(bmp))
-                using (var font = new Font("Segoe UI", letters.Length > 2 ? 4.9f : 6.0f, FontStyle.Bold))
+                using (var font = new Font("Segoe UI", (letters.Length > 2 ? 4.9f : 6.0f) * 96 / 72, FontStyle.Bold, GraphicsUnit.Pixel))
                 {
                     g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    g.ScaleTransform(bmp.Width / 16f, bmp.Height / 16f);
                     g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
                     Theme.FillRounded(g, color, new RectangleF(0.5f, 1.5f, 15, 13), 3.5f);
                     using (var f = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
@@ -1518,10 +1541,11 @@ namespace TiaMcpBridge.App
             }
             void Folder()
             {
-                var bmp = new Bitmap(16, 16);
+                var bmp = new Bitmap(Theme.Px(16), Theme.Px(16));
                 using (var g = Graphics.FromImage(bmp))
                 {
                     g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    g.ScaleTransform(bmp.Width / 16f, bmp.Height / 16f);
                     Theme.FillRounded(g, Color.FromArgb(234, 160, 40), new RectangleF(1, 2.5f, 7, 4), 1.5f);
                     Theme.FillRounded(g, Color.FromArgb(245, 182, 66), new RectangleF(1, 4.5f, 14, 9.5f), 2);
                 }

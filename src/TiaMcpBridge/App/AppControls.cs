@@ -76,6 +76,7 @@ namespace TiaMcpBridge.App
         BlockView view;
         DiagramPainter painter;
         float zoom = 1f;
+        float Factor => zoom * Theme.UiScale;   // 100 % is TIA Portal's size on this screen
         const int Pad = 22;
         const float CollapsedHeight = 30;
         const float TitleHitHeight = 22;
@@ -114,7 +115,7 @@ namespace TiaMcpBridge.App
             UpdateSize();
             float top = Pad;
             for (var i = 0; i < network; i++) top += PartHeight(i);
-            AutoScrollPosition = new Point(0, (int)Math.Max(0, (top - 8) * zoom));
+            AutoScrollPosition = new Point(0, (int)Math.Max(0, (top - 8) * Factor));
             Invalidate();
             CollapsedChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -123,8 +124,8 @@ namespace TiaMcpBridge.App
         string OperandAt(Point client)
         {
             if (view == null) return null;
-            var x = (client.X - AutoScrollPosition.X) / zoom;
-            var y = (client.Y - AutoScrollPosition.Y) / zoom;
+            var x = (client.X - AutoScrollPosition.X) / Factor;
+            var y = (client.Y - AutoScrollPosition.Y) / Factor;
             float top = Pad;
             for (var i = 0; i < view.Parts.Count; i++)
             {
@@ -245,15 +246,15 @@ namespace TiaMcpBridge.App
             if (view == null) { AutoScrollMinSize = Size.Empty; return; }
             float height = 0;
             for (var i = 0; i < view.Parts.Count; i++) height += PartHeight(i);
-            AutoScrollMinSize = new Size((int)(view.Width * zoom) + 2 * Pad, (int)(height * zoom) + 2 * Pad);
+            AutoScrollMinSize = new Size((int)(view.Width * Factor) + 2 * Theme.Px(Pad), (int)(height * Factor) + 2 * Theme.Px(Pad));
         }
 
         /// <summary>The network whose title line is at this point (diagram coordinates), or -1.</summary>
         int TitleAt(Point client)
         {
             if (view == null) return -1;
-            var x = (client.X - AutoScrollPosition.X) / zoom;
-            var y = (client.Y - AutoScrollPosition.Y) / zoom;
+            var x = (client.X - AutoScrollPosition.X) / Factor;
+            var y = (client.Y - AutoScrollPosition.Y) / Factor;
             if (x > Pad + Math.Max(400, view.Width)) return -1;
             float top = Pad;
             for (var i = 0; i < view.Parts.Count; i++)
@@ -308,9 +309,9 @@ namespace TiaMcpBridge.App
             painter.Highlight = highlight;
             var g = e.Graphics;
             g.TranslateTransform(AutoScrollPosition.X, AutoScrollPosition.Y);
-            g.ScaleTransform(zoom, zoom);
-            var visibleTop = (-AutoScrollPosition.Y + e.ClipRectangle.Top) / zoom - Pad;
-            var visibleBottom = (-AutoScrollPosition.Y + e.ClipRectangle.Bottom) / zoom;
+            g.ScaleTransform(Factor, Factor);
+            var visibleTop = (-AutoScrollPosition.Y + e.ClipRectangle.Top) / Factor - Pad;
+            var visibleBottom = (-AutoScrollPosition.Y + e.ClipRectangle.Bottom) / Factor;
             float y = Pad;
             for (var i = 0; i < view.Parts.Count; i++)
             {
@@ -359,7 +360,7 @@ namespace TiaMcpBridge.App
             using (var bar = new SolidBrush(color))
                 g.FillRectangle(bar, 1, top - 3, 4, Math.Max(18, height - 6));
             var label = MarkLabel(kind);
-            using (var font = new Font("Segoe UI", 7.5f, FontStyle.Bold))
+            using (var font = new Font("Segoe UI", 10f, FontStyle.Bold, GraphicsUnit.Pixel))
             using (var brush = new SolidBrush(color))
             {
                 var size = g.MeasureString(label, font);
@@ -536,7 +537,7 @@ namespace TiaMcpBridge.App
             {
                 if (placed || block.Interface.Count == 0 || split.Height < 200) return;
                 placed = true;
-                split.SplitterDistance = Math.Min(180, Math.Max(60, 24 + block.Interface.Count * 18));
+                split.SplitterDistance = Theme.Px(Math.Min(180, Math.Max(60, 24 + block.Interface.Count * 18)));
             };
         }
     }

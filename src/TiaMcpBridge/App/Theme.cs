@@ -414,7 +414,7 @@ namespace TiaMcpBridge.App
             grid.GridColor = p.Border;
             grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
             grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
-            grid.ColumnHeadersHeight = 30;
+            grid.ColumnHeadersHeight = Px(30);
             grid.ColumnHeadersDefaultCellStyle.BackColor = p.SurfaceAlt;
             grid.ColumnHeadersDefaultCellStyle.ForeColor = p.Muted;
             grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = p.SurfaceAlt;
@@ -425,7 +425,7 @@ namespace TiaMcpBridge.App
             grid.DefaultCellStyle.SelectionBackColor = p.AccentSoft;
             grid.DefaultCellStyle.SelectionForeColor = p.Text;
             grid.DefaultCellStyle.Padding = new Padding(6, 0, 0, 0);
-            grid.RowTemplate.Height = 26;
+            grid.RowTemplate.Height = Px(26);
         }
 
         // ------------------------------------------------------------------ drawing helpers
@@ -463,6 +463,54 @@ namespace TiaMcpBridge.App
             if (size == form.Size && area.Contains(form.Bounds)) return;
             form.Size = size;
             form.Location = new Point(area.Left + (area.Width - size.Width) / 2, area.Top + (area.Height - size.Height) / 2);
+        }
+
+        // ------------------------------------------------------------------ Windows scaling
+
+        [ThreadStatic] internal static float? ScaleForTest;
+        static float uiScale;
+
+        /// <summary>Windows' display scaling as this process sees it: 1 at 100%, 1.5 at 150%. Fonts (in points) follow it by themselves, pixels do not.</summary>
+        public static float UiScale
+        {
+            get
+            {
+                if (ScaleForTest.HasValue) return ScaleForTest.Value;
+                if (uiScale == 0)
+                    try { using (var g = Graphics.FromHwnd(IntPtr.Zero)) uiScale = Math.Max(1f, g.DpiX / 96f); }
+                    catch { uiScale = 1f; }
+                return uiScale;
+            }
+        }
+
+        /// <summary>A length written for 100%, in the pixels of this screen.</summary>
+        public static int Px(int at100) => (int)Math.Round(at100 * UiScale);
+
+        static readonly ConditionalWeakTable<Control, object> scaled = new ConditionalWeakTable<Control, object>();
+
+        /// <summary>
+        /// Brings a window or a view built for 100% to the screen's scaling, each control once: at the end of a window's constructor,
+        /// and when a complete view is added later (never a part of one that is still to be put into a frame: it would grow twice). WinForms' own AutoScale did nothing here (2026-12-28, at a real
+        /// 150%): it ran at the top of the constructor, before the window had any controls, so only the texts grew.
+        /// </summary>
+        public static void ScaleToScreen(Control root)
+        {
+            var f = UiScale;
+            if (f == 1f) return;
+            if (scaled.TryGetValue(root, out _)) { foreach (Control c in root.Controls) ScaleToScreen(c); return; }
+            root.Scale(new SizeF(f, f));
+            Finish(root);
+
+            void Finish(Control c)
+            {
+                if (scaled.TryGetValue(c, out _)) return;
+                scaled.Add(c, null);
+                // what Control.Scale leaves as it is
+                if (c is ListView list) foreach (ColumnHeader column in list.Columns) column.Width = Px(column.Width);
+                else if (c is ModernTree tree) tree.ItemHeight = Px(tree.ItemHeight);
+                else if (c is DataGridView grid) foreach (DataGridViewColumn column in grid.Columns) { if (column.InheritedAutoSizeMode == DataGridViewAutoSizeColumnMode.None) column.Width = Px(column.Width); }
+                foreach (Control child in c.Controls) Finish(child);
+            }
         }
 
         public static void DrawRounded(Graphics g, Color color, RectangleF r, float radius, float width = 1f)

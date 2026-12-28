@@ -122,8 +122,11 @@ namespace TiaMcpBridge.App
         void UpdateWidth()
         {
             var textW = IconOnly || string.IsNullOrEmpty(Text) ? 0 : TextRenderer.MeasureText(Text, Font).Width;
-            Width = IconOnly ? 34 : (Icon != null ? 30 : 14) + textW + 12;
+            Width = IconOnly ? Theme.Px(34) : Theme.Px(Icon != null ? 42 : 26) + textW;
         }
+
+        // the width comes from the text, which has the screen's size already
+        protected override void ScaleControl(SizeF factor, BoundsSpecified specified) { base.ScaleControl(factor, specified); UpdateWidth(); }
 
         public void ApplyTheme(Palette p) => Invalidate();
 
@@ -152,11 +155,12 @@ namespace TiaMcpBridge.App
                 if (Enabled && (hover || pressed)) Theme.FillRounded(g, pressed ? p.AccentSoft : p.Hover, r, 6);
                 fore = Enabled ? p.Text : Color.FromArgb(120, p.Muted);
             }
-            var x = 8f;
+            float x = Theme.Px(8);
             if (Icon != null)
             {
-                Icons.Draw(g, Icon, new RectangleF(IconOnly ? (Width - 16) / 2f : x, (Height - 16) / 2f, 16, 16), Primary ? fore : Enabled ? (hover ? p.Accent : p.Muted) : fore);
-                x += 22;
+                var size = Theme.Px(16);
+                Icons.Draw(g, Icon, new RectangleF(IconOnly ? (Width - size) / 2f : x, (Height - size) / 2f, size, size), Primary ? fore : Enabled ? (hover ? p.Accent : p.Muted) : fore);
+                x += Theme.Px(22);
             }
             if (!IconOnly && !string.IsNullOrEmpty(Text))
                 TextRenderer.DrawText(g, Text, Font, new Rectangle((int)x, 0, Width - (int)x - 4, Height), fore, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
@@ -227,14 +231,14 @@ namespace TiaMcpBridge.App
             var p = Theme.Current;
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            var top = (Height - 28) / 2;
-            Icons.Draw(g, "logo", new RectangleF(0, top, 28, 28), p.Accent);
+            int logo = Theme.Px(28), left = Theme.Px(38), top = (Height - logo) / 2;
+            Icons.Draw(g, "logo", new RectangleF(0, top, logo, logo), p.Accent);
             if (string.IsNullOrEmpty(project))
-                TextRenderer.DrawText(g, "TIA MCP Bridge", Theme.Semibold(11f), new Rectangle(38, 0, Width - 38, Height), p.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(g, "TIA MCP Bridge", Theme.Semibold(11f), new Rectangle(left, 0, Width - left, Height), p.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
             else
             {
-                TextRenderer.DrawText(g, "TIA MCP Bridge", Theme.Semibold(10.5f), new Point(38, top - 3), p.Text, TextFormatFlags.NoPrefix);
-                TextRenderer.DrawText(g, project, Theme.Font(8.5f), new Rectangle(38, top + 16, Width - 40, 16), p.Muted, TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+                TextRenderer.DrawText(g, "TIA MCP Bridge", Theme.Semibold(10.5f), new Point(left, top - Theme.Px(3)), p.Text, TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(g, project, Theme.Font(8.5f), new Rectangle(left, top + Theme.Px(16), Width - left - 2, Theme.Px(16)), p.Muted, TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
             }
         }
     }
@@ -259,9 +263,13 @@ namespace TiaMcpBridge.App
         {
             state = s;
             Text = text;
-            Width = TextRenderer.MeasureText(text ?? "", Font).Width + 34;
+            UpdateWidth();
             Invalidate();
         }
+
+        void UpdateWidth() => Width = TextRenderer.MeasureText(Text ?? "", Font).Width + Theme.Px(34);
+
+        protected override void ScaleControl(SizeF factor, BoundsSpecified specified) { base.ScaleControl(factor, specified); UpdateWidth(); }
 
         public void ApplyTheme(Palette p) => Invalidate();
 
@@ -274,8 +282,8 @@ namespace TiaMcpBridge.App
             Theme.FillRounded(g, p.SurfaceAlt, r, Height / 2f);
             Theme.DrawRounded(g, p.Border, r, Height / 2f);
             var dot = state == State.Connected ? p.Success : state == State.Busy ? p.Warning : state == State.Error ? p.Error : p.Muted;
-            using (var b = new SolidBrush(dot)) g.FillEllipse(b, 11, Height / 2f - 4, 8, 8);
-            TextRenderer.DrawText(g, Text, Font, new Rectangle(24, 0, Width - 28, Height), p.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            using (var b = new SolidBrush(dot)) g.FillEllipse(b, Theme.Px(11), (Height - Theme.Px(8)) / 2f, Theme.Px(8), Theme.Px(8));
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(Theme.Px(24), 0, Width - Theme.Px(28), Height), p.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
         }
     }
 
@@ -350,8 +358,8 @@ namespace TiaMcpBridge.App
             if (Box == null) return;   // layout runs while the constructor sets the size
             var h = Math.Max(Box.PreferredHeight, Font.Height + 2);
             var top = (Height - h) / 2;
-            Box.SetBounds(32, top, Math.Max(10, Width - 40), h);
-            placeholder?.SetBounds(32, top, Math.Max(10, Width - 40), h);
+            Box.SetBounds(Theme.Px(32), top, Math.Max(10, Width - Theme.Px(40)), h);
+            placeholder?.SetBounds(Theme.Px(32), top, Math.Max(10, Width - Theme.Px(40)), h);
         }
 
         protected override void OnSizeChanged(EventArgs e)
@@ -382,7 +390,7 @@ namespace TiaMcpBridge.App
             var r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
             Theme.FillRounded(g, p.Surface, r, 7);
             Theme.DrawRounded(g, focused ? p.Accent : p.Border, r, 7, focused ? 1.5f : 1f);
-            Icons.Draw(g, "search", new RectangleF(10, (Height - 14) / 2f, 14, 14), p.Muted, 1.5f);
+            Icons.Draw(g, "search", new RectangleF(Theme.Px(10), (Height - Theme.Px(14)) / 2f, Theme.Px(14), Theme.Px(14)), p.Muted, 1.5f);
         }
     }
 
@@ -492,16 +500,16 @@ namespace TiaMcpBridge.App
             List<(DocPage page, Rectangle tab, Rectangle close)> TabLayout()
             {
                 var result = new List<(DocPage, Rectangle, Rectangle)>();
-                var widths = host.pages.Select(p => Math.Min(260, TextRenderer.MeasureText(p.Shown ?? p.Text ?? "", Font).Width + (p.Closable ? 46 : 28))).ToList();
+                var widths = host.pages.Select(p => Math.Min(Theme.Px(260), TextRenderer.MeasureText(p.Shown ?? p.Text ?? "", Theme.Semibold(9f)).Width + Theme.Px(p.Closable ? 46 : 28))).ToList();
                 var total = widths.Sum();
                 var available = Math.Max(100, Width - 12);
                 var scale = total > available ? (float)available / total : 1f;
                 var x = 8;
                 for (var i = 0; i < host.pages.Count; i++)
                 {
-                    var w = Math.Max(70, (int)(widths[i] * scale));
+                    var w = Math.Max(Theme.Px(70), (int)(widths[i] * scale));
                     var tab = new Rectangle(x, 4, w, Height - 4);
-                    var close = host.pages[i].Closable ? new Rectangle(tab.Right - 26, tab.Y + (tab.Height - 18) / 2, 18, 18) : Rectangle.Empty;
+                    var close = host.pages[i].Closable ? new Rectangle(tab.Right - Theme.Px(26), tab.Y + (tab.Height - Theme.Px(18)) / 2, Theme.Px(18), Theme.Px(18)) : Rectangle.Empty;
                     result.Add((host.pages[i], tab, close));
                     x += w + 2;
                 }
@@ -521,7 +529,7 @@ namespace TiaMcpBridge.App
                     var (page, tab, close) = layout[i];
                     var active = page == host.selected;
                     if (!active && i == hover) Theme.FillRounded(g, p.Hover, new RectangleF(tab.X, tab.Y + 2, tab.Width, tab.Height - 6), 6);
-                    var textRect = new Rectangle(tab.X + 12, tab.Y, tab.Width - (page.Closable ? 40 : 24), tab.Height - 2);
+                    var textRect = new Rectangle(tab.X + Theme.Px(12), tab.Y, tab.Width - Theme.Px(page.Closable ? 40 : 24), tab.Height - 2);
                     TextRenderer.DrawText(g, page.Shown ?? page.Text, active ? Theme.Semibold(9f) : Font, textRect, active ? p.Text : p.Muted,
                         TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
                     if (active) using (var b = new SolidBrush(p.Accent)) g.FillRectangle(b, tab.X + 8, Height - 3, tab.Width - 16, 3);
@@ -529,7 +537,7 @@ namespace TiaMcpBridge.App
                     if (page.Closable && (active || i == hover))
                     {
                         if (i == hover && hoverClose) Theme.FillRounded(g, p.Hover, close, 4);
-                        Icons.Draw(g, "close", new RectangleF(close.X + 3, close.Y + 3, 12, 12), p.Muted, 1.4f);
+                        Icons.Draw(g, "close", new RectangleF(close.X + Theme.Px(3), close.Y + Theme.Px(3), Theme.Px(12), Theme.Px(12)), p.Muted, 1.4f);
                     }
                 }
             }
@@ -599,7 +607,7 @@ namespace TiaMcpBridge.App
     /// <summary>Project tree drawn in a modern style: chevrons, badges, muted details, rounded selection.</summary>
     internal sealed class ModernTree : TreeView, IThemed
     {
-        const int IndentPx = 16;
+        static int IndentPx => Theme.Px(16);
 
         /// <summary>Change marks (what Claude changed); null for no mark.</summary>
         public Func<TreeNode, TreeMark> MarkOf { get; set; }
@@ -629,10 +637,10 @@ namespace TiaMcpBridge.App
             Invalidate();
         }
 
-        int ChevronX(TreeNode n) => 6 + n.Level * IndentPx;
+        int ChevronX(TreeNode n) => Theme.Px(6) + n.Level * IndentPx;
 
         /// <summary>A click there folds the node in OnNodeMouseClick.</summary>
-        internal bool OnChevron(TreeNode n, int x) => n.Nodes.Count > 0 && x >= ChevronX(n) - 2 && x <= ChevronX(n) + 16;
+        internal bool OnChevron(TreeNode n, int x) => n.Nodes.Count > 0 && x >= ChevronX(n) - 2 && x <= ChevronX(n) + Theme.Px(16);
 
         protected override void OnNodeMouseClick(TreeNodeMouseClickEventArgs e)
         {
@@ -658,12 +666,12 @@ namespace TiaMcpBridge.App
 
             var x = ChevronX(e.Node);
             if (e.Node.Nodes.Count > 0)
-                Icons.Draw(g, e.Node.IsExpanded ? "chevron-down" : "chevron-right", new RectangleF(x, row.Y + (row.Height - 14) / 2f, 14, 14), p.Muted, 1.5f);
-            x += 18;
+                Icons.Draw(g, e.Node.IsExpanded ? "chevron-down" : "chevron-right", new RectangleF(x, row.Y + (row.Height - Theme.Px(14)) / 2f, Theme.Px(14), Theme.Px(14)), p.Muted, 1.5f);
+            x += Theme.Px(18);
             if (ImageList != null && !string.IsNullOrEmpty(e.Node.ImageKey) && ImageList.Images.ContainsKey(e.Node.ImageKey))
             {
-                g.DrawImage(ImageList.Images[e.Node.ImageKey], x, row.Y + (row.Height - 16) / 2, 16, 16);
-                x += 22;
+                g.DrawImage(ImageList.Images[e.Node.ImageKey], x, row.Y + (row.Height - Theme.Px(16)) / 2, Theme.Px(16), Theme.Px(16));
+                x += Theme.Px(22);
             }
 
             string name = e.Node.Text, detail = null;
@@ -681,7 +689,7 @@ namespace TiaMcpBridge.App
             {
                 var labelFont = Theme.Semibold(7.5f);
                 var size = TextRenderer.MeasureText(g, mark.Label, labelFont, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-                markWidth = size.Width + 14;
+                markWidth = size.Width + Theme.Px(14);
                 var pill = new RectangleF(row.Width - markWidth - 6, row.Y + 5, markWidth, row.Height - 10);
                 Theme.FillRounded(g, Blend(p.Surface, mark.Color, p.Dark ? 0.28f : 0.18f), pill, (row.Height - 10) / 2f);
                 TextRenderer.DrawText(g, mark.Label, labelFont, Rectangle.Round(pill), mark.Color,
@@ -727,19 +735,19 @@ namespace TiaMcpBridge.App
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(p.Window);
-            var left = 40;
-            var y = 36;
-            Icons.Draw(g, "logo", new RectangleF(left, y, 36, 36), p.Accent);
-            TextRenderer.DrawText(g, "TIA MCP Bridge", Theme.Semibold(20f), new Point(left + 48, y - 2), p.Text, TextFormatFlags.NoPrefix);
-            y += 52;
+            var left = Theme.Px(40);
+            var y = Theme.Px(36);
+            Icons.Draw(g, "logo", new RectangleF(left, y, Theme.Px(36), Theme.Px(36)), p.Accent);
+            TextRenderer.DrawText(g, "TIA MCP Bridge", Theme.Semibold(20f), new Point(left + Theme.Px(48), y - 2), p.Text, TextFormatFlags.NoPrefix);
+            y += Theme.Px(52);
             TextRenderer.DrawText(g, "Your TIA Portal project at a glance. Claude makes the changes from Claude Desktop; this window shows them.",
-                Theme.Font(10f), new Rectangle(left, y, Math.Max(200, Width - 2 * left), 44), p.Muted, TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
-            y += 52;
+                Theme.Font(10f), new Rectangle(left, y, Math.Max(200, Width - 2 * left), Theme.Px(44)), p.Muted, TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            y += Theme.Px(52);
 
-            const int gap = 16;
-            var columns = Width > 820 ? 2 : 1;
-            var cardW = Math.Min(420, (Width - 2 * left - gap * (columns - 1)) / columns);
-            const int cardH = 108;
+            var gap = Theme.Px(16);
+            var columns = Width > Theme.Px(820) ? 2 : 1;
+            var cardW = Math.Min(Theme.Px(420), (Width - 2 * left - gap * (columns - 1)) / columns);
+            var cardH = Theme.Px(108);
             for (var i = 0; i < Cards.Length; i++)
             {
                 var col = i % columns;
@@ -747,10 +755,10 @@ namespace TiaMcpBridge.App
                 var r = new Rectangle(left + col * (cardW + gap), y + row * (cardH + gap), cardW, cardH);
                 Theme.FillRounded(g, p.Surface, r, 10);
                 Theme.DrawRounded(g, p.Border, new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), 10);
-                Theme.FillRounded(g, p.AccentSoft, new RectangleF(r.X + 16, r.Y + 18, 32, 32), 8);
-                Icons.Draw(g, Cards[i].icon, new RectangleF(r.X + 24, r.Y + 26, 16, 16), p.Accent, 1.6f);
-                TextRenderer.DrawText(g, Cards[i].title, Theme.Semibold(10f), new Point(r.X + 62, r.Y + 18), p.Text, TextFormatFlags.NoPrefix);
-                TextRenderer.DrawText(g, Cards[i].text, Theme.Font(9f), new Rectangle(r.X + 62, r.Y + 42, r.Width - 76, r.Height - 50), p.Muted, TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+                Theme.FillRounded(g, p.AccentSoft, new RectangleF(r.X + Theme.Px(16), r.Y + Theme.Px(18), Theme.Px(32), Theme.Px(32)), 8);
+                Icons.Draw(g, Cards[i].icon, new RectangleF(r.X + Theme.Px(24), r.Y + Theme.Px(26), Theme.Px(16), Theme.Px(16)), p.Accent, 1.6f);
+                TextRenderer.DrawText(g, Cards[i].title, Theme.Semibold(10f), new Point(r.X + Theme.Px(62), r.Y + Theme.Px(18)), p.Text, TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(g, Cards[i].text, Theme.Font(9f), new Rectangle(r.X + Theme.Px(62), r.Y + Theme.Px(42), r.Width - Theme.Px(76), r.Height - Theme.Px(50)), p.Muted, TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
             }
         }
     }

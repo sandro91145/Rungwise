@@ -96,7 +96,7 @@ namespace TiaMcpBridge.App
             Controls.Add(sides);
             Controls.Add(head);
             sides.FixedPanel = FixedPanel.Panel1;                           // a wider window gives the findings the room
-            PlaceSplit(this, sides, width => Math.Min(380, width / 3));
+            PlaceSplit(this, sides, width => Math.Min(Theme.Px(380), width / 3));
         }
 
         /// <summary>

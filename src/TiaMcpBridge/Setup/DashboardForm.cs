@@ -45,8 +45,7 @@ namespace TiaMcpBridge.Setup
         {
             Text = "TIA MCP Bridge Dashboard";
             Font = new Font("Segoe UI", 9F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.None;   // Theme.ScaleToScreen, once the controls are there
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(1040, 680);
             MinimumSize = new Size(760, 480);
@@ -130,6 +129,7 @@ namespace TiaMcpBridge.Setup
             timer.Tick += (s, e) => RefreshAll(force: false);
             foreach (var page in tabs.Pages)
                 if (string.Equals(page.Text, SetupPaths.DashboardTab, StringComparison.OrdinalIgnoreCase)) tabs.Selected = page;
+            App.Theme.ScaleToScreen(this);
             HandleCreated += (s, e) => App.Theme.ApplyTitleBar(this);
             Load += (s, e) => { App.Theme.Apply(this); App.Theme.FitToScreen(this); };
             Shown += (s, e) => { RefreshAll(force: true); timer.Start(); };

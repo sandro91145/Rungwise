@@ -49,14 +49,16 @@ namespace TiaMcpBridge.Viewer
             highlightFill = new SolidBrush(p.Highlight);
             highlightText = new SolidBrush(p.HighlightText);
             back = new SolidBrush(p.DiagramBack);
-            fonts[TextStyle.Operand] = new Font("Segoe UI", 8.25f);
-            fonts[TextStyle.Pin] = new Font("Segoe UI", 7.5f);
-            fonts[TextStyle.BoxTitle] = new Font("Segoe UI", 8.5f, FontStyle.Bold);
-            fonts[TextStyle.Header] = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            fonts[TextStyle.Comment] = new Font("Segoe UI", 8.25f, FontStyle.Italic);
-            fonts[TextStyle.Code] = new Font("Consolas", 9f);
-            fonts[TextStyle.Muted] = new Font("Segoe UI", 8.25f, FontStyle.Italic);
-            fonts[TextStyle.Symbol] = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+            // in pixels: a diagram is laid out for 96 DPI and zoomed as a whole; in points only the texts grew, and were cut off (2026-12-28)
+            Font F(string family, float points, FontStyle style = FontStyle.Regular) => new Font(family, points * 96 / 72, style, GraphicsUnit.Pixel);
+            fonts[TextStyle.Operand] = F("Segoe UI", 8.25f);
+            fonts[TextStyle.Pin] = F("Segoe UI", 7.5f);
+            fonts[TextStyle.BoxTitle] = F("Segoe UI", 8.5f, FontStyle.Bold);
+            fonts[TextStyle.Header] = F("Segoe UI", 9.5f, FontStyle.Bold);
+            fonts[TextStyle.Comment] = F("Segoe UI", 8.25f, FontStyle.Italic);
+            fonts[TextStyle.Code] = F("Consolas", 9f);
+            fonts[TextStyle.Muted] = F("Segoe UI", 8.25f, FontStyle.Italic);
+            fonts[TextStyle.Symbol] = F("Segoe UI", 8.5f, FontStyle.Bold);
         }
 
         Color ColorOf(TextStyle s)

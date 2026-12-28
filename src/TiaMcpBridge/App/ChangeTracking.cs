@@ -523,7 +523,7 @@ namespace TiaMcpBridge.App
                 list.Items.Add(item);
             }
             // room for the bar at the bottom: a single changed member was half behind it in a narrow window
-            void Fit() => list.Height = Math.Min(diff.Interface.Count, 6) * 20 + 30 +
+            void Fit() => list.Height = Theme.Px(Math.Min(diff.Interface.Count, 6) * 20 + 30) +
                                         (list.Columns.Cast<ColumnHeader>().Sum(c => c.Width) > list.Width ? SystemInformation.HorizontalScrollBarHeight : 0);
             list.SizeChanged += (s, e) => Fit();
             list.ColumnWidthChanged += (s, e) => Fit();
@@ -556,7 +556,7 @@ namespace TiaMcpBridge.App
             var p = Theme.Current;
             e.Graphics.Clear(p.SurfaceAlt);
             using (var b = new SolidBrush(DiagramCanvas.MarkColor(kind, p))) e.Graphics.FillRectangle(b, 0, Height - 2, Width, 2);
-            TextRenderer.DrawText(e.Graphics, Text, Theme.Semibold(9f), new Rectangle(10, 0, Width - 20, Height), p.Text,
+            TextRenderer.DrawText(e.Graphics, Text, Theme.Semibold(9f), new Rectangle(Theme.Px(10), 0, Width - Theme.Px(20), Height), p.Text,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 

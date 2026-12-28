@@ -17,13 +17,14 @@ namespace TiaMcpBridge.Tests
         readonly ITestOutputHelper output;
         public KeyboardTests(ITestOutputHelper output) { this.output = output; }
 
-        static void OnUi(Action<AppForm> body)
+        static void OnUi(Action<AppForm> body, float scaling = 1f)
         {
             Exception failed = null;
             var ui = new Thread(() =>
             {
                 try
                 {
+                    TiaMcpBridge.App.Theme.ScaleForTest = scaling;   // of this thread only
                     using (var form = new AppForm())
                     {
                         form.StartPosition = FormStartPosition.Manual;
@@ -126,6 +127,78 @@ namespace TiaMcpBridge.Tests
                     Assert.True(area.Contains(form.Bounds), area + ": " + form.Bounds);
                     Assert.True(form.MinimumSize.Width <= area.Width && form.MinimumSize.Height <= area.Height, form.MinimumSize.ToString());
                 });
+        }
+
+        /// <summary>
+        /// At 150% on a real screen (2026-12-28) only the texts grew: bars, icons, columns and tabs kept their size, three buttons were
+        /// hidden behind "Review" and a diagram's texts were cut off. The old test above scaled the window itself, so it saw nothing.
+        /// </summary>
+        [Theory]
+        [InlineData(1.5f)]
+        [InlineData(2f)]
+        public void Windows_scaling_reaches_every_control_once(float scaling)
+        {
+            Dictionary<string, Size> Sizes(AppForm form)
+            {
+                var file = System.IO.Path.Combine(AppContext.BaseDirectory, "Fixtures", "SimaticML", "V20_ZZ_Test_LAD.xml");
+                Do(form, "OpenXmlFile", file, 0, 0);                 // a view added after the window was scaled
+                Application.DoEvents();
+                TiaMcpBridge.App.Theme.Apply(form);                  // the theme switch goes over everything again
+                var found = new Dictionary<string, Size>
+                {
+                    ["icon button"] = All(form).OfType<FlatButton>().First(b => b.Icon == "gear").Size,
+                    ["row"] = new Size(1, All(form).OfType<TreeView>().First().ItemHeight),
+                };
+                var lists = 0;
+                foreach (var list in All(form).OfType<ListView>()) found["list " + lists++] = new Size(list.Columns[0].Width, 1);
+                var bars = 0;
+                foreach (var bar in All(form).OfType<Bar>()) found["bar " + bars++] = new Size(1, bar.Height);
+                Assert.True(lists >= 5 && bars >= 4, lists + " lists, " + bars + " bars");
+                return found;
+            }
+            Dictionary<string, Size> plain = null, grown = null;
+            OnUi(form => plain = Sizes(form));
+            OnUi(form => grown = Sizes(form), scaling);
+            Assert.Equal(plain.Keys, grown.Keys);
+            foreach (var key in plain.Keys)
+            {
+                if (plain[key].Width > 1) Assert.True(Math.Abs(grown[key].Width - plain[key].Width * scaling) <= 2, key + ": " + plain[key] + " became " + grown[key]);
+                if (plain[key].Height > 1) Assert.True(Math.Abs(grown[key].Height - plain[key].Height * scaling) <= 2, key + ": " + plain[key] + " became " + grown[key]);
+            }
+        }
+
+        [Theory]
+        [InlineData(1f)]
+        [InlineData(1.5f)]
+        public void No_button_of_the_header_is_hidden_in_a_narrow_window(float scaling)
+        {
+            OnUi(form =>
+            {
+                foreach (var width in new[] { form.MinimumSize.Width, 1100, 1320 })
+                {
+                    form.Width = Math.Max(form.MinimumSize.Width, width);
+                    Application.DoEvents();
+                    var buttons = All(form).OfType<FlatButton>().Where(b => b.Parent is FlowLayoutPanel && b.Parent.Parent is Bar bar && bar.Dock == DockStyle.Top && All(bar).OfType<Brand>().Any()).ToList();
+                    Assert.Equal(11, buttons.Count);
+                    foreach (var b in buttons)
+                        Assert.True(b.Parent.RectangleToScreen(b.Parent.ClientRectangle).Contains(b.RectangleToScreen(b.ClientRectangle)), form.Width + ": '" + b.AccessibleName + "' is cut off");
+                    var groups = buttons.Select(b => b.Parent).Distinct().Select(g => g.Bounds).ToList();
+                    Assert.False(groups[0].IntersectsWith(groups[1]), form.Width + ": the two button groups overlap");
+                }
+            }, scaling);
+        }
+
+        [Fact]
+        public void A_diagram_grows_as_a_whole_with_Windows_scaling()
+        {
+            // its fonts are in pixels, like its lines and boxes; the canvas zooms both
+            using (var painter = new TiaMcpBridge.Viewer.DiagramPainter())
+            {
+                var fonts = (System.Collections.IDictionary)typeof(TiaMcpBridge.Viewer.DiagramPainter)
+                    .GetField("fonts", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(painter);
+                Assert.NotEmpty(fonts.Values);
+                foreach (Font font in fonts.Values) Assert.Equal(GraphicsUnit.Pixel, font.Unit);
+            }
         }
 
         static object Do(object target, string method, params object[] args) =>
