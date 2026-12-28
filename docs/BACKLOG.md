@@ -135,9 +135,11 @@ archive repository.
   *Result (`27aa1c5`, the same copy, TIA Portal just started again):* first list **14.5 s**: finding the PLC 9.3 s (listing the devices 5.8 of it, TIA Portal's own first time), "compiled" not read,
   describing 155 rows 1.8 s. The same list again 2.9 s. (d): 65 of the 69 devices (GSD stations, switches, ident systems, key panels; 927 of 1,005 items) hold no PLC and wait; a kind not known is looked at
   first. The answer says so; a write, a compile and `tia_list_plcs` look at all (15.0 s after the list, the same one PLC). The walk of Claude's instructions no longer starts with `tia_list_plcs`. Found on the way: bug 129.
-- [ ] **3. Failed changes and the status line in plain words** (the owner's screenshots, bugs 126 and 127): in *Pending changes* a failed line starts with "Error when calling method 'Import' of
+- [x] **3. Failed changes and the status line in plain words** (done 2026-12-28) (the owner's screenshots, bugs 126 and 127): in *Pending changes* a failed line starts with "Error when calling method 'Import' of
   type 'Siemens.Engineering…'" and the real reason is cut off. Put the reason first, in plain words, and the technical text behind it or in the details. Go through every kind of failed change in the
   list on the VM. And the status line said "No TIA Portal V21 is running" to someone who only uses V20: when none runs, name no version, or name all that are installed.
+  *Result (`b2e6f85`):* all 41 failed changes on the VM read, 12 kinds: the reason now stands first, then what became of the project, TIA Portal's own text last; in the list, above the change, in the
+  message window and on the dashboard. Changed where it is shown, so old failures read well too; Claude still gets TIA Portal's text. With none running no version is named, by the app or the tools.
 - [ ] **4. Tidy up the test changes, then an update with one really waiting**: the app lists 90 changes, most of them failed leftovers of your tests (`ZZ_…`). First look: write down how many there are per project and
   state. Copy the folder of staged changes outside the repository. Then discard, with the bridge's own discard, only those that are `ZZ_` objects in a `_Test` project **and** come from your tests; leave everything
   else and list it here by count. Then the part the owner's update test could not cover: stage a change with the rc.2 files from GitHub, open it with today's build, look at its compare, and apply it.
