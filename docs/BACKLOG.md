@@ -138,11 +138,17 @@ archive repository.
 - [x] **3. Failed changes and the status line in plain words** (done 2026-12-28) (the owner's screenshots, bugs 126 and 127): in *Pending changes* a failed line starts with "Error when calling method 'Import' of
   type 'Siemens.Engineering…'" and the real reason is cut off. Put the reason first, in plain words, and the technical text behind it or in the details. Go through every kind of failed change in the
   list on the VM. And the status line said "No TIA Portal V21 is running" to someone who only uses V20: when none runs, name no version, or name all that are installed.
-  *Result (`b2e6f85`):* all 41 failed changes on the VM read, 12 kinds: the reason now stands first, then what became of the project, TIA Portal's own text last; in the list, above the change, in the
+  *Result (`b4dc4a5`):* all 41 failed changes on the VM read, 12 kinds: the reason now stands first, then what became of the project, TIA Portal's own text last; in the list, above the change, in the
   message window and on the dashboard. Changed where it is shown, so old failures read well too; Claude still gets TIA Portal's text. With none running no version is named, by the app or the tools.
-- [ ] **4. Tidy up the test changes, then an update with one really waiting**: the app lists 90 changes, most of them failed leftovers of your tests (`ZZ_…`). First look: write down how many there are per project and
+- [x] **4. Tidy up the test changes, then an update with one really waiting** (done 2026-12-28): the app lists 90 changes, most of them failed leftovers of your tests (`ZZ_…`). First look: write down how many there are per project and
   state. Copy the folder of staged changes outside the repository. Then discard, with the bridge's own discard, only those that are `ZZ_` objects in a `_Test` project **and** come from your tests; leave everything
   else and list it here by count. Then the part the owner's update test could not cover: stage a change with the rc.2 files from GitHub, open it with today's build, look at its compare, and apply it.
+  *Result, tidy up:* 131 were left: 90 waiting, all the same block `ZZ_Run_Long` in one test copy of Line1 (runs of 10 and 14 December), and 41 failed: 12 and 5 in test copies of Line1, 12 in a test copy of another
+  project, 12 in my own `ZZ_` projects. All `ZZ_` objects in `_Test` projects; 21 of the failed ones (4 to 7 December) are from before a change noted its project's path, so there only the name says so. Copied first
+  (`%LOCALAPPDATA%\TiaMcpBridge\staging-copy-2026-12-28`), then all 131 discarded with `tia_discard_pending_change`. Nothing else was there: 0 left.
+  *Result, the update:* a new version of a `ZZ_` FB and a tag table, staged by rc.2 on a test copy of Line1 (V20). Today's app (`5fc656f`) listed both, its compare showed the FB now and as proposed, and today's
+  bridge applied both: backup made, block and tag read back as proposed. Closed without saving, my changes discarded. **Not as asked:** rc.2 was built here from its commit `de9e5e3`; the file from GitHub was only
+  downloaded and its hash checked, as it is not on TIA Portal's list and would have needed the owner's click.
 - [ ] **5. From an old version to today's, settings and all**: the Claude Code window on the VM still uses bridge 0.14.1, so a user can have two versions without knowing. Take settings, staged changes, backups
   and saved indexes written by 0.14.1 or 0.14.2 (in a copy of the data folder, never the real one) and use them with today's build: nothing lost, nothing misread, a clear word where something is too old.
   Say in the README how to see which bridge answers and how to remove an old one. Do not change Claude's settings on the VM: write down where the old one is registered.
@@ -357,6 +363,10 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-28 22:59 UTC · V20 Whitelist **removed** Entry (hash dyUUhhDU...), V21 AllowList **removed** Entry (hash dyUUhhDU...) · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe`
 - 2026-12-28 23:06 UTC · V20 Whitelist **removed** Entry (14) (hash ckRkvI+o...), V21 AllowList **removed** Entry (4) (hash ckRkvI+o...) · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-item2\TiaMcpBridge.exe`
 - 2026-12-28 23:06 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-item2d\TiaMcpBridge.exe` · commit 27aa1c5 (v0.15.0-rc.2-8-g27aa1c5)
+- 2026-12-28 23:19 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-rc2\TiaMcpBridge.exe` · commit de9e5e3 (v0.15.0-rc.2)
+- 2026-12-28 23:19 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-today\TiaMcpBridge.exe` · commit 5fc656f (v0.15.0-rc.2-11-g5fc656f)
+- 2026-12-28 23:19 UTC · V20 Whitelist **removed** Entry (14) (hash RYe2K10f...), V21 AllowList **removed** Entry (4) (hash RYe2K10f...) · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-item2d\TiaMcpBridge.exe`
+- 2026-12-28 23:27 UTC · V20 Whitelist **removed** Entry (15) (hash UUZ3BVno...), V21 AllowList **removed** Entry (5) (hash UUZ3BVno...) · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-rc2\TiaMcpBridge.exe`
 
 ## Questions for the reviewer
 
@@ -376,7 +386,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   the last session the owner had started was closed, as it should. Not tried yet: the OFF shortcut.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-28-0710f9b` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-28-5fc656f` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [x] **Log on to Project C once**: done 2026-12-23, about 22:35 UTC: logged on and open in TIA Portal V20 for the session.
 - [x] **A copy of your export with GRAPH networks**: done 2026-12-23: in `C:\TIA-MCP-exports\Exp_2026-12-09\Exp`, 26 files with GRAPH.
 - [x] **A VCI export of a PLC for offline mode**: done 2026-12-23: the same folder, with 267 `.liblink` and 3 `.vci` files.
