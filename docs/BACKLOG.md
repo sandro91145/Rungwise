@@ -96,11 +96,14 @@ archive repository.
   questions DAILY-USE.md starts with on Line1. Time each step and note every message a new user would not understand;
   fix the words. Nothing may need knowledge the README does not give.
 
-- [ ] **The app at 150 % and 200 % scaling** (reviewer, 2026-12-21, batch 2): set the VM user's display scaling to 150 %
+- [x] **The app at 150 % and 200 % scaling** (done 2026-12-28) (reviewer, 2026-12-21, batch 2): set the VM user's display scaling to 150 %
   and 200 %, open every window and view of the app (tree, compare, pending changes, activity, export views): nothing cut
   off or overlapping, keyboard still works. Fix what is wrong; set the scaling back.
-  *Progress (2026-12-28):* at a real 150 % (1920x1080) nothing but the texts grew: bugs 120 and 121, fixed. Next: every window again with the new build at 150 %
-  and 200 %. This screen (1918x878) offers 125 % at most; the resolution has to be set too, and back.
+  *Result (2026-12-28):* at a real 150 % (1920x1080) and 200 % (3840x2160) nothing but the texts grew. Five bugs found and fixed, 120 to 124: scaling, header
+  buttons hidden in a narrow window, Setup not reachable to its end on a low screen, white scroll bars in the compare, "no project" while a big project is read.
+  Looked at again with the fixed build at both: tree, blocks (LAD, FBD, GRAPH, DB), pending changes, export, compare, Setup, *Open project*, dashboard, Log on.
+  Not looked at: the window to choose between two running TIA Portals (it needs two). Keyboard: Enter and Escape in the real windows; the keyboard tests also with
+  the app at 150 % and 200 %: all pass. This screen (1918x878) offers 125 % at most, so the resolution was changed too; both are set back.
 
 ## After 1.0 (feature freeze until then)
 
@@ -285,6 +288,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-28 20:00 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 0dafd1b (v0.15.0-rc.1-202-g0dafd1b)
 - 2026-12-28 20:10 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 42e59c2 (v0.15.0-rc.1-204-g42e59c2)
 - 2026-12-28 20:19 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 204a2ae (v0.15.0-rc.1-208-g204a2ae)
+- 2026-12-28 20:31 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\dist\TiaMcpBridge\TiaMcpBridge.exe` · commit 0710f9b (v0.15.0-rc.1-210-g0710f9b)
+- 2026-12-28 20:34 UTC · V20 Whitelist **removed** Entry (14) (hash fI+AJZpM...), V21 AllowList **removed** Entry (4) (hash fI+AJZpM...) · `C:\Users\tia\AppData\Local\Temp\claude\s\810502032638\scratchpad\rc1\TiaMcpBridge.exe`
 
 ## Questions for the reviewer
 
@@ -304,7 +309,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   the last session the owner had started was closed, as it should. Not tried yet: the OFF shortcut.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-24-f887573` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-28-0710f9b` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [x] **Log on to Project C once**: done 2026-12-23, about 22:35 UTC: logged on and open in TIA Portal V20 for the session.
 - [x] **A copy of your export with GRAPH networks**: done 2026-12-23: in `C:\TIA-MCP-exports\Exp_2026-12-09\Exp`, 26 files with GRAPH.
 - [x] **A VCI export of a PLC for offline mode**: done 2026-12-23: the same folder, with 267 `.liblink` and 3 `.vci` files.
