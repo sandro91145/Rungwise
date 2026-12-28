@@ -149,3 +149,4 @@ Commits before 2026-12-20 are in the older, private repository.
 | 121 | 2026-12-28 | 2026-12-28 | annoying | VM | old | In a narrow window of the app the buttons for files and export folders were hidden behind Review, at any scaling | fd080c6 |
 | 122 | 2026-12-28 | 2026-12-28 | annoying | VM | old | Setup on a screen too low for it (a laptop at 150 % scaling): the box with what the install says was below the edge of the window and could not be reached | 8a30be3 |
 | 123 | 2026-12-28 | 2026-12-28 | small | VM | old | The side by side compare of code had white scroll bars in the dark theme | 4067903 |
+| 124 | 2026-12-28 | 2026-12-28 | annoying | VM | old | After connecting, the header of the app said "no project" for as long as a big project was being read, 10 s and more | 142ef41 |
