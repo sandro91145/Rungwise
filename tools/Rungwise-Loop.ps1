@@ -168,6 +168,7 @@ function Test-OwnSession($session) {
         $process = Get-CimInstance Win32_Process -Filter "ProcessId=$id" -ErrorAction SilentlyContinue
         $parent = if ($process) { Get-Process -Id $process.ParentProcessId -ErrorAction SilentlyContinue } else { $null }
         if (-not $parent) { return $false }
+        if (-not $parent.StartTime) { return $false }                                                             # Windows does not say when it started: not a window of ours
         $began = "$($parent.StartTime.ToFileTimeUtc())"
         if ([long]$began -gt [long]$session.Began) { return $false }                                              # the parent ended, its id was used again
         $entry = $mine | Where-Object { [int]$_.window -eq $parent.Id -and "$($_.windowBegan)" -eq $began } | Select-Object -Last 1
@@ -260,7 +261,7 @@ function Wait-ForReader { if ([Environment]::UserInteractive -and -not $DryRun) 
 
 switch ($Do) {
     'check' {
-        try { $decision = Get-Decision } catch { $decision = [pscustomobject]@{ Start = $false; SwitchOff = $false; Close = $null; Why = $_.Exception.Message } }
+        try { $decision = Get-Decision } catch { $decision = [pscustomobject]@{ Start = $false; SwitchOff = $false; Close = $null; Why = "$($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber) of the script)" } }
         $line = $(if ($decision.Start) { 'START: ' } else { 'no start: ' }) + $decision.Why
         if ($DryRun) { "$line"; return }
         Write-Log $line
