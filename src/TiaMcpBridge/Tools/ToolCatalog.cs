@@ -22,7 +22,7 @@ namespace TiaMcpBridge.Tools
 Typical workflow:
 1. tia_status to see installed versions and the connection state.
 2. tia_connect to attach to the TIA Portal the engineer has open (TIA Portal may show an Openness access prompt the user must accept the first time).
-3. tia_open_project if no project is open yet, then tia_list_plcs.
+3. tia_open_project if no project is open yet. The tools find the PLC themselves; tia_list_plcs (slow on a big project) only when the project has several.
 4. tia_list_blocks / tia_read_block / tia_list_tags to understand the existing program BEFORE changing it.
 5. tia_write_source to create or update SCL blocks, DBs and UDTs (use 'folder' to keep new blocks together). It compiles the written blocks and returns errors; fix them and call it again until there are no errors. Compile the whole PLC (tia_compile) at the end of bigger changes.
 6. tia_save_project only when the user asks for it.
@@ -364,7 +364,7 @@ Rules:
                         .Str("block", "Only backups of this block.")
                         .Bool("all_projects", "List backups of every project and PLC.", false)
                         .Build(),
-                    Handler = a => PlcOps.ListBackups(s, a.Bool("all_projects", false) || (string.IsNullOrWhiteSpace(a.Str("plc")) && s.Plcs.Count == 0) ? null : s.ResolvePlc(a.Str("plc")), a.Str("block"), a.Bool("all_projects", false)),
+                    Handler = a => PlcOps.ListBackups(s, a.Bool("all_projects", false) || (string.IsNullOrWhiteSpace(a.Str("plc")) && !s.HasPlc) ? null : s.ResolvePlc(a.Str("plc")), a.Str("block"), a.Bool("all_projects", false)),
                 },
                 new Tool
                 {
@@ -879,7 +879,7 @@ Rules:
         /// </summary>
         static Dictionary<string, object> NoPlc(TiaSession s, ToolArgs a, string listName)
         {
-            if (!string.IsNullOrWhiteSpace(a.Str("plc")) || s.Plcs.Count > 0) return null;
+            if (!string.IsNullOrWhiteSpace(a.Str("plc")) || s.HasPlc) return null;
             var answer = new Dictionary<string, object> { ["plc"] = null, ["count"] = 0 };
             if (listName != null) answer[listName] = new object[0];
             answer["note"] = s.NoPlcText() + " Nothing was changed. Add a PLC with tia_add_device, or open another project with tia_open_project.";

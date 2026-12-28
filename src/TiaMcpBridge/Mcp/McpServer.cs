@@ -468,8 +468,11 @@ namespace TiaMcpBridge.Mcp
                 Tia.CallMemo.Start();
                 Offline.OfflineExports.StartCall();
                 object value;
+                Tia.TiaSession.OnlyReads = !tool.Writes && name != "tia_compile";   // a compile changes the project too
+                Tia.TiaSession.NotAllLookedAt = null;
                 try { value = tool.Handler(toolArgs); }
-                finally { Tia.CallMemo.Finish(); Phases.Finish(); }
+                finally { Tia.TiaSession.OnlyReads = false; Tia.CallMemo.Finish(); Phases.Finish(); }
+                if (Tia.TiaSession.NotAllLookedAt is string notAll && value is Dictionary<string, object> partly) partly["plcs_not_looked_for"] = notAll;
                 Log.Info("tool " + name + " ok (" + Elapsed() + " ms)");
                 value = WithSource(name, value);
                 if (toolArgs.Unknown(tool) is string unused) value = WithUnused(value, unused + ". The answer is without it: nothing was filtered or changed by it.");

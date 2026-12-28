@@ -915,6 +915,60 @@ END_FUNCTION_BLOCK
         }
 
         [Fact]
+        public void A_read_looks_first_where_a_PLC_can_be_and_a_write_looks_everywhere()
+        {
+            // V20 just started, 2026-12-28 (bug 128): finding the PLC among 1,005 items took 28 s of the first block list
+            ConnectWithPlc();
+            var devices = ((Siemens.Engineering.Project)session.Project).Devices;
+            foreach (var name in new[] { "PLC_2", "Valves", "Unknown" })
+                session.AddDevice("OrderNumber:6ES7 516-3AN02-0AB0/V2.9", name, null);
+            foreach (var d in devices.Where(d => d.Name != "Unknown"))
+                foreach (var i in d.DeviceItems.SelectMany(x => x.DeviceItems).Where(x => x.Name == "Valves")) i.GetType().GetField("Software", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(i, null);
+            // PLC_2 hides in a kind of device that should hold none; the last one is of a kind nobody knows, without a PLC
+            devices.Single(d => d.Name == "PLC_2").TypeIdentifier = "GSD:GSDML-V2.3-MAKER.XML/DAP";
+            devices.Single(d => d.Name == "Valves").TypeIdentifier = "System:Device.Scalance/X200";
+            var unknown = devices.Single(d => d.Name == "Unknown");
+            unknown.TypeIdentifier = "System:Device.New";
+            foreach (var i in unknown.DeviceItems.SelectMany(x => x.DeviceItems)) i.GetType().GetField("Software", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(i, null);
+
+            var asked = 0;
+            Siemens.Engineering.FakeHooks.SoftwareAsked = () => asked++;
+            try
+            {
+                var first = Call("tia_list_blocks", new JsonObject())!;
+                Assert.Contains("PLC_1", first["plc"]!.GetValue<string>());
+                Assert.Contains("2 others", first["plcs_not_looked_for"]!.GetValue<string>());         // said, not hidden
+                var few = asked;
+                Assert.Equal(6, few);                                                                 // two devices of three items
+                Call("tia_list_blocks", new JsonObject());
+                Assert.Equal(few, asked);                                                             // remembered
+
+                var other = Call("tia_list_blocks", new JsonObject { ["plc"] = "PLC_2" })!;            // a name not found there: everywhere
+                Assert.Contains("PLC_2", other["plc"]!.GetValue<string>());
+                Assert.Null(other["plcs_not_looked_for"]);
+                Assert.Equal(12, asked);                                                              // the rest, once
+            }
+            finally { Siemens.Engineering.FakeHooks.SoftwareAsked = null; }
+
+            // a write without 'plc' never takes the one found first: it knows of both and asks which
+            session.AddDevice("OrderNumber:6ES7 516-3AN02-0AB0/V2.9", "PLC_3", null);                   // forgets what was found
+            devices.Single(d => d.Name == "PLC_3").TypeIdentifier = "GSD:X";
+            Call("tia_list_blocks", new JsonObject());
+            var (error, text) = CallRaw("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"X\" : Void\nBEGIN\nEND_FUNCTION\n" });
+            Assert.True(error);
+            Assert.Contains("several PLCs", text);
+            Assert.Contains("PLC_2", text);
+            Assert.Contains("PLC_3", text);
+
+            session.AddDevice("OrderNumber:6ES7 516-3AN02-0AB0/V2.9", "PLC_4", null);
+            devices.Single(d => d.Name == "PLC_4").TypeIdentifier = "GSD:X";
+            Call("tia_list_blocks", new JsonObject());
+            (error, text) = CallRaw("tia_compile", new JsonObject());                                   // not a write tool, but it changes the project
+            Assert.True(error);
+            Assert.Contains("PLC_4", text);
+        }
+
+        [Fact]
         public void Building_the_cross_reference_index_counts_the_objects_it_has_read()
         {
             // V20, 2026-12-14: "reading 934 of 934 objects" from the start, then nothing for 48 s

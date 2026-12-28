@@ -412,7 +412,7 @@ namespace TiaMcpBridge.Tia
             portal = null;
             project = null;
             changedWhenOpened = openedHere = null;   // attached again, the open project is one found open
-            plcs = null;
+            ForgetPlcs();
             processId = null;
             startedByUs = false;
             startedSeparately = false;
@@ -475,7 +475,7 @@ namespace TiaMcpBridge.Tia
         void SetProject(object p)
         {
             var another = p == null || !p.Equals(project);
-            if (another) plcs = null;
+            if (another) ForgetPlcs();
             project = p;
             if (!another) return;
             try { projectFile = p == null ? null : ProjectPath(p); } catch { projectFile = null; }
@@ -656,13 +656,63 @@ namespace TiaMcpBridge.Tia
 
         // ------------------------------------------------------------- devices and PLCs
 
+        /// <summary>Every PLC of the project: all its devices are looked at. Before anything is written, and whenever the PLCs are listed.</summary>
         public List<PlcRef> Plcs
         {
             get
             {
                 var p = Project;
-                return plcs ?? (plcs = Phases.Timed("find the PLCs (once per project)", () => DiscoverPlcs(p)));
+                if (plcs != null) return plcs;
+                plcs = Phases.Timed("find the PLCs (once per project)", () => DiscoverPlcs(p, all: true));
+                lookedAt.Clear();
+                devicesLeft = 0;
+                return plcs;
             }
+        }
+
+        // what was looked at so far, by device; Openness' objects for the same device are equal
+        readonly Dictionary<object, List<PlcRef>> lookedAt = new Dictionary<object, List<PlcRef>>();
+        int devicesLeft;
+
+        void ForgetPlcs() { plcs = null; lookedAt.Clear(); devicesLeft = 0; }
+
+        /// <summary>
+        /// Set for the time of a tool call that only reads: it may work with the PLCs in the devices that can hold one. The other devices
+        /// (GSD stations, switches, ident systems: 65 of 69 devices with 927 of 1,005 items on Line1) are looked at when it matters.
+        /// Finding the PLC took 28 s of a first block list of 43 s (V20 just started, 2026-12-28, bug 128).
+        /// </summary>
+        [ThreadStatic] internal static bool OnlyReads;
+        /// <summary>What the answer must say when this call worked without looking at every device; null when all were looked at.</summary>
+        [ThreadStatic] internal static string NotAllLookedAt;
+
+        List<PlcRef> PlcsForThisCall
+        {
+            get
+            {
+                if (!OnlyReads) return Plcs;
+                var p = Project;
+                if (plcs != null) return plcs;
+                var found = lookedAt.Count > 0 ? lookedAt.Values.SelectMany(x => x).ToList()
+                                               : Phases.Timed("find the PLC (devices that can hold one)", () => DiscoverPlcs(p, all: false));
+                if (found.Count != 1 || devicesLeft == 0) return Plcs;     // none, or several to choose from: then all of them
+                NotAllLookedAt = "This is the PLC of the devices that normally hold one; " + devicesLeft + " others (GSD stations, network devices) were not " +
+                                 "looked at yet. tia_list_plcs looks at all of them; so does the bridge before it writes.";
+                return found;
+            }
+        }
+
+        public bool HasPlc => PlcsForThisCall.Count > 0;
+
+        /// <summary>
+        /// Kinds of devices that hold no PLC, by their TypeIdentifier. Anything else, also a kind not known here or one that cannot be
+        /// read, counts as a device that can.
+        /// </summary>
+        static readonly string[] HoldNoPlc = { "GSD:", "System:Device.Scalance", "System:Device.Identsystems", "System:Device.KP8" };
+
+        static bool CanHoldPlc(object device)
+        {
+            var type = Late.TryGet(device, "TypeIdentifier") as string;
+            return type == null || !HoldNoPlc.Any(k => type.StartsWith(k, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>An empty project is said plainly, not as a failure (reviewer, 2026-12-14).</summary>
@@ -675,7 +725,13 @@ namespace TiaMcpBridge.Tia
 
         public PlcRef ResolvePlc(string name)
         {
-            var all = Plcs;
+            var all = PlcsForThisCall;
+            if (!string.IsNullOrWhiteSpace(name) && NotAllLookedAt != null)
+            {
+                if (all[0].Matches(name.Trim())) return all[0];
+                NotAllLookedAt = null;
+                all = Plcs;                                                   // the PLC asked for may be in one of the others
+            }
             if (all.Count == 0) throw new UserError(NoPlcText() + " Add one with tia_add_device, or open another project with tia_open_project.");
             if (string.IsNullOrWhiteSpace(name))
             {
@@ -697,7 +753,7 @@ namespace TiaMcpBridge.Tia
                                     "'OrderNumber:' + the order number + '/' + the firmware version as in TIA Portal's hardware catalog, " +
                                     "e.g. OrderNumber:6ES7 516-3AN02-0AB0/V2.9; check both, and that the name is not used by another device. Nothing was added.") { ProjectChecked = true };
             }
-            plcs = null;
+            ForgetPlcs();
             Safety.ForgetIo(Project);
             return device;
         }
@@ -705,7 +761,8 @@ namespace TiaMcpBridge.Tia
         /// <summary>How often the progress text changes while the PLCs are found (each change is also a log line).</summary>
         internal static TimeSpan PlcProgressEvery = TimeSpan.FromSeconds(1);
 
-        static List<PlcRef> DiscoverPlcs(object project)
+        /// <param name="all">false: only the devices that can hold a PLC; how many are left is in devicesLeft.</param>
+        List<PlcRef> DiscoverPlcs(object project, bool all)
         {
             var result = new List<PlcRef>();
             var projectName = Late.Str(project, "Name");
@@ -716,6 +773,12 @@ namespace TiaMcpBridge.Tia
             var clock = System.Diagnostics.Stopwatch.StartNew();
             JobProgress.Set("Finding the PLCs in project '" + projectName + "' (once per project; on a project with much hardware this takes a while)");
             var devices = Phases.Timed("PLCs: devices", () => AllDevicesOf(project).ToList());
+            if (!all)
+            {
+                var can = Phases.Timed("PLCs: kinds of devices", () => devices.Where(CanHoldPlc).ToList());
+                devicesLeft = devices.Count - can.Count;
+                devices = can;
+            }
             var said = clock.Elapsed;
             for (var i = 0; i < devices.Count; i++)
             {
@@ -726,12 +789,14 @@ namespace TiaMcpBridge.Tia
                     JobProgress.Set("Finding the PLCs in project '" + projectName + "': device " + (i + 1) + " of " + devices.Count + ", " +
                                     result.Count + (result.Count == 1 ? " PLC" : " PLCs") + " so far");
                 }
+                if (lookedAt.TryGetValue(device, out var known)) { result.AddRange(known); continue; }
+                var here = new List<PlcRef>();
                 foreach (var item in Phases.Timed("PLCs: device items", () => AllItems(Late.TryGet(device, "DeviceItems")).ToList()))
                 {
                     var container = Phases.Timed("PLCs: software container", () => Late.GetService(item, OpennessNames.SoftwareContainer));
                     var software = Phases.Timed("PLCs: software", () => Late.TryGet(container, "Software"));
                     if (software == null || !Late.Has(software, "BlockGroup")) continue; // only PLC software (not HMI)
-                    result.Add(new PlcRef
+                    here.Add(new PlcRef
                     {
                         DeviceName = Late.Str(device, "Name"),
                         ItemName = Late.Str(item, "Name"),
@@ -742,6 +807,8 @@ namespace TiaMcpBridge.Tia
                         ProjectPath = projectPath,
                     });
                 }
+                result.AddRange(here);
+                if (!all) lookedAt[device] = here;
             }
             JobProgress.Restore(progressBefore);   // the call goes on with something else
             return result;

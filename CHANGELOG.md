@@ -6,6 +6,8 @@ bridge never brings that window to the front and never answers it: that stays wi
 
 **The block list of a big PLC comes sooner and adds up for you.** Only the blocks that are sent are described, and whether blocks are compiled is read for a short
 list (up to 25) or when asked (`check_compiled`). A folder also says its total with all folders below it.
+To answer a question, the PLC is looked for first in the devices that can hold one, not in every GSD station and switch; the answer says so. Before anything is
+written or compiled, and for `tia_list_plcs`, all devices are looked at as before.
 
 **A folder is only that folder.** `tia_list_blocks` with the folder `Line 1` also gave the blocks of `Line 10`.
 

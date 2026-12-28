@@ -346,6 +346,10 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-28 22:35 UTC · started **not on the list**, under the announcement 2026-12-28 22:35 to 23:20 UTC · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-item1\TiaMcpBridge.exe` · hash HtzeOy0P...
 - 2026-12-28 22:35 UTC · started **not on the list**, under the announcement 2026-12-28 22:35 to 23:20 UTC · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-item1\TiaMcpBridge.exe` · hash HtzeOy0P...
 - 2026-12-28 22:36 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-item1\TiaMcpBridge.exe` · commit 27129bf (v0.15.0-rc.2-5-g27129bf)
+- 2026-12-28 22:56 UTC · V20 Whitelist **removed** Entry (14) (hash HtzeOy0P...), V21 AllowList **removed** Entry (4) (hash HtzeOy0P...) · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-item1\TiaMcpBridge.exe`
+- 2026-12-28 22:56 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-item2\TiaMcpBridge.exe` · commit d83d1c8 (v0.15.0-rc.2-7-gd83d1c8)
+- 2026-12-28 22:56 UTC · V20 Whitelist added, V21 AllowList added · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit d83d1c8 (v0.15.0-rc.2-7-gd83d1c8)
+- 2026-12-28 22:59 UTC · V20 Whitelist **removed** Entry (hash dyUUhhDU...), V21 AllowList **removed** Entry (hash dyUUhhDU...) · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe`
 
 ## Questions for the reviewer
 
