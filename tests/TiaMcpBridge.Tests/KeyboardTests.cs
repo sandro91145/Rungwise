@@ -189,6 +189,37 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void Setup_scrolls_when_the_screen_is_too_low_for_it()
+        {
+            Exception failed = null;
+            var ui = new Thread(() =>
+            {
+                try
+                {
+                    TiaMcpBridge.App.Theme.ScaleForTest = 1.5f;
+                    using (var form = new TiaMcpBridge.Setup.SetupForm { StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000), ShowInTaskbar = false })
+                    {
+                        form.Show();
+                        Application.DoEvents();
+                        form.MinimumSize = Size.Empty;
+                        form.Height = 500;
+                        Application.DoEvents();
+                        var output = All(form).OfType<TextBox>().First(t => t.Multiline);
+                        Assert.True(output.Height >= 90, "the result box is " + output.Height + " high");
+                        Assert.True(form.VerticalScroll.Visible, "no scroll bar");
+                        form.ScrollControlIntoView(output);
+                        Assert.True(form.RectangleToScreen(form.ClientRectangle).IntersectsWith(output.RectangleToScreen(output.ClientRectangle)), "the result box cannot be reached");
+                    }
+                }
+                catch (Exception e) { failed = e; }
+            });
+            ui.SetApartmentState(ApartmentState.STA);
+            ui.Start();
+            ui.Join();
+            Assert.True(failed == null, failed?.ToString());
+        }
+
+        [Fact]
         public void A_diagram_grows_as_a_whole_with_Windows_scaling()
         {
             // its fonts are in pixels, like its lines and boxes; the canvas zooms both

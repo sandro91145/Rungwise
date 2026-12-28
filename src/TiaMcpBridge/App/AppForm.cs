@@ -332,7 +332,7 @@ namespace TiaMcpBridge.App
             {
                 Theme.FitToScreen(this);
                 main.SplitterDistance = Theme.Px(330);   // the side panel and the bottom list keep their room at 150% too
-                right.SplitterDistance = Math.Max(Theme.Px(220), right.Height - Theme.Px(230));
+                right.SplitterDistance = Math.Max(Theme.Px(220), right.Height - Math.Min(Theme.Px(230), right.Height / 3));   // on a laptop at 150% the drawing kept only a strip
                 ShowWelcome();
                 UpdateButtons();
                 if (!File.Exists(SetupPaths.InstalledExe) && !SetupPaths.RunningFromInstallDir)

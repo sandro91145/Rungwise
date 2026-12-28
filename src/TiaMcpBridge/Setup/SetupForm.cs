@@ -140,6 +140,15 @@ namespace TiaMcpBridge.Setup
             HandleCreated += (s, e) => App.Theme.ApplyTitleBar(this);
             Load += (s, e) => { App.Theme.Apply(this); App.Theme.FitToScreen(this); };
             Shown += (s, e) => RefreshChecks();
+            // taller than a laptop's screen at 150%: scrolls, or the box with what the install says could not be reached (2026-12-28)
+            AutoScroll = true;
+            void Fit()
+            {
+                var needed = new Size(0, root.GetPreferredSize(new Size(ClientSize.Width, 0)).Height);
+                if (AutoScrollMinSize != needed) AutoScrollMinSize = needed;
+            }
+            SizeChanged += (s, e) => Fit();
+            checksTable.SizeChanged += (s, e) => Fit();
         }
 
         // -------------------------------------------------------------------- layout helpers
