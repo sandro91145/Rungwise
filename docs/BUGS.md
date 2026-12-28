@@ -150,7 +150,7 @@ Commits before 2026-12-20 are in the older, private repository.
 | 122 | 2026-12-28 | 2026-12-28 | annoying | VM | old | Setup on a screen too low for it (a laptop at 150 % scaling): the box with what the install says was below the edge of the window and could not be reached | 8a30be3 |
 | 123 | 2026-12-28 | 2026-12-28 | small | VM | old | The side by side compare of code had white scroll bars in the dark theme | 4067903 |
 | 124 | 2026-12-28 | 2026-12-28 | annoying | VM | old | After connecting, the header of the app said "no project" for as long as a big project was being read, 10 s and more | 142ef41 |
-| 125 | 2026-12-28 | open | annoying | owner | old | TIA Portal's Openness access window opened behind Claude Desktop, and nothing but Claude's text, up to 40 s later, told the user to look for it | |
+| 125 | 2026-12-28 | 2026-12-28 | annoying | owner | old | TIA Portal's Openness access window opened behind Claude Desktop, and nothing but Claude's text, up to 40 s later, told the user to look for it | 5f25d01 |
 | 126 | 2026-12-28 | open | small | owner | old | With no TIA Portal running, the status line of the app said "No TIA Portal V21 is running" to someone who uses V20 | |
 | 127 | 2026-12-28 | open | annoying | owner | old | A failed change in the list began with the technical "Error when calling method…", and the real reason was cut off | |
 | 128 | 2026-12-28 | open | annoying | owner | old | The block list described 500 rows and sent the 155 that fit, and checked 100 blocks for "compiled" without being asked: part of a first answer that took 4 minutes | |

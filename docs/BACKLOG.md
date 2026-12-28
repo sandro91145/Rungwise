@@ -120,6 +120,8 @@ archive repository.
   answers a security question with an Enter meant for another program; never click or answer it. (b) `tia_connect` answers within about 3 s of seeing the window, while the
   attach goes on in the background: what to click, where, and that the window may be behind others. Also new for the comment in `OpennessPrompt`: V20 gave up after 220 s on
   2026-12-28. Test both with a window of your own that has that title, and see the real one only in an announced window.
+  *Progress (2026-12-28, `5f25d01`):* both done, tried with own windows of that title (found, the right taskbar button, no focus taken) and in the server: the answer comes at the next look, every
+  0.5 s, for any call that attaches. Next: the real window, announced.
 - [ ] **2. The first answer in seconds, not minutes** (the owner's test, bug 128): the question "Connect to TIA Portal and list the blocks of my PLC" took about 4 minutes on Line1. In the
   bridge: attach 52 s (the owner's click in it), finding the PLC among 69 devices 16.2 s, the block list 11.4 s. The rest was Claude, working out an overview by folder. Measure first, then:
   (a) `tia_list_blocks` describes up to 500 rows and then sends the 155 that fit: describe only what is sent; (b) half of the list is `IsConsistent` for 100 rows that nobody
@@ -349,6 +351,8 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 ## Needs the owner
 
+- **Do not answer an Openness prompt on the VM, 2026-12-28 22:35 to 23:20 UTC** (batch 3, item 1: does TIA Portal's taskbar button flash, and does
+  the answer come at once; an empty test project, nothing is written). The session ends that TIA Portal itself.
 - [x] **Faster tests: leave the test folder out of Windows Defender**: done 2026-12-24, about 16:00 UTC, by the owner. Write down here how long both suites take
   now, side by side; if nothing changed, check that the folder in the exclusion is the one the tests write to.
   *Measured 2026-12-24:* both side by side took 7½ to 9 minutes before, 5 minutes after (836 and 853 tests).
