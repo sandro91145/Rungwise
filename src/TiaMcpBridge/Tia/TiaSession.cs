@@ -269,6 +269,7 @@ namespace TiaMcpBridge.Tia
             // attaching fails while TIA Portal is still starting; it may also show the Openness access prompt
             JobProgress.Set("TIA Portal is starting (process " + id + "). If it asks whether to allow access for TiaMcpBridge: " + OpennessPrompt.HowToAnswer + ".");
             deadline = DateTime.UtcNow + StartTimeout;
+            using (AccessWindow.Watch())
             while (portal == null)
             {
                 try { portal = Late.Call(process, "Attach"); }
@@ -388,7 +389,7 @@ namespace TiaMcpBridge.Tia
 
             var attachId = Convert.ToInt32(Late.Get(process, "Id"));
             JobProgress.Set("Attaching to TIA Portal process " + attachId + (OpennessPrompt.SelfAllowed() ? " (this bridge is allowed to use it)." : ". If TIA Portal shows an 'Openness access' window: " + OpennessPrompt.HowToAnswer + "."));
-            try { portal = Late.Call(process, "Attach"); }
+            try { using (AccessWindow.Watch()) portal = Late.Call(process, "Attach"); }
             catch (Exception e) when (OpennessPrompt.IsTimeout(e)) { throw OpennessPrompt.TimeoutError(attachId, e); }
             startedByUs = false;
             OpennessPrompt.LastRefusal = null;   // allowed now: the refusal is over

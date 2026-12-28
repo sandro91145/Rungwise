@@ -1,3 +1,9 @@
+# After 0.15.0-rc.2 (not released yet)
+
+**TIA Portal's *Openness access* window no longer hides.** It can open behind Claude Desktop, and nobody saw it. As soon as it is there, TIA Portal's button in
+the taskbar flashes, and `tia_connect` answers within seconds with what to click, instead of after 40 s; the connection goes on by itself after *Yes*. The
+bridge never brings that window to the front and never answers it: that stays with you.
+
 # 0.15.0-rc.2 (release candidate, 2026-12-28)
 
 The second release candidate gathers what testing on real projects with read-only mode on, and a check of the safety

@@ -34,6 +34,8 @@ namespace TiaMcpBridge.Tests
             TiaSession.PortalStart = id => null;       // nor a program of this PC be taken for the fake's process
             // nor its "Openness access" window
             OpennessPrompt.OpenWindows = () => new System.Collections.Generic.List<(int, string)>();
+            AccessWindow.Find = () => new System.Collections.Generic.List<(IntPtr, IntPtr)>();
+            AccessWindow.Flash = (window, on) => { };
             OpennessPrompt.SelfAllowedForTests = false;   // nor whether this machine's TIA Portal lists the test host
             OpennessPrompt.OpennessClients = () => new System.Collections.Generic.List<(int, string)>();   // nor the programs using Openness on it
             OpennessPrompt.OnTheList = exe => false;

@@ -190,7 +190,7 @@ namespace TiaMcpBridge.Mcp
 
             return Task.Run(() =>
             {
-                job.Done.Wait(CallTimeout);
+                var asked = WaitOrAccessWindow(job);
                 JsonObject answer;
                 lock (sync)
                 {
@@ -198,8 +198,10 @@ namespace TiaMcpBridge.Mcp
                     else
                     {
                         job.AnsweredLate = true;
-                        Log.Info("tool " + name + " continues in the background after " + (int)CallTimeout.TotalSeconds + " s");
-                        answer = Reply(id, ToolResult("'" + job.Title + "' takes longer than " + (int)CallTimeout.TotalSeconds +
+                        Log.Info("tool " + name + " continues in the background after " + job.Seconds + " s" + (asked != null ? ": TIA Portal asks for access" : ""));
+                        answer = asked != null ? Reply(id, ToolResult("'" + job.Title + "' waits for the user. Action needed: " + asked + " TIA Portal's button in " +
+                            "the taskbar flashes. Tell the user this now, before the next call. The call goes on in the background and finishes by itself " +
+                            "after the answer (it is NOT cancelled): then call tia_status with wait_seconds=40 for the result. Do not start it again.", isError: false)) : Reply(id, ToolResult("'" + job.Title + "' takes longer than " + (int)CallTimeout.TotalSeconds +
                             " s and continues in the background (it is NOT cancelled). " + ProgressText(late: true) +
                             (MayBePartlyChanged(job) is string partly ? partly + " " : "") +
                             "Call tia_status with wait_seconds=40 to wait for the result. Do not start it again.", isError: false));
@@ -207,6 +209,21 @@ namespace TiaMcpBridge.Mcp
                 }
                 write(WithPendingReport(answer, job));
             });
+        }
+
+        /// <summary>
+        /// Waits until the call is done or CallTimeout is over. Ends early, with what to tell the user, when an attach waits for TIA
+        /// Portal's 'Openness access' window: the user learned of it only after 40 s (the owner's test, 2026-12-28, bug 125).
+        /// </summary>
+        string WaitOrAccessWindow(Job job)
+        {
+            var until = DateTime.UtcNow + CallTimeout;
+            while (true)
+            {
+                var left = until - DateTime.UtcNow;
+                if (left <= TimeSpan.Zero || job.Done.Wait(left < AccessWindow.Every ? left : AccessWindow.Every)) return null;
+                if (AccessWindow.Holding && OpennessPrompt.Hint() is string hint) return hint;
+            }
         }
 
         /// <summary>tia_status while a call runs: waits up to wait_seconds for it, never touches TIA Portal.</summary>

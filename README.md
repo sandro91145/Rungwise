@@ -454,7 +454,7 @@ asks again.
 | The TIA tools don't appear in Claude Desktop | Microsoft Store version: install the **extension** (`.mcpb`), see [Install](#2-install). Then check *Settings → Extensions*. |
 | `No TIA Portal Openness installation … found` | Re-run the TIA Portal setup and add the *TIA Openness* option, or pass `--openness-dll`. |
 | Access denied / security exception on connect | Your user must be in `Siemens TIA Openness` (adding it needs an administrator), then log off and on. `tia_status` says whether you are in it. |
-| Connect hangs | Look in TIA Portal for the Openness access prompt and click *Yes* (`tia_status` names any TIA Portal window that waits for an answer). It appears again after each update. |
+| Connect hangs | Look in TIA Portal for the Openness access prompt and click *Yes*. It may be behind other windows: TIA Portal's button in the taskbar flashes, and Claude says so within seconds (`tia_status` names any TIA Portal window that waits for an answer). It appears again after each update. |
 | `No running TIA Portal V19 was found`, but one is running | The bridge uses another version (the message names the one that runs). Set the version (setup, extension settings or `--tia-version`) and restart Claude, or close and reopen the app window. See [Every TIA Portal version](#every-tia-portal-version). |
 | Protected project: no Log on window | Update to v0.7.1 or later. Look for the flashing taskbar entry. Alternatively, open the project in TIA Portal, log on there, then ask Claude to connect. |
 | Claude says the bridge stopped answering while opening a project | Update to v0.7.0 or later (long actions continue in the background). |

@@ -149,7 +149,7 @@ namespace Siemens.Engineering
             return p;
         }
 
-        public static void ResetSimulation() { FakeHooks.Changing = null; FakeHooks.Exporting = null; FakeHooks.Compiling = null; MultilingualTextItem.TextSet = null; SW.Tags.PlcTagComposition.Refuses = null; Running.Clear(); TiaPortalProcess.AccessNotAllowed = false; TiaPortalProcess.AccessRefused = false; TiaPortalProcess.AttachSecurityError = null; SW.Tags.PlcTagTableComposition.RefusedRight = null; }
+        public static void ResetSimulation() { FakeHooks.Changing = null; FakeHooks.Exporting = null; FakeHooks.Compiling = null; MultilingualTextItem.TextSet = null; SW.Tags.PlcTagComposition.Refuses = null; Running.Clear(); TiaPortalProcess.AccessNotAllowed = false; TiaPortalProcess.AccessRefused = false; TiaPortalProcess.AttachSecurityError = null; TiaPortalProcess.Attaching = null; SW.Tags.PlcTagTableComposition.RefusedRight = null; }
 
         public void Dispose() => Disposed = true;
     }
@@ -167,10 +167,15 @@ namespace Siemens.Engineering
         public static bool AccessRefused { get; set; }
         /// <summary>Any other message Openness gives when it does not let the program in (e.g. a user outside the group).</summary>
         public static string AttachSecurityError { get; set; }
-        public TiaPortal Attach() =>
-            AttachSecurityError != null ? throw new EngineeringSecurityException(AttachSecurityError) :
+        /// <summary>Runs first in Attach: a test blocks here as TIA Portal does until its access window is answered.</summary>
+        public static Action Attaching { get; set; }
+        public TiaPortal Attach()
+        {
+            Attaching?.Invoke();
+            return AttachSecurityError != null ? throw new EngineeringSecurityException(AttachSecurityError) :
             AccessRefused ? throw new EngineeringSecurityException("Security error.\r\n\r\nThis process is not permitted to connect to TIA-Portal.")
             : AccessNotAllowed ? throw new EngineeringSecurityException("Security error. The operation has timed out.") : portal;
+        }
     }
 
     /// <summary>Fake user management: a project file containing "protected:&lt;Project|Global&gt;:&lt;user&gt;:&lt;password&gt;" needs a log on.</summary>

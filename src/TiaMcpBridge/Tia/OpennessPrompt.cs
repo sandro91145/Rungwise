@@ -13,7 +13,8 @@ namespace TiaMcpBridge.Tia
     /// (0033:000666)" of the TIA Portal process. Until someone answers it, Attach waits. What was seen: on V20 the wait ended
     /// with "Security error. The operation has timed out." (EngineeringSecurityException) after 1222 s on 2026-12-04, and the
     /// same way in a test run on 2026-12-07; on 2026-12-09 and 2026-12-10 it had not ended after 15 minutes on V20, and on
-    /// 2026-12-10 not after 60 minutes on V21; no entry was written, and the window stayed open after the program stopped. Answered No or closed with its X, Attach fails at once with "This process is not permitted
+    /// 2026-12-10 not after 60 minutes on V21; on 2026-12-28 V20 gave up after 220 s; no entry was written, and the window stayed open
+    /// after the program stopped. Answered No or closed with its X, Attach fails at once with "This process is not permitted
     /// to connect to TIA-Portal." (V20, 2026-12-10). The window is often behind other windows.
     /// </summary>
     internal static class OpennessPrompt
@@ -256,7 +257,7 @@ namespace TiaMcpBridge.Tia
             catch { return false; }
         };
 
-        static bool IsAccessWindow(string title) => title.StartsWith("Openness access", StringComparison.OrdinalIgnoreCase);
+        internal static bool IsAccessWindow(string title) => title.StartsWith("Openness access", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// A visible TIA Portal window that waits for an answer: the 'Openness access' window, or a titled window whose owner is
