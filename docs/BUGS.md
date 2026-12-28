@@ -155,5 +155,5 @@ Commits before 2026-12-20 are in the older, private repository.
 | 127 | 2026-12-28 | 2026-12-28 | annoying | owner | old | A failed change in the list began with the technical "Error when calling method…", and the real reason was cut off | b4dc4a5 |
 | 128 | 2026-12-28 | 2026-12-28 | annoying | owner | old | The block list described 500 rows and sent the 155 that fit, and checked 100 blocks for "compiled" without being asked: part of a first answer that took 4 minutes | 27aa1c5 |
 | 129 | 2026-12-28 | 2026-12-28 | serious | VM | old | tia_list_blocks with a folder also listed and counted folders whose name only starts the same: `Line 1` gave the blocks of `Line 10` too | 915049f |
-| 130 | 2026-12-28 | open | annoying | VM | old | *Why is it off* offline: the output of a timer called in SCL was "a library block, look inside it in TIA Portal", though its call stood two lines above | |
-| 131 | 2026-12-28 | open | small | VM | old | *Why is it off* offline: a number at `%MD104` was called "a memory bit" and perhaps clock memory | |
+| 130 | 2026-12-28 | 2026-12-28 | annoying | VM | old | *Why is it off* offline: the output of a timer called in SCL was "a library block, look inside it in TIA Portal", though its call stood two lines above | 9827440 |
+| 131 | 2026-12-28 | 2026-12-28 | small | VM | old | *Why is it off* offline: a number at `%MD104` was called "a memory bit" and perhaps clock memory | 9827440 |
