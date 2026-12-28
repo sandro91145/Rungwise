@@ -225,7 +225,79 @@ namespace TiaMcpBridge.Offline
                 }
                 catch (Exception e) when (!(e is OutOfMemoryException) && !(e is UserError)) { }
             }
+            return SclInstanceOutput(c, name, member.Groups[2].Value, inBlock);
+        }
+
+        static readonly Regex TimerType = new Regex(@"^(TON|TOF|TP|TONR|CTU|CTD|CTUD|R_TRIG|F_TRIG)(_L?TIME|_[US]*D?INT)?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// The same for a timer, counter or edge called in SCL: "T1".TON(IN := …, PT := …), or #t1(IN := …) of a type the block or the DB
+        /// names (planted faults, 2026-12-28: the trace sent the user to "a library block" for a timer called two lines above).
+        /// </summary>
+        static (Viewer.Usage at, string text, List<string> operands) SclInstanceOutput(Context c, string name, string output, string inBlock)
+        {
+            var local = name[0] == '#';
+            var db = local ? null : c.Export.Items.FirstOrDefault(i => i.Plc == c.Plc && string.Equals("\"" + i.Name + "\"", name, StringComparison.OrdinalIgnoreCase));
+            var call = new Regex((local ? "" : @"(?<!\w)") + Regex.Escape(name) + @"(?:\.(?<t>[A-Za-z_]+))?\s*\(", RegexOptions.IgnoreCase);
+            foreach (var item in c.Export.Items.Where(i => i.Plc == c.Plc && i.Lines.HasValue && !i.IsLibraryLink && !i.IsTagTable &&
+                                                           (!local || string.Equals(i.Name, inBlock, StringComparison.OrdinalIgnoreCase))))
+            {
+                string code;
+                try
+                {
+                    if (!c.Sources.TryGetValue(item.Name, out code)) c.Sources[item.Name] = code = OfflineExport.ReadText(item.FullPath);
+                }
+                catch (Exception e) when (!(e is OutOfMemoryException)) { continue; }
+                if (code.IndexOf(name, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                code = WithoutComments(code);
+                foreach (Match m in call.Matches(code))
+                {
+                    var type = m.Groups["t"].Success ? m.Groups["t"].Value
+                        : local ? Regex.Match(code, @"(?m)^\s*""?" + Regex.Escape(name.Substring(1)) + @"""?\s*(\{[^}]*\})?\s*:\s*""?(?<t>\w+)", RegexOptions.IgnoreCase).Groups["t"].Value
+                        : db?.InstanceOf ?? "";
+                    var kind = TimerType.Match(type);
+                    if (!kind.Success) continue;
+                    var arguments = Arguments(code, m.Index + m.Length);
+                    string Argument(string pin) => arguments.TryGetValue(pin, out var v) ? v : null;
+                    var preset = Argument("PT") ?? Argument("PV");
+                    var starts = new[] { "IN", "CU", "CD", "CLK" }.Select(Argument).Where(v => !string.IsNullOrEmpty(v)).ToList();
+                    if (starts.Count == 0) continue;
+                    var line = code.Substring(0, m.Index).Count(ch => ch == '\n') + 1;
+                    return (new Viewer.Usage { Block = item.Name, Line = line },
+                            "is output " + output + " of " + kind.Groups[1].Value.ToUpperInvariant() + (preset == null ? "" : " (" + (Argument("PT") != null ? "PT " : "PV ") + preset + ")") +
+                            ", started by " + string.Join(" / ", starts),
+                            starts.SelectMany(v => GlobalOrLocal.Matches(v).Cast<Match>().Select(x => x.Value)).ToList());
+                }
+            }
             return (null, null, null);
+        }
+
+        /// <summary>SCL without its comments, every character else at its place (so the line numbers stay).</summary>
+        static string WithoutComments(string code) =>
+            Regex.Replace(code, @"'(?:\$.|[^'$\n])*'|""[^""\n]*""|//[^\n]*|\(\*[\s\S]*?\*\)|/\*[\s\S]*?\*/",
+                          m => m.Value[0] == '/' || m.Value[0] == '(' ? Regex.Replace(m.Value, @"[^\n]", " ") : m.Value);
+
+        /// <summary>The arguments of a call by pin, from just after its opening bracket: "IN := #a AND (#b), PT := T#2S)".</summary>
+        static Dictionary<string, string> Arguments(string code, int from)
+        {
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var (depth, start, quote) = (0, from, '\0');
+            void Add(int end)
+            {
+                var pair = Regex.Match(code.Substring(start, end - start), @"^\s*(\w+)\s*:=\s*([\s\S]+?)\s*$");
+                if (pair.Success) result[pair.Groups[1].Value] = Regex.Replace(pair.Groups[2].Value, @"\s+", " ");
+            }
+            for (var i = from; i < code.Length; i++)
+            {
+                var ch = code[i];
+                if (quote != '\0') { if (ch == quote) quote = '\0'; continue; }
+                if (ch == '\u0022' || ch == '\'') quote = ch;       // " or '
+                else if (ch == '(' || ch == '[') depth++;
+                else if (ch == ',' && depth == 0) { Add(i); start = i + 1; }
+                else if (ch == ')' && depth == 0) { Add(i); break; }
+                else if (ch == ')' || ch == ']') depth--;
+            }
+            return result;
         }
 
         /// <summary>"an input (%I1.0): it comes from the plant", or null when the operand is no input.</summary>
@@ -262,6 +334,9 @@ namespace TiaMcpBridge.Offline
                        (call != null ? ", called in " + call.Block + ", " + call.Where : "") +
                        (fb == null || fb.IsLibraryLink ? " (a library block: only a link in the export, look inside it in TIA Portal)" : "; offline_read_networks name='" + instance.InstanceOf + "' shows where");
             }
+            // a word is no clock or system memory (planted faults, 2026-12-28: a level at %MD104 was "a memory bit")
+            if (address != null && Regex.IsMatch(address, @"^%M[WDL]", RegexOptions.IgnoreCase))
+                return "a memory value (" + address + ") no block writes: the HMI, another PLC or online";
             // a memory bit no block writes: often the CPU's system or clock memory (real PLC: "TRUE" at %M2.2), set in the CPU's
             // properties, which are not in an export
             if (address != null && Regex.IsMatch(address, @"^%M", RegexOptions.IgnoreCase))

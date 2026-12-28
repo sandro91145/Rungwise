@@ -2141,6 +2141,37 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(new[] { "Sim_Logic: no block in this export calls it: unless a library block does, it never runs" }, Lines(Ask("Never_On"), "called"));
         }
 
+        [Fact]
+        public void Why_off_follows_a_timer_called_in_SCL_to_what_starts_it()
+        {
+            // planted faults, 2026-12-28: "set inside that FB (a library block … look inside it in TIA Portal)" for a timer two lines above
+            var export = CopyFixture();
+            var blocks = Path.Combine(export, "PLC_Line_A", "Program blocks");
+            string Db(string name, string of) => "<?xml version=\"1.0\" encoding=\"utf-8\"?><Document><Engineering version=\"V20\" /><SW.Blocks.InstanceDB ID=\"0\"><AttributeList><InstanceOfName>" + of +
+                "</InstanceOfName><Name>" + name + "</Name><Number>950</Number><ProgrammingLanguage>DB</ProgrammingLanguage></AttributeList></SW.Blocks.InstanceDB></Document>";
+            File.WriteAllText(Path.Combine(blocks, "ZZ_T1.xml"), Db("ZZ_T1", "TON_TIME"));
+            File.WriteAllText(Path.Combine(blocks, "ZZ_Own_DB.xml"), Db("ZZ_Own_DB", "ZZ_Own"));
+            File.WriteAllText(Path.Combine(blocks, "ZZ_Own.scl"), "FUNCTION_BLOCK \"ZZ_Own\"\nVERSION : 0.1\nBEGIN\n   ;\nEND_FUNCTION_BLOCK\n");
+            File.WriteAllText(Path.Combine(blocks, "ZZ_Timers.scl"),
+                "FUNCTION_BLOCK \"ZZ_Timers\"\nVERSION : 0.1\n   VAR\n      late {InstructionName := 'TOF_TIME'; LibVersion := '1.0'} : TOF_TIME;\n   END_VAR\nBEGIN\n" +
+                "   // \"ZZ_T1\".TP(IN := \"ZZ_Old\", PT := T#9S);\n" +
+                "   \"ZZ_T1\".TON(IN := \"ZZ_Start\" AND (\"ZZ_Door\" OR #late.Q),   // the door\n               PT := T#0S);\n" +
+                "   #late(IN := \"ZZ_Start\", PT := T#2S);\n" +
+                "   \"ZZ_Own_DB\"(IN := \"ZZ_Start\", PT := T#5S);\n" +
+                "   \"ZZ_Fan\" := \"ZZ_T1\".Q;\n   \"ZZ_Lamp\" := \"ZZ_Own_DB\".Q;\nEND_FUNCTION_BLOCK\n");
+            File.WriteAllText(Path.Combine(export, "PLC_Line_A", "PLC tags", "ZZ tags.xml"), "<?xml version=\"1.0\" encoding=\"utf-8\"?><Document><Engineering version=\"V20\" /><SW.Tags.PlcTagTable ID=\"0\"><AttributeList><Name>ZZ tags</Name></AttributeList>" +
+                "<ObjectList><SW.Tags.PlcTag ID=\"1\" CompositionName=\"Tags\"><AttributeList><DataTypeName>Real</DataTypeName><LogicalAddress>%MD104</LogicalAddress><Name>ZZ_Level</Name></AttributeList></SW.Tags.PlcTag></ObjectList></SW.Tags.PlcTagTable></Document>");
+            Call("offline_open", new JsonObject { ["folder"] = export });
+            string[] Trace(string operand) => Call("offline_check", new JsonObject { ["what"] = "why_off", ["operand"] = operand })["trace"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+
+            var fan = Trace("ZZ_Fan");
+            Assert.Equal("  \"ZZ_T1\".Q: ZZ_Timers, line 8: is output Q of TON (PT T#0S), started by \"ZZ_Start\" AND (\"ZZ_Door\" OR #late.Q)", fan[1]);
+            Assert.Contains("    #late.Q: ZZ_Timers, line 10: is output Q of TOF (PT T#2S), started by \"ZZ_Start\"", fan);
+            Assert.DoesNotContain(fan, l => l.Contains("ZZ_Old") || l.Contains("library block"));
+            Assert.Contains("the instance DB of \"ZZ_Own\": set inside that FB", Trace("ZZ_Lamp")[1]);      // an own FB with the same pins is no timer
+            Assert.Equal(new[] { "a memory value (%MD104) no block writes: the HMI, another PLC or online" }, Trace("ZZ_Level"));
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]

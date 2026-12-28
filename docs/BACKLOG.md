@@ -159,10 +159,12 @@ archive repository.
   older formats (15 of the 18 files) are not used and built again, and the progress text says "Building the cross-reference index". No bug found. README: *Which bridge answers?*, and a troubleshooting row.
   *Where the old one is registered on the VM (0.14.1, `%LOCALAPPDATA%\Programs\TiaMcpBridge`, nothing changed):* `tia-portal` in `.claude.json` (Claude Code) **and** `tia-portal` in `claude_desktop_config.json`, next to
   the extension, which is rc.2: Claude Desktop starts both. Two more entries, `tia-dev`, name the `dist` folder of the old checkout.
-- [ ] **6. Planted faults: how many does Claude's toolbox find?** Finding logic faults is the weakest part (the reviewer's estimate: 67 %), and nobody has counted. Make 20 small made-up `ZZ_` blocks, each with one
+- [x] **6. Planted faults: how many does Claude's toolbox find?** (done 2026-12-28) Finding logic faults is the weakest part (the reviewer's estimate: 67 %), and nobody has counted. Make 20 small made-up `ZZ_` blocks, each with one
   typical fault a technician would know: two coils on one output, an interlock wired to TRUE, a timer whose time is 0, a set without a reset, a step nobody can leave, a sensor used the wrong way round,
   a limit compared with the wrong unit, and so on, in LAD, FBD, SCL and GRAPH. Write the list of faults down **before** you run anything. Count which ones `offline_check`, `why is it off` and *Worth a look*
   show, which they could show, and which need knowledge that is not in the code. Fix what is a bug; do not build new checks (feature freeze), note them under *After 1.0*.
+  *Result ([PLANTED-FAULTS.md](PLANTED-FAULTS.md), the list committed before the run, `a46f43a`):* of 20, a check **names 8**; 8 more are in an answer without being called odd (the reader must notice), 3 need knowledge
+  of the machine, 1 is missed (one timer instance used twice). *Worth a look* and `what='all'` name 7. Not measured: whether Claude sees the 8 that are only shown. Fixed: bugs 130 and 131.
 - [ ] **7. What does this block do, ten times**: ten different standard blocks on Line1 and Project A (valve, drive, robot, counter, a GRAPH sequence, an SCL block, an STL block…). Read each with the tools a technician's question uses, write down what the
   answers say about inputs, conditions, faults and reset, and check every statement against the block itself in full. Anything the tools left out, cut or named misleadingly is a finding. No names here, only counts.
 - [ ] **8. A review day on V21**: the same as the review day on V20, on a V21 copy, read only, with today's build: overview, blocks of every language, searches, tags, `offline_check` on an export
@@ -182,6 +184,8 @@ New tools and features wait until 1.0 is released (owner's decision, 2026-12-04)
 documentation. A new idea goes here, not under *Open*.
 **One exception (the owner, 2026-12-17):** offline mode is part of 1.0; its items are under *Open*.
 
+- **Checks the planted faults suggest** (2026-12-28, [PLANTED-FAULTS.md](PLANTED-FAULTS.md)): one timer or counter instance called in two places; set and nowhere reset; a contact and its opposite in series; a timer of 0 s;
+  an output assigned twice in one SCL block outside IF/CASE; on and off limits that overlap; interlock inputs left open also in `what='all'`; the tag's comment (its unit) next to a limit. Each needs a count of false alarms on a real PLC first.
 - **List the tags at once, the fail-safe mark later** (reviewer, 2026-12-24, from bug 98): a first list without waiting for the hardware, saying that the mark is still
   missing; writes wait for it as now. The data types' sizes are not kept between calls: a stale one could let a write miss a fail-safe range.
 - **Put the texts in other languages back after a source replaced a block** (reviewer, 2026-12-24, from bug 114): until then the answer says which are lost. It needs a

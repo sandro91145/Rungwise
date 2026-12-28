@@ -28,3 +28,21 @@ Everything is made up; no block comes from a real project.
 | 18 | LAD | An output waits for a memory bit that nothing writes | shown | `why_off` |
 | 19 | SCL | Fill level: on below 80, off above 20, so the two limits are swapped | shown | `timers_and_limits` |
 | 20 | FBD | One timer instance used for two on-delays | named | `written_twice` |
+
+## Result (2026-12-28, build `5fc656f`)
+
+An export folder with the 20 blocks, one GRAPH block without a fault, an OB, instance DBs and a tag table; asked: `what='all'`, five checks, and `why_off` for 13 outputs.
+
+| | Faults | Which |
+|---|---|---|
+| **Named** by a check | 8 of 20 | 1, 2, 5, 8, 9, 10, 12, 13 |
+| **Shown**, not called odd: the reader must notice | 8 of 20 | 3, 4, 11, 14, 16, 17, 18, 19 |
+| **Knowledge** of the machine needed; the code's side is shown | 3 of 20 | 6, 7, 15 |
+| **Missed**: expected by `written_twice`, not there | 1 of 20 | 20 |
+
+- 19 of 20 went as expected; 20 did not. `what='all'` and *Worth a look* name 7 of the 8: an interlock input left **open** (12) is only in `what='interlocks'`, which was decided so earlier.
+- "Shown" counts what is in the answers. Whether Claude, or a person, then sees the fault was **not** measured. For most of them `why_off` must be asked for that very output.
+- No check named a fault in the block without one. Four rows of `written_twice` come from the way the GRAPH blocks were made (five copies write the same outputs), not from a fault.
+- The blocks are far simpler than real ones, so these numbers say what kinds of fault are covered, not how many are found on a real PLC.
+
+Found on the way and fixed: bug 130 (3: the timer called in SCL was "a library block") and bug 131 (19: a level at `%MD…` was "a memory bit"). New checks these faults suggest wait under *After 1.0* in the backlog.
