@@ -2,9 +2,9 @@
 .SYNOPSIS
   Starts the VM's Claude Code loop again when it ended, with an off switch (off by default).
 
-    .\tools\Rungwise-Loop.ps1 -Do install      the owner, once: a check every 15 minutes, and two shortcuts on the desktop
+    .\tools\Rungwise-Loop.ps1 -Do install      the owner, once: a check every 5 minutes,  and two shortcuts on the desktop
     .\tools\Rungwise-Loop.ps1 -Do uninstall    takes both away (the log stays)
-    .\tools\Rungwise-Loop.ps1 -Do on | off     what the shortcuts do
+    .\tools\Rungwise-Loop.ps1 -Do on | off     what the shortcuts do; ON also checks at once and says what came of it
     .\tools\Rungwise-Loop.ps1 -Do check -DryRun    only says what a check would do now, and why; changes nothing
 
   A check starts Claude Code only when all of these hold: the switch is ON; no Claude Code session is open for the checkout;
@@ -39,6 +39,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $TaskName = 'Rungwise loop'
+$CheckMinutes = 5
 $LoopLine = '/loop Work through docs/BACKLOG.md following the rules in docs/DEVELOPMENT.md'
 $SwitchFile = Join-Path $State 'switch.json'
 $StartsFile = Join-Path $State 'starts.json'
@@ -301,8 +302,23 @@ switch ($Do) {
     'on' {
         Set-Switch 'on' ''
         Write-Log 'switched ON'
-        Write-Host 'Rungwise loop: ON. A check every 15 minutes starts Claude Code when no session is open and there is work.'
+        Write-Host "Rungwise loop: ON. A check every $CheckMinutes minutes starts Claude Code when no session is open and there is work."
         if (-not (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue)) { Write-Host 'But the check is not installed: run  tools\Rungwise-Loop.ps1 -Do install' }
+        else {
+            # through the task, not from here: it is never elevated, even when this window is
+            try {
+                $before = @(Get-Content $LogFile).Count
+                Start-ScheduledTask -TaskName $TaskName
+                Write-Host 'Checking now ...'
+                $new = $null
+                foreach ($second in 1..30) {
+                    Start-Sleep 1
+                    $new = Get-Content $LogFile | Select-Object -Skip $before | Where-Object { $_ -match '  (no start|START): ' } | Select-Object -First 1
+                    if ($new) { break }
+                }
+                if ($new) { Write-Host ($new -replace '^.{16}  ', '') } else { Write-Host 'No answer after 30 seconds; the next check comes by itself.' }
+            } catch { Write-Host "It could not check at once ($($_.Exception.Message)); the next check comes by itself." }
+        }
         Write-Host "What it did and why: $LogFile"
         Wait-ForReader
     }
@@ -321,11 +337,11 @@ switch ($Do) {
     'install' {
         $copy = Join-Path $State 'Rungwise-Loop.ps1'
         $call = "-NoProfile -ExecutionPolicy Bypass -File `"$copy`" -Repo `"$Repo`" -Do"
-        if ($DryRun) { "Would copy this script to $copy, register the task '$TaskName' (every 15 minutes: powershell.exe -WindowStyle Hidden $call check), and put two shortcuts on the desktop."; return }
+        if ($DryRun) { "Would copy this script to $copy, register the task '$TaskName' (every $CheckMinutes minutes: powershell.exe -WindowStyle Hidden $call check), and put two shortcuts on the desktop."; return }
         if (-not (Get-Switch)) { Set-Switch 'off' 'off until you switch it on' }
         Copy-Item $PSCommandPath $copy -Force
         $action = New-ScheduledTaskAction -Execute powershell.exe -Argument "-WindowStyle Hidden $call check"
-        $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 15)
+        $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes $CheckMinutes)
         $user = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
         $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
         Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $user -Settings $settings -Force `

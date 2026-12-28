@@ -176,7 +176,7 @@ bridge on its own. In that VM, these rules replace the ones above where they dif
 
 `tools\Rungwise-Loop.ps1` starts Claude Code with the `/loop` line when the last session ended. The switch is OFF until the
 owner turns it ON. Only the owner installs it: `.\tools\Rungwise-Loop.ps1 -Do install` (a scheduled task of the logged-on
-user, every 15 minutes, not elevated, and two desktop shortcuts, *Rungwise loop ON* and *Rungwise loop OFF*);
+user, every 5 minutes and at once when switched ON, not elevated, and two desktop shortcuts, *Rungwise loop ON* and *Rungwise loop OFF*);
 `-Do uninstall` takes it away. The session it starts asks for no permission (`--dangerously-skip-permissions`, as the owner
 starts it by hand) and has Remote Control. `Start-Openness.ps1` guards it like any other session.
 
