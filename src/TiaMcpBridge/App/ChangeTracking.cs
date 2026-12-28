@@ -534,7 +534,10 @@ namespace TiaMcpBridge.App
         public void ApplyTheme(Palette p)
         {
             BackColor = p.Window;
-            if (codeLeft != null) FillCode();
+            if (codeLeft == null) return;
+            FillCode();
+            Theme.DarkScrollBars(codeLeft);
+            Theme.DarkScrollBars(codeRight);
         }
     }
 

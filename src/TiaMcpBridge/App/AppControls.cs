@@ -537,7 +537,8 @@ namespace TiaMcpBridge.App
             {
                 if (placed || block.Interface.Count == 0 || split.Height < 200) return;
                 placed = true;
-                split.SplitterDistance = Theme.Px(Math.Min(180, Math.Max(60, 24 + block.Interface.Count * 18)));
+                // at most two fifths: at 150% on a laptop the drawing below was left with two lines (2026-12-28)
+                split.SplitterDistance = Math.Min(split.Height * 2 / 5, Theme.Px(Math.Min(180, Math.Max(60, 24 + block.Interface.Count * 18))));
             };
         }
     }

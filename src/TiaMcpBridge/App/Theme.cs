@@ -286,15 +286,16 @@ namespace TiaMcpBridge.App
         }
 
         /// <summary>Windows 10/11: dark scroll bars for scrollable controls in the dark theme.</summary>
-        static void DarkScrollBars(Control c)
+        internal static void DarkScrollBars(Control c)
         {
             if (!Tia.OpennessLocator.IsWindows) return;
             var scrolls = c is TreeView || c is ListView || c is RichTextBox || (c is TextBox tb && tb.Multiline) || c is DataGridView
-                || (c is ScrollableControl sc && sc.AutoScroll && !(c is Form));
+                || (c is ScrollableControl sc && sc.AutoScroll);
             if (!scrolls) return;
             void Set()
             {
                 try { SetWindowTheme(c.Handle, IsDark ? "DarkMode_Explorer" : "Explorer", null); } catch { /* older Windows */ }
+                if (c is Form) return;   // its own frame, and only one bar
                 if (!corners.TryGetValue(c, out var corner)) corners.Add(c, corner = new ScrollCorner());
                 if (corner.Handle != c.Handle) { corner.ReleaseHandle(); corner.AssignHandle(c.Handle); }
             }
