@@ -79,7 +79,8 @@ archive repository.
   the config are byte for byte the same, and in the exe all 4,712 embedded files and methods have the same size but five small ones
   the compiler makes itself. Fixed: it called itself 0.15.0, like the final version; the README sent users to a "latest release",
   which GitHub does not show for a pre-release, and did not say to switch read-only on at the start. Open: the install itself.
-  *Reviewer, 2026-12-28:* rc.1 is old by now: do the install with 0.15.0-rc.2, once the owner has asked for it. Nothing to do before that.
+  *Reviewer, 2026-12-28:* rc.1 is old by now: do all of this with `v0.15.0-rc.2`, which the owner asked for today. First look whether it is on the release page with both
+  files; if not, leave this item. The owner may be testing on this PC this evening: check the files first, and do the install only when nobody uses the PC.
 - [ ] **A technician's first hour, from the README** (reviewer, 2026-12-20): follow the README from *Quick start* to a first
   answer as a new user would, read-only on, on a fresh Windows user in the VM if you can make one. Time each step and fix
   every sentence that is wrong, unclear or out of order. The offline part too: export, copy, open, compare.
@@ -313,8 +314,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 - [x] **Log on to Project C once**: done 2026-12-23, about 22:35 UTC: logged on and open in TIA Portal V20 for the session.
 - [x] **A copy of your export with GRAPH networks**: done 2026-12-23: in `C:\TIA-MCP-exports\Exp_2026-12-09\Exp`, 26 files with GRAPH.
 - [x] **A VCI export of a PLC for offline mode**: done 2026-12-23: the same folder, with 267 `.liblink` and 3 `.vci` files.
-- **A second release candidate, when you want one** (2026-12-21): the notes are in CHANGELOG.md under *0.15.0-rc.2*. Say the word
-      (and the version) here, and the session makes the release as DEVELOPMENT.md describes; nothing is tagged until then.
+- [x] **A second release candidate**: the owner asked for it on 2026-12-28, about 20:40 UTC, in the reviewer's chat: `v0.15.0-rc.2`.
 - [x] **Read a shift report**: done 2026-12-23 with build `8cac1a2`. One change of 1,556 objects, both dates, what it means for the shift; the owner found every
   word clear.
 - [x] **Two minutes with the keyboard**: done 2026-12-23 with build `8cac1a2`. The app can be used without a mouse, but the focus gets lost in places: see *The app with the

@@ -23,7 +23,7 @@ Connects **Claude** (Claude Desktop, Claude Code or any MCP client) to **Siemens
 
 > **Latest version: see [Releases](https://github.com/sandro91145/Rungwise/releases).** Download `TiaMcpBridge.mcpb` (Claude Desktop extension) or `TiaMcpBridge-win-x64.zip` (program with setup).
 >
-> **Now: release candidate [0.15.0-rc.1](https://github.com/sandro91145/Rungwise/releases/tag/v0.15.0-rc.1)** (pre-release). Start with **Read-only mode** on (see [Review only](#review-only-claude-reads-never-changes)). The files are not code-signed yet, so Windows may warn when you install them. Version 1.0 follows after two weeks of real use without a serious bug. This page describes the newest code on `main`: what came after the release candidate (for example `offline_check what=interlocks`) is listed in [CHANGELOG.md](CHANGELOG.md) under *0.15.0-rc.2* (not released yet) and is not in rc.1.
+> **Now: release candidate [0.15.0-rc.2](https://github.com/sandro91145/Rungwise/releases/tag/v0.15.0-rc.2)** (pre-release). Start with **Read-only mode** on (see [Review only](#review-only-claude-reads-never-changes)). The files are not code-signed yet, so Windows may warn when you install them. Version 1.0 follows after two weeks of real use without a serious bug. This page describes the newest code on `main`; what each version brought is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -468,6 +468,7 @@ Send the end of `bridge.log` (see [Where files are](#where-files-are)) together 
 
 | Version | Changes |
 |---|---|
+| **0.15.0-rc.2** | Second release candidate. **Safer writing:** a tool that changes the project refuses an argument it does not know, and you are told before an import loses texts in another language. **Offline:** a short compare table to paste into a ticket, and *Worth a look* as a short list with fixed safety interlocks first (`offline_check what=interlocks`). **The app** can be used with the keyboard and at 125 % to 200 % Windows scaling. Many answers that were wrong or incomplete on real projects are right now. See [CHANGELOG.md](CHANGELOG.md) |
 | **0.15.0-rc.1** | Release candidate. **Offline mode:** seven read-only tools that read, search and compare a folder TIA Portal exported, without TIA Portal, and an export tree and two-folder compare in the app. **TIA Portal V21** next to V20. About a hundred fixes from a week of testing on real V20 and V21 projects, among them a 1000-device project with a safety program: clearer refusals that say what to do next, every replace backed up first, safer behaviour with two bridges at once and after an update. See [CHANGELOG.md](CHANGELOG.md) |
 | **0.14.2** | More unattended testing on TIA Portal V20, now with the project's safety program: every write tool refuses safety (F) blocks and tags on fail-safe I/O, and refuses when it cannot tell ("could not be checked") instead of letting the change through; `tia_write_tags` and tag-table imports refuse tags TIA Portal stores but rejects at the first use (an Int at `%M1.3`, a Bool without address, an LReal at `%MB520`) and names that exist in another table, and then write nothing; `tia_find_references` lists operands used as array indexes and the pointer of an STL indirect address as reads, and `#name` finds only locals; copies staged in a row get different block numbers; a big GRAPH block is read as its steps and transitions instead of 250 KB of XML; clearer answers for UDT and DB type changes |
 | 0.14.1 | From a day of unattended testing on a real TIA Portal V20: `tia_close_project` no longer discards unsaved changes unless `save=false` is given; a block number that is already taken is refused (TIA Portal imported a second FB 48 silently), also for new blocks waiting in review mode; applying a pending source compiles it; a block that no longer compiles is backed up and can be repaired with `tia_edit_networks` (from the XML the bridge imported last); `tia_add_call` declares a missing multi-instance; `tia_create_block` writes `retain` on FB inputs/outputs and refuses start values TIA Portal does not accept; data type typos and unquoted UDTs are reported at once; big blocks and compiles with hundreds of identical errors no longer flood the answer; clearer messages for know-how protected blocks, keyword member names, a TIA Portal that crashed and its unanswered "Openness access" window; parallel calls wait instead of answering "busy"; TIA Portal's own background process is no longer listed as a second TIA Portal |
@@ -582,7 +583,7 @@ tests/
 
 ## Roadmap
 
-**Now:** release candidate 0.15.0-rc.1, then two weeks of real use. Version 1.0 follows when nothing serious is found.
+**Now:** release candidate 0.15.0-rc.2, then two weeks of real use. Version 1.0 follows when nothing serious is found.
 
 **After 1.0:**
 - **Testing with PLCSIM Advanced:** read and write values of a simulated PLC, step through scans, download, and run

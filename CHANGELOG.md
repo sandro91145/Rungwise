@@ -1,4 +1,4 @@
-# 0.15.0-rc.2 (release candidate, not released yet: the owner decides when)
+# 0.15.0-rc.2 (release candidate, 2026-12-28)
 
 The second release candidate gathers what testing on real projects with read-only mode on, and a check of the safety
 program against TIA Portal, found after 0.15.0-rc.1. No tool is new but one offline check (`what=interlocks`); most changes
@@ -27,7 +27,8 @@ project*. Tabs of the same name say which folder they are from, or that they are
 
 **The app at 125 %, 150 % and 200 % Windows scaling.** Only the texts grew before: columns, tabs, bars and icons kept their size, the texts in LAD, FBD and GRAPH
 drawings were cut off at the bottom, and on a laptop at 150 % the three buttons for files and export folders were hidden behind *Review*. Now everything grows
-together. In a narrow window, at any scaling, buttons shrink to their icons instead of disappearing.
+together. In a narrow window, at any scaling, buttons shrink to their icons instead of disappearing. Setup scrolls on a low screen, and while a big project is
+still being read the header says so instead of "no project".
 
 **A few changes in a very long block are shown as those few.** The compare of two texts of more than about 5,000 lines (a DB with 10,000 members) marked nearly every line as changed,
 equal ones too. This also goes for the compare of two exports.

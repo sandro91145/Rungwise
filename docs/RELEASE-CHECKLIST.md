@@ -1,7 +1,7 @@
 # Release checklist
 
 > Written on 2026-12-10, brought up to date on 2026-12-20, after the move to this repository. The release candidate
-> **0.15.0-rc.1** is published (2026-12-20, a pre-release on GitHub). This page lists what must be true before 1.0, where
+> **0.15.0-rc.1** was published on 2026-12-20 and **0.15.0-rc.2** follows on 2026-12-28, both pre-releases on GitHub. This page lists what must be true before 1.0, where
 > each is shown, and where it stands today. Nothing here tags or releases anything: the version, the tag and the release
 > are the owner's. Commits named before 2026-12-20 are in the owner's private archive, not here.
 
@@ -35,9 +35,9 @@ The list the release candidate was made with. The same rows hold again for the 1
 | The checks that need a click are done, or the owner decides they can wait | `docs/BACKLOG.md`, *Needs the owner* | Five wait (see item 4 above). Done on 2026-12-14 with the owner: the app ended while it applies, the app on V21, the pending list with many entries, a block open in TIA Portal's editor |
 | Offline mode read on a real export: every block, a search, a compare | `docs/BACKLOG.md`, *Offline 5* (a real export of a project copy, outside the repository; only counts and times written down) | **Partly.** Blocks exported one by one from a real project copy (2026-12-17): every tool and check over 1,556 files, 500 calls in one bridge without growing memory (`f995272`). Exports from V20 and V21 read alike (`f15c5ab`). A VCI export made by TIA Portal itself is still to be tried |
 | README matches the tools | `ReadmeToolsTests` (tool list, the review-only list, the `allow_*` table, and every offline tool and check in the README, the offline guide and the release notes, `cc1e342`) | **True.** Passes |
-| `CHANGELOG.md` says everything a user notices | `CHANGELOG.md` | **True.** Changes after the first release candidate are under *0.15.0-rc.2*, not released yet |
+| `CHANGELOG.md` says everything a user notices | `CHANGELOG.md` | **True.** The changes after the first release candidate are under *0.15.0-rc.2* |
 | Release notes for users of v0.14.2 | the release 0.15.0-rc.1 on GitHub, from `CHANGELOG.md` | Published with the release candidate |
-| The version number and the tag | README, *Releasing* | **Done:** `v0.15.0-rc.1`. The next ones are the owner's |
+| The version number and the tag | README, *Releasing* | **Done:** `v0.15.0-rc.1`, and `v0.15.0-rc.2` (the owner asked for it on 2026-12-28). The next ones are the owner's |
 | The release build: zip and `.mcpb` attached, `TiaMcpBridge.exe --check` clean on the downloaded zip | the GitHub release; *Everything run*, part 0 | GitHub attaches both at the tag. `--check` on the downloaded zip: part 0 of the next everything run |
 | If GitHub cannot build at the tag: the same files from the VM | `.\tools\Build-Review.ps1 -Version X.Y.Z -Commit vX.Y.Z` (after `git fetch --tags`): the workflow's steps in a fresh clone, then `TiaMcpBridge-win-x64.zip` and `TiaMcpBridge.mcpb` in `C:\TIA-MCP-builds\vX.Y.Z`. The owner attaches both to the GitHub release by hand | A spare way only: GitHub builds every push again. Tried on 2026-12-14 with a made-up version and without a tag: tests, manifest and `--check` fine |
 | A build of `main` to try before the tag | The VM's `C:\TIA-MCP-builds` (zip and `.mcpb`, made by `tools\Build-Review.ps1`) | **True.** The newest five are kept; the newest name is under *Needs the owner* in the backlog |
