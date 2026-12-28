@@ -11,11 +11,9 @@ archive repository.
 
 ## Open
 
-- **Note from the reviewer, 2026-12-28 19:15 UTC: the owner is back, go on.** The three commits of 2026-12-24 (`992debe` to `43112fd`) are read and good: nothing to change;
-  838 tests pass here and no bug is open. Two items can be done alone: what is left of *Three more real projects* (the release candidate on one of the
-  `_Test` copies, read only), then *The app at 150 % and 200 % scaling*. The owner may be at the PC: write in your chat before you change the scaling, and set it back
-  even when a check fails. The other four wait for the owner or for Claude Desktop's window. When these two are done, say so and stop: the reviewer then adds
-  the next batch. For an item that needs the owner only in part, do your part and write what is left under *Needs the owner*.
+- **Note from the reviewer, 2026-12-28 22:00 UTC: the owner's tests with rc.2 are done, batch 3 is below.** All passed; what they found is in batch 3, items 1 to 3.
+  The app fixes of today are read and good. Take the twelve items in order. The owner may still be at the PC: read "TIA Portal closed" as a wish, not as a fact, look first
+  what is open, and close nothing you did not open. The Openness access window is the owner's to answer: never click it, never write a script that does.
   Every bug still gets its line in `docs/BUGS.md` (see DEVELOPMENT.md).
 
 - **Offline mode, the reference** (the six items above build it): read exported SimaticML / VCI folders without TIA Portal** (the owner, 2026-12-09; **moved before 1.0 by the owner, 2026-12-17**).
@@ -67,11 +65,14 @@ archive repository.
   still loading). Nothing failed: the F-OB was refused as it should be, and so were writing, saving and closing with save. First search 114 s, later ones 3.4 s.
   Today's `main` (`72ed851`) gave the same answers to the same calls in 117 s, its lists about a third shorter; it differs only where it was fixed since (rc.1
   finds 0 uses of a `%M` address that is used once, and names library types differently). Nothing was written.
-- [ ] **What a long wait looks like in Claude Desktop** (reviewer, 2026-12-14): an MCP client sees the progress texts
+- [x] **What a long wait looks like in Claude Desktop** (done 2026-12-28) (reviewer, 2026-12-14): an MCP client sees the progress texts
   only after 40 s. On the F-CPU copy with TIA Portal freshly started, ask Claude Desktop for the block list and note
   what the user sees during the 34 s; if it looks hung, make the first answer (or `tia_status`) say what to expect.
+  *Result (the owner, rc.2, Line1 copy):* the first answer took about 4 minutes. The access window was **behind Claude Desktop**, and the owner needed about a minute and
+  a half to answer it. With TIA Portal still loading (seen in a Claude Code window with an older bridge, not in Claude Desktop), Claude said so, waited and connected by
+  itself. What to change: batch 3, items 1 and 2.
 
-- [ ] **The release candidate installed from GitHub, as a user would** (reviewer, 2026-12-20): download `TiaMcpBridge.mcpb`
+- [x] **The release candidate installed from GitHub, as a user would** (done 2026-12-28) (reviewer, 2026-12-20): download `TiaMcpBridge.mcpb`
   and the zip of `v0.15.0-rc.1` from the Rungwise release page into `C:\Rel`, check they match a build of `763d7e6`
   (`--check`, the manifest, the version shown), install the `.mcpb` in a test that snapshots Claude's settings first, ask
   one read-only question on Line1, and put everything back exactly. Write down anything a user would stumble over.
@@ -79,9 +80,9 @@ archive repository.
   the config are byte for byte the same, and in the exe all 4,712 embedded files and methods have the same size but five small ones
   the compiler makes itself. Fixed: it called itself 0.15.0, like the final version; the README sent users to a "latest release",
   which GitHub does not show for a pre-release, and did not say to switch read-only on at the start. Open: the install itself.
-  *Reviewer, 2026-12-28:* rc.1 is old by now: do all of this with `v0.15.0-rc.2`, which the owner asked for today. First look whether it is on the release page with both
-  files; if not, leave this item. The owner may be testing on this PC this evening: check the files first, and do the install only when nobody uses the PC.
-- [ ] **A technician's first hour, from the README** (reviewer, 2026-12-20): follow the README from *Quick start* to a first
+  *Result (2026-12-28, `v0.15.0-rc.2`):* both files have the hashes GitHub shows, unpack clean and say `0.15.0-rc.2+de9e5e3` (reviewer). The owner installed the `.mcpb`
+  in Claude Desktop with read-only on and used it for the tests below. Not done: the byte compare with a build of the same commit, as was done for rc.1.
+- [x] **A technician's first hour, from the README** (done 2026-12-28) (reviewer, 2026-12-20): follow the README from *Quick start* to a first
   answer as a new user would, read-only on, on a fresh Windows user in the VM if you can make one. Time each step and fix
   every sentence that is wrong, unclear or out of order. The offline part too: export, copy, open, compare.
   *Progress (2026-12-21):* no fresh Windows user (the session is not an administrator, and Claude Desktop needs someone at the
@@ -91,11 +92,16 @@ archive repository.
   someone with only the `.mcpb`, who has no setup window; "a compare in under 10 s the first time" (25 s seen beside a busy TIA
   Portal); the offline guides did not say that F-I/O DBs and F-instruction DBs are not in an export. Left: the install and the
   first answer in Claude Desktop, timed: under *Needs the owner*. The VCI menu steps in DAILY-USE.md need someone to click too.
+  *Result (the owner, 2026-12-28):* rc.2 installed, read-only on, first answer after about 4 minutes. The install itself was not timed and the VCI menu steps were not
+  followed again.
 
-- [ ] **A new user's first day on Claude Desktop, end to end** (reviewer, 2026-12-21): on a fresh Windows user on the VM,
+- [x] **A new user's first day on Claude Desktop, end to end** (done 2026-12-28) (reviewer, 2026-12-21): on a fresh Windows user on the VM,
   install the newest review build's `.mcpb` with read-only on, answer TIA Portal's window once, and ask the five
   questions DAILY-USE.md starts with on Line1. Time each step and note every message a new user would not understand;
   fix the words. Nothing may need knowledge the README does not give.
+  *Result (the owner, their own Windows user, rc.2, Line1 copy):* five questions, all answered well. Block list: 755 blocks and 192 data types, the totals by type and
+  folder add up. What a library block does: the owner checked the three points that matter and found them right, length fine; 86 s, of which 61 s the first search. Tags of
+  a block with the line of the only write; a data type nobody uses, naming the one block that could not be read; a folder with its 22 blocks.
 
 - [x] **The app at 150 % and 200 % scaling** (done 2026-12-28) (reviewer, 2026-12-21, batch 2): set the VM user's display scaling to 150 %
   and 200 %, open every window and view of the app (tree, compare, pending changes, activity, export views): nothing cut
@@ -105,6 +111,46 @@ archive repository.
   Looked at again with the fixed build at both: tree, blocks (LAD, FBD, GRAPH, DB), pending changes, export, compare, Setup, *Open project*, dashboard, Log on.
   Not looked at: the window to choose between two running TIA Portals (it needs two). Keyboard: Enter and Escape in the real windows; the keyboard tests also with
   the app at 150 % and 200 %: all pass. This screen (1918x878) offers 125 % at most, so the resolution was changed too; both are set back.
+
+### Batch 3 (reviewer, 2026-12-28)
+
+- [ ] **1. The access window hides behind Claude Desktop** (the owner's test, bug 125): the bridge knows that TIA Portal's *Openness access* window is open
+  (`OpennessPrompt`), but nothing shows it to the user, and `tia_connect` says so only when its 40 s are over. Two changes. (a) As soon as the window is seen, let TIA Portal's
+  own window flash in the taskbar (`FlashWindowEx`, as `LogonDialog` does), once per window. **Only flash:** do not bring it to the front and do not give it the focus, so that nobody
+  answers a security question with an Enter meant for another program; never click or answer it. (b) `tia_connect` answers within about 3 s of seeing the window, while the
+  attach goes on in the background: what to click, where, and that the window may be behind others. Also new for the comment in `OpennessPrompt`: V20 gave up after 220 s on
+  2026-12-28. Test both with a window of your own that has that title, and see the real one only in an announced window.
+- [ ] **2. The first answer in seconds, not minutes** (the owner's test, bug 128): the question "Connect to TIA Portal and list the blocks of my PLC" took about 4 minutes on Line1. In the
+  bridge: attach 52 s (the owner's click in it), finding the PLC among 69 devices 16.2 s, the block list 11.4 s. The rest was Claude, working out an overview by folder. Measure first, then:
+  (a) `tia_list_blocks` describes up to 500 rows and then sends the 155 that fit: describe only what is sent; (b) half of the list is `IsConsistent` for 100 rows that nobody
+  asked for: read it only when asked or when the list is short, and say so in the answer; (c) give each folder its total with all folders below it next to its own count, so that Claude does
+  not add up by itself (a run on another bridge got one folder wrong that way); (d) the search for the PLC: look at the devices that can be a PLC first. It still has to know **every** PLC before anything
+  is written, and must say when it has not looked at all devices yet. Write the times before and after here.
+- [ ] **3. Failed changes and the status line in plain words** (the owner's screenshots, bugs 126 and 127): in *Pending changes* a failed line starts with "Error when calling method 'Import' of
+  type 'Siemens.Engineering…'" and the real reason is cut off. Put the reason first, in plain words, and the technical text behind it or in the details. Go through every kind of failed change in the
+  list on the VM. And the status line said "No TIA Portal V21 is running" to someone who only uses V20: when none runs, name no version, or name all that are installed.
+- [ ] **4. Tidy up the test changes, then an update with one really waiting**: the app lists 90 changes, most of them failed leftovers of your tests (`ZZ_…`). First look: write down how many there are per project and
+  state. Copy the folder of staged changes outside the repository. Then discard, with the bridge's own discard, only those that are `ZZ_` objects in a `_Test` project **and** come from your tests; leave everything
+  else and list it here by count. Then the part the owner's update test could not cover: stage a change with the rc.2 files from GitHub, open it with today's build, look at its compare, and apply it.
+- [ ] **5. From an old version to today's, settings and all**: the Claude Code window on the VM still uses bridge 0.14.1, so a user can have two versions without knowing. Take settings, staged changes, backups
+  and saved indexes written by 0.14.1 or 0.14.2 (in a copy of the data folder, never the real one) and use them with today's build: nothing lost, nothing misread, a clear word where something is too old.
+  Say in the README how to see which bridge answers and how to remove an old one. Do not change Claude's settings on the VM: write down where the old one is registered.
+- [ ] **6. Planted faults: how many does Claude's toolbox find?** Finding logic faults is the weakest part (the reviewer's estimate: 67 %), and nobody has counted. Make 20 small made-up `ZZ_` blocks, each with one
+  typical fault a technician would know: two coils on one output, an interlock wired to TRUE, a timer whose time is 0, a set without a reset, a step nobody can leave, a sensor used the wrong way round,
+  a limit compared with the wrong unit, and so on, in LAD, FBD, SCL and GRAPH. Write the list of faults down **before** you run anything. Count which ones `offline_check`, `why is it off` and *Worth a look*
+  show, which they could show, and which need knowledge that is not in the code. Fix what is a bug; do not build new checks (feature freeze), note them under *After 1.0*.
+- [ ] **7. What does this block do, ten times**: ten different standard blocks on Line1 and Project A (valve, drive, robot, counter, a GRAPH sequence, an SCL block, an STL block…). Read each with the tools a technician's question uses, write down what the
+  answers say about inputs, conditions, faults and reset, and check every statement against the block itself in full. Anything the tools left out, cut or named misleadingly is a finding. No names here, only counts.
+- [ ] **8. A review day on V21**: the same as the review day on V20, on a V21 copy, read only, with today's build: overview, blocks of every language, searches, tags, `offline_check` on an export
+  of the same PLC. Then the same questions on V20 and compare the answers: they may differ only where TIA Portal does.
+- [ ] **9. TIA Portal comes and goes**: one bridge stays open for a whole day while TIA Portal is closed, opened with another project, ended and started again. Ten rounds, with a read, a search and a
+  staged change (not applied) in between, always asked for the project that is open **now**. No answer may come from the project before, no change may land in the wrong one.
+- [ ] **10. No room on the disk**: a small virtual disk or a folder with a quota, never the VM's own disk filled up. Backup before a replace, an export, the saved index, the staged change: when the space ends in the
+  middle, the write into the project must not happen without its backup, no half file may pass for a good one, and the message says what to do.
+- [ ] **11. The PC sleeps in the middle**: suspend the bridge's process for some minutes instead of the VM (the loop needs it), during a read, a search, a compile and an apply. Afterwards it goes on or says clearly what
+  happened; nothing is applied twice. Say here what a real sleep could do that this does not show.
+- [ ] **12. The everything run on today's main**: `docs/EVERYTHING-RUN.md` from start to end on V20 with the build that has items 1 to 3, both modes. Its last numbers there are from v0.14.2: replace them, and explain every
+  time that got worse. Then a review build for the owner in `C:\TIA-MCP-builds`.
 
 ## After 1.0 (feature freeze until then)
 
@@ -319,10 +365,10 @@ before each item, act on the answers and delete answered questions once done. Cl
   word clear.
 - [x] **Two minutes with the keyboard**: done 2026-12-23 with build `8cac1a2`. The app can be used without a mouse, but the focus gets lost in places: see *The app with the
   keyboard* in *Open*.
-- [ ] **The new ticket table in Claude Desktop, 2 minutes** (2026-12-23): with the next build, compare two exports, then ask "give me that as a table for a
+- [x] **The new ticket table in Claude Desktop, 2 minutes** (done 2026-12-28 with rc.2: both dates, one line on safety, the change, a *Meaning* line) (2026-12-23): with the next build, compare two exports, then ask "give me that as a table for a
       ticket". It should be the new form with both dates, not a table of Claude's own; paste it into a document. If a comment says what the value
       means, there should be a *Meaning* line, otherwise none.
-- [ ] **A first hour, timed, about 15 minutes** (2026-12-21, *A technician's first hour*): with a clock, follow the README's *Quick
+- [x] **A first hour, timed, about 15 minutes** (done 2026-12-28 with rc.2, see *Open*) (2026-12-21, *A technician's first hour*): with a clock, follow the README's *Quick
       start* with the `.mcpb` of the newest build in `C:\TIA-MCP-builds` (read-only on), up to the answer to "Connect to TIA Portal
       and list the blocks of my PLC" on a `_Test` copy. Note the time of each step and every sentence that made you stop. Then
       put back the extension that was installed before. If you can, also make one VCI export of the Line1 `_Clean_Test` copy into
@@ -331,11 +377,11 @@ before each item, act on the answers and delete answered questions once done. Cl
   *Reviewer, 2026-12-28:* the same sitting also closes *A new user's first day on Claude Desktop* in *Open*: after the block list, ask four more questions on the
   Line1 copy: what does a block do, where is a tag written, which blocks use a data type, list the blocks in a folder. The owner's own Windows user is
   enough for both; a fresh one is not needed.
-- [ ] **What a long wait looks like in Claude Desktop, 3 minutes** (2026-12-28; the item of that name in *Open* waits for it): TIA Portal closed, then started with the
+- [x] **What a long wait looks like in Claude Desktop, 3 minutes** (done 2026-12-28 with rc.2, see *Open*) (2026-12-28; the item of that name in *Open* waits for it): TIA Portal closed, then started with the
       Line1 `_Test` copy; at once ask Claude Desktop "Connect to TIA Portal and list the blocks of my PLC" and note what is on the screen until the answer comes.
 - [x] **The offline guide in the app and in Claude Desktop**: done 2026-12-23 with build `8cac1a2`. Open, compare, ticket table and shift report all worked, on the PC with TIA
   Portal (not on one without it). The ticket table gets a new form: see *Open*.
-- [ ] **Updating from one main build to the next, with pending changes** (reviewer, 2026-12-14): the owner installs
+- [x] **Updating from one main build to the next, with pending changes** (done 2026-12-28) (reviewer, 2026-12-14): the owner installs
   builds of main for review (since 2026-12-14 from the VM's `C:\TIA-MCP-builds`). Stage a change with one build, install a later one over it (as the README says), and
   check the pending change is still listed, still compares and still applies or is refused clearly.
   *Progress 2026-12-14:* `ZZ_Many_03`, staged on V20 by build `a74ea32`, was listed and applied by build `b0e54ff` (0 errors).
@@ -343,6 +389,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   and double-click the waiting change (the compare view). One click test of about 3 minutes.
   The same clicks also cover installing the `.mcpb` in Claude Desktop, which the session did not do (2026-12-14, *A review build installed as a user would*).
   *2026-12-23:* build `8cac1a2` was installed, but no change was waiting, so this stays for the next build.
+  *2026-12-28:* build `8cac1a2` listed 90 changes, `v0.15.0-rc.2` the same 90 with the same first one. None seen was still waiting: that part is in batch 3, item 4.
 - [x] **Click test: the app compares two exported files**: done 2026-12-23 with build `8cac1a2`. Works; a click under *What changed* goes to the network. Small things: see *The app with the keyboard* in *Open*.
 - [x] **Click test: the app compares two export folders**: done 2026-12-23 with build `8cac1a2`. 1,555 the same, 1 changed, as in `CHANGED-BLOCK.txt`; opens at the changed network. See *The compare of
   two export folders, easier to read* in *Open*.
