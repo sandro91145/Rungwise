@@ -11,6 +11,9 @@ written or compiled, and for `tia_list_plcs`, all devices are looked at as befor
 
 **A folder is only that folder.** `tia_list_blocks` with the folder `Line 1` also gave the blocks of `Line 10`.
 
+**A failed change says why, first.** In *Pending changes* a failed line began with "Error when calling method 'Import' of type ..." and the reason was cut off. Now the
+reason comes first and in plain words, then what became of the project, TIA Portal's own text last. With no TIA Portal running, the app no longer names a version you may not use.
+
 # 0.15.0-rc.2 (release candidate, 2026-12-28)
 
 The second release candidate gathers what testing on real projects with read-only mode on, and a check of the safety

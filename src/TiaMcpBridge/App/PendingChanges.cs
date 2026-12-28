@@ -141,7 +141,7 @@ namespace TiaMcpBridge.App
                 Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false, AutoEllipsis = true, Tag = "theme:skip",
                 Text = (Switches.ReadOnly ? "Read-only, shown but not applied" : withReview ? "Claude proposes a change to this block (not in TIA Portal yet)" : "Waiting for review") +
                        " · " + item.Time.ToString("HH:mm") + "  ·  " + KindText(item) + ": " + (what ?? item.Summary) +
-                       (item.Status == Staging.States.Failed ? "  ·  last apply failed: " + item.Result : ""),
+                       (item.Status == Staging.States.Failed ? "  ·  last apply failed: " + Tia.FailureWords.ForPeople(item.Result) : ""),
             };
             buttons = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, Padding = new Padding(0, 6, 0, 0) };
             if (withReview)

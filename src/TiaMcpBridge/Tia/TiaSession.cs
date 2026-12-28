@@ -377,7 +377,7 @@ namespace TiaMcpBridge.Tia
             }
             else if (processes.Count == 0)
             {
-                throw new UserError("No running TIA Portal" + VersionLabel() + " was found. " + (OtherVersionRuns(OpennessRuntime.Loaded?.Major) ?? "Start TIA Portal (and open your project), " +
+                throw new UserError("No running TIA Portal" + (OtherVersionRuns(OpennessRuntime.Loaded?.Major) != null ? VersionLabel() : "") + " was found. " + (OtherVersionRuns(OpennessRuntime.Loaded?.Major) ?? "Start TIA Portal (and open your project), " +
                                     "or call tia_connect with mode='start'."));
             }
             else if (processes.Count > 1)
@@ -436,7 +436,7 @@ namespace TiaMcpBridge.Tia
                     return portal;
                 }
                 if (processes.Count == 0)
-                    throw new UserError(lost ?? ("Not connected and no TIA Portal" + VersionLabel() + " is running. " + (OtherVersionRuns(OpennessRuntime.Loaded?.Major) ?? "Start TIA Portal, or call tia_connect with mode='start'.")));
+                    throw new UserError(lost ?? ("Not connected and no TIA Portal" + (OtherVersionRuns(OpennessRuntime.Loaded?.Major) != null ? VersionLabel() : "") + " is running. " + (OtherVersionRuns(OpennessRuntime.Loaded?.Major) ?? "Start TIA Portal, or call tia_connect with mode='start'.")));
                 throw new UserError("Not connected. Several TIA Portal instances are running; call tia_list_processes and then tia_connect with process_id.",
                     DescribeProcesses(processes));
             }

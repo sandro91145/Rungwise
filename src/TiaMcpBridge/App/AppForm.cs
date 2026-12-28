@@ -390,8 +390,9 @@ namespace TiaMcpBridge.App
                                                   ".\n\nTo use V" + other + ": " + OpennessRuntime.HowToSwitch(other) + ".", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
                         return;
                     }
-                    SetStatus("No TIA Portal" + VersionText() + " is running.");
-                    if (!silent && MessageBox.Show(this, "No TIA Portal" + VersionText() + " is running.\n\nStart TIA Portal and open a project now?", Text,
+                    // none of any version: "No TIA Portal V21 is running" puzzled someone who only uses V20 (the owner, 2026-12-28)
+                    SetStatus(NoneRunning);
+                    if (!silent && MessageBox.Show(this, NoneRunning + "\n\nStart TIA Portal and open a project now?", Text,
                             MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                         OpenProject();
                     return;
@@ -967,7 +968,7 @@ namespace TiaMcpBridge.App
         internal static string StatusText(Staging.Item i) =>
             (i.Status == Staging.States.Pending ? "waiting for review" : i.Status) +
             (i.SaveState == null ? "" : i.SaveState == Staging.NotSaved ? ", not saved in TIA Portal yet" : ", " + i.SaveState) +
-            (string.IsNullOrEmpty(i.Result) ? "" : ": " + i.Result);
+            (string.IsNullOrEmpty(i.Result) ? "" : ": " + Tia.FailureWords.ForPeople(i.Result));
 
         void ApplyAllPending()        {
             if (Switches.ReadOnly) { SetStatus(ReadOnlyText); return; }   // not once per change
@@ -1476,7 +1477,7 @@ namespace TiaMcpBridge.App
 
         void Fail(string what, Exception e, string message = null)
         {
-            message = message ?? Offline.PlainWords.Said(e);
+            message = Tia.FailureWords.ForPeople(message ?? Offline.PlainWords.Said(e));
             SetStatus(what + ": " + message);
             MessageBox.Show(this, what + ".\n\n" + message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
@@ -1488,6 +1489,8 @@ namespace TiaMcpBridge.App
             try { return OpennessLocator.RunningPortals().Select(p => p.Major).FirstOrDefault(m => m.HasValue && m != loaded); }
             catch (Exception) { return null; }
         }
+
+        internal const string NoneRunning = "No TIA Portal is running.";
 
         static string VersionText() => OpennessRuntime.Loaded?.Major > 0 ? " V" + OpennessRuntime.Loaded.Major : "";   // with its leading space: "TIA Portal V20", or "TIA Portal"
 

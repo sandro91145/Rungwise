@@ -361,7 +361,7 @@ namespace TiaMcpBridge.Setup
                 }
                 catch (Exception e)
                 {
-                    message = "Restore failed: " + Tia.Staging.Failure(e);
+                    message = "Restore failed: " + Tia.FailureWords.ForPeople(Tia.Staging.Failure(e));
                     ActivityJournal.Record("tia_restore_backup", args, false, (long)(DateTime.UtcNow - started).TotalMilliseconds, null, Tia.Staging.Failure(e));
                 }
 

@@ -124,14 +124,17 @@ archive repository.
   0.5 s, for any call that attaches.
   *Result (V20, the real window, announced, 22:35 UTC):* `tia_connect` answered after 1.1 s; Windows reported TIA Portal's own taskbar button flashing from 0.8 s; Claude Desktop kept the
   focus. The bridge was stopped and that TIA Portal ended, nobody answered the window.
-- [ ] **2. The first answer in seconds, not minutes** (the owner's test, bug 128): the question "Connect to TIA Portal and list the blocks of my PLC" took about 4 minutes on Line1. In the
+- [x] **2. The first answer in seconds, not minutes** (done 2026-12-28) (the owner's test, bug 128): the question "Connect to TIA Portal and list the blocks of my PLC" took about 4 minutes on Line1. In the
   bridge: attach 52 s (the owner's click in it), finding the PLC among 69 devices 16.2 s, the block list 11.4 s. The rest was Claude, working out an overview by folder. Measure first, then:
   (a) `tia_list_blocks` describes up to 500 rows and then sends the 155 that fit: describe only what is sent; (b) half of the list is `IsConsistent` for 100 rows that nobody
   asked for: read it only when asked or when the list is short, and say so in the answer; (c) give each folder its total with all folders below it next to its own count, so that Claude does
   not add up by itself (a run on another bridge got one folder wrong that way); (d) the search for the PLC: look at the devices that can be a PLC first. It still has to know **every** PLC before anything
   is written, and must say when it has not looked at all devices yet. Write the times before and after here.
   *Before (V20, Line1 copy, TIA Portal just started, `27129bf`):* first list 43.5 s: finding the PLC 28.2 s (devices 6.7, their 1,005 items 15.3, software container 5.9), "compiled" for 100 rows
-  8.0 s, the rest of describing 500 rows 2.9 s. The same list again 5.3 s. *Progress:* (a), (b) and (c) are in; found on the way: bug 129. Next: (d), measured with `HwProbe <pid> plcs`.
+  8.0 s, the rest of describing 500 rows 2.9 s. The same list again 5.3 s.
+  *Result (`27aa1c5`, the same copy, TIA Portal just started again):* first list **14.5 s**: finding the PLC 9.3 s (listing the devices 5.8 of it, TIA Portal's own first time), "compiled" not read,
+  describing 155 rows 1.8 s. The same list again 2.9 s. (d): 65 of the 69 devices (GSD stations, switches, ident systems, key panels; 927 of 1,005 items) hold no PLC and wait; a kind not known is looked at
+  first. The answer says so; a write, a compile and `tia_list_plcs` look at all (15.0 s after the list, the same one PLC). The walk of Claude's instructions no longer starts with `tia_list_plcs`. Found on the way: bug 129.
 - [ ] **3. Failed changes and the status line in plain words** (the owner's screenshots, bugs 126 and 127): in *Pending changes* a failed line starts with "Error when calling method 'Import' of
   type 'Siemens.Engineering…'" and the real reason is cut off. Put the reason first, in plain words, and the technical text behind it or in the details. Go through every kind of failed change in the
   list on the VM. And the status line said "No TIA Portal V21 is running" to someone who only uses V20: when none runs, name no version, or name all that are installed.
@@ -350,6 +353,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-28 22:56 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-item2\TiaMcpBridge.exe` · commit d83d1c8 (v0.15.0-rc.2-7-gd83d1c8)
 - 2026-12-28 22:56 UTC · V20 Whitelist added, V21 AllowList added · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit d83d1c8 (v0.15.0-rc.2-7-gd83d1c8)
 - 2026-12-28 22:59 UTC · V20 Whitelist **removed** Entry (hash dyUUhhDU...), V21 AllowList **removed** Entry (hash dyUUhhDU...) · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe`
+- 2026-12-28 23:06 UTC · V20 Whitelist **removed** Entry (14) (hash ckRkvI+o...), V21 AllowList **removed** Entry (4) (hash ckRkvI+o...) · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-item2\TiaMcpBridge.exe`
+- 2026-12-28 23:06 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-item2d\TiaMcpBridge.exe` · commit 27aa1c5 (v0.15.0-rc.2-8-g27aa1c5)
 
 ## Questions for the reviewer
 
