@@ -91,6 +91,7 @@ details.fin[open] summary::before{content:"▾ "}
 .k1{background:var(--b1)!important}.k2{background:var(--b2)!important}.k3{background:var(--b3)!important}
 .leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;margin-bottom:10px}
 .leg i,.sev i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px}
+@media(max-width:600px){.card li{flex-wrap:wrap}.card li .txt{min-width:0;flex:1 1 60%}.card li .where{white-space:normal}}
 /* ability: the first estimate, and what was gained since */
 .abil{--was:light-dark(#7d8f87,#64776f)}
 .abil .bar{grid-template-columns:12.5em minmax(0,1fr) 6em}
@@ -181,10 +182,10 @@ details.fin[open] summary::before{content:"▾ "}
 <script>
 {
 /* ===== DATA: edit here when items finish. An item: [text, who ("vm" | "you"), done day or ""] ===== */
-const ASOF="28 Dec, 19:15 UTC · work now in Rungwise";
-const FIGS=[["838","tests passing"],["412","backlog items done"],["6","open for the VM"],["2","of your tasks hold up 1.0"],["816","commits since v0.14.2"]];
+const ASOF="28 Dec, 19:40 UTC · work now in Rungwise";
+const FIGS=[["838","tests passing"],["412","backlog items done"],["6","open for the VM"],["2","of your tasks hold up 1.0"],["817","commits since v0.14.2"]];
 const DAYS=[["4 Dec",48],["5 Dec",3],["6 Dec",17],["7 Dec",139],["8 Dec",23],["9 Dec",7],["10 Dec",73],["13 Dec",3],["14 Dec",95],["17 Dec",55],["18 Dec",92],["19 Dec",13],["20 Dec",21],["21 Dec",27],["22 Dec",13],["23 Dec",13],["24 Dec",16]];
-const OPEN=5;
+const OPEN=6;
 const COLS=[
  {stop:2,t:"Stop 2: test run and fixes",sub:"All for the VM",groups:[
   ["Safety",[["Fail-safe check with nested data types","vm","22 Dec"],["TIA Portal killed in the middle of a write","vm","22 Dec"],["Applied changes lost when TIA Portal closes unsaved","vm","22 Dec"],["A lost change is still marked in the app","vm","24 Dec"],["The library-type guard against real types, V20","vm","24 Dec"],["Three project languages, the round again","vm","24 Dec"],["Backup and restore, round trip","vm","22 Dec"],["Faster writes on a big project","vm","24 Dec"],["Read-only mode changes nothing, proven","vm","22 Dec"],["Safety matrix: every write tool against every guard","vm","7 Dec"],["F-CPU without F-I/O, on V20","vm","7 Dec"],["Protected projects on V20","vm","7 Dec"],["Tag checks for the other types","vm","7 Dec"],["Nothing secret on disk","vm","7 Dec"],["Read-only means nothing changes","vm","7 Dec"],["Deleting what is still used (new)","vm","7 Dec"],["Every guard fails closed","vm","7 Dec"],["Fail closed, but no false alarms","vm","7 Dec"],["Tag table backed up before tia_write_tags (found on the way)","vm","7 Dec"]]],
@@ -202,13 +203,14 @@ const COLS=[
 const YOU=[
  ["Install the newest build over the old one, with pending changes waiting","3 min","2",""],
  ["The new ticket table in Claude Desktop, with the newest build","2 min","2",""],
- ["A first hour, timed, following the README","15 min","2",""],
+ ["A first hour, timed: install, then five questions to Claude","20 min","2","finish “A technician’s first hour” and “A new user’s first day”"],
+ ["What you see while Claude Desktop waits for a big project","3 min","2","finish “What a long wait looks like”"],
  ["Code signing for 1.0: choose a certificate","decision","3",""],
  ["A second release candidate (0.15.0-rc.2): say when","decision","3",""],
 ];
 const YOU_GROUPS={"1":"On the VM: unblocks the VM's work","2":"Short tests with the newest build (C:\\TIA-MCP-builds, the newest folder)","3":"Decisions"};
 /* VM items that cannot finish before one of yours */
-const WAITS=["What a long wait looks like in Claude Desktop","The release candidate installed from GitHub, as a user would","A technician’s first hour, from the README","A new user’s first day on Claude Desktop, end to end"];
+const WAITS=[["What a long wait looks like in Claude Desktop","your test: the wait"],["The release candidate installed from GitHub, as a user would","your word on rc.2"],["A technician’s first hour, from the README","your test: first hour"],["A new user’s first day on Claude Desktop, end to end","your test: first hour"]];
 /* percent per estimate, null = not asked yet. Add a day only when an estimate changes, with a reason in the report; tools/bug-count.py says when a week has passed */
 const ABILITY={days:["2026-12-07","2026-12-19","2026-12-24"],rows:[
  ["Reviewing code, overall",[70,80,83]],
@@ -234,8 +236,8 @@ const clean=t=>esc(t.replace(/ \(new\)$/,''));
 const li=(t,where,you)=>`<li class="${you?'you':''}"><span class="box"></span><span class="txt">${you?`<b>${clean(t)}</b>`:clean(t)}</span><span class="where">${where}</span></li>`;
 document.getElementById('now').innerHTML=
  `<div class="card you"><h2>Your list (${YOU.length})</h2><div class="sub">Everything that waits on you. Nothing else on this page is yours.</div>`+
- Object.keys(YOU_GROUPS).map(k=>{const items=YOU.filter(y=>y[2]===k);return items.length?`<h3 class="yg">${esc(YOU_GROUPS[k])}</h3><ul>${items.map(y=>`<li class="you"><span class="box"></span><span class="txt"><b>${esc(y[0])}</b>${y[3]?`<span class="unl">lets the VM do: ${esc(y[3])}</span>`:''}</span><span class="where">${esc(y[1])}</span></li>`).join('')}</ul>`:''}).join('')+`</div>`+
- `<div class="card"><h2>The VM's open list (${openVm.length})</h2><div class="sub">Worked through in order; it finishes several an hour</div><ul>${openVm.map(([t,g])=>li(t,WAITS.includes(t.replace(/ \(new\)$/,''))?'waits on you':'',0)).join('')||'<div class="none">Nothing</div>'}</ul></div>`;
+ Object.keys(YOU_GROUPS).map(k=>{const items=YOU.filter(y=>y[2]===k);return items.length?`<h3 class="yg">${esc(YOU_GROUPS[k])}</h3><ul>${items.map(y=>`<li class="you"><span class="box"></span><span class="txt"><b>${esc(y[0])}</b>${y[3]?`<span class="unl">lets the VM: ${esc(y[3])}</span>`:''}</span><span class="where">${esc(y[1])}</span></li>`).join('')}</ul>`:''}).join('')+`</div>`+
+ `<div class="card"><h2>The VM's open list (${openVm.length})</h2><div class="sub">Worked through in order; it finishes several an hour</div><ul>${openVm.map(([t,g])=>li(t,(WAITS.find(w=>w[0]===t.replace(/ \(new\)$/,''))||['',''])[1],0)).join('')||'<div class="none">Nothing</div>'}</ul></div>`;
 FIGS.forEach(f=>{if(f[1]==='open for the VM')f[0]=String(openVm.length);if(f[1].startsWith('of your tasks'))f[0]=String(YOU.length)});
 FIGS.forEach(f=>{if(f[1].startsWith('of your tasks'))f[1]='waiting on you'});
 document.getElementById('figs').innerHTML=FIGS.map(f=>`<div class="fg"><div class="num">${f[0]}</div><span>${f[1]}</span></div>`).join('');

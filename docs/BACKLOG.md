@@ -75,6 +75,7 @@ archive repository.
   the config are byte for byte the same, and in the exe all 4,712 embedded files and methods have the same size but five small ones
   the compiler makes itself. Fixed: it called itself 0.15.0, like the final version; the README sent users to a "latest release",
   which GitHub does not show for a pre-release, and did not say to switch read-only on at the start. Open: the install itself.
+  *Reviewer, 2026-12-28:* rc.1 is old by now: do the install with 0.15.0-rc.2, once the owner has asked for it. Nothing to do before that.
 - [ ] **A technician's first hour, from the README** (reviewer, 2026-12-20): follow the README from *Quick start* to a first
   answer as a new user would, read-only on, on a fresh Windows user in the VM if you can make one. Time each step and fix
   every sentence that is wrong, unclear or out of order. The offline part too: export, copy, open, compare.
@@ -311,6 +312,11 @@ before each item, act on the answers and delete answered questions once done. Cl
       put back the extension that was installed before. If you can, also make one VCI export of the Line1 `_Clean_Test` copy into
       `C:\TIA-MCP-exports` following DAILY-USE.md step 1, and note where the menu names differ.
   *Partly (2026-12-23):* the newest `.mcpb` was installed with read-only on and answered the question on a scratch project. No times were noted.
+  *Reviewer, 2026-12-28:* the same sitting also closes *A new user's first day on Claude Desktop* in *Open*: after the block list, ask four more questions on the
+  Line1 copy: what does a block do, where is a tag written, which blocks use a data type, list the blocks in a folder. The owner's own Windows user is
+  enough for both; a fresh one is not needed.
+- [ ] **What a long wait looks like in Claude Desktop, 3 minutes** (2026-12-28; the item of that name in *Open* waits for it): TIA Portal closed, then started with the
+      Line1 `_Test` copy; at once ask Claude Desktop "Connect to TIA Portal and list the blocks of my PLC" and note what is on the screen until the answer comes.
 - [x] **The offline guide in the app and in Claude Desktop**: done 2026-12-23 with build `8cac1a2`. Open, compare, ticket table and shift report all worked, on the PC with TIA
   Portal (not on one without it). The ticket table gets a new form: see *Open*.
 - [ ] **Updating from one main build to the next, with pending changes** (reviewer, 2026-12-14): the owner installs
