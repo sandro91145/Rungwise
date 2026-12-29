@@ -449,6 +449,8 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Not in it:* Making archives, and opening an archive in read-only mode if it has to be upgraded.
   - *So far (2026-12-29):* written and tested with a simulated TIA Portal: `retrieve_to` on `tia_open_project`. **Open: real archives on V20 and V21** (is a `.zap` a ZIP file, as the checks take it? where does the project land? what does a damaged one answer?),
     when the run of item 9 has ended (about 09:13 UTC). TIA Portal makes no archive of a project with unsaved changes (seen on V20).
+  - *From the review (2026-12-29 09:08):* also try a password-protected archive with a wrong password first, then the right one. The bridge asks up to three times and calls `Retrieve` again each time, into the same folder: does TIA Portal unpack before it asks,
+    and does the second call then fail or mix with the files of the first? If so, unpack once and only log on again. The accepted log on is also saved under the archive's path, not the unpacked project's: see that opening the `.ap` file afterwards finds it.
 - [ ] **22. Refuse deleting what is still used** `changes` `safety guard` Building the index can take a minute: say so while it runs.
   - **Refuse deleting what is still used** (the reviewer's option B, 2026-12-07): `tia_delete_block` and
     `tia_delete_tag_table` refuse while something uses the target, unless `allow_in_use=true`, building the index if it is

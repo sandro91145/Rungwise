@@ -191,12 +191,12 @@ details.fin[open] summary::before{content:"▾ "}
 <script>
 {
 /* ===== DATA: edit here when items finish. An item: [text, who ("vm" | "you"), done day or ""] ===== */
-const ASOF="29 Dec, 08:12 UTC · work now in Rungwise";
-const FIGS=[["981","tests passing"],["445","backlog items done"],["21","open for the VM"],["2","of your tasks"],["913","commits since v0.14.2"]];
+const ASOF="29 Dec, 09:12 UTC · work now in Rungwise";
+const FIGS=[["1018","tests passing"],["445","backlog items done"],["21","open for the VM"],["2","of your tasks"],["920","commits since v0.14.2"]];
 const DAYS=[["4 Dec",48],["5 Dec",3],["6 Dec",17],["7 Dec",139],["8 Dec",23],["9 Dec",7],["10 Dec",73],["13 Dec",3],["14 Dec",95],["17 Dec",55],["18 Dec",92],["19 Dec",13],["20 Dec",21],["21 Dec",27],["22 Dec",13],["23 Dec",13],["24 Dec",16],["28 Dec",16],["29 Dec",14]];
 const OPEN=16;
 /* What the VM works on, looked up at every check, and its session: [item exactly as in the list, so that it is marked there; when; link]. A new session after a restart has a new link. */
-const NOW=["Folders with a slash in their name","08:12 UTC","https://claude.ai/code/session_01Peh7jRm5quJ5hiagbXWUYR"];
+const NOW=["TIA Portal closed and opened all day, one bridge","09:12 UTC","https://claude.ai/code/session_01Peh7jRm5quJ5hiagbXWUYR"];
 const COLS=[
  {stop:2,t:"Test runs and fixes",sub:"All for the VM",groups:[
   ["Safety",[["Fail-safe check with nested data types","vm","22 Dec"],["TIA Portal killed in the middle of a write","vm","22 Dec"],["Applied changes lost when TIA Portal closes unsaved","vm","22 Dec"],["A lost change is still marked in the app","vm","24 Dec"],["The library-type guard against real types, V20","vm","24 Dec"],["Three project languages, the round again","vm","24 Dec"],["Backup and restore, round trip","vm","22 Dec"],["Faster writes on a big project","vm","24 Dec"],["Read-only mode changes nothing, proven","vm","22 Dec"],["Safety matrix: every write tool against every guard","vm","7 Dec"],["F-CPU without F-I/O, on V20","vm","7 Dec"],["Protected projects on V20","vm","7 Dec"],["Tag checks for the other types","vm","7 Dec"],["Nothing secret on disk","vm","7 Dec"],["Read-only means nothing changes","vm","7 Dec"],["Deleting what is still used (new)","vm","7 Dec"],["Every guard fails closed","vm","7 Dec"],["Fail closed, but no false alarms","vm","7 Dec"],["Tag table backed up before tia_write_tags (found on the way)","vm","7 Dec"]]],
