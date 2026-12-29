@@ -30,6 +30,13 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
 each item (the owner, 2026-12-29: "detailed info on all the points from now on"): what it gives, today, what to build, what can go wrong, done when, not in it.
 They were written from the desk: where the project or TIA Portal shows something else, correct the point and say so.
 
+- [ ] **36. The list of modules in the four projects, for the owner to choose from** `hardware` `only reads` **Do this next, as soon as what you are in the middle of is pushed** (the owner, 2026-12-29; it is the first step of item 33 and was due right after item 35).
+  - *What it gives:* The owner sees which modules they really have and says which are drawn first.
+  - *Today:* `tia_list_hardware` reads one project; nobody has counted over the projects.
+  - *What to build:* No code. Read the `_Test` copies of Line1 and Project A, B and C, read only, one after the other. One line per order number and version: how often, in how many projects, kind, port names; most used first.
+  - *What can go wrong:* A device without an order number (GSD): list it by its type name. The same module in two versions with other ports: two lines.
+  - *Done when:* The list is in a local file on the VM and the owner is told its path under *Needs the owner* (path and number of lines only, no plant data in the repository).
+  - *Not in it:* Searching for pictures and drawing: that is item 33.
 - **The owner is back at the PC since 2026-12-29 12:10 UTC** and does the short tests under *Needs the owner* now, with Claude Desktop, the app and their own TIA Portal window. Leave windows alone that you did not start,
   and start no second TIA Portal while memory is short. An access window or a log on can be asked for again: announce it under *Needs the owner* first, never answer it yourself.
 - **Note from the reviewer, 2026-12-28 22:00 UTC: the owner's tests with rc.2 are done, batch 3 is below.** All passed; what they found is in batch 3, items 1 to 3.
