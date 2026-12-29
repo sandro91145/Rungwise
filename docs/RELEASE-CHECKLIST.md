@@ -15,12 +15,12 @@ In plain words, and who it waits on:
    project; only a VCI export made with TIA Portal's menu has the `.vci` and `.liblink` files. *(the owner: a copy of
    their VCI export, or one click session)*
 4. **The click tests** under *Needs the owner*, each a few minutes; or the owner decides they can wait. *(the owner)*
-5. **Code signing**: which certificate. *(the owner)*
+5. ~~Code signing~~: dropped by the owner, 2026-12-29.
 6. **The everything run on the 1.0 build.** *(the VM)*
 
 The plan (`docs/DEVELOPMENT.md`, *Plan to 1.0*): feature freeze after 0.14 → the everything run after each release →
 release candidates tested on another TIA Portal version and another project → about two weeks of daily use without a
-serious bug → 1.0, code-signed.
+serious bug → 1.0.
 
 ## Before the release candidate (done: 0.15.0-rc.1)
 
@@ -50,7 +50,7 @@ The list the release candidate was made with. The same rows hold again for the 1
 | The release candidate tested on another TIA Portal version | `docs/BACKLOG.md`, *Done* (V21 run, 2026-12-05 to 12-07) | V21 done on the upgraded test project; to repeat with the release candidate |
 | The release candidate tested on another project | *Open*: *Three more real projects* (the owner's archives, as `_Zap_Test` copies in the VM) | The projects are on the VM since 2026-12-14; one needs the owner's logon (ProjectC). Offline, two real PLCs were read block by block |
 | About two weeks of daily use without a serious bug | `docs/DAILY-USE.md` (what to try, what is serious, how to report it) | Can start: the release candidate is published |
-| 1.0 is code-signed | *Needs the owner*: *Code signing for 1.0* (a certificate from a CA, or Azure Trusted Signing, and a secret for CI) | Waiting for the owner's choice |
+| The notes say that the files are unsigned | README and release notes | 1.0 is not code-signed (the owner, 2026-12-29) |
 | The everything run on the 1.0 build | `docs/EVERYTHING-RUN.md` | After the two weeks |
 | Release notes for 1.0 | from `CHANGELOG.md`, as for the release candidate | After the two weeks |
 
