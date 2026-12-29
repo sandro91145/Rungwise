@@ -198,4 +198,4 @@ Commits before 2026-12-20 are in the older, private repository.
 | 171 | 2026-12-29 | 2026-12-29 | serious | owner | new | The port list gives an unconnected fibre port the cable "FO_Standard_Cable_9", while TIA Portal shows no cable name there | 2a9c5a8 |
 | 172 | 2026-12-29 | 2026-12-29 | annoying | owner | new | The ports of plug-in modules came last, out of order (P4, P3, P1, P2 after P16) and without their interface's name, in the Ports drawing and in the port list | 290104f |
 | 173 | 2026-12-29 | 2026-12-29 | small | owner | new | The Ports drawing showed the plug-in ports of a switch twice: as ports, and as modules 1 to 4 beside it | cc35fe3 |
-| 174 | 2026-12-29 | 2026-12-29 | annoying | reviewer | new | Worth a look named open inputs though the calls that wire them pass only their own instance DB's value, which nothing writes: three of five on real projects were false alarms | 9d52ba1 |
+| 174 | 2026-12-29 | 2026-12-29 | annoying | reviewer | new | Worth a look named open inputs though the calls that wire them pass only their own instance DB's value, which nothing writes: three of five on real projects were false alarms | 9d8ee64 |

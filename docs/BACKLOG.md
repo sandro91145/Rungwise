@@ -597,7 +597,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* A real finding goes quiet. An HMI or another PLC can write the member, and an export does not show it: so the count of what was left out stays in the answer, with that reason. A safety block's input is never left out. A missing instance DB or start value counts as "not known": report it.
   - *Done when:* Tests with made-up blocks for each case, also writer present, start value TRUE, multi-instance and missing DB. On the three real exports: list every finding that went away, and why, in this item (only counts and Project A/B/C, no real names).
   - *Not in it:* Judging whether an open input is right. That stays the person's.
-  *Result (2026-12-29, 9d52ba1):* what went away, on the three real exports (*all*; before → after, same speed):
+  *Result (2026-12-29, 9d8ee64):* what went away, on the three real exports (*all*; before → after, same speed):
 
   | Export | Named | Why |
   |---|---|---|
