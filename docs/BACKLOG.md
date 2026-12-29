@@ -11,6 +11,14 @@ archive repository.
 
 ## Open
 
+- [ ] **35. The safety program's constants and tags are not changed through a tag table** (bug 158, serious: before anything else, also before the writing part of item 23) `safety guard`
+  - *What it gives:* No tool of the bridge can change what the safety program does through a constant or tag it uses.
+  - *Today:* `RefuseSafetyTags` only looks at tags on fail-safe I/O. `tia_import_xml` and `tia_restore_backup` of a tag table can give a constant another value, rename it or leave it out, and with `allow_in_use` `tia_delete_tag_table` deletes one, also when a safety block uses it.
+  - *What to build:* The rule in the reviewer's answer under *Questions for the reviewer*, in one place, called by import, restore, delete and later by writing; when a change is staged and again when it is applied. Compare the old table with the new one, so only constants that really change count.
+  - *What can go wrong:* A constant used only inside a constant or an array bound of a data type or DB that a safety block uses. An index that is out of date. A table that is imported unchanged must not be refused.
+  - *Done when:* A test for each way in (import, restore, delete, staged and direct, `allow_in_use`), each failing without the guard; a refusal seen on the F-CPU `_Test` copy, nothing saved; the bug line closed.
+  - *Not in it:* DBs and memory a safety block reads that the standard program writes: that is allowed in TIA Portal too.
+
 Labels after each title, for finding things (the order of the work stays the order of this list): `tests` hard tests of what is there; `review` finding faults and comparing;
 `hardware` modules and ports; `changes` changing a project, and the guards around it; `app` setup, speed and handling; `simulation` PLCSIM. A second label says what is
 special: `only reads`, `changes projects`, `safety guard`, ... A new item gets the next free number, a label and the six points at the end of
@@ -757,6 +765,10 @@ before each item, act on the answers and delete answered questions once done. Cl
 - **A constant that the safety program uses** (item 23, 2026-12-29): changing its value changes the safety program, and no guard looks at that today: `tia_import_xml` and `tia_restore_backup` of a tag table can already do it. A longer `Array[0.."X"]` can also reach
   fail-safe I/O. My plan for writing, importing, restoring and deleting: refuse when a safety block uses the constant (from the index, brought up to date), also with `allow_in_use`; work out the tags' sizes again with the new value.
   A know-how protected safety block cannot be read: then the answer says "could not look everywhere" but does not refuse, or no constant could ever be changed on an F-CPU. Is that right, or should it refuse there too?
+  **Reviewer, 2026-12-29:** the plan is right, and it comes first, as item 35 (bug 158), not only with the writing part. On what cannot be read: **refuse there too, with one exception.** The F-OB that TIA Portal makes itself is always protected and
+  only calls the main safety block, so it does not count: recognise it by its role in the F-runtime group (`RuntimeGroupBlocks`, "F-OB of ..."), never by its name. Any other safety block the index could not read: refuse, name the block, and say that
+  the constant can be changed in TIA Portal. The same when the index cannot be brought up to date, or when the runtime groups cannot be read. `allow_in_use` never lifts any of this. Constants that no safety block uses, with every safety block read, stay free.
+  Please also see on the F-CPU copy whether another address or data type for a **memory tag** (`%M`) that a safety block uses makes the safety program inconsistent. If it does, the same refusal for those tags; write down what you saw.
 
 ## Needs the owner
 

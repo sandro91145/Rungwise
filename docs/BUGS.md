@@ -182,3 +182,5 @@ Commits before 2026-12-20 are in the older, private repository.
 | 155 | 2026-12-29 | 2026-12-29 | annoying | VM | new | After a cancelled log on to a protected project from an archive, the answer called the completely unpacked project incomplete and said to delete it | 33b49e2 |
 | 156 | 2026-12-29 | 2026-12-29 | small | VM | new | An archive made without compression is a folder, and the answer was only "Project file not found" | 33b49e2 |
 | 157 | 2026-12-29 | 2026-12-29 | serious | VM | new | Deleting a tag table whose user constants are still used was not refused and said "no known uses": only its tags were looked for | 8bba6cb |
+| 158 | 2026-12-29 | open | serious | VM | old | Importing or restoring a tag table can change or remove a constant that the safety program uses: the safety guard only looks at tags on fail-safe I/O | |
+| 159 | 2026-12-29 | 2026-12-29 | annoying | reviewer | new | The list of all tag tables had no limit for constants: many tables with constants made one very long answer | a9318a1 |
