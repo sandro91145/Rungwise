@@ -515,14 +515,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 - [x] **Library type instances on V20**: done 2026-12-23: `ZZ_Callee` and `ZZ_Udt_Motor`, released as 0.0.1, saved. A block has no *Add new type* in its
   right-click menu there: drag it onto *Project library > Types*.
 
-- [ ] **Should backups ever be deleted automatically?** The README promises they are not, and today that holds
-  (reviewer, 2026-12-06). They grow slowly (see the rule below); the dashboard shows
-  their size and the README says how to delete old ones by hand. The owner decides whether the bridge may prune them; the reviewer advises no. Without a yes nothing is built.
-  The rule it would follow: (from *Backups over time*, reviewer 2026-12-06) per project/PLC/block, keep everything of the last 30
-  days and, older than that, the newest 20; never the newest backup of a block (a deleted block's only copy); pruned
-  only for the block just backed up, right after its new backup; the dashboard shows the rule and the README says it.
-  Sizes: 55 backups / 10.2 MB after three heavy test days; a big LAD/FBD block ~0.8 MB per backup (a year at 20 changes
-  a day ~6 GB), a 20 KB block ~150 MB.
+- **Backups are never deleted automatically** (the owner, 2026-12-29: "Keep all backups"). Nothing to build; the README says how to delete old ones by hand.
 - [x] **PLCSIM Advanced for item 27**: the owner has a licence (2026-12-29) and installs it on the VM's PC, with a restart of Windows; the session is stopped for that. When it is installed the owner says so here through the
   reviewer, with its version. Until then leave item 27.
 - **No code signing** (the owner, 2026-12-29, final): releases are unsigned; the README and the release notes say that Windows may warn. Nothing to do.
