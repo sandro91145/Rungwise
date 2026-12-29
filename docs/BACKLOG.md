@@ -409,7 +409,7 @@ They were written from the desk: where the project or TIA Portal shows something
     **The time for one listing (the app does one every 2 s):** 300 finished changes 74 ms before, 2 ms now; a copy of this VM's 2,324 changes 883 ms before, 12 ms now (the first 23 listings move 100 each and take up to 1.5 s).
     **Two processes:** 120 changes discarded and moved by two real processes at once: each by exactly one of them, none lost (three runs). An apply or discard with a list from before the move finds the change in `done` and is refused; without that it
     would have been applied a second time. A move cut off between its two files is finished by the next listing. An older version of the app does not see `done`: it says "no pending change" for such an id, and refuses to apply it, because the payload is gone.
-- [ ] **19. List the tags at once** `app` A write must still wait for the mark; test that first.
+- [x] **19. List the tags at once** `app` A write must still wait for the mark; test that first.
   - **List the tags at once, the fail-safe mark later** (reviewer, 2026-12-24, from bug 98): a first list without waiting for the hardware, saying that the mark is still
     missing; writes wait for it as now. The data types' sizes are not kept between calls: a stale one could let a write miss a fail-safe range.
   - *What it gives:* On a big project the tag list comes in seconds; today the first one waits until the hardware has been read.
@@ -418,6 +418,10 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* A write that comes before the mark is ready must wait for it, not pass. A project closed or changed while the walk runs. The user reading "no mark" as "not fail-safe": the wording decides.
   - *Done when:* A test proves that a write waits; first list before and after on the F-CPU copy with times here.
   - *Not in it:* Keeping the sizes of data types between calls (a decision, see above).
+  - *Result (2026-12-29, 787b478):* the first list waits 3 s at most for the hardware, then answers: `safety_io_pending` says how far it is, and each open I/O tag is marked `not checked yet`, so no mark never reads as "not fail-safe".
+    The walk goes on one device at a time on the thread for TIA Portal while no call waits, and ends when the project closes or the bridge changes the hardware.
+    **On the F-CPU copy (V20, 69 devices, 1,005 device items, 60 F modules; a table of 22 tags):** first list 22 s before, 5 to 6 s now; the whole mark was there at the next look 25 s later (0.8 s); a call in between took 0.4 to 0.8 s.
+    **A write right after the first list waited for all 69 devices** (27 s, 9 s of it for finding every PLC) and was refused at the fail-safe address. Tests: a direct and a staged write, deleting the table, project closed, device added.
 - [ ] **20. Folders with a slash in their name** `app` Old calls with a plain path must work as before.
   - **Folders with `/` or `\` in their name** (from *Hard names*, 2026-12-07): TIA Portal V20 takes them as one folder's
     name, but the bridge splits `folder` at `/` and `\`, and `tia_list_blocks` shows `A/B` the same for a folder `A/B` and
@@ -707,6 +711,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 06:18 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvH\TiaMcpBridge\TiaMcpBridge.exe` · commit 1cbcd10 (v0.15.0-rc.2-70-g1cbcd10)
 - 2026-12-29 06:29 UTC · V20 Whitelist **removed** Entry (15) (hash O5a29Y9b...), V21 AllowList **removed** Entry (5) (hash O5a29Y9b...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvH\TiaMcpBridge\TiaMcpBridge.exe`
 - 2026-12-29 06:29 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvI\TiaMcpBridge\TiaMcpBridge.exe` · commit 369ef19 (v0.15.0-rc.2-71-g369ef19)
+- 2026-12-29 08:03 UTC · V20 Whitelist added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvJ\TiaMcpBridge\TiaMcpBridge.exe` · commit 787b478 (v0.15.0-rc.2-81-g787b478)
+- 2026-12-29 08:05 UTC · V20 Whitelist **removed** Entry (15) (hash cUHXoadU...), V21 AllowList **removed** Entry (5) (hash cUHXoadU...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvI\TiaMcpBridge\TiaMcpBridge.exe`
 
 ## Questions for the reviewer
 
@@ -731,7 +737,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   *Finished 2026-12-29:* after the next restart of Windows `C:\Projects\ZZ_Small_Test.vhdx` can be deleted (detaching it before needs an administrator). Until then `T:` holds only the test's own files.
   `'create vdisk file=C:\Projects\ZZ_Small_Test.vhdx maximum=64 type=fixed','select vdisk file=C:\Projects\ZZ_Small_Test.vhdx','attach vdisk','create partition primary','format fs=ntfs quick label=ZZ_Small','assign letter=T' | Set-Content $env:TEMP\zz-small.txt -Encoding ascii; diskpart /s $env:TEMP\zz-small.txt`
   The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-b568d5a` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-787b478` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.

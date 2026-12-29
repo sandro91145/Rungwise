@@ -4,6 +4,8 @@
 # tia_status wait_seconds=50 until it is done. With -ApplyStaged a change that review mode staged is applied right after its
 # call (on a _Test copy only), so a round can write without switching Review first off. The bridge's own log (stderr) goes to -StderrLog.
 #
+# {"pause":20} between two calls waits that many seconds, as a person would.
+#
 #   tools\Call-Bridge.ps1 -Exe dist\TiaMcpBridge\TiaMcpBridge.exe -ProcessId 1768 `
 #       -Calls '[{"tool":"tia_list_plcs","args":{}},{"tool":"tia_list_blocks","args":{"name_contains":"ZZ_"}}]'
 param([Parameter(Mandatory = $true)][string]$Exe, [int]$ProcessId = 0, [Parameter(Mandatory = $true)][string]$Calls,
@@ -34,6 +36,7 @@ function Show($text) { if ($null -eq $text) { "(no answer)" } elseif ($text.Leng
 try {
     if (-not $NoConnect) { "== tia_connect"; Show (Invoke-Tool 'tia_connect' @{ mode = 'attach'; process_id = $ProcessId }) }
     foreach ($c in ($Calls | ConvertFrom-Json)) {
+        if ($c.pause) { Start-Sleep -Seconds $c.pause; "== paused $($c.pause) s"; continue }
         $callArgs = @{}; if ($c.args) { $c.args.PSObject.Properties | ForEach-Object { $callArgs[$_.Name] = $_.Value } }
         $w = [Diagnostics.Stopwatch]::StartNew()
         $text = Invoke-Tool $c.tool $callArgs
