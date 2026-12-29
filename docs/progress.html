@@ -191,12 +191,12 @@ details.fin[open] summary::before{content:"▾ "}
 <script>
 {
 /* ===== DATA: edit here when items finish. An item: [text, who ("vm" | "you"), done day or ""] ===== */
-const ASOF="29 Dec, 19:59 UTC · work now in Rungwise";
-const FIGS=[["1149","tests passing"],["468","backlog items done"],["6","open for the VM"],["2","of your tasks"],["1025","commits since v0.14.2"]];
+const ASOF="29 Dec, 21:12 UTC · work now in Rungwise";
+const FIGS=[["1154","tests passing"],["468","backlog items done"],["6","open for the VM"],["6","of your tasks"],["1040","commits since v0.14.2"]];
 const DAYS=[["4 Dec",48],["5 Dec",3],["6 Dec",17],["7 Dec",139],["8 Dec",23],["9 Dec",7],["10 Dec",73],["13 Dec",3],["14 Dec",95],["17 Dec",55],["18 Dec",92],["19 Dec",13],["20 Dec",21],["21 Dec",27],["22 Dec",13],["23 Dec",13],["24 Dec",16],["28 Dec",16],["29 Dec",37]];
 const OPEN=6;
 /* What the VM works on, looked up at every check, and its session: [item exactly as in the list, so that it is marked there; when; link]. A new session after a restart has a new link. */
-const NOW=["IO-Link ports in the list and the drawing","19:59 UTC","https://claude.ai/code/session_01Peh7jQeF4UXwYqWJgVz9Ji"];
+const NOW=["Exact drawings for each device type","21:12 UTC","https://claude.ai/code/session_01Peh7jQeF4UXwYqWJgVz9Ji"];
 const COLS=[
  {stop:2,t:"Test runs and fixes",sub:"All for the VM",groups:[
   ["Safety",[["Fail-safe check with nested data types","vm","22 Dec"],["TIA Portal killed in the middle of a write","vm","22 Dec"],["Applied changes lost when TIA Portal closes unsaved","vm","22 Dec"],["A lost change is still marked in the app","vm","24 Dec"],["The library-type guard against real types, V20","vm","24 Dec"],["Three project languages, the round again","vm","24 Dec"],["Backup and restore, round trip","vm","22 Dec"],["Faster writes on a big project","vm","24 Dec"],["Read-only mode changes nothing, proven","vm","22 Dec"],["Safety matrix: every write tool against every guard","vm","7 Dec"],["F-CPU without F-I/O, on V20","vm","7 Dec"],["Protected projects on V20","vm","7 Dec"],["Tag checks for the other types","vm","7 Dec"],["Nothing secret on disk","vm","7 Dec"],["Read-only means nothing changes","vm","7 Dec"],["Deleting what is still used (new)","vm","7 Dec"],["Every guard fails closed","vm","7 Dec"],["Fail closed, but no false alarms","vm","7 Dec"],["Tag table backed up before tia_write_tags (found on the way)","vm","7 Dec"]]],
@@ -214,6 +214,10 @@ const COLS=[
 /* Your list: the open items under "Needs the owner" in docs/BACKLOG.md, in plain words.
    [what to do, how long, group, what it unlocks for the VM ("" when nothing)] */
 const YOU=[
+ ["Which socket is port 1? For four devices: Murrelektronik 55516 and 55562 (which small socket is XF1, and the order of X0 to X7), Phoenix 1110986 (upper or lower socket), Siemens BA 2xRJ45 adapter (front or rear socket). One sentence or a photo each","5 min","1","draw these four devices"],
+ ["Look at the IO-Link ports in the Ports tab: are the round sockets, their numbers and what they are set to clear?","2 min","2","finish point 40"],
+ ["Look at the drawing of the Festo CPX terminal in the Ports tab: is anything wrong in it?","1 min","2","correct it if needed; nothing waits for it"],
+ ["May Claude add an ordinary module to a station that also has fail-safe parts? Now refused; the advice is to keep it so","1 min","3","settle point 26, step 1; nothing waits for it"],
  ["Look at the clean-up button for old backups with the newest build: is it clear what would go and what stays? Enter means No","1 min","2","finish point 34"],
  ["When convenient: open the password-protected archive once more with the next build; after a wrong password the Log on window should come again by itself","5 min","2","confirm the fix of bug 169"],
 ];
@@ -228,7 +232,7 @@ const LABELS=[
  [33, "Exact drawings for each device type", "hardware", "devices with ports first"],
  [34, "Clean-up button for old backups, in the app", "app", "deletes only backups"],
  [40, "IO-Link ports in the list and the drawing", "hardware", "only reads"]];
-const WAITS=[];
+const WAITS=[["Clean-up button for old backups, in the app","waits for your look at the button"],["IO-Link ports in the list and the drawing","waits for your look at the ports"]];
 /* percent per estimate, null = not asked yet. Add a day only when an estimate changes, with a reason in the report; tools/bug-count.py says when a week has passed */
 const ABILITY={days:["2026-12-07","2026-12-19","2026-12-24"],rows:[
  ["Reviewing code, overall",[70,80,83]],

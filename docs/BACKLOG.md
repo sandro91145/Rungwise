@@ -1077,6 +1077,9 @@ before each item, act on the answers and delete answered questions once done. Cl
   *What this does not show:* (1) the signature of a safety block is a stored value, renewed by compiling, which was not done; so "the same" means that plugging does not touch it, not that the next compilation gives the same one. (2) Openness gives only the signature of each block, not the collective F-signature
   or one of the hardware. (3) In the ET 200SP only a slot behind the server module was free, a place the tool refuses (bug 166); between two modules it was not tried. (4) V20 only.
 
+  **Reviewer, 2026-12-29, 21:12 UTC:** good facts, thank you, and the limits are said honestly. They show that plugging alone touches nothing, not what a compilation does afterwards. The owner decides (*Needs the owner*); the reviewer's advice is to keep refusing.
+  **Do not wait for it:** it stays refused until the owner says otherwise, step 1 counts as finished, and step 2 (name and IP address) can begin, with the same refusal for stations with a safety side.
+
 ## Needs the owner
 
 - [x] **Faster tests: leave the test folder out of Windows Defender**: done 2026-12-24, about 16:00 UTC, by the owner. Write down here how long both suites take
@@ -1094,6 +1097,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   - 55516 and 55562 (Murrelektronik): which of the two small sockets is XF1, and in what order X0 to X7 run. Or the installation guides or user manuals from https://shop.murrelektronik.com/55516/ and https://shop.murrelektronik.com/55562/ (downloads).
   - 1110986 (CAPAROC PM PN): is the upper or the lower RJ45 port 1?
   - 6ES7 193-6AR00-0AA0 (BA 2xRJ45, the adapter on the ET 200SP): is P1 the front or the rear socket?
+- [ ] **Decision: standard modules in stations with a safety side** (2026-12-29, item 26): may `tia_add_module` add an ordinary module to a station with a fail-safe CPU or fail-safe modules? Now refused. On the test copy, plugging one in changed none of 3,316 safety values; what a compilation does afterwards was not tried. Advice: keep refusing. Nothing waits for this.
 - [ ] **The clean-up button, 1 minute** (2026-12-29, item 34): with the newest build of `main` below, open the dashboard, tab *Backups*, press *Clean up old backups...*, read the numbers, and press Enter (that is *No*; nothing goes). Is it clear what would go and what stays?
 - [x] **Log on to Line1 once, 1 minute** (done 2026-12-29 19:16 UTC, in another way: Claude Desktop from the Store keeps its own `logons.json` under `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Local\TiaMcpBridge`, and Line1 opened there without a question. The owner copied that file to `%LOCALAPPDATA%\TiaMcpBridge`, where the session's bridge looks. Try Line1 first; if a *Log on* window still comes, stop and write it here as a new item. Only `_Test` copies, as always. The owner was asked to close Line1 and V20: look whether V20 is closed before the short try on V21) (2026-12-29, items 30, 31 and bug 170): the remembered log ons are gone from the VM (`logons.json` was there on 2026-12-28; only *Forget saved logons* or a person deletes it, *Uninstall* does not).
   Open the Line1 `_Clean_Test` copy in TIA Portal V20 through Claude or the app, log on and tick *Remember*, if you want the session to open it by itself again; if you removed them on purpose, say so and it stays that way. It is needed for the border of the tag addresses on the F-CPU and for the times of item 30. The session goes on with Project A and B meanwhile.
