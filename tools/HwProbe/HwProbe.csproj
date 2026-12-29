@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- A developer probe, not shipped and not in TiaMcpBridge.sln: reads only, except "plug" (own stations in a _Test project, never saved): times how the bridge tells F modules and PLC software apart in the hardware of the open
+  <!-- A developer probe, not shipped and not in TiaMcpBridge.sln: reads only, except "plug" and "undo" (own stations in a _Test project, never saved): times how the bridge tells F modules and PLC software apart in the hardware of the open
        project (path must contain _Test), for the backlog item "Three slow Openness reads".
        Builds only where TIA Portal V20 is installed. -->
   <PropertyGroup>
@@ -15,6 +15,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Reference Include="Microsoft.CSharp" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <!-- TIA Portal's own copy is loaded at run time (Program.cs), never copied next to the exe -->
     <Reference Include="Siemens.Engineering">

@@ -20,18 +20,25 @@ using Siemens.Engineering.SW;
 // HwProbe <pid> plug    for tia_add_module (backlog item 26): what the hardware catalogue finds, which slots are free, what CanPlugNew and
 //                 PlugNew answer, which addresses a module gets, and whether Delete brings everything back. The only one that changes the
 //                 project: it adds two stations of its own (ZZ_Plug_...), takes them out again and never saves. No fail-safe module is plugged.
+// HwProbe <pid> undo V20|V21   for tia_add_module: in a ZZ_ scratch project, compiles the first station, plugs a standard module, compiles, takes it
+//                 out again and compiles; says whether the station is as before. Never saves.
 static class Program
 {
     const string Api = @"C:\Program Files\Siemens\Automation\Portal V20\PublicAPI\V20";
 
     static int Main(string[] args)
     {
+        if (args.Length == 3 && args[1] == "undo" && int.TryParse(args[0], out var own))
+        {
+            try { return UndoProbe.Run(own, args[2]); }
+            catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
+        }
         AppDomain.CurrentDomain.AssemblyResolve += (s, e) =>
         {
             var file = Path.Combine(Api, new AssemblyName(e.Name).Name + ".dll");
             return File.Exists(file) ? Assembly.LoadFrom(file) : null;
         };
-        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs | plug | show [devices per kind]]"); return 2; }
+        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs | plug | undo V20|V21 | show [devices per kind]]"); return 2; }
         try { return args.Length > 1 && args[1] == "show" ? Probe.Show(pid, args.Length > 2 ? int.Parse(args[2]) : 1) : args.Length > 1 && args[1] == "plug" ? PlugProbe.Run(pid) : args.Length > 1 ? Probe.Plcs(pid) : Probe.Run(pid); }
         catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
     }
