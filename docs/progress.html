@@ -191,9 +191,9 @@ details.fin[open] summary::before{content:"▾ "}
 <script>
 {
 /* ===== DATA: edit here when items finish. An item: [text, who ("vm" | "you"), done day or ""] ===== */
-const ASOF="29 Dec, 19:12 UTC · work now in Rungwise";
-const FIGS=[["1127","tests passing"],["463","backlog items done"],["9","open for the VM"],["2","of your tasks"],["1011","commits since v0.14.2"]];
-const DAYS=[["4 Dec",48],["5 Dec",3],["6 Dec",17],["7 Dec",139],["8 Dec",23],["9 Dec",7],["10 Dec",73],["13 Dec",3],["14 Dec",95],["17 Dec",55],["18 Dec",92],["19 Dec",13],["20 Dec",21],["21 Dec",27],["22 Dec",13],["23 Dec",13],["24 Dec",16],["28 Dec",16],["29 Dec",32]];
+const ASOF="29 Dec, 19:16 UTC · work now in Rungwise";
+const FIGS=[["1127","tests passing"],["464","backlog items done"],["9","open for the VM"],["1","of your tasks"],["1012","commits since v0.14.2"]];
+const DAYS=[["4 Dec",48],["5 Dec",3],["6 Dec",17],["7 Dec",139],["8 Dec",23],["9 Dec",7],["10 Dec",73],["13 Dec",3],["14 Dec",95],["17 Dec",55],["18 Dec",92],["19 Dec",13],["20 Dec",21],["21 Dec",27],["22 Dec",13],["23 Dec",13],["24 Dec",16],["28 Dec",16],["29 Dec",33]];
 const OPEN=9;
 /* What the VM works on, looked up at every check, and its session: [item exactly as in the list, so that it is marked there; when; link]. A new session after a restart has a new link. */
 const NOW=["Open inputs that make no difference are no longer reported","19:12 UTC","https://claude.ai/code/session_01Peh7jQeF4UXwYqWJgVz9Ji"];
@@ -214,7 +214,6 @@ const COLS=[
 /* Your list: the open items under "Needs the owner" in docs/BACKLOG.md, in plain words.
    [what to do, how long, group, what it unlocks for the VM ("" when nothing)] */
 const YOU=[
- ["Log on once to the Line1 clean test copy in TIA Portal V20, and tick Remember, so the VM can open it by itself again","1 min","1","finish points 15, 30 and 31"],
  ["When convenient: open the password-protected archive once more with the next build; after a wrong password the Log on window should come again by itself","5 min","2","confirm the fix of bug 169"],
 ];
 const YOU_GROUPS={"1":"On the VM: unblocks the VM's work","2":"Short tests with the newest build (C:\\TIA-MCP-builds, the newest folder)","3":"Decisions"};
@@ -231,7 +230,7 @@ const LABELS=[
  [33, "Exact drawings for each device type", "hardware", "devices with ports first"],
  [34, "Clean-up button for old backups, in the app", "app", "deletes only backups"],
  [40, "IO-Link ports in the list and the drawing", "hardware", "only reads"]];
-const WAITS=[["Hardware list: modules, addresses, IPs","waits for your log on to Line1"],["Find the PLC faster in big projects","waits for your log on to Line1"],["Tag addresses beyond the CPU’s memory","waits for your log on to Line1"]];
+const WAITS=[];
 /* percent per estimate, null = not asked yet. Add a day only when an estimate changes, with a reason in the report; tools/bug-count.py says when a week has passed */
 const ABILITY={days:["2026-12-07","2026-12-19","2026-12-24"],rows:[
  ["Reviewing code, overall",[70,80,83]],
