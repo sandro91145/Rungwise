@@ -1,0 +1,137 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+/// <summary>HwProbe &lt;pid&gt; iosystem V20|V21, see Program.cs: putting a device into an IO system, taking it out, moving it to another controller, and what comes back (backlog item 26, step 3).</summary>
+static partial class NamesProbe
+{
+    public static int RunIoSystem(int pid, string version)
+    {
+        UndoProbe.Load(version);
+        dynamic process = ((IEnumerable)UndoProbe.ApiType("Siemens.Engineering.TiaPortal").GetMethod("GetProcesses", Type.EmptyTypes).Invoke(null, null)).Cast<object>().FirstOrDefault(p => ((dynamic)p).Id == pid)
+            ?? throw new InvalidOperationException("No TIA Portal " + version + " process " + pid + ".");
+        using (IDisposable attached = process.Attach())
+        {
+            project = ((IEnumerable)((dynamic)attached).Projects).Cast<object>().First();
+            string path = project.Path.FullName;
+            if (path.IndexOf("_Test", StringComparison.OrdinalIgnoreCase) < 0 || !Path.GetFileName(path).StartsWith("ZZ_", StringComparison.Ordinal) || project.Devices.Count > 0 || project.Subnets.Count > 0)
+                throw new InvalidOperationException("Refused: only an empty ZZ_ project whose path contains _Test.");
+            var subnets = new List<dynamic>();
+            try
+            {
+                Add("OrderNumber:6ES7 516-3AN02-0AB0/V2.9", "ZZ_Cpu");
+                Add("OrderNumber:6ES7 513-1AL02-0AB0/V2.9", "ZZ_Cpu_2");
+                Add("OrderNumber:6ES7 155-6AU01-0BN0/V4.2", "ZZ_Et_1");
+                Add("OrderNumber:6ES7 155-6AU01-0BN0/V4.2", "ZZ_Et_2");
+                for (var i = 2; i < 4; i++)
+                {
+                    var d = made[i];
+                    Step("modules", () => { Plug(d, "OrderNumber:6ES7 131-6BH01-0BA0/V0.0", "DI", 1); Plug(d, "OrderNumber:6ES7 132-6BH01-0BA0/V0.0", "DQ", 2); });
+                }
+                dynamic net = project.Subnets.Create("System:Subnet.Ethernet", "ZZ_Net"), net2 = project.Subnets.Create("System:Subnet.Ethernet", "ZZ_Net_2");
+                subnets.Add(net); subnets.Add(net2);
+                dynamic system = null, system2 = null;
+                dynamic Node(int i) => nodes.First(n => n.name.StartsWith((string)made[i].Name + "/", StringComparison.Ordinal)).node;
+                dynamic Connector(int i) => First(Interfaces(made[i]), "IoConnectors");
+                Do("CPU into the subnet", () => Node(0).ConnectToSubnet(net));
+                Do("CPU gets an IO system", () => system = First(Interfaces(made[0]), "IoControllers").CreateIoSystem("ZZ_Io"));
+                Do("second CPU into another subnet, address 10.1.1.1, IO system", () => { Node(1).SetAttribute("Address", "10.1.1.1"); Node(1).ConnectToSubnet(net2); system2 = First(Interfaces(made[1]), "IoControllers").CreateIoSystem("ZZ_Io_2"); });
+                foreach (dynamic i in (IEnumerable)Connector(2).GetAttributeInfos()) Console.WriteLine("    connector " + i.Name + " (" + i.AccessMode + ")");
+                UndoProbe.Compile(made[0], "CPU, no device yet");
+                var empty = State();
+
+                Do("ET 1: into the IO system without a subnet", () => Connector(2).ConnectToIoSystem(system));
+                Back("ET 1: out of the IO system", empty, () => Connector(2).DisconnectFromIoSystem());
+                Back("ET 1: out of the subnet too", empty, () => Node(2).DisconnectFromSubnet());
+                Do("ET 1: into the subnet", () => Node(2).ConnectToSubnet(net));
+                Do("ET 1: into the IO system", () => Connector(2).ConnectToIoSystem(system));
+                Do("ET 2: subnet and IO system", () => { Node(3).ConnectToSubnet(net); Connector(3).ConnectToIoSystem(system); });
+                UndoProbe.Compile(made[0], "CPU, two devices");
+
+                // values a person set: do they survive going out and in?
+                Do("ET 1: own values", () => { Node(2).SetAttribute("Address", "192.168.0.50"); Connector(2).SetAttribute("PnDeviceNumber", 77); Start(made[2], "DI", 100); Start(made[2], "DQ", 200); });
+                var own = State();
+                Do("ET 1: out", () => Connector(2).DisconnectFromIoSystem());
+                Back("ET 1: in again", own, () => Connector(2).ConnectToIoSystem(system));
+                Back("ET 1: old values written back", own, () => { Node(2).SetAttribute("Address", "192.168.0.50"); Connector(2).SetAttribute("PnDeviceNumber", 77); Start(made[2], "DI", 100); Start(made[2], "DQ", 200); });
+                Do("ET 1: device number of ET 2", () => Connector(2).SetAttribute("PnDeviceNumber", Get(Connector(3), "PnDeviceNumber")));
+                Do("ET 1: start address of ET 2", () => Start(made[2], "DI", StartOf(made[3], "DI")));
+                Back("ET 1: old values again", own, () => { Connector(2).SetAttribute("PnDeviceNumber", 77); Start(made[2], "DI", 100); });
+
+                Do("ET 1: straight to the second CPU, other subnet", () => Connector(2).ConnectToIoSystem(system2));
+                Do("ET 1: out, subnet changed, second CPU", () => { Connector(2).DisconnectFromIoSystem(); Node(2).DisconnectFromSubnet(); Node(2).ConnectToSubnet(net2); Connector(2).ConnectToIoSystem(system2); });
+                UndoProbe.Compile(made[1], "second CPU, with ET 1");
+                Back("ET 1: back to the first CPU, no values written", own, () => { Connector(2).DisconnectFromIoSystem(); Node(2).DisconnectFromSubnet(); Node(2).ConnectToSubnet(net); Connector(2).ConnectToIoSystem(system); });
+                Back("ET 1: old values written back", own, () => { Node(2).SetAttribute("Address", "192.168.0.50"); Connector(2).SetAttribute("PnDeviceNumber", 77); Start(made[2], "DI", 100); Start(made[2], "DQ", 200); });
+                UndoProbe.Compile(made[0], "CPU, as before the move");
+            }
+            finally
+            {
+                foreach (var d in made) d.Delete();
+                foreach (var s in subnets) s.Delete();
+            }
+            Console.WriteLine("left in the project: " + project.Devices.Count + " devices, " + project.Subnets.Count + " subnets (never saved here)");
+        }
+        return 0;
+    }
+
+    static void Do(string what, Action act)
+    {
+        var before = State();
+        Console.WriteLine(what + ": " + (Attempt(act) ?? "done") + Changes(before, State()));
+    }
+
+    static void Back(string what, Dictionary<string, string> wanted, Action act)
+    {
+        var said = Attempt(act);
+        var left = Changes(wanted, State());
+        Console.WriteLine(what + ": " + (said ?? "done") + (left == "" ? ", everything as before" : ", DIFFERENT from before" + left));
+    }
+
+    /// <summary>Network settings, subnet, IO system, the connector's settings and the I/O addresses of all stations.</summary>
+    static Dictionary<string, string> State()
+    {
+        var all = Snapshot();
+        foreach (var (name, node) in nodes) all[name + " subnet"] = node.ConnectedSubnet == null ? "none" : (string)node.ConnectedSubnet.Name;
+        foreach (var device in made)
+        {
+            var n = 0;
+            foreach (var net in Interfaces(device))
+                foreach (dynamic c in (IEnumerable)net.IoConnectors)
+                {
+                    var key = device.Name + " connector " + n++;
+                    all[key + " IO system"] = c.ConnectedToIoSystem == null ? "none" : (string)c.ConnectedToIoSystem.Name;
+                    foreach (dynamic i in (IEnumerable)c.GetAttributeInfos()) all[key + "." + i.Name] = Convert.ToString((object)Get(c, (string)i.Name));
+                }
+            foreach (var (item, address) in (List<(string item, dynamic address)>)AddressesOf(device)) all[device.Name + "/" + item + " " + address.IoType] = address.StartAddress + " length " + address.Length;
+        }
+        return all;
+    }
+
+    static List<(string item, dynamic address)> AddressesOf(dynamic device)
+    {
+        var found = new List<(string, dynamic)>();
+        void Walk(dynamic items, string at)
+        {
+            foreach (dynamic item in (IEnumerable)items)
+            {
+                foreach (dynamic a in (IEnumerable)item.Addresses) found.Add((at + item.Name, a));
+                Walk(item.DeviceItems, at + item.Name + "/");
+            }
+        }
+        Walk(device.DeviceItems, "");
+        return found;
+    }
+
+    static dynamic Module(dynamic device, string name) => ((List<(string item, dynamic address)>)AddressesOf(device)).First(a => a.item.Split('/').Contains(name)).address;
+    static void Start(dynamic device, string name, int start) => Module(device, name).StartAddress = start;
+    static int StartOf(dynamic device, string name) => Module(device, name).StartAddress;
+
+    static void Plug(dynamic device, string type, string name, int slot)
+    {
+        foreach (dynamic rack in (IEnumerable)device.DeviceItems) if (rack.CanPlugNew(type, name, slot)) { rack.PlugNew(type, name, slot); return; }
+        throw new InvalidOperationException("no place for " + type);
+    }
+}

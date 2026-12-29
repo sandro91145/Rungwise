@@ -29,6 +29,7 @@ using Siemens.Engineering.SW;
 // HwProbe <pid> coupler V20|V21   for the safety guard (bug 167): in an empty ZZ_ scratch project, adds a PN/PN coupler with two normal and two PROFIsafe modules, shows all their
 //                 attributes, and takes it out again. No F-CPU, no fail-safe module. Never saves.
 // HwProbe <pid> hwcompile V20|V21 <station, | for a space>   for item 26: compiles the hardware of one station in a _Test project and shows what the compiler says. Never saves.
+// HwProbe <pid> iosystem V20|V21   for item 26, step 3: in an empty ZZ_ project, a device into an IO system, out, to another controller, and what comes back. Never saves.
 // HwProbe <pid> names V20|V21   for item 26, step 2: in an empty ZZ_ scratch project, writes PROFINET names, IP addresses and masks (good, taken and wrong ones) to stations of
 //                 its own, alone, in a subnet and in an IO system; says what else changed and whether writing the old value back brings everything back. Never saves.
 // HwProbe <pid> find <regex>   as show, for the first device of each kind of head that has a part whose name, type or identifier fits (backlog item 40: IO-Link masters),
@@ -61,6 +62,11 @@ static class Program
             try { return UndoProbe.CompileStation(any, args[2], args[3].Replace("|", " ")); }
             catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
         }
+        if (args.Length == 3 && args[1] == "iosystem" && int.TryParse(args[0], out var bare))
+        {
+            try { return NamesProbe.RunIoSystem(bare, args[2]); }
+            catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
+        }
         if (args.Length == 3 && args[1] == "names" && int.TryParse(args[0], out var empty))
         {
             try { return NamesProbe.Run(empty, args[2]); }
@@ -71,7 +77,7 @@ static class Program
             var file = Path.Combine(Api, new AssemblyName(e.Name).Name + ".dll");
             return File.Exists(file) ? Assembly.LoadFrom(file) : null;
         };
-        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs | plug | kinds | limits <order number> ... | undo V20|V21 | coupler V20|V21 | names V20|V21 | hwcompile V20|V21 <station> | cables [<head> [<module> <slot>]] | find <regex> | iolink [keep] | fbeside [compile] | show [devices per kind]]"); return 2; }
+        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs | plug | kinds | limits <order number> ... | undo V20|V21 | coupler V20|V21 | names V20|V21 | iosystem V20|V21 | hwcompile V20|V21 <station> | cables [<head> [<module> <slot>]] | find <regex> | iolink [keep] | fbeside [compile] | show [devices per kind]]"); return 2; }
         try
         {
             if (args.Length == 3 && args[1] == "find") return Probe.Find(pid, args[2]);

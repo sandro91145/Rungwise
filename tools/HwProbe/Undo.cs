@@ -78,7 +78,7 @@ static class UndoProbe
 
     internal static Type ApiType(string name) => Api.Select(a => a.GetType(name, false)).FirstOrDefault(t => t != null) ?? throw new InvalidOperationException("No type " + name + ".");
 
-    static void Compile(object device, string when)
+    internal static void Compile(object device, string when)
     {
         Timed("Compile the station, " + when, () =>
         {

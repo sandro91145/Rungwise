@@ -7,7 +7,7 @@ using System.Linq;
 using System.Reflection;
 
 /// <summary>HwProbe &lt;pid&gt; names V20|V21, see Program.cs: writing the PROFINET device name and the IP address (backlog item 26, step 2). Without the V20 types, so that it runs on V21 too.</summary>
-static class NamesProbe
+static partial class NamesProbe
 {
     static dynamic project;
     static readonly List<dynamic> made = new List<dynamic>();
