@@ -622,6 +622,38 @@ namespace TiaMcpBridge.Tests
                 Tag("New_F_Bit", "Bool", "%I4012.3")) }));
         }
 
+        [Theory]
+        [InlineData("GSD:GSDML-V2.35-SIEMENS-PNPNIOC-20200924.XML/M/1, GETV4_6 Bytes Input / 12 Bytes Output", "PROFIsafe IN/OUT 6 Byte / 12 Byte", true)]
+        [InlineData("GSD:GSDML-V2.35-SIEMENS-PNPNIOC-20200924.XML/M/1, GETV4_6 Bytes Input / 12 Bytes Output", null, true)]
+        [InlineData("GSD:GSDML-V2.35-MAKER.XML/M/17", "profisafe in/out", true)]                    // only the name says it
+        [InlineData("GSD:GSDML-V2.35-SIEMENS-PNPNIOC-20200924.XML/M/IN 64", "IN  64 Byte+DS", false)]
+        [InlineData("GSD:GSDML-V2.35-MAKER-PROFISAFE-20200924.XML/M/3", "DI 8", false)]             // the file's name is the same for every module
+        [InlineData("GSD:GSDML-V2.35-MAKER.XML/M/3", null, false)]
+        public void A_coupler_that_hands_on_PROFIsafe_data_counts_as_fail_safe_io(string identifier, string? typeName, bool safety)
+        {
+            // bug 167, V20: these modules have no F-parameters, and tags on their bytes could be written
+            FailsafeIo();
+            var station = Late.Items(Late.Get(session.Project, "Devices")).Single(d => Late.Str(d, "Name") == "ET200SP_F");
+            var module = (Siemens.Engineering.HW.DeviceItem)Late.Items(Late.Get(station, "DeviceItems")).Single(i => Late.Str(i, "Name") == "F-DI_1");
+            var attributes = (System.Collections.Generic.Dictionary<string, object>)module.GetType()
+                .GetField("Attributes", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)!.GetValue(module)!;
+            attributes.Clear();
+            module.TypeIdentifier = identifier;
+            if (typeName != null) attributes["TypeName"] = typeName;
+            TiaMcpBridge.Tia.Safety.ForgetIo(session.Project);
+            Assert.Equal(safety, TiaMcpBridge.Tia.Safety.IsFModule(module));
+            if (!safety) return;                                                                          // no F module at all: the guard refuses for that reason
+
+            foreach (var address in new[] { "%I4012.3", "%Q4015.7" })
+                Assert.Contains("fail-safe I/O", Refused("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(Tag("New", "Bool", address)) }));
+            Refused("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(Tag("010DEV001_PI_F", "\"LIB_UDT_PI_F_STU\"", "%I5000.0")) });
+            Call("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(Tag("Beside", "Bool", "%I4016.0")) });
+
+            module.AttributesBusy = module.AttributeInfosBusy = true;                                     // no answer is not "standard"
+            if (identifier.Contains("GETV4")) Assert.True(TiaMcpBridge.Tia.Safety.IsFModule(module));
+            else Assert.Throws<InvalidOperationException>(() => TiaMcpBridge.Tia.Safety.IsFModule(module));
+        }
+
         [Fact]
         public void Tags_on_fail_safe_io_are_marked_and_never_changed()
         {

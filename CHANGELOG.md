@@ -51,6 +51,7 @@ change is refused instead of undoing that work.
 
 **The tags and constants of the safety program are left alone.** A tag that a safety block uses is not moved, given another data type, renamed or removed, on any way a tag table is written, imported, restored or deleted;
 before, only tags on fail-safe I/O were safe. New tags, comments and tags that no safety block uses stay free.
+The bytes with which a PN/PN coupler hands PROFIsafe data from one F-CPU to another now count as fail-safe I/O too: no tag is written, moved or removed there.
 
 **A tag or data block whose name looks like an address (`M10`, `DB5`) or has a dot in it** is found by the check before deleting.
 

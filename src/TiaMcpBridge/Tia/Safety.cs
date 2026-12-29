@@ -575,9 +575,10 @@ namespace TiaMcpBridge.Tia
                 catch (Exception e) when (Inner(e).GetType().Name == "EngineeringNotSupportedException") { /* not on this item */ }
                 catch (Exception) { unsure = true; }
             }
-            if (!unsure) return false;
             try
             {
+                if (CarriesSafetyData(item)) return true;
+                if (!unsure) return false;
                 var infos = Late.Call(item, "GetAttributeInfos");
                 return infos != null && Late.Items(infos).Any(i => FParameters.Contains(Late.Str(i, "Name"), StringComparer.Ordinal));
             }
@@ -586,6 +587,19 @@ namespace TiaMcpBridge.Tia
                 // neither way answered: unknown, not "standard" (reviewer, 2026-12-07); FIoRanges then gives null and the callers refuse
                 throw new InvalidOperationException("whether device item '" + Late.Str(item, "Name") + "' is fail-safe could not be read: " + Inner(e).Message, e);
             }
+        }
+
+        /// <summary>
+        /// A module of a GSD device that hands PROFIsafe data on without being fail-safe itself, so without an F-address: the "PROFIsafe IN/OUT 6 Byte / 12 Byte" modules of a
+        /// PN/PN coupler between two F-CPUs, "GSD:...-PNPNIOC-....XML/M/1, GETV4_6 Bytes Input / 12 Bytes Output" (seen on V20 in three projects, 2026-12-29, bug 167).
+        /// </summary>
+        static bool CarriesSafetyData(object item)
+        {
+            if (!(Read(item, "TypeIdentifier") is string type) || !type.StartsWith("GSD:", StringComparison.OrdinalIgnoreCase)) return false;
+            bool Says(string text) => text != null && (text.IndexOf("PROFIsafe", StringComparison.OrdinalIgnoreCase) >= 0 || text.IndexOf("GETV4", StringComparison.OrdinalIgnoreCase) >= 0);
+            if (Says(type.Substring(type.IndexOf('/') + 1))) return true;                  // without the file's name, which is the same for every module
+            try { return Says(Convert.ToString(Late.Call(item, "GetAttribute", "TypeName"))); }
+            catch (Exception e) when (Inner(e).GetType().Name == "EngineeringNotSupportedException") { return false; }
         }
 
         /// <summary>A property the object has but that does not answer throws (Late.TryGet would give null: "nothing there").</summary>
