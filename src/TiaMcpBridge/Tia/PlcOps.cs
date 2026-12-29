@@ -2146,12 +2146,14 @@ namespace TiaMcpBridge.Tia
             object Comment(object of) => languages ? (object)CommentsByLanguage(Late.TryGet(of, "Comment")) : ReadComment(Late.TryGet(of, "Comment"), culture);
             string tagsLeftOut = null;
             var allTags = found.Sum(x => x.tags.Count);
+            // constants fill an answer as tags do: many tables with a few hundred each had no limit together (reviewer, 2026-12-29)
+            var allConstants = includeTags && !whole && string.IsNullOrEmpty(table) ? found.Sum(x => Late.Items(Late.TryGet(x.t, "UserConstants")).Count) : 0;
             if (from > 1 && string.IsNullOrEmpty(table)) throw new UserError("'from' goes on inside one tag table: name it with 'table'.");
             var skip = Math.Max(1, from ?? 1) - 1;
-            if (includeTags && !whole && string.IsNullOrEmpty(table) && allTags > MaxListedTags)
+            if (includeTags && !whole && string.IsNullOrEmpty(table) && allTags + allConstants > MaxListedTags)
             {
                 includeTags = false;
-                tagsLeftOut = allTags + " tags in " + found.Count + " tables are too many for one answer, so only the tables and their tag counts " +
+                tagsLeftOut = allTags + " tags " + (allConstants > 0 ? "and " + allConstants + " constants " : "") + "in " + found.Count + " tables are too many for one answer, so only the tables and their tag counts " +
                               "are listed. Call tia_list_tags with table='<name>' for the tags of one table, or whole=true for all of them.";
             }
             foreach (var (t, folder, tags) in found)

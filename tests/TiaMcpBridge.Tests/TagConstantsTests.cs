@@ -68,6 +68,16 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void Many_constants_shorten_the_list_of_all_tables_as_many_tags_do()
+        {
+            for (var i = 0; i <= PlcOps.MaxListedTags; i++) Create("LIMIT_" + i, "Int", "5");
+            var all = Call("tia_list_tags", new JsonObject());
+            Assert.Contains((PlcOps.MaxListedTags + 1) + " constants", all["tags_left_out"]!.GetValue<string>());
+            Assert.All(all["tables"]!.AsArray(), t => Assert.Null(t!["constants"]));
+            Assert.NotNull(Table()["constants"]);
+        }
+
+        [Fact]
         public void The_list_has_the_constants_and_says_nothing_of_them_when_there_are_none()
         {
             Assert.Null(Table()["constants"]);
