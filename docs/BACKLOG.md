@@ -11,6 +11,18 @@ archive repository.
 
 ## Open
 
+- [ ] **39. Fail-safe modules without an F-address are recognised too** `changes` `safety guard` (bug 167, serious; found by the session on 2026-12-29 while preparing item 32) **Before anything else. It holds up 0.15.0-rc.3: the owner makes no tag until this is fixed.**
+  - *What it gives:* Every fail-safe module is protected, also one that has no F-address in TIA Portal.
+  - *Today:* `Safety.IsFModule` only asks for `Failsafe_FDestinationAddress` and `Failsafe_FSourceAddress`. The PROFIsafe modules of a PN/PN coupler (`PROFIsafe IN/OUT 6 Byte / 12 Byte` and the other way round) have neither, so their addresses count as standard I/O. They are in all three projects read so far. The same check decides in
+    `tia_add_module`, in the hardware list and in the ports drawing. A tag that a safety block uses is refused on its own (item 35), but a new tag on such an address, or one that no safety block uses, is not.
+  - *What to build:* (1) Confirm it with the release candidate's build on a `_Test` copy, in review mode, nothing applied. (2) Read all attributes, the type identifier and the type name of these modules on V20 and V21, and write down here what marks them. (3) A module counts as fail-safe when any sign says so: an F-address, any other attribute that starts with
+    `Failsafe_` on a module that is not the CPU, or PROFIsafe in its type name or type identifier. When the signs disagree, or one cannot be read, it is fail-safe. The user's own name for a module never makes it standard. (4) List every module in the three projects that looks fail-safe by type but is not recognised, and explain each one that stays standard.
+  - *What can go wrong:* A name rule alone misses a maker who writes it differently, so say in the answer and the docs what is not recognised. The CPU itself has `Failsafe_` attributes and must not make all of its own I/O fail-safe. Three more reads per item make the walk slower: measure it.
+  - *Done when:* On V20 and V21 a new, changed, imported, restored or deleted tag on these addresses is refused, and a module is not added to such a station; the list in (4) is written here without real names; tests with a coupler like this one fail without the fix; both full suites pass; the refusal part of `docs/EVERYTHING-RUN.md` is run again with the
+    new build and has a line for the coupler.
+  - *Not in it:* Item 32. This finding shows why it stays refused: "no F module found" was not true for these stations.
+  - *Reviewer, 2026-12-29:* this fix goes to `main` although `src/` waits for the tag; items 30, 31, 33 and the rest of 32 keep waiting on their branches.
+
 - [x] **35. The safety program's constants and tags are not changed through a tag table** (bug 158, serious: before anything else, also before the writing part of item 23) `safety guard`
   - *What it gives:* No tool of the bridge can change what the safety program does through a constant or tag it uses.
   - *Today:* `RefuseSafetyTags` only looks at tags on fail-safe I/O. `tia_import_xml` and `tia_restore_backup` of a tag table can give a constant another value, rename it or leave it out, and with `allow_in_use` `tia_delete_tag_table` deletes one, also when a safety block uses it.
