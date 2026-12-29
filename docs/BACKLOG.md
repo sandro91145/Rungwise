@@ -570,7 +570,11 @@ They were written from the desk: where the project or TIA Portal shows something
     An ET 200SP module without an IO system has no address yet (-1).
   - **Step 1, so far (2026-12-29, 0fd3208):** `tia_add_module`, with review. **V20 and V21, own scratch project, nothing saved:** three modules plugged, one of them between two others, no address moved, all read back; a taken slot, an unknown firmware
     and order number (the nearest named), an ET 200SP module and a fail-safe module refused; the same answers in both versions. The first one takes 23 s (the catalogue is loaded), the next 1 to 3 s.
-    **Left:** the reviewer's answer about stations of an F-CPU; taking the module out seen on V21 (on V20 it was); the refusal seen on the F-CPU copy; whether the hardware compiles as before (only the program was compiled).
+    **Taking it out, V20 and V21 (`tools/HwProbe undo`, own scratch project, nothing saved):** station and addresses exactly as before; the hardware compiles as before (the same 3 errors and 1 warning about passwords the empty scratch project always has).
+    With the module in slot 5 and 2 to 4 empty there were 3 more errors, "There is a gap in the rack": the tool now says so. **F-CPU copy (V20):** the CPU's station and an ET 200SP with a fail-safe module refused. An ET 200SP without one showed
+    bug 166: the module went behind the server module, which closes the station; refused since dd74d64, seen on the same station.
+    **Left:** the owner's decision about standard modules in stations of an F-CPU (the reviewer wants facts first, after rc.3: see *Questions for the reviewer*). *Idea:* most ET 200SP stations end with a server module, so there the tool can add nothing
+    until a person moves it; whether the bridge may move it by one slot (it has no addresses) is worth a probe.
 - [ ] **27. Testing with PLCSIM Advanced** `simulation` `simulated PLC only` **No longer waits:** the owner installed PLCSIM Advanced V8 on 2026-12-29. Its turn comes after 28, 29 and 26; step 1 (read only) first. Before that, check that it starts and finds its licence, and write the exact version here.
   - **Testing with PLCSIM Advanced** (the owner, 2026-12-19): change values
     and test the code on a simulated PLC. Use S7-PLCSIM Advanced and its documented .NET API; plain S7-PLCSIM has no such
@@ -828,6 +832,9 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 13:30 UTC · V20 Whitelist added, V21 AllowList added · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 2fe6e79 (v0.15.0-rc.2-123-g2fe6e79)
 - 2026-12-29 13:39 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvU\TiaMcpBridge\TiaMcpBridge.exe` · commit 3b53386 (v0.15.0-rc.2-126-g3b53386)
 - 2026-12-29 13:39 UTC · V20 Whitelist **removed** Entry (25) (hash 6jth3z8e...), V21 AllowList **removed** Entry (13) (hash 6jth3z8e...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvT\TiaMcpBridge\TiaMcpBridge.exe`
+- 2026-12-29 13:47 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvV\TiaMcpBridge\TiaMcpBridge.exe` · commit dd74d64 (v0.15.0-rc.2-127-gdd74d64)
+- 2026-12-29 13:47 UTC · V20 Whitelist **removed** Entry (26) (hash jDEyOZsR...), V21 AllowList **removed** Entry (14) (hash jDEyOZsR...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvU\TiaMcpBridge\TiaMcpBridge.exe`
+- 2026-12-29 13:51 UTC · V20 Whitelist **removed** Entry (hash zg9Ygm4i...), V21 AllowList **removed** Entry (hash zg9Ygm4i...) · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe`
 
 ## Questions for the reviewer
 
@@ -859,7 +866,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
 - [ ] **Log on to Project C, 2 minutes** (2026-12-29, item 36): open its `_Zap_Test` copy under `C:\Projects` in TIA Portal V20, log on, leave it open and tell the session. It reads modules and ports only (about 2 minutes) and adds them to the list; item 28 needs the same project.
   The choice above need not wait for it.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-0fd3208` (`.mcpb` and `.zip`; new in it: a standard module added to a station, a few lines of an SCL block changed). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-dd74d64` (`.mcpb` and `.zip`; new in it: a standard module added to a station, a few lines of an SCL block changed). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.
