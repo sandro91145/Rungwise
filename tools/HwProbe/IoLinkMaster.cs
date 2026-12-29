@@ -8,7 +8,7 @@ using Siemens.Engineering.HW;
 static class IoLinkMasterProbe
 {
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    public static int Run(int pid)
+    public static int Run(int pid, bool keep)
     {
         using (var portal = TiaPortal.GetProcesses().First(p => p.Id == pid).Attach())
         {
@@ -33,14 +33,23 @@ static class IoLinkMasterProbe
                         foreach (var item in device.DeviceItems) Console.WriteLine("  " + item.Name + " | " + item.TypeIdentifier + " | " + item.Classification);
                     });
                 var head = Newest("6ES7 155-6AU01-0BN0");
-                var master = Newest("6ES7 137-6BD00-0BA0");
-                if (head != null && master != null) Try("ET 200SP with " + master, () =>
+                DeviceItem rack = null;
+                Try("ET 200SP " + head, () =>
                 {
                     var device = project.Devices.CreateWithItem(head, "ZZ_IOL_Head", "ZZ_IOL_Station");
                     made.Add(device);
-                    var rack = device.DeviceItems.First();
-                    Show(rack.PlugNew(master, "ZZ_IOL_Master", rack.GetPlugLocations().First(l => l.PositionNumber > 0).PositionNumber), "  ");
+                    rack = device.DeviceItems.First();
+                    Console.WriteLine("  free: " + string.Join(", ", rack.GetPlugLocations().Take(8).Select(l => l.PositionNumber + "=" + l.Label)));
                 });
+                var plugged = 0;
+                foreach (var master in new[] { "6ES7 137-6BD00-0BA0/V2.2", "6ES7 137-6BD00-0BA0/V2.1", "6ES7 137-6BD00-0BA0/V1.0" })
+                    if (rack != null) Try("master " + master, () =>
+                    {
+                        var type = "OrderNumber:" + master;
+                        var slot = rack.GetPlugLocations().Select(l => l.PositionNumber).FirstOrDefault(n => n > 0 && rack.CanPlugNew(type, "ZZ_IOL_Master" + plugged, n));
+                        Console.WriteLine("  first slot that takes it: " + slot);
+                        if (slot > 0) Show(rack.PlugNew(type, "ZZ_IOL_Master" + plugged++, slot), "  ");
+                    });
                 foreach (var order in new[] { "6ES7 148-6JG00-0BB0", "6ES7 148-6JD00-0AB0" })
                     if (Newest(order) is string block) Try("ET 200eco PN " + block, () =>
                     {
@@ -49,7 +58,7 @@ static class IoLinkMasterProbe
                         foreach (var item in device.DeviceItems) Show(item, "  ");
                     });
             }
-            finally { foreach (var d in made) Try("delete " + d.Name, () => d.Delete()); }
+            finally { if (!keep) foreach (var d in made) Try("delete " + d.Name, () => d.Delete()); }
         }
         return 0;
     }
@@ -58,7 +67,7 @@ static class IoLinkMasterProbe
     {
         Console.WriteLine("\n=== " + what);
         try { action(); }
-        catch (Exception e) { Console.WriteLine("  failed: " + e.GetType().Name + ": " + e.Message.Split('\n')[0]); }
+        catch (Exception e) { Console.WriteLine("  failed: " + e.GetType().Name + ": " + e.Message.Replace("\n", "\n    ")); }
     }
 
     static void Show(DeviceItem item, string indent)
