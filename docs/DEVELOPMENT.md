@@ -112,8 +112,8 @@ bridge on its own. In that VM, these rules replace the ones above where they dif
   The reviewer checks the ratings. A bug that waits also needs its backlog item. No real names there either: it is public.
 - **Real exports as fixtures:** blocks of the copy may be exported into `tests/TiaMcpBridge.Tests/Fixtures/SimaticML/` for tests,
   but anonymised (no customer, plant or person names, no IP addresses).
-- **No 1.0 goal, no feature freeze** (the owner, 2026-12-29: "drop 1.0, keep building"): work through *Open* in order, features and fixes alike. A new idea goes to the end of *Open*
-  with a line on what it gives the user; the reviewer and the owner set the order. One feature at a time, finished (tests on both targets, a `_Test` copy, README, CHANGELOG) before the next, so that `main` can become a
+- **No 1.0 goal, no feature freeze** (the owner, 2026-12-29: "drop 1.0, keep building"): work through *Open* in order, features and fixes alike. A new idea goes to the end of *Open*, with its label and the six points every item has there
+  (what it gives, today, what to build, what can go wrong, done when, not in it); the reviewer and the owner set the order. One feature at a time, finished (tests on both targets, a `_Test` copy, README, CHANGELOG) before the next, so that `main` can become a
   version at any time. A bug rated serious comes before any feature.
 - **This repository is public.** No real project, PLC, library, company or person name, no real path from the
   owner's projects, no e-mail address, in any commit (code, tests, docs, commit messages). The local guard

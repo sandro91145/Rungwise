@@ -13,7 +13,9 @@ archive repository.
 
 Labels after each title, for finding things (the order of the work stays the order of this list): `tests` hard tests of what is there; `review` finding faults and comparing;
 `hardware` modules and ports; `changes` changing a project, and the guards around it; `app` setup, speed and handling; `simulation` PLCSIM. A second label says what is
-special: `only reads`, `changes projects`, `safety guard`, ... A new item gets the next free number and a label.
+special: `only reads`, `changes projects`, `safety guard`, ... A new item gets the next free number, a label and the six points at the end of
+each item (the owner, 2026-12-29: "detailed info on all the points from now on"): what it gives, today, what to build, what can go wrong, done when, not in it.
+They were written from the desk: where the project or TIA Portal shows something else, correct the point and say so.
 
 - **Note from the reviewer, 2026-12-28 22:00 UTC: the owner's tests with rc.2 are done, batch 3 is below.** All passed; what they found is in batch 3, items 1 to 3.
   The app fixes of today are read and good. Take the twelve items in order. The owner may still be at the PC: read "TIA Portal closed" as a wish, not as a fact, look first
@@ -190,6 +192,12 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
   *Progress (2026-12-29, V20, three small test projects with the same block names, build `6327ad3`):* rounds 1 to 9 with one bridge, back to back: 69 checks, no answer from an earlier project; every staged change
   of another project was refused with both files named; my nine staged changes discarded. Found: bug 138. *Still to do:* round 10 (the script stopped because my own TIA Portal stood open without a project), and bug
   138's new wording on a real TIA Portal. Not a whole day: it does not show what many hours do to the bridge.
+  - *What it gives:* You can close TIA Portal, change project or lose it in a crash during the day, and Claude still answers from the project that is open now.
+  - *Today:* Nine of ten rounds passed on V20 with no answer from an earlier project (see *Progress*). Nothing is known yet about many hours in a row.
+  - *What to build:* Run round 10 with the current build and look at bug 138's new wording on a real TIA Portal. Then leave one bridge open for some hours beside the other work and note its memory, handles and threads at the start, every hour and at the end.
+  - *What can go wrong:* A TIA Portal the script did not start is never closed. Two projects with the same block names are the hard case: check the project's path in the answer, not only its name.
+  - *Done when:* Ten rounds are written down, every wrong answer or refusal is explained, and memory and handles do not keep growing (or a bug is logged with the numbers).
+  - *Not in it:* Several TIA Portals open at once; that is covered by the tests of *Which TIA Portal*.
 - [x] **`tia_compile` out of read-only mode** `only reads` (the reviewer's answer, 2026-12-29; done 2026-12-29): not offered any more (26 tools), a call by name gets the read-only refusal with the hint to compile in TIA Portal, and an answer
   that needs a compiled block says so without naming the tool. The app's *Compile* button follows the same rule. `tia_compile` is also no longer announced to Claude as a tool that only reads.
 - [ ] **10. No room on the disk** `tests`: a small virtual disk or a folder with a quota, never the VM's own disk filled up. Backup before a replace, an export, the saved index, the staged change: when the space ends in the
@@ -197,10 +205,28 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
   *Progress (2026-12-29):* every file the bridge writes was gone through, and the disk made "full" at each of them in tests (`DiskRoomTests`: the rest of the bytes fails as Windows fails, and half a file is there): backup, its list
   entry, tag table backup, staged change, extended change, apply, change log, search index, Claude Desktop's settings. Four bugs, 140 to 143, fixed. An export or source that TIA Portal wrote while less than 1 MB was free is not trusted.
   *Not tried on a real full disk:* a small virtual disk needs an administrator, which this session is not; see *Needs the owner*. What stays open until then: what TIA Portal itself says or leaves when its export does not fit.
+  - *What it gives:* A full disk never costs you a block: no change goes into the project without its backup, and no half file is taken for a good one.
+  - *Today:* Tested with a simulated full disk at every file the bridge writes; four bugs found and fixed (see *Progress*). Not tried on a disk that is really full.
+  - *What to build:* What is left needs a small virtual disk: export, backup, search index and staged change while its space runs out, with TIA Portal's own export too.
+  - *What can go wrong:* Never fill the VM's own disk. TIA Portal may leave a cut-off export behind without an error: compare size and last XML element.
+  - *Done when:* Each of the four was seen on a really full disk, or this item says plainly which part was only simulated.
+  - *Not in it:* Freeing space for the user; the clean-up of old backups is item 34.
 - [ ] **11. The PC sleeps in the middle** `tests`: suspend the bridge's process for some minutes instead of the VM (the loop needs it), during a read, a search, a compile and an apply. Afterwards it goes on or says clearly what
   happened; nothing is applied twice. Say here what a real sleep could do that this does not show.
+  - *What it gives:* A laptop that is closed in the middle of a change does not leave you guessing whether the change went in.
+  - *Today:* Never tested. A read or an apply that is interrupted by sleep looks like a very long wait.
+  - *What to build:* Suspend and resume the bridge's process at four moments: during a read, a search, a compile and an apply. Suspend for longer than each time limit in the code, so that the limits really pass.
+  - *What can go wrong:* Time limits that count the sleeping time and fire at once after waking; an apply reported as failed that did go in; a second apply of the same change; a lock file that looks abandoned; the clock jumping forward.
+  - *Done when:* For each moment the result in the project is compared with what the answer said, and nothing was applied twice. What only a real sleep does (network drives gone, TIA Portal asleep too) is listed here.
+  - *Not in it:* Putting the VM itself to sleep: the loop needs it.
 - [ ] **12. The everything run on today's main** `tests`: `docs/EVERYTHING-RUN.md` from start to end on V20 with the build that has items 1 to 3, both modes. Its last numbers there are from v0.14.2: replace them, and explain every
   time that got worse. Then a review build for the owner in `C:\TIA-MCP-builds`.
+  - *What it gives:* One full pass over every tool shows that the many small changes since v0.14.2 work together, and how fast it is now.
+  - *Today:* The numbers in `docs/EVERYTHING-RUN.md` are old, and several tools are newer than the page.
+  - *What to build:* First add the missing tools to the page, then run it from start to end on V20: once with *Review first* on, once with direct writing. Take each time twice and write down the second.
+  - *What can go wrong:* Do not run anything heavy beside it: the times would be worthless. Only `_Test` copies. *Review first* goes back on at the end.
+  - *Done when:* Every row has a result and a time from this run, every slower time has a reason or a bug, and the review build is in `C:\TIA-MCP-builds` with its name under *Needs the owner*.
+  - *Not in it:* A version number, a tag or a release.
 
 - [ ] **13. Setup must not leave two bridges in Claude Desktop** `app` (reviewer, 2026-12-29; log it in BUGS.md under the next free number: annoying, reviewer, old): `SetupActions.Install` writes the `tia-portal` entry into
   `claude_desktop_config.json` also when the extension is installed (`ExtensionDirs()` knows), so Claude Desktop starts two bridges, perhaps of two versions; it happened on the VM. When the extension is there: do not
@@ -209,6 +235,12 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
   build it makes an extension of the older version. It must use the newer of the two, or the one that is running, and name the version in the log. Tests with a made-up profile folder; never the VM's real Claude settings.
   Also from the owner's Uninstall (2026-12-29): with the extension still there it ended "Restart Claude Desktop to drop the TIA Portal tools", which is not so: say that the extension's bridge stays and is the one in use. And the
   line above it still said "Your PC looks ready. Choose your settings and click 'Install / Update'", which would bring the second bridge back: not after an uninstall, nor as the advice when the extension is installed.
+  - *What it gives:* After setup there is exactly one bridge in Claude Desktop, and you know which version it is.
+  - *Today:* Setup adds its own entry although the extension is there. Two bridges start, perhaps of two versions; it happened on the VM and had to be removed by hand.
+  - *What to build:* One decision at the start of setup: is the extension installed? If yes, no entry, the old one of ours is taken out, and the log says how to update the extension. After an uninstall the window says what is left and does not offer *Install / Update* as the next step.
+  - *What can go wrong:* An entry the user wrote for another program or another folder stays. A settings file that cannot be read is not touched. Claude Desktop from the Microsoft Store and the normal one keep their settings in different places: both were seen on the VM.
+  - *Done when:* Tests with made-up profiles cover: nothing installed, only the entry, only the extension, both, an entry of someone else, a broken file, newer and older versions. The texts of the window are in the tests.
+  - *Not in it:* Updating the extension by itself: Claude Desktop asks the user for that.
 
 - [ ] **14. Six more fault checks, offline** `review` `only reads` (the owner, 2026-12-29; see [PLANTED-FAULTS.md](PLANTED-FAULTS.md)). Read only, on exports, in
   `offline_check` with `what='all'` and *Worth a look*: (a) a timer whose time is a constant 0; (b) an output or bit that is set and nowhere reset (count resets by a whole word, a DB, SCL, an in/out parameter and the HMI-writable
@@ -217,6 +249,12 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
   **First count, then decide:** write each check, run it on the real exports of Line1 and Project A to C, look at up to 20 hits per check by hand and write here how many are real and how many are false (counts only, no names). More
   than about 1 false alarm in 5: make it stricter, or leave it out and say so here. Words: "a list to check", never "fault". Then run the 20 planted faults again with the same list and write the new
   numbers next to the old ones; add 5 blocks that look like these faults but are correct, and none of them may be named. Speed: `what='all'` on a real export at most 20 % slower than before, times here.
+  - *What it gives:* Claude names more of the faults it already sees in the code but does not point out. In the planted test it named 8 of 20 by itself.
+  - *Today:* These six are readable in the answers, or missed (the double timer), but no check says "look here".
+  - *What to build:* One check at a time in `OfflineChecks`, each with its own short text: what was found, where, and why it may be meant that way. Count on the real exports after each one, before the next.
+  - *What can go wrong:* Correct code that looks wrong: a time of 0 as a deliberate "off", a bit reset by the HMI or by a whole word, two calls of one timer in branches that never run together, a set and a reset in different blocks.
+  - *Done when:* Per check the counts "real / false / cannot tell" stand here, the 20 planted faults were run again, the 5 look-alikes stay silent, and the time is within the limit.
+  - *Not in it:* Deciding that something *is* a fault, or changing code.
 
 - **Batch 4: new features** (the owner, 2026-12-29: "start adding the other features to the list"). Take them in this order, after 9 to 14: first what
   only reads, then what changes a project. For each: made-up data in tests and pictures; tests on both targets; tried on a `_Test` copy in V20 and V21; README, CHANGELOG and the list of tools; one feature per commit series, so
@@ -226,6 +264,12 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
   - **Hardware, read only (`tia_list_hardware`):** devices, racks and modules with order numbers and firmware, I/O
     address ranges per module, PROFINET device names and IP addresses, subnets and IO systems, which modules are
     fail-safe. Reads only; the hardware walk of the safety guard already does most of it.
+  - *What it gives:* Ask "which modules are in this station, with which firmware, address and IP?" and get a list you can paste into a mail or a spare-parts order.
+  - *Today:* No tool answers this. `Safety.cs` already walks through the hardware to find fail-safe modules, so the way is known, and it is slow on a big project.
+  - *What to build:* `tia_list_hardware` with an optional `station` and `what` (stations, modules, network). Without arguments a short list: one line per station with its number of modules. Per module: slot, name, order number, firmware, I/O addresses, fail-safe or not.
+  - *What can go wrong:* GSD devices without an order number, modules without addresses, sub-slots, a device in no IO system, two devices with the same IP address (say so), devices TIA Portal shows as "ungrouped". An attribute that is missing is "not available", never empty without a word.
+  - *Done when:* Compared by hand with TIA Portal's device view for one PLC station, one I/O station and one GSD device; times for the short list and the full one on 69 devices are here; the answer stays small enough for one reply or is cut with a clear note.
+  - *Not in it:* Online data (what is really plugged in), diagnostics, and any change; that is item 26.
 - [ ] **28. Ports: list and checks, read only** `hardware` `only reads` (the owner, 2026-12-29; comes right after 15 and shares its walk through the hardware.)
   - **`tia_list_ports`:** one row per PROFINET port: device, interface, port, partner ports (`NetworkPort.ConnectedPorts`), and the
     attributes the port really has: `PortActivation`, `TransmissionRateAndDuplex`, `TransmissionRateAutoNegotiation`,
@@ -236,6 +280,12 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
     partner; no partner where the rest of the IO system has its topology set; monitoring on for only some ports. Count false
     alarms on Project A, B and C first; a check with too many stays out.
   - The answer says plainly that this is the project, not the real cables: never online, no diagnostics. IO-Link ports are left out.
+  - *What it gives:* See at a glance which ports are off, which speeds do not match and where a device is not in the topology, without clicking through every device.
+  - *Today:* Only TIA Portal's topology view and each port's own properties show it, one device at a time.
+  - *What to build:* `tia_list_ports` on top of item 15's walk, filtered by device or by "only with something to check". Values in words ("100 Mbit/s full duplex"), with TIA Portal's own value beside it when a word is not known.
+  - *What can go wrong:* A port with several possible partners (tool changer), a partner in another project part, ports of a switch that belongs to no IO system, a PC station. "Automatic" on both sides is fine, a fixed speed against automatic is worth a line.
+  - *Done when:* The rows of three devices match TIA Portal's properties window; per check the counts "real / false" on Project A, B and C stand here; a device without any port attributes gives a clear line.
+  - *Not in it:* IO-Link ports, live link status, cable faults.
 - [ ] **29. Ports: the clickable drawing in the app, read only** `hardware` `only reads` (the owner, 2026-12-29: a picture of each device type where every port can be pressed.) After 28.
   - **The owner's agreed sketch is [port-view-sketch.html](port-view-sketch.html)**, made-up devices, open it in a browser. A *Ports* tab: pick a
     device, see it drawn with depth, press a port, its settings on the right, *Connected to* jumps to the partner, a mark on
@@ -247,6 +297,12 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
     GSD name with the general shape as the fallback, so better drawings can be added one at a time later (item 33).
   - Works with the keyboard (every port reachable, a plain list of ports beside the picture), at 100 to 200 % scaling and in
     both themes; never by colour alone; a device with many ports or modules stays readable. Screenshots only from made-up data.
+  - *What it gives:* Press a port on a picture of the device and read its settings, and jump along the cable to the device at the other end.
+  - *Today:* There is only the sketch the owner agreed to. The app has no hardware page.
+  - *What to build:* First the shapes as data and the drawing on its own, tested as pictures from made-up devices; then the tab around it; then the marks from item 28. The hardware is read in the background, with a cancel button.
+  - *What can go wrong:* A device with 24 or more ports, a station with 60 modules, very long names, 100 to 200 % scaling, dark theme, closing the project while the tab is open.
+  - *Done when:* Every device of a `_Test` copy opens without an error, all ports can be reached with the keyboard, and pictures of the five general shapes are in the README, from made-up data.
+  - *Not in it:* Changing a setting (item 26, fourth step) and pictures that look exactly like one product (item 33).
 - [ ] **16. Change history, office side** `review` `only reads` Offline and local only. The history lives in a folder of its own that the user names, never in the export folder.
   - **Change history, office side only** (the owner, 2026-12-19): plants like the owner's are strict on
     cybersecurity, so **nothing runs on the plant network or a factory PC**: no service, no connection, no install there.
@@ -258,38 +314,98 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
     It only ever reads exports; it never connects to a PLC, TIA Portal on the plant side or the plant network. The README
     must also say plainly that whatever Claude reads leaves the company for Anthropic's cloud, so the user checks their
     company's rules before using it on production projects.
+  - *What it gives:* "What changed on this PLC since the last export, and when did this block last change?", answered on the office PC, without anything on the plant network.
+  - *Today:* `offline_compare` compares two folders the user names each time. Nobody keeps the order of the exports.
+  - *What to build:* A tool that files an export (copy, date, PLC, size, a check that the copy is complete), one that lists the history, and "since when" per block. Compare with the one before by default. The report uses the same table as today's ticket report.
+  - *What can go wrong:* The same export filed twice, an export of another PLC with the same name, an incomplete export (blocks missing is not "deleted"), dates from the files against the date of filing, two people filing at once, a history folder on a slow network drive.
+  - *Done when:* Five exports of a made-up PLC give the right history per block, an incomplete one is named as such, the export folder is unchanged (compared before and after), and the README explains the way of the files and what Claude's cloud sees.
+  - *Not in it:* Fetching exports from the plant, a service that runs by itself, and any connection to a PLC.
 - [ ] **17. The last two checks from the planted faults** `review` `only reads` Read only. The same rule as item 14: count false alarms first, then decide.
   - **More checks the planted faults suggest** (2026-12-28, [PLANTED-FAULTS.md](PLANTED-FAULTS.md); six of them are item 14): interlock inputs left open also in `what='all'`; the tag's comment (its unit) next to a limit. Each needs a count of false alarms on a real PLC first.
+  - *What it gives:* Two more kinds of mistake are pointed out: an interlock input that nobody connected, and a limit in the wrong unit.
+  - *Today:* Open interlock inputs are shown only when asked for by name; the unit in a tag's comment is never compared with the limit beside it.
+  - *What to build:* (a) open interlock inputs in `what='all'`, with the block's own default value next to it; (b) the tag's comment and unit printed beside the limit, for a person to compare. (b) says nothing about right or wrong.
+  - *What can go wrong:* Inputs that are open on purpose because the default is safe, library blocks with dozens of unused inputs, comments in other languages, units inside names.
+  - *Done when:* Counts "real / false" from the real exports stand here for (a), and (b) shows the comment for the planted fault it came from.
+  - *Not in it:* Converting units or guessing the right limit.
 - [ ] **18. Pending changes: short, and finished ones out of the way** `app` Also the staging part of *Backups: a retention rule* below (finished changes to `staging\done\`), with a test for two processes at once. Nothing is deleted.
   - **`tia_pending_changes` lists the whole day:** after a day of work it returns every change ever staged (~60 entries,
     applied, failed and discarded ones included), so the one pending change is hard to find. Default to the pending ones
     plus the last few others, with `all=true` (or `since`) for the history.
+  - *What it gives:* The one change that waits for you is at the top, not hidden among 60 finished ones. During the tests with rc.2 the app showed 90 entries, and none was really waiting.
+  - *Today:* `tia_pending_changes` returns every change ever staged, and each call reads all of their files.
+  - *What to build:* Waiting changes first, then the last few finished ones; `all=true` or `since` for the rest. Finished ones move to `staging\done\`; the app's list and counter follow the same rule ("90" becomes the number that really waits).
+  - *What can go wrong:* Two bridges moving the same change, a move that is interrupted between its two files, an older version of the app reading the folder, an id from before the move that Claude still knows.
+  - *Done when:* A test with two processes loses no change; an old id is still found; the time for the list with 300 finished changes is here, before and after.
+  - *Not in it:* Deleting finished changes.
 - [ ] **19. List the tags at once** `app` A write must still wait for the mark; test that first.
   - **List the tags at once, the fail-safe mark later** (reviewer, 2026-12-24, from bug 98): a first list without waiting for the hardware, saying that the mark is still
     missing; writes wait for it as now. The data types' sizes are not kept between calls: a stale one could let a write miss a fail-safe range.
+  - *What it gives:* On a big project the tag list comes in seconds; today the first one waits until the hardware has been read.
+  - *Today:* The list waits for the fail-safe mark (is this address used by an F module?), which needs the walk through all devices.
+  - *What to build:* Answer with the tags at once and one line "the fail-safe mark is still being worked out"; the mark is there at the next call. The walk goes on in the background.
+  - *What can go wrong:* A write that comes before the mark is ready must wait for it, not pass. A project closed or changed while the walk runs. The user reading "no mark" as "not fail-safe": the wording decides.
+  - *Done when:* A test proves that a write waits; first list before and after on the F-CPU copy with times here.
+  - *Not in it:* Keeping the sizes of data types between calls (a decision, see above).
 - [ ] **20. Folders with a slash in their name** `app` Old calls with a plain path must work as before.
   - **Folders with `/` or `\` in their name** (from *Hard names*, 2026-12-07): TIA Portal V20 takes them as one folder's
     name, but the bridge splits `folder` at `/` and `\`, and `tia_list_blocks` shows `A/B` the same for a folder `A/B` and
     for `B` inside `A`. Such a folder cannot be named in any tool today. Needs a way to write a slash inside a name (an
     escape, or a list of names instead of a path) and a listing that tells the two apart.
+  - *What it gives:* Folders called, for example, `Pumps/Valves` can be read, written and named like any other.
+  - *Today:* The bridge takes the slash as "folder inside folder", so such a folder cannot be reached by any tool.
+  - *What to build:* One way of writing it that works in every tool with a `folder`, the same in lists and in answers, so that a copied path always works. Decide between an escape and a list of names here first, with the reason.
+  - *What can go wrong:* `A/B` as one folder beside `A` with `B` inside it; names with a backslash or with the escape sign itself; the folders remembered for restored blocks; pending changes staged before this change; the app's tree.
+  - *Done when:* Create, list, read, write, copy, delete and restore work in both kinds of folder in the same project, on V20 and V21, and every old path in the tests still works.
+  - *Not in it:* Renaming folders.
 - [ ] **21. Open a project archive** `app` Into a new, empty folder that the user names; refuse a folder that has files; the archive itself is never changed.
   - **Open a project archive** (from *Opening projects, the odd cases*, 2026-12-07): `tia_open_project` refuses a
     `.zap*` and tells the user to retrieve it in TIA Portal. Openness can retrieve it (`Projects.Retrieve` into a folder),
     which would need a target folder argument: a new feature.
+  - *What it gives:* Give Claude a `.zap20` or `.zap21` file and it opens the project, without retrieving it by hand first.
+  - *Today:* `tia_open_project` refuses an archive and explains how to retrieve it in TIA Portal.
+  - *What to build:* A target folder as an argument. Before: is it empty, is there room for the unpacked project, does the version match? Then retrieve and open, and say where the project now lies.
+  - *What can go wrong:* An archive from an older version (it would be upgraded: ask, never silently), one with a password, a damaged one, a path that gets longer than 260 characters, a stop in the middle that leaves half a project behind.
+  - *Done when:* An archive of a `_Test` copy opens on V20 and V21, every refusal above was seen, and the archive is the same to the byte afterwards.
+  - *Not in it:* Making archives, and opening an archive in read-only mode if it has to be upgraded.
 - [ ] **22. Refuse deleting what is still used** `changes` `safety guard` Building the index can take a minute: say so while it runs.
   - **Refuse deleting what is still used** (the reviewer's option B, 2026-12-07): `tia_delete_block` and
     `tia_delete_tag_table` refuse while something uses the target, unless `allow_in_use=true`, building the index if it is
     not built yet. Until then the answer names the known uses (*Deleting what is still used*, done).
+  - *What it gives:* A block that is still called somewhere is not deleted by mistake.
+  - *Today:* The answer names the known uses, but the deletion goes through.
+  - *What to build:* Refuse and list the uses (first ten, then a number); `allow_in_use=true` deletes anyway, and the review page shows that this was asked for. The search index is brought up to date first.
+  - *What can go wrong:* Uses the search cannot see: know-how protected blocks, HMI, calls by number, blocks that are not compiled. Then say "could not look everywhere" instead of "not used". A block that only its own instance DB uses. Deleting a whole folder whose blocks only use each other.
+  - *Done when:* Tests for each of these; on the F-CPU copy a used block is refused, an unused one goes with its backup, and the time with and without an index is here.
+  - *Not in it:* Deleting the callers too.
 - [ ] **23. User constants, and comments in every language** `changes` `changes projects` Changes a project: rules above.
   - **User constants:** the bridge neither lists nor writes a tag table's user constants (`PlcUserConstant`); the project
     has none, so nothing is lost today. A `constants` part in `tia_list_tags` / `tia_write_tags` would cover them.
   - **Comments in every project language:** `tia_write_tags` (like the other tools) writes a comment in the editing
     language only (de-DE here; en-US stays empty). An optional `{ "de-DE": ..., "en-US": ... }` form would fill all.
+  - *What it gives:* Tag tables with constants are complete in Claude's answers, and a comment can be written in all project languages at once.
+  - *Today:* User constants are neither listed nor written. A comment goes only into the editing language; the others stay empty.
+  - *What to build:* Reading first: constants in `tia_list_tags`, comments in every language when asked. Then writing: a `constants` part in `tia_write_tags`, and a comment either as one text (as now) or per language.
+  - *What can go wrong:* A constant that blocks use with another value than before (name the uses), a data type the value does not fit, a language the project does not have (refuse and list those it has), a table restored from an older backup without constants.
+  - *Done when:* Write, change, delete and restore work on V20 and V21; a round trip leaves other languages unchanged; replacing a table never loses its constants without a word.
+  - *Not in it:* Translating texts, and system constants.
 - [ ] **24. Put the other languages back after a source replaced a block** `changes` `changes projects` Changes a project: rules above. When a text cannot be placed for certain, leave it out and say so.
   - **Put the texts in other languages back after a source replaced a block** (reviewer, 2026-12-24, from bug 114): until then the answer says which are lost. It needs a
     second import, and old texts must not end up on the wrong member or network.
+  - *What it gives:* Comments and titles in a second language survive when Claude replaces an SCL block.
+  - *Today:* They are lost, and the answer says which ones.
+  - *What to build:* Read all texts before the change, replace the block, then put back the texts of members, networks and the title that can be matched for certain, in a second import. The answer lists what came back and what did not.
+  - *What can go wrong:* A renamed or moved member, two members with the same name in different structures, a comment whose meaning changed with the code, the second import failing after the first went in (the block must stay usable, with its backup named).
+  - *Done when:* A block in two languages comes back with every text that belongs to an unchanged member, nothing on a wrong one, on V20 and V21.
+  - *Not in it:* Texts inside the SCL code: they exist only once.
 - [ ] **25. SCL: replace one region or a few lines** `changes` `changes projects` instead of the whole source (from the README's roadmap). Changes a project: rules above. The rest of the block must stay the same to the letter; refuse when the old text is
   not found exactly once; compare in *Review first* as for networks.
+  - *What it gives:* Claude changes three lines in a block with 2,000 lines, and you review three lines.
+  - *Today:* The whole source is written again: slow, expensive in tokens, and it carries the risk that something else changes on the way.
+  - *What to build:* A tool that gets the old text, the new text and if needed the region's name. It works on the source TIA Portal gives, checks that the old text is there exactly once, puts the new text in and goes the usual way: backup, review, import, compile messages.
+  - *What can go wrong:* The same text twice, tabs against blanks, line ends, a change in the declaration part, `REGION` inside `REGION`, a block changed by someone since Claude read it (refuse), texts in other languages (item 24).
+  - *Done when:* Everything outside the change is the same to the letter in tests with long blocks, the review page shows only the changed lines, and the refusals above were seen.
+  - *Not in it:* STL, and search-and-replace over many blocks.
 - [ ] **26. Hardware, changing it** `hardware` `changes projects` The riskiest one, so last, and in four steps, each finished before the next: a module, then name and IP address, then the IO system, then port settings. Only on `_Test` copies; before the first, write here how it is undone.
   - **No I/O modules in a new station:** `tia_add_device` adds a station with its CPU, but nothing can plug a module into
     its rack (S7-1517 has no onboard I/O), so a new program's `%I`/`%Q` tags compile with the warning "Inputs or outputs
@@ -302,6 +418,12 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
     port (`ConnectToPort`, `DisconnectFromPort`) from the *Ports* tab and as a tool. Old and new value shown before anything is
     applied, old values saved so they can be put back, a setting the port lacks stays greyed out, read back after writing. If it
     is not solid, 28 and 29 ship without it. It reaches the PLC only when the user downloads.
+  - *What it gives:* Claude prepares a station: plugs the modules, sets IP address and device name, puts it into the IO system and sets its ports. You check it before it goes in.
+  - *Today:* Only a station with its CPU can be added.
+  - *What to build:* Four steps, each finished and released on its own. Every one: show old and new, save the device before (export), apply, read back, compare. Order number and firmware must exist in the installed catalogue, otherwise the nearest ones are named.
+  - *What can go wrong:* An IP address or device name that is taken, a slot that is taken, addresses that move because a module is plugged in between (name the tags that no longer fit), a device that belongs to an F-CPU's safety program, hardware that will not compile afterwards.
+  - *Done when:* For each step: undone completely on a `_Test` copy, in V20 and V21, every fail-safe module refused, and the hardware compiles as before.
+  - *Not in it:* Fail-safe modules and settings, downloading, drives, whole stations out of AML files.
 - [ ] **27. Testing with PLCSIM Advanced** `simulation` `simulated PLC only` **No longer waits:** the owner installed PLCSIM Advanced V8 on 2026-12-29. Its turn comes after 28, 29 and 26; step 1 (read only) first. Before that, check that it starts and finds its licence, and write the exact version here.
   - **Testing with PLCSIM Advanced** (the owner, 2026-12-19): change values
     and test the code on a simulated PLC. Use S7-PLCSIM Advanced and its documented .NET API; plain S7-PLCSIM has no such
@@ -316,6 +438,12 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
     PLC, a real IP address or an online connection to hardware, and fails closed when it cannot tell. Fail-safe CPUs can be
     simulated, but a test result on safety logic is a help, never proof, and the answer says so. Needs a PLCSIM Advanced
     licence and install in the VM (the owner) before any of it can be tested.
+  - *What it gives:* Claude tries a change on a simulated PLC and tells you "the pump does not start in step 3" before you ever stand at the machine.
+  - *Today:* Nothing: the bridge has never talked to a PLC, not even a simulated one, and refuses to go online.
+  - *What to build:* The four steps above. Before step 1, write down here: exact version, licence found, which API file is loaded and from where, and how the bridge proves that the other side is an instance of PLCSIM Advanced.
+  - *What can go wrong:* A simulated PLC that is reachable over a real network card, a real PLC with the same IP address, a program in it that is not the one in the project, a test left running, times that depend on how fast the PC is.
+  - *Done when:* Step 1: the values match TIA Portal's own watch table. Step 2: the same test gives the same result ten times. Step 3 and 4 get their own list here when their turn comes. For every step a test proves that a real address is refused.
+  - *Not in it:* A real PLC in any form, and proof that safety logic is right.
 - **Batch 5: what was parked** (the owner, 2026-12-29: "drop 1.0, keep building"). After batch 4, in this order, with the same rules as batch 4.
 - [ ] **30. Finding the PLC faster** `app` (reviewer, 2026-12-14): the first block list spends 21.7 s finding the
   PLC among 1,005 device items, again in every new bridge. See whether the bridge can go straight to it (e.g. through
@@ -332,20 +460,44 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
     spends 7.2 s finding the PLCs on an F-CPU project with 1005 device items (listing them 3.1 s, the software container
     of each 4.1 s), later writes 1.1-1.4 s. Doing it in the background after `tia_connect` / `tia_open_project` would hide
     it, but races the user's next call.
+  - *What it gives:* The first answer after connecting comes sooner. In the owner's test with rc.2, finding the only PLC among 69 devices took 16 of 28 seconds.
+  - *Today:* Every new bridge asks each of 1,005 parts of the hardware whether it holds a PLC program.
+  - *What to build:* Measure first, with the current build. Then try asking only the parts that are CPUs. Keep it only if it finds the same PLCs as the full walk on every test project.
+  - *What can go wrong:* PLCs that are not a normal CPU: software controllers, a CPU in an ET 200SP, two CPUs in one station, a PC station. Leaving one out is worse than being slow, because the bridge would then choose the other one by itself.
+  - *Done when:* The same list as the full walk on all `_Test` copies, times before and after (fresh and warm) are here, and a doubt falls back to the full walk.
+  - *Not in it:* Remembering a PLC from an earlier day without checking it.
 - [ ] **31. Tags beyond the CPU's own memory** `changes` `safety guard` (from *Tag checks for the other types*, 2026-12-06): a Bool at `%M20000.0` is
   stored and then fails where used with "The entered address is not within the valid address range" on the V20 test
   CPU. The bridge refuses only byte addresses above 65535; checking against the CPU's real %M/%I/%Q sizes needs those
   sizes from the CPU's data (not found in the project through Openness yet).
+  - *What it gives:* A tag address the CPU does not have is refused at once, not found later as a compile error somewhere else.
+  - *Today:* Only addresses above byte 65535 are refused; `%M20000.0` is stored on a CPU with less memory.
+  - *What to build:* First find a reliable source for the sizes: an attribute of the CPU, or what the compiler says. If there is none, keep a small table of CPU types, each with where the number comes from. An unknown CPU gives a note, not a refusal.
+  - *What can go wrong:* Sizes that depend on the firmware, a CPU changed later in the project, words and double words that reach over the end, existing tags beyond the border (read them, do not complain on every call).
+  - *Done when:* For the test CPU, the last allowed address passes and the next one is refused, for `%M`, `%I` and `%Q`, bit, byte, word and double word.
+  - *Not in it:* Checking addresses inside programs.
 - [ ] **32. I/O tags on an F-CPU without F modules** `changes` `needs the reviewer's OK` (reviewer, 2026-12-07): today every `%I`/`%Q` tag change on such a PLC is
   refused, because "no F module found" and "an F-device the walker does not know" look the same. Allow them only when
   both hold: the walker has a list of F-device kinds it recognises, tested against real GSD F-devices (the V20 copy
   has Door_Box and other F-I/O stations), and every device in the PLC's I/O system was recognised. Then say in the
   answer that no fail-safe module was found.
   *Reviewer, 2026-12-29:* this loosens a safety guard. Write the list of recognised F-devices and how it was tested here first, and wait for the reviewer's answer before building it. In doubt it stays refused.
+  - *What it gives:* On an F-CPU without any fail-safe module, normal I/O tags can be written. Today every one is refused.
+  - *Today:* The bridge cannot tell "there is no fail-safe module" from "there is one I do not know", so it refuses both. That is the safe side.
+  - *What to build:* Nothing yet. First the list of how each kind of fail-safe device is recognised (Siemens F modules, GSD devices with F parameters, devices in other IO systems), and for each how it was tried. Then wait for the reviewer.
+  - *What can go wrong:* A fail-safe device that looks like a normal one, one added after the check, a shared device whose F part belongs to another PLC, a hardware walk that stopped half-way.
+  - *Done when:* The reviewer has agreed in writing here; every device in the project was recognised or the write is refused; tests contain a device of an unknown kind and it is refused.
+  - *Not in it:* Any write to an address that a fail-safe module uses. That stays refused in every case.
 - [ ] **33. A better drawing for each type of device** `hardware` `the owner chooses the order` (the owner, 2026-12-29; follows item 29): the general shapes are only the start.
   Then one drawing after another that looks like the real device type, with its ports in the right places, beginning with the types the
   owner uses most: count them in Project A, B and C with `tia_list_hardware` and let the owner choose the order from that list. Our own
   drawings only, no product photos or logos. The owner looks at each one before it counts as done. A device without one keeps its general shape.
+  - *What it gives:* The devices you really use look like the real ones, so you find the port you are standing in front of.
+  - *Today:* Nothing yet; item 29 brings general shapes.
+  - *What to build:* First the count per device type, then the owner's order. Per type: size and proportions from the maker's public dimension drawing, our own drawing as data, port labels as printed on the device. A picture for the owner, then the next.
+  - *What can go wrong:* Two versions of a device with ports in other places (choose by order number and version), a wrong picture is worse than a general one.
+  - *Done when:* Per type: the owner has said yes, the labels match the project's port names, and it is readable in both themes. The list of types with their state is kept here.
+  - *Not in it:* Product photos, logos, and pictures from TIA Portal or GSD files.
 - [ ] **34. A button in the app that cleans up old backups** `app` `deletes only backups` (the owner, 2026-12-29: "Add clean-up button"). Never automatic, and not a tool for Claude: only a person's click in the app deletes.
   - The rule, per project, PLC and block: keep everything of the last 30 days; of the older ones keep the newest 20; never delete the newest backup of a block, also when the block no longer exists.
   - Before anything goes, show how many backups and how much space go and how much stays, then ask. Say that it cannot be undone. The default answer is *No*.
@@ -353,7 +505,12 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
     A file in use or a refused one is skipped and named; the rest goes on. A backup that a pending change or an undo still needs stays.
   - With read-only on the button is still allowed: it changes no project. Say so in the README, next to how to delete by hand.
   - Tests on made-up backups in a temporary folder only, never on the owner's: the borders (day 30, the 20th, a single old backup, a deleted block, two PLCs with the same block name, a clock set back), and the preview equals what is deleted.
-
+  - *What it gives:* When the disk gets tight, you free space with one click, and you see before what goes.
+  - *Today:* Backups are never deleted; the README explains how to do it by hand. About 10 MB came from three heavy days, and up to about 6 GB a year is possible with many changes to one big block.
+  - *What to build:* The list of what would go as its own function without any deleting in it, tested alone. The button only shows this list and then deletes exactly it. Afterwards: how many went, how much space, what was skipped and why.
+  - *What can go wrong:* A backup with only one of its two files, dates in the future, several places where backups lie (Claude Desktop from the Store has its own), a very long list while the window must stay usable.
+  - *Done when:* The tests above pass on both targets, and on a copy of the VM's own backup folder the preview was compared by hand with what the rule says.
+  - *Not in it:* Deleting by itself, and deleting changes in `staging\` (item 18 only moves them).
 ## Openness allow-list log
 
 Every whitelist entry the session adds, refreshes or removes in the VM: date (UTC from 2026-12-21 15:15; the lines before are
