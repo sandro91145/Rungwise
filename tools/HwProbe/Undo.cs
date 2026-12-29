@@ -61,9 +61,10 @@ static class UndoProbe
         Timed("Compile the station, " + when, () =>
         {
             var get = new[] { device.GetType() }.Concat(device.GetType().GetInterfaces()).SelectMany(t => t.GetMethods()).First(m => m.Name == "GetService" && m.IsGenericMethodDefinition && m.GetParameters().Length == 0);
-            dynamic compiler = get.MakeGenericMethod(ApiType("Siemens.Engineering.Compiler.ICompilable")).Invoke(device, null);
+            var compilable = ApiType("Siemens.Engineering.Compiler.ICompilable");
+            var compiler = get.MakeGenericMethod(compilable).Invoke(device, null);
             if (compiler == null) return "cannot be compiled";
-            dynamic result = compiler.Compile();
+            dynamic result = compilable.GetMethod("Compile", Type.EmptyTypes).Invoke(compiler, null);      // its own class is not public
             var lines = new List<string>();
             void Walk(dynamic messages, string indent)
             {
