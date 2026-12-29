@@ -162,7 +162,7 @@ archive repository.
 - [x] **6. Planted faults: how many does Claude's toolbox find?** (done 2026-12-28) Finding logic faults is the weakest part (the reviewer's estimate: 67 %), and nobody has counted. Make 20 small made-up `ZZ_` blocks, each with one
   typical fault a technician would know: two coils on one output, an interlock wired to TRUE, a timer whose time is 0, a set without a reset, a step nobody can leave, a sensor used the wrong way round,
   a limit compared with the wrong unit, and so on, in LAD, FBD, SCL and GRAPH. Write the list of faults down **before** you run anything. Count which ones `offline_check`, `why is it off` and *Worth a look*
-  show, which they could show, and which need knowledge that is not in the code. Fix what is a bug; do not build new checks (feature freeze), note them under *After 1.0*.
+  show, which they could show, and which need knowledge that is not in the code. Fix what is a bug; do not build new checks, note them under *After 1.0*.
   *Result ([PLANTED-FAULTS.md](PLANTED-FAULTS.md), the list committed before the run, `a46f43a`):* of 20, a check **names 8**; 8 more are in an answer without being called odd (the reader must notice), 3 need knowledge
   of the machine, 1 is missed (one timer instance used twice). *Worth a look* and `what='all'` name 7. Not measured: whether Claude sees the 8 that are only shown. Fixed: bugs 130 and 131.
 - [x] **7. What does this block do, ten times** (done 2026-12-29): ten different standard blocks on Line1 and Project A (valve, drive, robot, counter, a GRAPH sequence, an SCL block, an STL block…). Read each with the tools a technician's question uses, write down what the
@@ -202,40 +202,85 @@ archive repository.
   than about 1 false alarm in 5: make it stricter, or leave it out of 1.0 and say so here. Words: "a list to check", never "fault". Then run the 20 planted faults again with the same list and write the new
   numbers next to the old ones; add 5 blocks that look like these faults but are correct, and none of them may be named. Speed: `what='all'` on a real export at most 20 % slower than before, times here.
 
+- **Batch 4: the features that waited for after 1.0** (the owner, 2026-12-29: "start adding the other features to the list"; the feature freeze is lifted for items 15 to 27). Take them in this order, after 9 to 14: first what
+  only reads, then what changes a project. For each: made-up data in tests and pictures; tests on both targets; tried on a `_Test` copy in V20 and V21; README, CHANGELOG and the list of tools; one feature per commit series, so
+  that one can be left out. **What changes a project** also gets: hidden in read-only mode, *Review first*, a backup before, refused for anything fail-safe, and refused when the bridge cannot tell. A feature that is not solid is
+  taken out again and noted under *After 1.0*. After the last one the freeze holds again, until 1.0: a new release candidate, then the two weeks of daily use.
+- [ ] **15. Hardware, read only** Never write; answer in parts on a big station (69 devices), with times here.
+  - **Hardware, read only (`tia_list_hardware`):** devices, racks and modules with order numbers and firmware, I/O
+    address ranges per module, PROFINET device names and IP addresses, subnets and IO systems, which modules are
+    fail-safe. Reads only; the hardware walk of the safety guard already does most of it.
+- [ ] **16. Change history, office side** Offline and local only. The history lives in a folder of its own that the user names, never in the export folder.
+  - **Change history, office side only** (the owner, 2026-12-19): plants like the owner's are strict on
+    cybersecurity, so **nothing runs on the plant network or a factory PC**: no service, no connection, no install there.
+    Exports leave the plant the way project backups already do (the approved USB stick, file transfer or project server),
+    made with TIA Portal's own export menu. On an office PC, outside the plant network:
+    1. file each export by PLC and date (a folder per PLC, or a local Git repository), without changing the export;
+    2. `offline_compare` against the previous one by default: what changed since the last export, safety blocks first;
+    3. a history per PLC: when each block last changed, and a short report per export to paste into a ticket.
+    It only ever reads exports; it never connects to a PLC, TIA Portal on the plant side or the plant network. The README
+    must also say plainly that whatever Claude reads leaves the company for Anthropic's cloud, so the user checks their
+    company's rules before using it on production projects.
+- [ ] **17. The last two checks from the planted faults** Read only. The same rule as item 14: count false alarms first, then decide.
+  - **More checks the planted faults suggest** (2026-12-28, [PLANTED-FAULTS.md](PLANTED-FAULTS.md); six of them moved into 1.0 by the owner, 2026-12-29: item 14): interlock inputs left open also in `what='all'`; the tag's comment (its unit) next to a limit. Each needs a count of false alarms on a real PLC first.
+- [ ] **18. Pending changes: short, and finished ones out of the way** Also the staging part of *Backups: a retention rule* below (finished changes to `staging\done\`), with a test for two processes at once. Nothing is deleted.
+  - **`tia_pending_changes` lists the whole day:** after a day of work it returns every change ever staged (~60 entries,
+    applied, failed and discarded ones included), so the one pending change is hard to find. Default to the pending ones
+    plus the last few others, with `all=true` (or `since`) for the history.
+- [ ] **19. List the tags at once** A write must still wait for the mark; test that first.
+  - **List the tags at once, the fail-safe mark later** (reviewer, 2026-12-24, from bug 98): a first list without waiting for the hardware, saying that the mark is still
+    missing; writes wait for it as now. The data types' sizes are not kept between calls: a stale one could let a write miss a fail-safe range.
+- [ ] **20. Folders with a slash in their name** Old calls with a plain path must work as before.
+  - **Folders with `/` or `\` in their name** (from *Hard names*, 2026-12-07): TIA Portal V20 takes them as one folder's
+    name, but the bridge splits `folder` at `/` and `\`, and `tia_list_blocks` shows `A/B` the same for a folder `A/B` and
+    for `B` inside `A`. Such a folder cannot be named in any tool today. Needs a way to write a slash inside a name (an
+    escape, or a list of names instead of a path) and a listing that tells the two apart.
+- [ ] **21. Open a project archive** Into a new, empty folder that the user names; refuse a folder that has files; the archive itself is never changed.
+  - **Open a project archive** (from *Opening projects, the odd cases*, 2026-12-07): `tia_open_project` refuses a
+    `.zap*` and tells the user to retrieve it in TIA Portal. Openness can retrieve it (`Projects.Retrieve` into a folder),
+    which would need a target folder argument: a new feature.
+- [ ] **22. Refuse deleting what is still used** Building the index can take a minute: say so while it runs.
+  - **Refuse deleting what is still used** (the reviewer's option B, 2026-12-07): `tia_delete_block` and
+    `tia_delete_tag_table` refuse while something uses the target, unless `allow_in_use=true`, building the index if it is
+    not built yet. Until then the answer names the known uses (*Deleting what is still used*, done).
+- [ ] **23. User constants, and comments in every language** Changes a project: rules above.
+  - **User constants:** the bridge neither lists nor writes a tag table's user constants (`PlcUserConstant`); the project
+    has none, so nothing is lost today. A `constants` part in `tia_list_tags` / `tia_write_tags` would cover them.
+  - **Comments in every project language:** `tia_write_tags` (like the other tools) writes a comment in the editing
+    language only (de-DE here; en-US stays empty). An optional `{ "de-DE": ..., "en-US": ... }` form would fill all.
+- [ ] **24. Put the other languages back after a source replaced a block** Changes a project: rules above. When a text cannot be placed for certain, leave it out and say so.
+  - **Put the texts in other languages back after a source replaced a block** (reviewer, 2026-12-24, from bug 114): until then the answer says which are lost. It needs a
+    second import, and old texts must not end up on the wrong member or network.
+- [ ] **25. SCL: replace one region or a few lines** instead of the whole source (from the README's roadmap). Changes a project: rules above. The rest of the block must stay the same to the letter; refuse when the old text is
+  not found exactly once; compare in *Review first* as for networks.
+- [ ] **26. Hardware, changing it** The riskiest one, so last, and in three steps, each finished before the next: a module, then name and IP address, then the IO system. Only on `_Test` copies; before the first, write here how it is undone.
+  - **No I/O modules in a new station:** `tia_add_device` adds a station with its CPU, but nothing can plug a module into
+    its rack (S7-1517 has no onboard I/O), so a new program's `%I`/`%Q` tags compile with the warning "Inputs or outputs
+    are used that do not exist in the configured hardware". Consider `tia_add_module` (`DeviceItem.PlugNew` on a free rack
+    slot, order number like `tia_add_device`), with its addresses in the answer.
+  - **Hardware, changing it:** `tia_add_module` (see above), set IP addresses and PROFINET device names, assign a device to
+    an IO system. Each with review mode, backups (an export of the device before), and refused for fail-safe modules and
+    the F-CPU's safety settings.
+- [ ] **27. Testing with PLCSIM Advanced** **Waits on the owner** (install and licence, see *Needs the owner*). Do not start before; then step 1 (read only) first. It does not hold up 1.0.
+  - **Testing with PLCSIM Advanced** (the owner, 2026-12-19): change values
+    and test the code on a simulated PLC. Use S7-PLCSIM Advanced and its documented .NET API; plain S7-PLCSIM has no such
+    interface and is not the target. In steps, each released and tested before the next:
+    1. read only: find running PLCSIM Advanced instances, connect, read inputs, outputs, memory and DB values;
+    2. write values and control time (one scan, n scans, pause), so a test gives the same result every run;
+    3. download the project from TIA Portal to the simulated PLC (Openness), with backup, log and review mode like every
+    other change;
+    4. test sequences Claude writes ("set the start button, run 10 scans, the pump output is on"), run by the bridge, with
+    a plain pass/fail report per step.
+    Limits from the start: writing values and downloading **only ever to a simulated instance**; the bridge refuses a real
+    PLC, a real IP address or an online connection to hardware, and fails closed when it cannot tell. Fail-safe CPUs can be
+    simulated, but a test result on safety logic is a help, never proof, and the answer says so. Needs a PLCSIM Advanced
+    licence and install in the VM (the owner) before any of it can be tested.
+
 ## After 1.0 (feature freeze until then)
 
-New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
-documentation. A new idea goes here, not under *Open*.
-**One exception (the owner, 2026-12-17):** offline mode is part of 1.0; its items are under *Open*.
+What is still here waits until 1.0 is released. The owner's freeze of 2026-12-04 was lifted on 2026-12-29 for batch 4 (items 15 to 27 under *Open*) and holds again after it.
+A new idea goes here, not under *Open*.
 
-- **More checks the planted faults suggest** (2026-12-28, [PLANTED-FAULTS.md](PLANTED-FAULTS.md); six of them moved into 1.0 by the owner, 2026-12-29: item 14): interlock inputs left open also in `what='all'`; the tag's comment (its unit) next to a limit. Each needs a count of false alarms on a real PLC first.
-- **List the tags at once, the fail-safe mark later** (reviewer, 2026-12-24, from bug 98): a first list without waiting for the hardware, saying that the mark is still
-  missing; writes wait for it as now. The data types' sizes are not kept between calls: a stale one could let a write miss a fail-safe range.
-- **Put the texts in other languages back after a source replaced a block** (reviewer, 2026-12-24, from bug 114): until then the answer says which are lost. It needs a
-  second import, and old texts must not end up on the wrong member or network.
-- [ ] **Change history, office side only** (the owner, 2026-12-19; after 1.0): plants like the owner's are strict on
-  cybersecurity, so **nothing runs on the plant network or a factory PC**: no service, no connection, no install there.
-  Exports leave the plant the way project backups already do (the approved USB stick, file transfer or project server),
-  made with TIA Portal's own export menu. On an office PC, outside the plant network:
-  1. file each export by PLC and date (a folder per PLC, or a local Git repository), without changing the export;
-  2. `offline_compare` against the previous one by default: what changed since the last export, safety blocks first;
-  3. a history per PLC: when each block last changed, and a short report per export to paste into a ticket.
-  It only ever reads exports; it never connects to a PLC, TIA Portal on the plant side or the plant network. The README
-  must also say plainly that whatever Claude reads leaves the company for Anthropic's cloud, so the user checks their
-  company's rules before using it on production projects.
-- [ ] **Testing with PLCSIM Advanced** (the owner, 2026-12-19; first big feature after 1.0, not before): change values
-  and test the code on a simulated PLC. Use S7-PLCSIM Advanced and its documented .NET API; plain S7-PLCSIM has no such
-  interface and is not the target. In steps, each released and tested before the next:
-  1. read only: find running PLCSIM Advanced instances, connect, read inputs, outputs, memory and DB values;
-  2. write values and control time (one scan, n scans, pause), so a test gives the same result every run;
-  3. download the project from TIA Portal to the simulated PLC (Openness), with backup, log and review mode like every
-     other change;
-  4. test sequences Claude writes ("set the start button, run 10 scans, the pump output is on"), run by the bridge, with
-     a plain pass/fail report per step.
-  Limits from the start: writing values and downloading **only ever to a simulated instance**; the bridge refuses a real
-  PLC, a real IP address or an online connection to hardware, and fails closed when it cannot tell. Fail-safe CPUs can be
-  simulated, but a test result on safety logic is a help, never proof, and the answer says so. Needs a PLCSIM Advanced
-  licence and install in the VM (the owner) before any of it can be tested.
 - [ ] **Finding the PLC once, not per bridge** (reviewer, 2026-12-14): the first block list spends 21.7 s finding the
   PLC among 1,005 device items, again in every new bridge. See whether the bridge can go straight to it (e.g. through
   the device it found last time for this project file, checked before use) without ever picking the wrong PLC. Times
@@ -251,16 +296,6 @@ documentation. A new idea goes here, not under *Open*.
   spends 7.2 s finding the PLCs on an F-CPU project with 1005 device items (listing them 3.1 s, the software container
   of each 4.1 s), later writes 1.1-1.4 s. Doing it in the background after `tia_connect` / `tia_open_project` would hide
   it, but races the user's next call.
-- **Open a project archive** (from *Opening projects, the odd cases*, 2026-12-07): `tia_open_project` refuses a
-  `.zap*` and tells the user to retrieve it in TIA Portal. Openness can retrieve it (`Projects.Retrieve` into a folder),
-  which would need a target folder argument: a new feature.
-- **Refuse deleting what is still used** (the reviewer's option B, 2026-12-07): `tia_delete_block` and
-  `tia_delete_tag_table` refuse while something uses the target, unless `allow_in_use=true`, building the index if it is
-  not built yet. Until then the answer names the known uses (*Deleting what is still used*, done).
-- **Folders with `/` or `\` in their name** (from *Hard names*, 2026-12-07): TIA Portal V20 takes them as one folder's
-  name, but the bridge splits `folder` at `/` and `\`, and `tia_list_blocks` shows `A/B` the same for a folder `A/B` and
-  for `B` inside `A`. Such a folder cannot be named in any tool today. Needs a way to write a slash inside a name (an
-  escape, or a list of names instead of a path) and a listing that tells the two apart.
 - **I/O tags on an F-CPU without F modules** (reviewer, 2026-12-07): today every `%I`/`%Q` tag change on such a PLC is
   refused, because "no F module found" and "an F-device the walker does not know" look the same. Allow them only when
   both hold: the walker has a list of F-device kinds it recognises, tested against real GSD F-devices (the V20 copy
@@ -284,24 +319,6 @@ documentation. A new idea goes here, not under *Open*.
   folder; on the first start of the new version move every finished entry once. Needs a plan for the race with the
   other process reading the folder (json moved, payload not yet), which is why it waits for after 1.0. No in-memory
   cache.
-
-- **No I/O modules in a new station:** `tia_add_device` adds a station with its CPU, but nothing can plug a module into
-      its rack (S7-1517 has no onboard I/O), so a new program's `%I`/`%Q` tags compile with the warning "Inputs or outputs
-      are used that do not exist in the configured hardware". Consider `tia_add_module` (`DeviceItem.PlugNew` on a free rack
-      slot, order number like `tia_add_device`), with its addresses in the answer.
-- **`tia_pending_changes` lists the whole day:** after a day of work it returns every change ever staged (~60 entries,
-      applied, failed and discarded ones included), so the one pending change is hard to find. Default to the pending ones
-      plus the last few others, with `all=true` (or `since`) for the history.
-- **User constants:** the bridge neither lists nor writes a tag table's user constants (`PlcUserConstant`); the project
-      has none, so nothing is lost today. A `constants` part in `tia_list_tags` / `tia_write_tags` would cover them.
-- **Comments in every project language:** `tia_write_tags` (like the other tools) writes a comment in the editing
-      language only (de-DE here; en-US stays empty). An optional `{ "de-DE": ..., "en-US": ... }` form would fill all.
-- **Hardware, read only (`tia_list_hardware`):** devices, racks and modules with order numbers and firmware, I/O
-      address ranges per module, PROFINET device names and IP addresses, subnets and IO systems, which modules are
-      fail-safe. Reads only; the hardware walk of the safety guard already does most of it.
-- **Hardware, changing it:** `tia_add_module` (see above), set IP addresses and PROFINET device names, assign a device to
-      an IO system. Each with review mode, backups (an export of the device before), and refused for fail-safe modules and
-      the F-CPU's safety settings.
 
 ## Openness allow-list log
 
@@ -477,6 +494,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 - **After 1.0: should backups ever be deleted automatically?** The README promises they are not, and 1.0 keeps that
   (reviewer, 2026-12-06). They grow slowly (see *Backups: a retention rule* under *After 1.0*); the dashboard shows
   their size and the README says how to delete old ones by hand. Decide after 1.0 whether the bridge may prune them.
+- [ ] **PLCSIM Advanced for item 27** (decision, not urgent): S7-PLCSIM Advanced installed on the VM's PC, with a licence (a trial may do for the first step). Is there one, or should testing on a simulated PLC wait until after 1.0?
 - **No code signing** (the owner, 2026-12-29, final): 1.0 is released unsigned; the README and the release notes say that Windows may warn. Nothing to do.
 
 - **Real library blocks as fixtures:** not possible here. The real projects' library blocks carry a third party's copyright notice,

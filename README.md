@@ -592,14 +592,18 @@ tests/
 
 ## Roadmap
 
-**Now:** release candidate 0.15.0-rc.2, then two weeks of real use. Version 1.0 follows when nothing serious is found.
-
-**After 1.0:**
-- **Testing with PLCSIM Advanced:** read and write values of a simulated PLC, step through scans, download, and run
-  test sequences that Claude writes, with a pass or fail report. Only ever a simulated PLC; a real PLC is refused.
+**Now:** release candidate 0.15.0-rc.2, and the last features before 1.0:
+- **Hardware, read only:** modules, addresses, firmware, IP addresses and PROFINET names in one list; later also adding a module and setting addresses.
 - **Change history, office side:** file each export a plant sends out by PLC and date, and show what changed since the
   previous one, safety blocks first. Nothing runs on the plant network or a factory PC.
-- GRAPH: change single steps and transitions the same way as networks; SCL: replace a region instead of the whole source.
+- More checks for typical mistakes, SCL changes in one region instead of the whole source, project archives, and tag constants and comments in every language.
+
+Then a new release candidate and two weeks of real use. Version 1.0 follows when nothing serious is found.
+
+**Planned, not fixed to a version:**
+- **Testing with PLCSIM Advanced:** read and write values of a simulated PLC, step through scans, download, and run
+  test sequences that Claude writes, with a pass or fail report. Only ever a simulated PLC; a real PLC is refused.
+- GRAPH: change single steps and transitions the same way as networks.
 - Block attributes and comments; library types and versions; HMI (WinCC Unified).
 
 ---
