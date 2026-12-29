@@ -716,6 +716,7 @@ They were written from the desk: where the project or TIA Portal shows something
     and 64 bits. The tests it touches pass on both targets. **Left after the tag:** both full suites, one try on V20 and V21, and the border on the F-CPU `_Test` copy.
   - *On `main` (2026-12-29, 26bf422), tried on V20* (CPU 1516-3, scratch project, review mode, nothing applied, the staged ones discarded): `%M16383.7`, `%MW16382`, `%MD16380`, `%IB32767` and `%QW32766` pass, `%M16384.0`, `%MW16383`, `%MD16381`, `%IB32768` and `%QW32767` are refused with the last byte named.
     **Left:** the same on V21 (when the owner's V20 window is closed: one TIA Portal at a time) and the border on the F-CPU `_Test` copy (needs the log on).
+    **Reviewer, 2026-12-29, 19:12 UTC:** good. One small thing: when a tag table is imported, the note for a CPU that is not in the table is thrown away (`CheckTags` in the import path; only `tia_write_tags` shows `not_checked`). Give it in that answer too.
 - [x] **32. I/O tags on an F-CPU without F modules** (decided 2026-12-29: not built, it stays refused) `changes` `needs the reviewer's OK` (reviewer, 2026-12-07): today every `%I`/`%Q` tag change on such a PLC is
   refused, because "no F module found" and "an F-device the walker does not know" look the same. Allow them only when
   both hold: the walker has a list of F-device kinds it recognises, tested against real GSD F-devices (the V20 copy
