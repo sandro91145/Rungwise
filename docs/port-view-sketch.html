@@ -1,0 +1,84 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Clickable port view</title>
+<meta name="claude:search" content="A clickable sketch of a port view for an automation engineering app. Pick a device, press a network port on its drawing, and see or change the port's settings, with checks against the connected port and a list of changes to undo. Sample devices drawn with depth on a steel-grey ground; a UI mock-up or prototype.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--card:light-dark(#fff,#22272c);--ink:light-dark(#101214,#eef1f3);--mute:light-dark(#4c555d,#a9b3bb);--line:light-dark(#aab3ba,#434c54);--red:light-dark(#c91c10,#ff7a6e);--f:light-dark(#eef1f3,#59636c);--t:light-dark(#fff,#76818b);--s:light-dark(#a3adb5,#30373d);--m:light-dark(#c9d0d6,#444d55);--cable:light-dark(#0e8a57,#2fb57c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:24px max(3vw,16px) 40px}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:34px}h2{font-size:24px}
+p{margin:6px 0;max-width:70ch}.mute{color:var(--mute);font-size:14px}
+button,select{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:6px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled,select:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.work{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;align-items:start}
+svg{display:block;width:100%;height:auto}svg text{font:600 15px Inter,sans-serif;fill:var(--ink)}
+g.port{cursor:pointer;outline:none}g.port:focus-visible .hit{stroke:var(--red);stroke-width:4}
+.panel{background:var(--card);border-radius:10px;padding:18px}
+label,.ln{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.bad{color:var(--red);font-weight:600}ul{margin:8px 0;padding-left:20px}
+@media(max-width:680px){.work{grid-template-columns:minmax(0,1fr)}h1{font-size:28px}}
+</style></head><body><main>
+<h1>Ports</h1>
+<p>Pick a device, then press a port on the drawing.</p>
+<div class="row" id="devs" role="group" aria-label="Devices"></div>
+<div class="work"><div><div id="pic"></div><div class="row" id="chips" role="group" aria-label="Ports"></div></div>
+<div><section class="panel" id="panel" aria-live="polite"></section></div></div>
+<section id="log" style="margin-top:24px"></section>
+<p class="mute">Sketch with made-up devices. Nothing here touches a project.</p>
+</main><script>{
+const $=i=>document.getElementById(i),SP=['Automatic','100 Mbps full duplex','1000 Mbps full duplex'],YN=['On','Off'];
+const SET=[['act','Port',YN],['speed','Speed and duplex',SP],['mon','Port monitoring',YN],['topo','Topology discovery',['Continues','Stops here']],['sync','Sync domain',['Continues','Stops here']],['cable','Cable length',['Not set','20 m','50 m','100 m']]];
+// d: name, kind, body [x,y,w,h], module edges, ports [name,x,y,partner], values that differ, settings the device lacks
+const D=[
+{n:'PLC_1',k:'Controller',b:[210,60,190,300],e:[],scr:1,p:[['P1',235,275,'Switch_1/P1'],['P2',315,275]]},
+{n:'Switch_1',k:'8-port switch',b:[130,90,380,240],e:[],p:[['P1',155,130,'PLC_1/P1'],['P2',245,130,'IO_1/P1'],['P3',335,130,'Robot_1/P1'],['P4',425,130,'Drive_1/P1'],['P5',155,235],['P6',245,235],['P7',335,235],['P8',425,235]]},
+{n:'IO_1',k:'I/O station',b:[70,90,500,240],e:[240,295,350,405,460,515],p:[['P1',90,245,'Switch_1/P2'],['P2',165,245,'Valve_1/P1']]},
+{n:'Valve_1',k:'Valve island',b:[90,130,460,180],e:[270,310,350,390,430,470,510],valve:1,p:[['P1',110,225,'IO_1/P2'],['P2',190,225]]},
+{n:'Robot_1',k:'Robot controller',b:[190,40,260,320],e:[],scr:1,no:['speed','sync'],p:[['P1',215,275,'Switch_1/P3']]},
+{n:'Drive_1',k:'Drive',b:[230,30,150,340],e:[],scr:1,no:['topo'],p:[['P1',240,285,'Switch_1/P4'],['P2',310,285]]}];
+const base={},differs={'Robot_1/P1':{speed:SP[1]},'Valve_1/P1':{act:'Off'},'PLC_1/P1':{mon:'On'}};
+D.forEach(d=>d.p.forEach(p=>{const k=d.n+'/'+p[0];base[k]={...Object.fromEntries(SET.map(s=>[s[0],s[2][s[0]=='mon'?1:0]])),...differs[k]}}));
+let st={d:'Switch_1',p:'P3',ch:{}};
+const dev=n=>D.find(d=>d.n==n),val=(k,s)=>(st.ch[k]||{})[s]??base[k][s];
+const link=k=>{const[a,b]=k.split('/');return dev(a).p.find(p=>p[0]==b)[3]};
+const probs=k=>{const o=link(k),r=[];if(!o)return r;
+ if(val(k,'speed')!=val(o,'speed'))r.push(`Speed differs: ${val(k,'speed')} here, ${val(o,'speed')} at ${o.replace('/',' ')}.`);
+ if(val(k,'act')=='Off')r.push('This port is off, but a device is connected to it.');
+ if(val(o,'act')=='Off')r.push(`The partner port ${o.replace('/',' ')} is off.`);return r};
+const poly=(p,f)=>`<polygon points="${p}" fill="${f}" stroke="var(--line)"/>`;
+function draw(d){const[x,y,w,h]=d.b,z=34;let s=`<svg viewBox="0 0 640 440" role="group" aria-label="${d.k} ${d.n}"><ellipse cx="${x+w/2+20}" cy="${y+h+12}" rx="${w/2+20}" ry="14" fill="#000" opacity=".16"/>`;
+ s+=poly(`${x},${y} ${x+z},${y-z*.7} ${x+w+z},${y-z*.7} ${x+w},${y}`,'var(--t)')+poly(`${x+w},${y} ${x+w+z},${y-z*.7} ${x+w+z},${y+h-z*.7} ${x+w},${y+h}`,'var(--s)')+`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="var(--f)" stroke="var(--line)"/>`;
+ d.e.forEach((e,i)=>{s+=`<path d="M${e} ${y}V${y+h}M${e} ${y}l${z} ${-z*.7}" stroke="var(--line)" stroke-width="2"/>`;const r=(d.e[i+1]||x+w)-e;
+  s+=d.valve?`<rect x="${e+8}" y="${y+22}" width="${r-16}" height="70" rx="4" fill="var(--m)"/><circle cx="${e+r/2}" cy="${y+135}" r="9" fill="var(--s)"/>`:[0,1,2,3,4,5].map(q=>`<circle cx="${e+r/2-9}" cy="${y+90+q*22}" r="6" fill="var(--s)"/><circle cx="${e+r/2+9}" cy="${y+90+q*22}" r="6" fill="var(--s)"/>`).join('')+`<rect x="${e+8}" y="${y+14}" width="${r-16}" height="44" rx="3" fill="var(--m)"/>`});
+ if(d.scr)s+=`<rect x="${x+20}" y="${y+48}" width="${w-40}" height="96" rx="5" fill="#1c2329"/><path d="M${x+34} ${y+76}h${w*.45}M${x+34} ${y+96}h${w*.3}M${x+34} ${y+116}h${w*.38}" stroke="#9fb4c0" stroke-width="5"/>`;
+ s+=`<text x="${x+12}" y="${y+28}">${d.n}</text>`;
+ d.p.forEach(([n,a,b,o])=>{const k=d.n+'/'+n,bad=probs(k).length,on=n==st.p,off=val(k,'act')=='Off';
+  s+=`<g class="port" id="g-${n}" data-p="${n}" tabindex="0" role="button" aria-pressed="${on}" aria-label="Port ${n}${o?', connected to '+o.replace('/',' '):', free'}${bad?', check it':''}"><rect class="hit" x="${a-6}" y="${b-8}" width="72" height="80" rx="8" fill="${on?'var(--card)':'transparent'}" stroke="${on?'var(--ink)':'transparent'}" stroke-width="4"/><rect x="${a+4}" y="${b}" width="52" height="42" rx="4" fill="#20262b" stroke="var(--line)" stroke-width="2"/>`
+  +(o?`<rect x="${a+14}" y="${b+8}" width="32" height="26" rx="3" fill="var(--cable)" ${off?'opacity=".45"':''}/><path d="M${a+22} ${b+14}v14M${a+30} ${b+14}v14M${a+38} ${b+14}v14" stroke="#fff" opacity=".7" stroke-width="2"/>`:`<path d="M${a+16} ${b+10}h28v14h-7v7h-14v-7h-7z" fill="#0a0c0e" stroke="#66727b"/>`)
+  +`<text x="${a+30}" y="${b+62}" text-anchor="middle">${n}${off?' off':''}</text>`+(bad?`<circle cx="${a+58}" cy="${b}" r="12" fill="#c91c10"/><text x="${a+58}" y="${b+6}" text-anchor="middle" style="fill:#fff">!</text>`:'')+`</g>`});
+ return s+'</svg>'}
+function render(){const f=document.activeElement?.id,d=dev(st.d),k=st.d+'/'+st.p,o=link(k),pr=probs(k);
+ $('devs').innerHTML=D.map(x=>{const n=x.p.filter(p=>probs(x.n+'/'+p[0]).length).length;return`<button id="d-${x.n}" data-d="${x.n}" aria-pressed="${x.n==st.d}">${x.n}${n?` (${n} to check)`:''}</button>`}).join('');
+ $('pic').innerHTML=draw(d);
+ $('chips').innerHTML=d.p.map(p=>`<button id="c-${p[0]}" data-p="${p[0]}" aria-pressed="${p[0]==st.p}">${p[0]}</button>`).join('');
+ $('panel').innerHTML=`<h2>${st.d}, port ${st.p}</h2><p class="mute">${d.k}</p>`+pr.map(t=>`<p class="bad">Check: ${t}</p>`).join('')
+ +`<div class="ln"><span>Connected to</span>${o?`<button id="go" data-go="${o}">${o.replace('/',' ')}</button>`:'<span>Nothing</span>'}</div>`
+ +SET.map(([s,t,v])=>(d.no||[]).includes(s)?`<div class="ln"><span>${t}</span><span class="mute">${val(k,s)} (fixed by the device)</span></div>`:`<label for="s-${s}"><span>${t}</span><select id="s-${s}" data-s="${s}">${v.map(q=>`<option${q==val(k,s)?' selected':''}>${q}</option>`).join('')}</select></label>`).join('');
+ const L=Object.entries(st.ch).flatMap(([q,c])=>Object.entries(c).map(([s,v])=>`<li>${q.replace('/',' ')}, ${SET.find(z=>z[0]==s)[1].toLowerCase()}: ${base[q][s]} → <b>${v}</b></li>`));
+ $('log').innerHTML=`<h2>Changes to review</h2>`+(L.length?`<ul>${L.join('')}</ul><div class="row"><button id="undo">Undo all</button></div><p class="mute">In the app, Apply would sit here: it saves the old values first, then writes them to the project.</p>`:'<p>None yet. Change a setting and it is listed here with its old value.</p>');
+ if(f)$(f)?.focus()}
+const pick=e=>{const t=e.target.closest('[data-d],[data-p],[data-go],#undo');if(!t)return;
+ if(t.dataset.d){st.d=t.dataset.d;st.p=(dev(st.d).p.find(p=>probs(st.d+'/'+p[0]).length)||dev(st.d).p[0])[0]}
+ else if(t.dataset.p)st.p=t.dataset.p;else if(t.dataset.go)[st.d,st.p]=t.dataset.go.split('/');else st.ch={};render()};
+document.addEventListener('click',pick);
+document.addEventListener('keydown',e=>{if((e.key=='Enter'||e.key==' ')&&e.target.closest('g.port')){e.preventDefault();pick(e)}});
+document.addEventListener('change',e=>{const s=e.target.dataset.s;if(!s)return;const k=st.d+'/'+st.p,c={...st.ch[k]};if(e.target.value==base[k][s])delete c[s];else c[s]=e.target.value;if(Object.keys(c).length)st.ch[k]=c;else delete st.ch[k];render()});
+const h=window.claude?.hot,boot=x=>{if(x?.d&&dev(x.d))st=x;render()};
+h?.snapshot?.(()=>st);h?.ready?h.ready(boot):boot(h?.data);
+}</script></body></html>

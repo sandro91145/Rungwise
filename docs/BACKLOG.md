@@ -207,7 +207,7 @@ archive repository.
   than about 1 false alarm in 5: make it stricter, or leave it out of 1.0 and say so here. Words: "a list to check", never "fault". Then run the 20 planted faults again with the same list and write the new
   numbers next to the old ones; add 5 blocks that look like these faults but are correct, and none of them may be named. Speed: `what='all'` on a real export at most 20 % slower than before, times here.
 
-- **Batch 4: the features that waited for after 1.0** (the owner, 2026-12-29: "start adding the other features to the list"; the feature freeze is lifted for items 15 to 27). Take them in this order, after 9 to 14: first what
+- **Batch 4: the features that waited for after 1.0** (the owner, 2026-12-29: "start adding the other features to the list"; the feature freeze is lifted for items 15 to 29). Take them in this order, after 9 to 14: first what
   only reads, then what changes a project. For each: made-up data in tests and pictures; tests on both targets; tried on a `_Test` copy in V20 and V21; README, CHANGELOG and the list of tools; one feature per commit series, so
   that one can be left out. **What changes a project** also gets: hidden in read-only mode, *Review first*, a backup before, refused for anything fail-safe, and refused when the bridge cannot tell. A feature that is not solid is
   taken out again and noted under *After 1.0*. After the last one the freeze holds again, until 1.0: a new release candidate, then the two weeks of daily use.
@@ -215,6 +215,27 @@ archive repository.
   - **Hardware, read only (`tia_list_hardware`):** devices, racks and modules with order numbers and firmware, I/O
     address ranges per module, PROFINET device names and IP addresses, subnets and IO systems, which modules are
     fail-safe. Reads only; the hardware walk of the safety guard already does most of it.
+- [ ] **28. Ports: list and checks, read only** (the owner, 2026-12-29; comes right after 15 and shares its walk through the hardware.)
+  - **`tia_list_ports`:** one row per PROFINET port: device, interface, port, partner ports (`NetworkPort.ConnectedPorts`), and the
+    attributes the port really has: `PortActivation`, `TransmissionRateAndDuplex`, `TransmissionRateAutoNegotiation`,
+    `PortMonitoring`, `EndOfTopologyDiscovery`, `EndOfDetectionOfAccessibleDevices`, `EndOfSyncDomain`, `AlternativePartnerPorts`,
+    `MediumAttachmentType`, `CableName`, `CableLength`, `SignalDelaySelection`, `SignalDelayTime`. They are dynamic: one a port lacks
+    is reported as not available, never as off or as an error. Ask which ones exist and are writable (`GetAttributeInfos`).
+  - **Checks, a list to look at, not a verdict:** connected ports with different speed settings; a port that is off but has a
+    partner; no partner where the rest of the IO system has its topology set; monitoring on for only some ports. Count false
+    alarms on Project A, B and C first; a check with too many stays out.
+  - The answer says plainly that this is the project, not the real cables: never online, no diagnostics. IO-Link ports are left out.
+- [ ] **29. Ports: the clickable drawing in the app, read only** (the owner, 2026-12-29: a picture of each device type where every port can be pressed.) After 28.
+  - **The owner's agreed sketch is [port-view-sketch.html](port-view-sketch.html)**, made-up devices, open it in a browser. A *Ports* tab: pick a
+    device, see it drawn with depth, press a port, its settings on the right, *Connected to* jumps to the partner, a mark on
+    ports with something to check. In this item the settings are only shown; no fields to change, no Apply.
+  - **Drawn by the app from the project's data** (kind of device, modules in their slots, ports with their real labels), in GDI+
+    with the theme's colours: a few general shapes (controller, I/O station, switch, drive, other), so a new device needs no
+    new picture. Never product photos, logos or pictures out of TIA Portal or a GSD file: the repository is public.
+  - Keep each shape as data (outline, places for modules and ports) apart from the code that draws it, chosen by article number or
+    GSD name with the general shape as the fallback, so better drawings can be added one at a time later (see *After 1.0*).
+  - Works with the keyboard (every port reachable, a plain list of ports beside the picture), at 100 to 200 % scaling and in
+    both themes; never by colour alone; a device with many ports or modules stays readable. Screenshots only from made-up data.
 - [ ] **16. Change history, office side** Offline and local only. The history lives in a folder of its own that the user names, never in the export folder.
   - **Change history, office side only** (the owner, 2026-12-19): plants like the owner's are strict on
     cybersecurity, so **nothing runs on the plant network or a factory PC**: no service, no connection, no install there.
@@ -258,7 +279,7 @@ archive repository.
     second import, and old texts must not end up on the wrong member or network.
 - [ ] **25. SCL: replace one region or a few lines** instead of the whole source (from the README's roadmap). Changes a project: rules above. The rest of the block must stay the same to the letter; refuse when the old text is
   not found exactly once; compare in *Review first* as for networks.
-- [ ] **26. Hardware, changing it** The riskiest one, so last, and in three steps, each finished before the next: a module, then name and IP address, then the IO system. Only on `_Test` copies; before the first, write here how it is undone.
+- [ ] **26. Hardware, changing it** The riskiest one, so last, and in four steps, each finished before the next: a module, then name and IP address, then the IO system, then port settings. Only on `_Test` copies; before the first, write here how it is undone.
   - **No I/O modules in a new station:** `tia_add_device` adds a station with its CPU, but nothing can plug a module into
     its rack (S7-1517 has no onboard I/O), so a new program's `%I`/`%Q` tags compile with the warning "Inputs or outputs
     are used that do not exist in the configured hardware". Consider `tia_add_module` (`DeviceItem.PlugNew` on a free rack
@@ -266,6 +287,10 @@ archive repository.
   - **Hardware, changing it:** `tia_add_module` (see above), set IP addresses and PROFINET device names, assign a device to
     an IO system. Each with review mode, backups (an export of the device before), and refused for fail-safe modules and
     the F-CPU's safety settings.
+  - **Port settings, the fourth step** (the owner, 2026-12-29; needs 28 and 29): change the writable port attributes and the partner
+    port (`ConnectToPort`, `DisconnectFromPort`) from the *Ports* tab and as a tool. Old and new value shown before anything is
+    applied, old values saved so they can be put back, a setting the port lacks stays greyed out, read back after writing. If it
+    is not solid, 28 and 29 ship without it. It reaches the PLC only when the user downloads.
 - [ ] **27. Testing with PLCSIM Advanced** **Waits on the owner** (install and licence, see *Needs the owner*). Do not start before; then step 1 (read only) first. It does not hold up 1.0.
   - **Testing with PLCSIM Advanced** (the owner, 2026-12-19): change values
     and test the code on a simulated PLC. Use S7-PLCSIM Advanced and its documented .NET API; plain S7-PLCSIM has no such
@@ -283,9 +308,13 @@ archive repository.
 
 ## After 1.0 (feature freeze until then)
 
-What is still here waits until 1.0 is released. The owner's freeze of 2026-12-04 was lifted on 2026-12-29 for batch 4 (items 15 to 27 under *Open*) and holds again after it.
+What is still here waits until 1.0 is released. The owner's freeze of 2026-12-04 was lifted on 2026-12-29 for batch 4 (items 15 to 29 under *Open*) and holds again after it.
 A new idea goes here, not under *Open*.
 
+- [ ] **A better drawing for each type of device** (the owner, 2026-12-29; follows item 29): the general shapes are only the start.
+  Then one drawing after another that looks like the real device type, with its ports in the right places, beginning with the types the
+  owner uses most: count them in Project A, B and C with `tia_list_hardware` and let the owner choose the order from that list. Our own
+  drawings only, no product photos or logos. The owner looks at each one before it counts as done. A device without one keeps its general shape.
 - [ ] **Finding the PLC once, not per bridge** (reviewer, 2026-12-14): the first block list spends 21.7 s finding the
   PLC among 1,005 device items, again in every new bridge. See whether the bridge can go straight to it (e.g. through
   the device it found last time for this project file, checked before use) without ever picking the wrong PLC. Times
