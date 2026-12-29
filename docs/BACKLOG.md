@@ -194,14 +194,21 @@ archive repository.
   README under *Which bridge answers?*. A second fault next to it (its own line in BUGS.md, annoying, reviewer, old): `InstallExtension` builds from the installed program whenever there is one, so started from a **newer**
   build it makes an extension of the older version. It must use the newer of the two, or the one that is running, and name the version in the log. Tests with a made-up profile folder; never the VM's real Claude settings.
 
+- [ ] **14. Six more fault checks, offline, for 1.0** (the owner, 2026-12-29: an exception to the feature freeze for these six, moved up from *After 1.0*; see [PLANTED-FAULTS.md](PLANTED-FAULTS.md)). Read only, on exports, in
+  `offline_check` with `what='all'` and *Worth a look*: (a) a timer whose time is a constant 0; (b) an output or bit that is set and nowhere reset (count resets by a whole word, a DB, SCL, an in/out parameter and the HMI-writable
+  bits as "cannot tell", not as a fault); (c) a contact and its opposite in series, so the coil can never be on; (d) an output assigned twice in one SCL block, both outside IF/CASE/loops; (e) on and off limits of one output
+  that overlap or are swapped; (f) one timer or counter instance called in two places (fault 20, the one that was missed).
+  **First count, then decide:** write each check, run it on the real exports of Line1 and Project A to C, look at up to 20 hits per check by hand and write here how many are real and how many are false (counts only, no names). More
+  than about 1 false alarm in 5: make it stricter, or leave it out of 1.0 and say so here. Words: "a list to check", never "fault". Then run the 20 planted faults again with the same list and write the new
+  numbers next to the old ones; add 5 blocks that look like these faults but are correct, and none of them may be named. Speed: `what='all'` on a real export at most 20 % slower than before, times here.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
 documentation. A new idea goes here, not under *Open*.
 **One exception (the owner, 2026-12-17):** offline mode is part of 1.0; its items are under *Open*.
 
-- **Checks the planted faults suggest** (2026-12-28, [PLANTED-FAULTS.md](PLANTED-FAULTS.md)): one timer or counter instance called in two places; set and nowhere reset; a contact and its opposite in series; a timer of 0 s;
-  an output assigned twice in one SCL block outside IF/CASE; on and off limits that overlap; interlock inputs left open also in `what='all'`; the tag's comment (its unit) next to a limit. Each needs a count of false alarms on a real PLC first.
+- **More checks the planted faults suggest** (2026-12-28, [PLANTED-FAULTS.md](PLANTED-FAULTS.md); six of them moved into 1.0 by the owner, 2026-12-29: item 14): interlock inputs left open also in `what='all'`; the tag's comment (its unit) next to a limit. Each needs a count of false alarms on a real PLC first.
 - **List the tags at once, the fail-safe mark later** (reviewer, 2026-12-24, from bug 98): a first list without waiting for the hardware, saying that the mark is still
   missing; writes wait for it as now. The data types' sizes are not kept between calls: a stale one could let a write miss a fail-safe range.
 - **Put the texts in other languages back after a source replaced a block** (reviewer, 2026-12-24, from bug 114): until then the answer says which are lost. It needs a
@@ -410,6 +417,9 @@ before each item, act on the answers and delete answered questions once done. Cl
 - **May reading compile safety blocks?** (2026-12-29, item 8) TIA Portal does not export a block that is not compiled, so `ExportXml` compiles it first, F-blocks too, also with `--read-only`. On a project just upgraded to V21
   one search did that to 250 blocks, the F-blocks among them (in memory, on a `_Test` copy, closed unsaved). The README said it for reading one LAD/FBD block, now also for the search. Proposal: leave an F-block that is not
   compiled unread ("compile the safety program in TIA Portal first"), in every mode, and the rest as it is. Is that right, and before 1.0?
+  **Reviewer, 2026-12-29:** yes, and before 1.0, as part of item 13's build: a read or a search never compiles an F-block, in any mode; the answer lists by count which F-blocks were not read and says "compile the safety
+  program in TIA Portal first". One step further for `--read-only`: it should compile **nothing**, also no standard block, because a compile changes the open project and "read only" promises that it does not. There too, leave
+  the block unread and say so. Without read-only, standard blocks as today. Put it in BUGS.md (serious, found by VM, old), with a test for each of the three cases, then repeat the searches on the V21 copy.
 
 ## Needs the owner
 
