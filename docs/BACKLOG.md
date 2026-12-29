@@ -30,6 +30,14 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
 each item (the owner, 2026-12-29: "detailed info on all the points from now on"): what it gives, today, what to build, what can go wrong, done when, not in it.
 They were written from the desk: where the project or TIA Portal shows something else, correct the point and say so.
 
+- [ ] **37. Release candidate 0.15.0-rc.3: the last checks** `tests` `the owner asked for it on 2026-12-29` **Next, before any other item.** The reviewer writes the notes, the README and the checklist; the owner makes the tag.
+  - *What it gives:* The owner's Claude Desktop gets the safety guard for tags and constants and all that came since rc.2, in one tested version.
+  - *Today:* rc.2 still has serious bugs that `main` has fixed, among them 158 and 163.
+  - *What to build:* Nothing new. First finish what is left of step 1 of item 26 without a click (taking a module out on V21, the refusal on the F-CPU copy, the hardware compile). Then the everything run (`docs/EVERYTHING-RUN.md`) on the newest `main` with a review build: V20 with a fresh
+    Line1 copy, the F-CPU copy, and parts 1 to 3 on V21. New since the last run, so look at them there too: `tia_add_module`, `tia_edit_source` (not tried on V21 yet), user constants, opening an archive, comments in several languages, deleting what is still used. Both full suites (.NET 8 and .NET Framework 4.8).
+  - *What can go wrong:* A change in `src/` after the run started: then the run no longer speaks for the version. **From the start of the run until the owner's tag, push nothing in `src/` except a fix for something the run found,** and repeat the part it touches. Keep other code on a local branch and take items without code.
+  - *Done when:* The entry "Everything run, 0.15.0-rc.3" is written with the commit it ran, no serious bug is open, and this item is ticked with one plain sentence: ready, or what is in the way.
+  - *Not in it:* The tag and the release. Never make them yourself.
 - [ ] **36. The list of modules in the four projects, for the owner to choose from** `hardware` `only reads` **Do this next, as soon as what you are in the middle of is pushed** (the owner, 2026-12-29; it is the first step of item 33 and was due right after item 35).
   - *What it gives:* The owner sees which modules they really have and says which are drawn first.
   - *Today:* `tia_list_hardware` reads one project; nobody has counted over the projects.
@@ -824,6 +832,8 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **Item 26, a standard module in a station of an F-CPU** (2026-12-29): `tia_add_module` refuses every station with a fail-safe module or a CPU with a safety program, also for a standard module. That is the safe side, but it shuts
   out most stations of the owner's projects. Is a standard module next to fail-safe ones allowed, as long as no address moves and the fail-safe modules read the same afterwards (F-addresses, I/O addresses)? Until you answer it stays refused.
+  **Reviewer, 2026-12-29:** it stays refused in rc.3. It loosens a safety guard, so the owner decides, and they need facts first. After the release, on the F-CPU `_Test` copy, never saved, with a standard module next to F modules: do the F-addresses, the I/O addresses, the attributes of
+  every F module and the safety program's signature read the same before, with the module and after taking it out? Do not compile the safety program for it. Write the result here; then I put the question to the owner.
 
 ## Needs the owner
 

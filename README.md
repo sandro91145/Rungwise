@@ -23,7 +23,7 @@ Connects **Claude** (Claude Desktop, Claude Code or any MCP client) to **Siemens
 
 > **Latest version: see [Releases](https://github.com/sandro91145/Rungwise/releases).** Download `TiaMcpBridge.mcpb` (Claude Desktop extension) or `TiaMcpBridge-win-x64.zip` (program with setup).
 >
-> **Now: release candidate [0.15.0-rc.2](https://github.com/sandro91145/Rungwise/releases/tag/v0.15.0-rc.2)** (pre-release). Start with **Read-only mode** on (see [Review only](#review-only-claude-reads-never-changes)). The files are not code-signed, so Windows may warn when you install them. Version 1.0 follows after two weeks of real use without a serious bug. This page describes the newest code on `main`; what each version brought is in [CHANGELOG.md](CHANGELOG.md).
+> **Now: release candidate [0.15.0-rc.2](https://github.com/sandro91145/Rungwise/releases/tag/v0.15.0-rc.2)** (pre-release). Start with **Read-only mode** on (see [Review only](#review-only-claude-reads-never-changes)). The files are not code-signed, so Windows may warn when you install them. This page describes the newest code on `main`; what each version brought is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 

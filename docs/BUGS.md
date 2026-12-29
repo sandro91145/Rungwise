@@ -189,3 +189,4 @@ Commits before 2026-12-20 are in the older, private repository.
 | 162 | 2026-12-29 | 2026-12-29 | serious | reviewer | new | A constant's name given with a space in front or behind was changed past the safety guard, without naming its uses and without a backup | 8f76073 |
 | 163 | 2026-12-29 | 2026-12-29 | serious | reviewer | old | A tag that a safety block uses can get another address or data type, or be removed: the safety guard only looks at tags on fail-safe I/O | 888b464 |
 | 164 | 2026-12-29 | 2026-12-29 | serious | VM | old | A tag whose name looks like an address (M10) or has a dot in it was not found by the check before deleting: its tag table was deleted with "no known uses" | 888b464 |
+| 165 | 2026-12-29 | 2026-12-29 | annoying | reviewer | new | A new module stayed in the station when the check after plugging it stopped with an error of the bridge itself | 402795e |

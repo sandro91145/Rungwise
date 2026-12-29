@@ -1,4 +1,8 @@
-# After 0.15.0-rc.2 (not released yet)
+# 0.15.0-rc.3 (release candidate, being checked)
+
+The third release candidate. The most important part is safety: Claude can no longer change a tag or constant that the safety program uses, and reading never compiles a
+safety block. New are lists of the hardware and the PROFINET ports, adding a standard module, changing a few lines of an SCL block, and a change history of your exports.
+Update as before: install the new `.mcpb` (or run the new exe → *Install / Update*) and restart Claude Desktop; TIA Portal asks once more for Openness access.
 
 **TIA Portal's *Openness access* window no longer hides.** It can open behind Claude Desktop, and nobody saw it. As soon as it is there, TIA Portal's button in
 the taskbar flashes, and `tia_connect` answers within seconds with what to click, instead of after 40 s; the connection goes on by itself after *Yes*. The
