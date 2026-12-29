@@ -154,6 +154,9 @@ namespace TiaMcpBridge
         /// <summary>The message says itself what became of the project, and that was looked at: it is right also after TIA Portal was asked to change something.</summary>
         public bool ProjectChecked { get; set; }
 
+        /// <summary>A block was left unread because it is not compiled: why, in words that fit every such block (null otherwise).</summary>
+        public string Uncompiled { get; set; }
+
         public UserError(string message, object details = null) : base(message)
         {
             Details = details;

@@ -25,7 +25,11 @@ several blocks write that name, the answer lists them. A bit wired to an in/out 
 **A project that is not compiled, for example just upgraded.** The first search compiles each block it could not read otherwise; every later search then compiled and read some of them again (26 blocks, 90 s each time, on a real
 project in V21). Now a block is read again only when it changed, and the progress text says how many had to be compiled.
 
-**TIA Portal waiting at its *Log on* window** is no longer "no TIA Portal is running. Start TIA Portal": the answer names the window and says not to start another one.
+**Reading never compiles a safety block, and with read-only on it compiles nothing.** TIA Portal gives out only compiled LAD, FBD and GRAPH blocks, so the bridge compiled a block before it read it. The first search on a project just upgraded did that to 250
+blocks, safety blocks among them, also in read-only mode. Now those blocks stay unread, and the answer says how many and what to compile in TIA Portal.
+
+**TIA Portal waiting at its *Log on* window** is no longer "no TIA Portal is running. Start TIA Portal": the answer names the window and says not to start another one. The same when you start TIA Portal with another
+project after one was closed: it no longer says to open the old one again.
 
 # 0.15.0-rc.2 (release candidate, 2026-12-28)
 

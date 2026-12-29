@@ -185,6 +185,60 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void Reading_never_compiles_a_safety_block_and_a_read_only_bridge_compiles_nothing()
+        {
+            // reviewer, 2026-12-29: one search on a project just upgraded to V21 compiled 250 blocks, safety blocks among them, with --read-only
+            Call("tia_connect", new JsonObject { ["mode"] = "start", ["with_ui"] = false });
+            Call("tia_create_project", new JsonObject { ["directory"] = dir, ["name"] = "Line1" });
+            Call("tia_add_device", new JsonObject { ["type_identifier"] = "OrderNumber:6ES7 516-3AN02-0AB0/V2.9", ["name"] = "PLC_1" });
+            foreach (var name in new[] { "ZZ_Standard", "ZZ_Safe_1", "ZZ_Safe_2" }) Call("tia_create_block", new JsonObject { ["name"] = name, ["type"] = "FC", ["language"] = "FBD" });
+            object Item(string name) => PlcOps.FindBlockOrType(session.ResolvePlc(null), name)!.Item;
+            void Consistent(string name, bool value) => Item(name).GetType().GetProperty("IsConsistent")!.GetSetMethod(true)!.Invoke(Item(name), new object[] { value });
+            foreach (var name in new[] { "ZZ_Safe_1", "ZZ_Safe_2" })
+            {
+                var language = Item(name).GetType().GetProperty("ProgrammingLanguage")!;
+                language.SetValue(Item(name), Enum.Parse(language.PropertyType, "F_FBD"));
+            }
+            void NothingCompiled() { foreach (var name in new[] { "ZZ_Standard", "ZZ_Safe_1", "ZZ_Safe_2" }) Consistent(name, false); }
+            var compiled = new System.Collections.Generic.List<string>();
+            Siemens.Engineering.FakeHooks.Compiling = b => compiled.Add(b.Name);
+            string Says(string tool, JsonObject arguments) => server.HandleLine(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call",
+                ["params"] = new JsonObject { ["name"] = tool, ["arguments"] = arguments } }.ToJsonString())!.ToJsonString();
+            string NotIndexed() => Call("tia_find_references", new JsonObject { ["operand"] = "ZZ_Standard" })!["index"]![0]!["not_indexed"]?.ToJsonString() ?? "";
+            const string safety = "the bridge never compiles a safety block to read it; compile the safety program in TIA Portal first", readOnly = "a read-only bridge compiles nothing to read it; compile the PLC in TIA Portal first";
+            try
+            {
+                // read-only: nothing, whichever tool asks
+                NothingCompiled();
+                Switches.ReadOnly = true;
+                var said = NotIndexed();
+                Assert.Contains("2 items (e.g. ZZ_Safe_1, ZZ_Safe_2): a safety block that is not compiled, and " + safety, said);
+                Assert.Contains("ZZ_Standard: not compiled, and " + readOnly, said);
+                foreach (var tool in new[] { "tia_read_block", "tia_read_networks", "tia_export_xml" })
+                {
+                    Assert.Contains("'ZZ_Standard' was not read: not compiled, and " + readOnly, Says(tool, new JsonObject { ["name"] = "ZZ_Standard" }).Replace("\\u0027", "'"));
+                    Assert.Contains(safety, Says(tool, new JsonObject { ["name"] = "ZZ_Safe_1" }));
+                }
+                Assert.Empty(compiled);
+
+                // without it: the standard block as before (the index of the read-only bridge does not hide it), a safety block still not
+                Switches.ReadOnly = false;
+                said = NotIndexed();
+                Assert.Contains("2 items (e.g. ZZ_Safe_1, ZZ_Safe_2)", said);
+                Assert.DoesNotContain("ZZ_Standard", said);
+                foreach (var tool in new[] { "tia_read_block", "tia_read_networks", "tia_export_xml" }) Assert.Contains(safety, Says(tool, new JsonObject { ["name"] = "ZZ_Safe_1" }));
+                Assert.Equal(new[] { "ZZ_Standard" }, compiled);
+
+                // compiled in TIA Portal: read by the next search, without a wait, even when its date did not move
+                Consistent("ZZ_Safe_1", true);
+                Consistent("ZZ_Safe_2", true);
+                Assert.Equal("", NotIndexed());
+                Assert.Equal(new[] { "ZZ_Standard" }, compiled);
+            }
+            finally { Siemens.Engineering.FakeHooks.Compiling = null; Switches.ReadOnly = false; }
+        }
+
+        [Fact]
         public void Another_copy_of_the_project_does_not_answer_for_this_one()
         {
             // reviewer, 2026-12-07: copies of a project (or its upgrade) can share the name, and the saved index is filed by name

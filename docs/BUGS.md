@@ -163,3 +163,4 @@ Commits before 2026-12-20 are in the older, private repository.
 | 135 | 2026-12-29 | 2026-12-29 | small | VM | old | *Why is it off* offline: a bit wired to an in/out parameter of a call got no condition and no hint where to look | 0cc0a39 |
 | 136 | 2026-12-29 | 2026-12-29 | annoying | VM | old | With TIA Portal waiting at its own *Log on* window, every tool said "no TIA Portal is running. Start TIA Portal": that would have started a second one | 3423d79 |
 | 137 | 2026-12-29 | 2026-12-29 | annoying | VM | old | On a project that is not compiled (just upgraded) every search for references compiled and read the same 26 blocks again, about 90 s each time | 3423d79 |
+| 138 | 2026-12-29 | 2026-12-29 | small | VM | old | After TIA Portal closed, while the user was starting it with another project, every tool said to open the old project again | 66def05 |

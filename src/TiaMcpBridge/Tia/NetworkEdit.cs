@@ -62,7 +62,7 @@ namespace TiaMcpBridge.Tia
         {
             note = null;
             try { return PlcOps.ExportXml(found.Item, withDefaults: false); }
-            catch (UserError e) when (session != null)
+            catch (UserError e) when (session != null && e.Uncompiled == null)
             {
                 var name = Late.Str(found.Item, "Name");
                 var imported = Backups.LastImported(session, plc, found.Item);

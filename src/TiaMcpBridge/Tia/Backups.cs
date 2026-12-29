@@ -205,7 +205,8 @@ namespace TiaMcpBridge.Tia
                 xml = PlcOps.ExportXml(found.Item, withDefaults: false);   // compiles an inconsistent block itself
                 if (wasInconsistent) entry.Note = "compiled before the backup because it was inconsistent";
             }
-            catch (Exception e) when (!(e is LateBindingException) && Late.TryGet(found.Item, "IsConsistent") is bool consistent && !consistent)
+            catch (Exception e) when (!(e is LateBindingException) && Late.TryGet(found.Item, "IsConsistent") is bool consistent && !consistent &&
+                                       PlcOps.LeaveUncompiled(found.Item) == null)
             {
                 // TIA Portal cannot export an inconsistent block, e.g. an instance DB after its FB's interface changed.
                 // Compiling just this block makes it consistent again; then the export is retried once.

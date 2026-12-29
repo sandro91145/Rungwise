@@ -675,6 +675,8 @@ namespace TiaMcpBridge.Tia
             }
             catch (Exception e) when (!(e is LateBindingException) && Late.TryGet(item, "IsConsistent") is bool consistent && !consistent)
             {
+                if (LeaveUncompiled(item) is string why)
+                    throw new UserError("'" + Late.Str(item, "Name") + "' was not read: " + why + ".") { Uncompiled = why };
                 var compiler = Late.GetService(item, OpennessNames.Compilable);
                 if (compiler == null) throw;
                 Log.Info(Late.Str(item, "Name") + " is inconsistent and cannot be exported; compiling just this block first.");
@@ -690,6 +692,22 @@ namespace TiaMcpBridge.Tia
         }
 
         [ThreadStatic] internal static DateTime? CompiledAt;
+
+        /// <summary>
+        /// Why a block that is not compiled is left unread instead of compiled first, or null when it may be compiled (reviewer,
+        /// 2026-12-29: one search on a project just upgraded compiled 250 blocks, safety blocks among them, also with --read-only).
+        /// A safety block never is, in any mode, nor one whose language cannot be read; with read-only on, nothing is.
+        /// </summary>
+        internal static string LeaveUncompiled(object item)
+        {
+            if (Late.Has(item, "ProgrammingLanguage"))
+            {
+                var language = Late.TryGet(item, "ProgrammingLanguage")?.ToString();
+                if (string.IsNullOrEmpty(language) || Safety.IsFLanguage(language))
+                    return "a safety block that is not compiled, and the bridge never compiles a safety block to read it; compile the safety program in TIA Portal first";
+            }
+            return Switches.ReadOnly ? "not compiled, and a read-only bridge compiles nothing to read it; compile the PLC in TIA Portal first" : null;
+        }
 
         static readonly Regex RejectedWord = new Regex(@"The specified value \\?""(?<w>[A-Za-z_][A-Za-z0-9_]*)\\?"" is invalid|after '+(?<w>[A-Za-z_][A-Za-z0-9_]*) '+");
 

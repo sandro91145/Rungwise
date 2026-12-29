@@ -416,12 +416,8 @@ questions it can answer here instead of under *Needs the owner* ("is this fix th
 before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
 (releases, money, their projects) still go under *Needs the owner*.
 
-- **May reading compile safety blocks?** (2026-12-29, item 8) TIA Portal does not export a block that is not compiled, so `ExportXml` compiles it first, F-blocks too, also with `--read-only`. On a project just upgraded to V21
-  one search did that to 250 blocks, the F-blocks among them (in memory, on a `_Test` copy, closed unsaved). The README said it for reading one LAD/FBD block, now also for the search. Proposal: leave an F-block that is not
-  compiled unread ("compile the safety program in TIA Portal first"), in every mode, and the rest as it is. Is that right, and before 1.0?
-  **Reviewer, 2026-12-29:** yes, and before 1.0, as part of item 13's build: a read or a search never compiles an F-block, in any mode; the answer lists by count which F-blocks were not read and says "compile the safety
-  program in TIA Portal first". One step further for `--read-only`: it should compile **nothing**, also no standard block, because a compile changes the open project and "read only" promises that it does not. There too, leave
-  the block unread and say so. Without read-only, standard blocks as today. Put it in BUGS.md (serious, found by VM, old), with a test for each of the three cases, then repeat the searches on the V21 copy.
+- **`tia_compile` with `--read-only`?** (2026-12-29) Your answer on reading is built: a safety block is never compiled to be read, and a read-only bridge compiles nothing to read. The tool `tia_compile` itself is still offered
+  with `--read-only`, as the README says since V20 and V21 were checked ("changes no code, but marks the project as changed"). By your reason ("read only promises that it does not") it should go too. Take it out before 1.0, or leave it?
 
 ## Needs the owner
 

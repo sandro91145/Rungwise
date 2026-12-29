@@ -34,6 +34,8 @@ namespace TiaMcpBridge.Tia
             public string Error { get; set; }
             /// <summary>When reading it failed (Error): it is tried again after RetryFailedAfter, or when it changes.</summary>
             public DateTime? Tried { get; set; }
+            /// <summary>Left unread because it is not compiled: read as soon as it is, or by a bridge that may compile it.</summary>
+            public bool NotCompiled { get; set; }
             public List<Usage> Usages { get; set; } = new List<Usage>();
             /// <summary>A tag table's tags with their addresses (null in an index written before 2026-12-20: the table is read again).</summary>
             public Dictionary<string, TagAt> Tags { get; set; }
@@ -150,7 +152,8 @@ namespace TiaMcpBridge.Tia
                 // a failure is tried again only after a while: on V21 without a STEP 7 licence 561 sources failed, and
                 // trying them all again made every search take 5 minutes; an unchanged know-how protected block fails anyway
                 if (modified != null && old != null && old.Blocks.TryGetValue(key, out var cached) && cached.Modified == modified &&
-                    (cached.Error == null ? type != "PlcTagTable" || cached.Tags != null : cached.Tried > DateTime.Now - RetryFailedAfter))
+                    (cached.Error == null ? type != "PlcTagTable" || cached.Tags != null : cached.NotCompiled ? PlcOps.LeaveUncompiled(item) != null && Late.TryGet(item, "IsConsistent") is bool consistent && !consistent
+                                          : cached.Tried > DateTime.Now - RetryFailedAfter))
                 {
                     result.Index.Blocks[key] = cached;
                     result.FromCache++;
@@ -195,6 +198,12 @@ namespace TiaMcpBridge.Tia
                                  : type == "InstanceDB" ? InstanceOf(item, name)
                                  : type == "PlcTagTable" ? TagDeclarations(item, name, entry.Tags = new Dictionary<string, TagAt>(StringComparer.OrdinalIgnoreCase))
                                  : ReadBlock(plc, item, name, type);
+                }
+                catch (UserError e) when (e.Uncompiled != null)
+                {
+                    entry.Error = e.Uncompiled;
+                    entry.NotCompiled = true;
+                    result.Failed.Add(name + ": " + e.Uncompiled);
                 }
                 catch (Exception e)
                 {
