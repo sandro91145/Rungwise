@@ -360,7 +360,7 @@ They were written from the desk: where the project or TIA Portal shows something
   only reads, then what changes a project. For each: made-up data in tests and pictures; tests on both targets; tried on a `_Test` copy in V20 and V21; README, CHANGELOG and the list of tools; one feature per commit series, so
   that one can be left out. **What changes a project** also gets: hidden in read-only mode, *Review first*, a backup before, refused for anything fail-safe, and refused when the bridge cannot tell. A feature that is not solid is
   taken out again, with a new item that says why.
-- [ ] **15. Hardware, read only** `hardware` `only reads` Never write; answer in parts on a big station (69 devices), with times here.
+- [x] **15. Hardware, read only** (done 2026-12-29) `hardware` `only reads` Never write; answer in parts on a big station (69 devices), with times here.
   - **Hardware, read only (`tia_list_hardware`):** devices, racks and modules with order numbers and firmware, I/O
     address ranges per module, PROFINET device names and IP addresses, subnets and IO systems, which modules are
     fail-safe. Reads only; the hardware walk of the safety guard already does most of it.
@@ -379,6 +379,7 @@ They were written from the desk: where the project or TIA Portal shows something
     (e.g. `fail_safe_addresses` beside `addresses`), also in the app; a module that is all fail-safe stays as it is. Unknown stays unknown, never standard. Test with a made-up module of two parts, and look at such a terminal in a `_Test` copy, read only.
   - *Bug 170 fixed (2026-12-29, 2669367):* a module with fail-safe and standard parts names the fail-safe ones under `fail_safe_addresses`, by the rule of the safety guard (a part marked itself, or below one that is); the *Ports* drawing marks it *F part*, and *F ?* when it could not be read.
     An F-CPU with inputs of its own says *none of these addresses*. Tests on made-up modules. **Left:** one look at a real terminal in a `_Test` copy, read only; they all ask for a log on now (*Needs the owner*).
+  - *Seen on Line1 (2026-12-29, V20, 2d6b934):* all 12 terminals of the owner's kind name the 6 input and 6 output bytes of their safety part and leave out the 3 bytes of the 24 coils, as TIA Portal's yellow mark does; the 51 other fail-safe modules are all fail-safe and stay as they were. All 69 stations in one answer: 36.8 s, no station unread.
 - [x] **28. Ports: list and checks, read only** (done 2026-12-29) `hardware` `only reads` (the owner, 2026-12-29; comes right after 15 and shares its walk through the hardware.)
   - **`tia_list_ports`:** one row per PROFINET port: device, interface, port, partner ports (`NetworkPort.ConnectedPorts`), and the
     attributes the port really has: `PortActivation`, `TransmissionRateAndDuplex`, `TransmissionRateAutoNegotiation`,
@@ -698,7 +699,16 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Built (local branch `item30-find-plc`, not pushed before the owner's tag of rc.3):* only items classified CPU are asked; an unknown or missing answer counts as CPU; when no PLC is found at all, every item is asked as before. The tests it touches pass on both targets. **Left after the tag:** both full suites, then the
     times and the same list of PLCs with a build from `main` on the V20 and V21 `_Test` copies.
   - *On `main` (2026-12-29, 02dab8b):* both suites pass. **Left:** times and the same list of PLCs on the V20 and V21 `_Test` copies; they ask for a log on now (*Needs the owner*).
-- [ ] **31. Tags beyond the CPU's own memory** `changes` `safety guard` (from *Tag checks for the other types*, 2026-12-06): a Bool at `%M20000.0` is
+  - *Times with the build from `main` (2026-12-29, V20, 2d6b934), the same PLC as with the full walk:*
+
+    | `_Test` copy | search | of it: listing the items | asking for the PLC |
+    |---|---|---|---|
+    | Line1, TIA Portal just started | 23.1 s (26 s before) | 21.6 s | 1.0 s |
+    | Line1, open for a while | 6.6 s (9 to 15 s before) | 5.6 s | 1.0 s (4.3 s before) |
+    | Project B, just opened, then a new bridge | 11.3 s, 9.4 s | 10.3 s, 7.9 s | 1.0 s, 1.5 s (4.7 s before) |
+
+    What is left is listing the items, which stays. **Left:** V21; its F-CPU copies have no saved log on.
+- [x] **31. Tags beyond the CPU's own memory** (done 2026-12-29; V21 too: seven border cases on a CPU 1516 in a scratch project, all right) `changes` `safety guard` (from *Tag checks for the other types*, 2026-12-06): a Bool at `%M20000.0` is
   stored and then fails where used with "The entered address is not within the valid address range" on the V20 test
   CPU. The bridge refuses only byte addresses above 65535; checking against the CPU's real %M/%I/%Q sizes needs those
   sizes from the CPU's data (not found in the project through Openness yet).
@@ -726,6 +736,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *On `main` (2026-12-29, 26bf422), tried on V20* (CPU 1516-3, scratch project, review mode, nothing applied, the staged ones discarded): `%M16383.7`, `%MW16382`, `%MD16380`, `%IB32767` and `%QW32766` pass, `%M16384.0`, `%MW16383`, `%MD16381`, `%IB32768` and `%QW32767` are refused with the last byte named.
     **Left:** the same on V21 (when the owner's V20 window is closed: one TIA Portal at a time) and the border on the F-CPU `_Test` copy (needs the log on).
     **Reviewer, 2026-12-29, 19:12 UTC:** good. One small thing: when a tag table is imported, the note for a CPU that is not in the table is thrown away (`CheckTags` in the import path; only `tia_write_tags` shows `not_checked`). Give it in that answer too.
+  - *On the F-CPU (2026-12-29, V20, Line1 `_Test` copy, review mode, nothing applied, the staged ones discarded):* nine tags on both sides of the border for `%M`, `%I` and `%Q`: all as on the standard CPU (16,384 and 32,768 bytes).
 - [x] **32. I/O tags on an F-CPU without F modules** (decided 2026-12-29: not built, it stays refused) `changes` `needs the reviewer's OK` (reviewer, 2026-12-07): today every `%I`/`%Q` tag change on such a PLC is
   refused, because "no F module found" and "an F-device the walker does not know" look the same. Allow them only when
   both hold: the walker has a list of F-device kinds it recognises, tested against real GSD F-devices (the V20 copy
@@ -1000,6 +1011,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 18:40 UTC · V20 Whitelist added · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 0a678bd (v0.15.0-rc.3-23-g0a678bd)
 - 2026-12-29 18:58 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge\TiaMcpBridge.exe` · commit 27fbcaa (v0.15.0-rc.3-26-g27fbcaa)
 - 2026-12-29 18:58 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 27fbcaa (v0.15.0-rc.3-26-g27fbcaa)
+- 2026-12-29 19:20 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge\TiaMcpBridge.exe` · commit 2d6b934 (v0.15.0-rc.3-39-g2d6b934)
+- 2026-12-29 19:20 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 2d6b934 (v0.15.0-rc.3-39-g2d6b934)
 
 ## Questions for the reviewer
 
@@ -1024,6 +1037,8 @@ before each item, act on the answers and delete answered questions once done. Cl
   the last session the owner had started was closed, as it should. Not tried yet: the OFF shortcut.
 - [x] **One look at the device view, 3 minutes** (done 2026-12-29 with rc.3: all agrees but for bugs 170, 171 and 172, see items 15 and 28; those two items are done when 170 and 171 are fixed) (2026-12-29, item 15): ask Claude "which modules are in station X?" for a PLC, an I/O station and a GSD device (a robot, for example), and compare the answer with TIA Portal's
   device view: order number, firmware, I/O addresses, IP address. Then the same for ports (item 28): "which settings do the ports of switch X have?", next to the port's properties. Any project will do; with Project C open, also "are there ports worth a look?". Tell the session what differs, or that all is the same; then items 15 and 28 are done. While it is open, press *Ports* in the app: is the drawing what you had in mind?
+- [ ] **A photo of one device, 2 minutes** (2026-12-29, item 33): bus node `8110370` (CPX-M-FB44), the front from straight ahead. Its drawing follows the figure in the maker's manual and waits for a comparison with a photo. The maker's shop and two distributors refuse an automated visit, a third shows no picture.
+  Open https://www.festo.com/se/en/a/8110370 (or a photo of a real one in a plant, without names or addresses in it) and save the picture as `C:\dev\rungwise-local\pictures\8110370.png` or `.jpg`; that folder is not in the repository.
 - [ ] **The clean-up button, 1 minute** (2026-12-29, item 34): with the newest build of `main` below, open the dashboard, tab *Backups*, press *Clean up old backups...*, read the numbers, and press Enter (that is *No*; nothing goes). Is it clear what would go and what stays?
 - [x] **Log on to Line1 once, 1 minute** (done 2026-12-29 19:16 UTC, in another way: Claude Desktop from the Store keeps its own `logons.json` under `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Local\TiaMcpBridge`, and Line1 opened there without a question. The owner copied that file to `%LOCALAPPDATA%\TiaMcpBridge`, where the session's bridge looks. Try Line1 first; if a *Log on* window still comes, stop and write it here as a new item. Only `_Test` copies, as always. The owner was asked to close Line1 and V20: look whether V20 is closed before the short try on V21) (2026-12-29, items 30, 31 and bug 170): the remembered log ons are gone from the VM (`logons.json` was there on 2026-12-28; only *Forget saved logons* or a person deletes it, *Uninstall* does not).
   Open the Line1 `_Clean_Test` copy in TIA Portal V20 through Claude or the app, log on and tick *Remember*, if you want the session to open it by itself again; if you removed them on purpose, say so and it stays that way. It is needed for the border of the tag addresses on the F-CPU and for the times of item 30. The session goes on with Project A and B meanwhile.

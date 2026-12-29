@@ -28,6 +28,8 @@ using Siemens.Engineering.SW;
 //                 sides of each possible border, a block for each tag, and what the compiler says. Never saves.
 // HwProbe <pid> coupler V20|V21   for the safety guard (bug 167): in an empty ZZ_ scratch project, adds a PN/PN coupler with two normal and two PROFIsafe modules, shows all their
 //                 attributes, and takes it out again. No F-CPU, no fail-safe module. Never saves.
+// HwProbe <pid> find <regex>   as show, for the first device of each kind of head that has a part whose name, type or identifier fits (backlog item 40: IO-Link masters),
+//                 and how many there are of each. Reads only.
 // HwProbe <pid> cables   for bug 171: every port's medium, cable and signal delay, counted, with and without a partner. Reads only.
 // HwProbe <pid> cables <head> [<module> <slot>]   the same for two devices of its own in an empty ZZ_ scratch project: a port alone, with a cable written, connected, apart
 //                 again; _ for a space. Takes them out again. Never saves.
@@ -52,9 +54,10 @@ static class Program
             var file = Path.Combine(Api, new AssemblyName(e.Name).Name + ".dll");
             return File.Exists(file) ? Assembly.LoadFrom(file) : null;
         };
-        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs | plug | kinds | limits <order number> ... | undo V20|V21 | coupler V20|V21 | cables [<head> [<module> <slot>]] | show [devices per kind]]"); return 2; }
+        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs | plug | kinds | limits <order number> ... | undo V20|V21 | coupler V20|V21 | cables [<head> [<module> <slot>]] | find <regex> | show [devices per kind]]"); return 2; }
         try
         {
+            if (args.Length == 3 && args[1] == "find") return Probe.Find(pid, args[2]);
             if (args.Length == 2 && args[1] == "cables") return CablesProbe.Read(pid);
             if (args.Length > 2 && args[1] == "cables") return CablesProbe.Try(pid, args[2].Replace("_", " "), args.Length > 4 ? args[3].Replace("_", " ") : null, args.Length > 4 ? args[4] : null);
         }
@@ -185,6 +188,36 @@ static class Probe
                 Attributes("DEVICE", device, "");
                 foreach (var item in device.DeviceItems) ShowItem(item, "  ");
                 Console.WriteLine("(" + watch.ElapsedMilliseconds + " ms)");
+            }
+            Console.WriteLine();
+            foreach (var kind in seen.OrderByDescending(k => k.Value)) Console.WriteLine(kind.Value + " x " + kind.Key);
+        }
+        return 0;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static int Find(int pid, string pattern)
+    {
+        var fits = new System.Text.RegularExpressions.Regex(pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        using (var portal = TiaPortal.GetProcesses().First(p => p.Id == pid).Attach())
+        {
+            var project = portal.Projects.First();
+            if (project.Path.FullName.IndexOf("_Test", StringComparison.OrdinalIgnoreCase) < 0) throw new InvalidOperationException("Refused: only projects whose path contains _Test.");
+            string Type(DeviceItem i) { try { return i.GetAttribute("TypeName") as string ?? ""; } catch { return ""; } }
+            var seen = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            foreach (var device in Devices(project))
+            {
+                var all = new List<(DeviceItem item, int, DeviceItem)>();
+                foreach (var top in device.DeviceItems) Flatten(top, 1, null, all);
+                if (!all.Any(x => fits.IsMatch(x.item.Name + "|" + Type(x.item) + "|" + x.item.TypeIdentifier))) continue;
+                var head = all.Select(x => x.item).FirstOrDefault(i => i.Classification.ToString() == "HM" || i.Classification.ToString() == "CPU") ?? device.DeviceItems.First();
+                var kind = head.TypeIdentifier + " " + Type(head);
+                seen.TryGetValue(kind, out var n);
+                seen[kind] = n + 1;
+                if (n > 0) continue;
+                Console.WriteLine();
+                Console.WriteLine("DEVICE " + device.Name + ": " + kind);
+                foreach (var item in device.DeviceItems) ShowItem(item, "  ");
             }
             Console.WriteLine();
             foreach (var kind in seen.OrderByDescending(k => k.Value)) Console.WriteLine(kind.Value + " x " + kind.Key);
