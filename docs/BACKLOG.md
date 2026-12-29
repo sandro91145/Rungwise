@@ -172,8 +172,13 @@ archive repository.
   919 of the 9,380 coils of both exports (cut off after 400 s, mostly Line1): 857 conditions equal by truth table, 0 differ, 89 the script could not compare; only 12 of the compared coils were inverted.
   Also fixed: bugs 134 and 135, and the note on a long interface (cut at 150 members) now says where the rest is. More than 40 operands in a network are cut in the overview, and it says so. Fixes: `0cc0a39`.
   *Not checked:* whether Claude's own words about a block are right; only what the tools tell it.
-- [ ] **8. A review day on V21**: the same as the review day on V20, on a V21 copy, read only, with today's build: overview, blocks of every language, searches, tags, `offline_check` on an export
+- [x] **8. A review day on V21** (done 2026-12-29): the same as the review day on V20, on a V21 copy, read only, with today's build: overview, blocks of every language, searches, tags, `offline_check` on an export
   of the same PLC. Then the same questions on V20 and compare the answers: they may differ only where TIA Portal does.
+  *Result (build `8fe91b4`, `--read-only`, the Line1 test copy in V20 and the same copy upgraded to V21):* 50 answers each. 25 are the same to the letter, all 16 offline ones but the version in `offline_open`; the others differ
+  in version, process, file dates and sizes, and in "not compiled", as an upgraded project is. No wrong answer seen. Times V20 / V21: open 71 s / 543 s with the upgrade; first search 86 s (index partly there) / 644 s
+  (nothing there, 250 blocks to compile, little free memory); later searches 5 to 23 s / 84 to 96 s (bug 137). Fixed: bugs 136 and 137 (`3423d79`), and the progress text that promised a minute.
+  *Not checked:* bug 137's fix on a real V21; it has a test, but trying it there compiles the F-blocks again: after the answer under *Questions for the reviewer*. A V21 copy has no saved log on, so it was opened
+  through `upgrade=true` from the V20 copy; the copy of 2026-12-20 is now `..._Clean_Test_V21_1220_Test`.
 - [ ] **9. TIA Portal comes and goes**: one bridge stays open for a whole day while TIA Portal is closed, opened with another project, ended and started again. Ten rounds, with a read, a search and a
   staged change (not applied) in between, always asked for the project that is open **now**. No answer may come from the project before, no change may land in the wrong one.
 - [ ] **10. No room on the disk**: a small virtual disk or a folder with a quota, never the VM's own disk filled up. Backup before a replace, an export, the saved index, the staged change: when the space ends in the
