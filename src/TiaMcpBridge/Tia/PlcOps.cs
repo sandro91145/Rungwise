@@ -1549,7 +1549,7 @@ namespace TiaMcpBridge.Tia
 
         /// <summary>No backup because the disk is full: refused also when the user allowed to go without one, which was for a block TIA Portal cannot export.</summary>
         static UserError NoRoom(string name, Exception e) =>
-            new UserError("Nothing was changed: '" + name + "' could not be backed up first: " + e.Message.TrimEnd('.') + ".");
+            new UserError("Nothing was changed: '" + name + "' could not be backed up first: " + e.Message.TrimEnd('.') + ".") { NoRoom = true };
 
         /// <summary>Refuses replacing a block no backup can be made of, worded as tia_delete_block does.</summary>
         internal static UserError NoBackup(string name, string failure, string tool) =>

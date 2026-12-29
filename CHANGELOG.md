@@ -29,7 +29,9 @@ project in V21). Now a block is read again only when it changed, and the progres
 update the extension. *Add as Claude Desktop extension* uses the newer of the installed and the running program and names the version (it always took the installed one), and *Uninstall* says that the extension stays.
 
 **No room on the disk.** When a backup does not fit, nothing is changed, the message says which disk is full and what to do, and going on without a backup is no longer offered for that. No half backup, half waiting change or half
-settings file is left behind. A waiting change is applied only when there is room to note that it was.
+settings file is left behind. A waiting change is applied only when there is room to note that it was. If only its backup does not
+fit, it goes on waiting and can be applied once there is room. A search that could not read blocks because the disk is full now says that uses are missing, instead of "count 0" and "complete", and the next search reads
+them at once.
 
 **Read-only no longer offers `tia_compile`.** A compile changes no code, but TIA Portal then marks the project as changed, and read-only promises that nothing is. Claude says to compile in TIA Portal instead; the app's
 *Compile* button says the same.

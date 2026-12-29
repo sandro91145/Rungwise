@@ -60,6 +60,7 @@ namespace TiaMcpBridge.Tia
             public int FromCache;
             public string NotSaved;   // why the index file could not be written, or null
             public List<string> Failed = new List<string>();
+            public int NoRoom;        // of these, not read only because the disk is full
             public Dictionary<string, object> BlockItems = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);   // TIA Portal's blocks by name
             public IEnumerable<Usage> Usages => Index.Blocks.Values.SelectMany(b => b.Usages);
             public IEnumerable<KeyValuePair<string, TagAt>> Tags => Index.Blocks.Values.Where(b => b.Tags != null).SelectMany(b => b.Tags);
@@ -208,7 +209,8 @@ namespace TiaMcpBridge.Tia
                 catch (Exception e)
                 {
                     entry.Error = Offline.PlainWords.Said(e);
-                    entry.Tried = DateTime.Now;
+                    if (DiskRoom.IsFull(e)) result.NoRoom++;      // read again by the next search: there may be room by then
+                    else entry.Tried = DateTime.Now;
                     result.Failed.Add(name + ": " + Offline.PlainWords.Said(e));
                 }
                 if (PlcOps.CompiledAt is DateTime at)
@@ -466,7 +468,7 @@ namespace TiaMcpBridge.Tia
                 items[plc.Label] = (plc, r.BlockItems);
                 return new SearchPart
                 {
-                    Plc = plc.Label, Usages = r.Usages, Tags = r.Tags, About = About(plc, query),
+                    Plc = plc.Label, Usages = r.Usages, Tags = r.Tags, About = About(plc, query), NoRoom = r.NoRoom,
                     Index = new Dictionary<string, object>
                     {
                         ["plc"] = plc.Label,
@@ -474,7 +476,7 @@ namespace TiaMcpBridge.Tia
                         ["read_now"] = r.Read,
                         ["not_indexed"] = NotIndexed(r.Failed),
                         ["not_saved"] = r.NotSaved == null ? null :
-                            "The cross-reference index could not be saved (" + r.NotSaved + "). This answer is complete; until it can be saved, each " +
+                            "The cross-reference index could not be saved (" + r.NotSaved + "). " + (r.NoRoom == 0 ? "This answer is complete; until" : "Until") + " it can be saved, each " +
                             "search reads again the blocks changed since it was last saved. The file is " + FilePath(Backups.ProjectName(session), plc.Label) +
                             " (a read-only file, a full disk or an antivirus can stop it).",
                     },
@@ -511,6 +513,7 @@ namespace TiaMcpBridge.Tia
             public IEnumerable<Usage> Usages;
             public IEnumerable<KeyValuePair<string, TagAt>> Tags;
             public Dictionary<string, object> About;
+            public int NoRoom;
             public Dictionary<string, object> Index;
         }
 
@@ -526,8 +529,10 @@ namespace TiaMcpBridge.Tia
             var info = new List<Dictionary<string, object>>();
             var blocks = new List<Dictionary<string, object>>();
             var total = 0;
+            var noRoom = 0;
             foreach (var part in parts)
             {
+                noRoom += part.NoRoom;
                 var found = TagAddress.Search(part.Usages, query, contains, part.Tags, out var address);
                 if (address != null) addresses.Add((plcCount > 1 ? part.Plc + ": " : "") + address.Text());
                 total += found.Count;
@@ -558,10 +563,14 @@ namespace TiaMcpBridge.Tia
                 ["count"] = total,
                 // all uses, also those left out (it counted only the listed ones: "149x read, 51x written" of 307)
                 ["summary"] = total == 0 ? null : Counts(accesses),
+                // V20, a really full disk, 2026-12-29: count 0 while no block could be read
+                ["incomplete"] = noRoom == 0 ? null : noRoom + (noRoom == 1 ? " block or table" : " blocks and tables") + " could not be read because the disk is full: uses are missing here, also when count is 0. " +
+                                 "Free some space, then search again.",
                 ["usages"] = rows,
                 ["index"] = info,
             };
             if (plcCount != 1 || answer["plc"] == null) answer.Remove("plc");
+            if (noRoom == 0) answer.Remove("incomplete");
             if (addresses.Count > 0) answer["address"] = string.Join(" ", addresses);
             if (blocks.Count > 0) answer["searched_block"] = blocks;
             // seen on V20: "Main" gave 240 uses, all of them of members like maint_switch; the block itself has none

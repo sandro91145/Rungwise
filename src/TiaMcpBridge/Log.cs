@@ -157,6 +157,9 @@ namespace TiaMcpBridge
         /// <summary>A block was left unread because it is not compiled: why, in words that fit every such block (null otherwise).</summary>
         public string Uncompiled { get; set; }
 
+        /// <summary>Refused before anything was changed, only because the disk is full: with room again the same call works.</summary>
+        public bool NoRoom { get; set; }
+
         public UserError(string message, object details = null) : base(message)
         {
             Details = details;

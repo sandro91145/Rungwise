@@ -172,3 +172,6 @@ Commits before 2026-12-20 are in the older, private repository.
 | 144 | 2026-12-29 | 2026-12-29 | annoying | reviewer | old | *Install / Update* gave Claude Desktop a second bridge, perhaps of another version, when the extension was already installed | 7793f75 |
 | 145 | 2026-12-29 | 2026-12-29 | annoying | reviewer | old | *Add as Claude Desktop extension*, started from a newer build, made an extension of the older installed version and did not name the version | 7793f75 |
 | 146 | 2026-12-29 | 2026-12-29 | annoying | owner | old | After *Uninstall* with the extension still there, setup said that Claude Desktop loses the TIA Portal tools, and its advice was *Install / Update*, which brings the second bridge back | 7793f75 |
+| 147 | 2026-12-29 | 2026-12-29 | annoying | VM | new | A waiting change whose backup did not fit on a full disk said "try again" but was marked failed, so it had to be staged again | HASH10 |
+| 148 | 2026-12-29 | 2026-12-29 | serious | VM | old | A search with the disk full answered "count 0" for a block that is used, with "This answer is complete" next to it: the unread blocks were only named further down | HASH10 |
+| 149 | 2026-12-29 | 2026-12-29 | annoying | VM | old | A block a search could not read because the disk was full was left out of every search for 10 minutes, also with room again | HASH10 |

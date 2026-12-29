@@ -700,6 +700,16 @@ namespace TiaMcpBridge.Tia
                     ChangeLog.Lost(item, began, DateTime.Now);
                     throw new UserError(lost + " The pending change " + item.Id + " was not kept there: it still waits. Open the project again, then apply it again.") { ProjectChecked = true };
                 }
+                // no room for the backup: nothing was changed, and with room again it can go in (V20, a really full disk, 2026-12-29: it said
+                // "try again" and was marked failed, so it had to be staged again)
+                if (e is UserError full && full.NoRoom)
+                {
+                    item.Result = "not applied: no room on the disk for the backup (" + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + "); it waits to be applied again";
+                    GiveRoom(marker);
+                    Save(item);
+                    Forget(marker);
+                    throw new UserError(e.Message + " The change " + item.Id + " still waits.") { NoRoom = true };
+                }
                 item.Status = States.Failed;
                 item.Result = Failure(e);
                 item.Done = DateTime.Now;

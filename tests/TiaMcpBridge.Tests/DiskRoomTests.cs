@@ -217,6 +217,43 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_waiting_change_still_waits_when_its_backup_does_not_fit_and_goes_in_once_there_is_room()
+        {
+            // V20, a really full disk, 2026-12-29: "free some space, then try again", but the change was marked failed
+            Staging.Forced = true;
+            var id = JsonNode.Parse(Ok("tia_write_source", new JsonObject { ["source"] = Fc("ZZ_A", "// second") }))!["pending_change"]!["id"]!.GetValue<string>();
+            var apply = new JsonObject { ["id"] = id };
+            DiskRoom.FreeForTest = path => 1000;
+            var text = Fails("tia_apply_pending_change", (JsonObject)apply.DeepClone());
+            Assert.Contains("Nothing was changed", text);
+            Assert.Contains(NoRoom, text);
+            Assert.Contains("The change " + id + " still waits", text);
+            Assert.Empty(asked);
+            var waiting = Assert.Single(Staging.List(pendingOnly: true));
+            Assert.Contains("no room on the disk for the backup", waiting.Result);
+            DiskRoom.FreeForTest = null;
+            Ok("tia_apply_pending_change", apply);
+            Assert.Empty(Staging.List(pendingOnly: true));
+            Assert.Contains("// second", Ok("tia_read_block", new JsonObject { ["name"] = "ZZ_A" }));
+        }
+
+        [Fact]
+        public void A_search_with_blocks_unread_for_a_full_disk_says_so_and_the_next_one_reads_them()
+        {
+            Ok("tia_write_source", new JsonObject { ["source"] = Fc("ZZ_B", "\"ZZ_A\"();") });
+            var search = new JsonObject { ["operand"] = "ZZ_A" };
+            DiskRoom.FreeForTest = path => 1000;
+            var full = JsonNode.Parse(Ok("tia_find_references", (JsonObject)search.DeepClone()))!;
+            Assert.Equal(0, full["count"]!.GetValue<int>());
+            Assert.Contains("could not be read because the disk is full", full["incomplete"]!.GetValue<string>());
+            Assert.DoesNotContain("answer is complete", full.ToJsonString());
+            DiskRoom.FreeForTest = null;
+            var room = JsonNode.Parse(Ok("tia_find_references", search))!;                 // at once, not only after 10 minutes
+            Assert.Equal(1, room["count"]!.GetValue<int>());
+            Assert.Null(room["incomplete"]);
+        }
+
+        [Fact]
         public void Only_a_full_disk_counts_as_one()
         {
             foreach (var code in new[] { 0x80070070, 0x80070027, 0x8007050F }) Assert.True(DiskRoom.IsFull(new Exception("outer", new IOException("x", unchecked((int)code)))));
