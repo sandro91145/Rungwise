@@ -374,6 +374,9 @@ They were written from the desk: where the project or TIA Portal shows something
   cut at a whole station with "go on with from=42"), network 12.8 s (71 interfaces, 17 KB). The PLC, an I/O station, a GSD device and a reader whose addresses hang below its rack give the same order numbers, firmware, addresses, IP and
   device numbers as `HwProbe show` read from the project. That is the same programming interface, not the device view: **still to do is one look by hand** (*Needs the owner*). To make room for the tool in the list of all tools (limit 35,000
   characters) some argument texts of other tools were shortened.
+  - *The owner's look (2026-12-29, rc.3, V20, Line1):* a PLC station, a valve terminal and a robot against the device view: modules, types, first addresses and the CPU's three interface addresses agree. The pictures did not show firmware, the last addresses or the devices' own IP addresses.
+  - *Left: bug 170.* TIA Portal's yellow mark is on the terminal's safety part only, not on its 24 coils; the list says `fail_safe` for the module and puts both parts' addresses under it. When a module has fail-safe and standard parts, say which addresses belong to which
+    (e.g. `fail_safe_addresses` beside `addresses`), also in the app; a module that is all fail-safe stays as it is. Unknown stays unknown, never standard. Test with a made-up module of two parts, and look at such a terminal in a `_Test` copy, read only.
 - [ ] **28. Ports: list and checks, read only** `hardware` `only reads` (the owner, 2026-12-29; comes right after 15 and shares its walk through the hardware.)
   - **`tia_list_ports`:** one row per PROFINET port: device, interface, port, partner ports (`NetworkPort.ConnectedPorts`), and the
     attributes the port really has: `PortActivation`, `TransmissionRateAndDuplex`, `TransmissionRateAutoNegotiation`,
