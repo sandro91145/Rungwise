@@ -264,7 +264,7 @@ namespace Siemens.Engineering
                     using (var from = entry.Open()) using (var file = File.Create(to)) from.CopyTo(file);
                     if (RetrieveStops != null) throw new EngineeringTargetInvocationException(RetrieveStops);
                 }
-            return Open(folder.GetFiles("*.ap*").Single(), umacDelegate);
+            return Open(new FileInfo(folder.GetFiles("*.ap*").Single().FullName), umacDelegate);   // a listed file has only its name in the .NET Framework
         }
 
         public Project RetrieveWithUpgrade(FileInfo sourcePath, DirectoryInfo targetDirectory, UmacDelegate umacDelegate)
