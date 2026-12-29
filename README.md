@@ -91,6 +91,7 @@ Tested in the test VM: uninstall, then install again, came back with the same Cl
 |---|---|
 | "Which PLCs and blocks are in the project?" · "Explain FB *MotorSoftstart* network by network." | `tia_list_plcs`, `tia_list_blocks`, `tia_read_block` |
 | "Create an FB for … in SCL and compile it." · "Fix the compile errors in FB100." | `tia_write_source`, `tia_compile` |
+| "In the SCL block Motor, change the delay in the region *Start* to 5 s." | `tia_edit_source` (only those lines; the rest stays to the letter) |
 | "In FB14, change network 12 so that …" · "Add a network after network 20 that …" | `tia_read_networks`, `tia_edit_networks` |
 | "Call the FB Motor_RunTime in Main with #running" | `tia_add_call` (builds the call network and the instance DB) |
 | "Create a LAD FC Conveyor_Call with input Enable" | `tia_create_block` (interface + empty network, in the project's TIA Portal format) |
@@ -101,7 +102,7 @@ Tested in the test VM: uninstall, then install again, came back with the same Cl
 | "Export FB14 as XML." · "Import this LAD block." | `tia_export_xml`, `tia_import_xml` |
 | "Open the dashboard / the app." · "What is the TIA Portal status?" | `tia_open_dashboard`, `tia_open_app`, `tia_status` |
 
-All 46 tools:
+All 47 tools:
 
 | Area | Tools |
 |---|---|
@@ -109,7 +110,7 @@ All 46 tools:
 | Review mode | `tia_pending_changes`, `tia_apply_pending_change`, `tia_discard_pending_change` |
 | Project | `tia_open_project`, `tia_create_project`, `tia_project_info`, `tia_save_project`, `tia_close_project` |
 | Hardware | `tia_list_plcs`, `tia_list_hardware`, `tia_list_ports`, `tia_add_device` |
-| Program | `tia_list_blocks` (with counts per type and language), `tia_read_block`, `tia_write_source` (SCL/DB/UDT/STL → blocks into a folder of your choice, then compiles those blocks), `tia_compile`, `tia_find_references` |
+| Program | `tia_list_blocks` (with counts per type and language), `tia_read_block`, `tia_write_source` (SCL/DB/UDT/STL → blocks into a folder of your choice, then compiles those blocks), `tia_edit_source` (a few lines of an SCL block), `tia_compile`, `tia_find_references` |
 | Big blocks | `tia_read_networks` (overview, then single networks), `tia_edit_networks` (replace / insert / delete networks by number), `tia_copy_block` (copy under a new name and number), `tia_add_call` (a network calling an FB/FC, built from its interface, instance DB created), `tia_create_block` (a new LAD/FBD FC/FB with interface) |
 | Deleting | `tia_delete_block`, `tia_delete_tag_table`, `tia_delete_folder` (empty folders only); everything deleted is backed up first |
 | Backups | `tia_list_backups`, `tia_restore_backup` |
@@ -584,6 +585,7 @@ src/TiaMcpBridge/
   Tia/ChangeLog.cs         changes.jsonl: which blocks Claude created, changed, deleted, restored
   Tia/Staging.cs           review mode: pending changes, apply / discard
   Tia/NetworkEdit.cs       big blocks: read single networks, merge changed networks into the block
+  Tia/SourceEdit.cs        tia_edit_source: a few lines of an SCL block, looked up in the source as it is now
   Tia/CallNetwork.cs       tia_add_call: a network calling an FB/FC, built from its interface
   Tia/NewBlock.cs          tia_create_block: a new LAD/FBD block in the project's own export format
   Tia/FolderPath.cs        folder paths: a slash inside a folder's name is written %2F

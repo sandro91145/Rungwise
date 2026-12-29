@@ -55,6 +55,8 @@ namespace TiaMcpBridge.Tia
             [JsonPropertyName("number")] public int? Number { get; set; }
             [JsonPropertyName("compile")] public bool? Compile { get; set; }
             [JsonPropertyName("compile_all")] public bool CompileAll { get; set; }
+            /// <summary>tia_edit_source: what the block looked like when the change was made (<see cref="SourceEdit.Fingerprint"/>); another one by now is refused.</summary>
+            [JsonPropertyName("based_on")] public string BasedOn { get; set; }
             [JsonPropertyName("summary")] public string Summary { get; set; }
             [JsonPropertyName("status")] public string Status { get; set; } = States.Pending;
             [JsonPropertyName("result")] public string Result { get; set; }
@@ -786,10 +788,11 @@ namespace TiaMcpBridge.Tia
                 switch (item.Kind)
                 {
                     case Kinds.Source:
+                        SourceEdit.RefuseChangedSince(plc, item);
                         // compiled as tia_write_source does without review mode: a block left uncompiled made the next call into it fail
                         result = PlcOps.WriteSource(session, plc, payload, null, item.SourceType, keepSource: false, compile: item.Compile ?? true,
                                                     allowLanguageChange: item.AllowLanguageChange, folder: item.Folder, number: item.Number, compileAll: item.CompileAll,
-                                                    allowWithoutBackup: item.AllowWithoutBackup);
+                                                    allowWithoutBackup: item.AllowWithoutBackup, tool: item.Tool ?? "tia_write_source");
                         break;
                     case Kinds.Xml:
                         result = PlcOps.ImportXml(session, plc, item.XmlKind, payload, item.Folder, tool: item.Tool ?? "tia_import_xml", allowWithoutBackup: item.AllowWithoutBackup);

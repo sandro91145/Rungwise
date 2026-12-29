@@ -824,6 +824,7 @@ namespace TiaMcpBridge.Tests
             var cases = new (string target, string tool, Func<JsonObject> args)[]
             {
                 ("ZZ_Fc", "tia_write_source", () => new JsonObject { ["source"] = Fc("ZZ_Fc", ";") }),
+                ("ZZ_Fc", "tia_edit_source", () => new JsonObject { ["name"] = "ZZ_Fc", ["edits"] = new JsonArray(new JsonObject { ["old_text"] = "BEGIN", ["new_text"] = "BEGIN\n// edited" }) }),
                 ("ZZ_Udt", "tia_write_source", () => new JsonObject { ["source"] = Udt("Real") }),
                 ("ZZ_Db", "tia_write_source", () => new JsonObject { ["source"] = Db("Real") }),
                 ("ZZ_Fc", "tia_import_xml", () => Import("block", fc)),

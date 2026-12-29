@@ -1013,7 +1013,8 @@ namespace TiaMcpBridge.Tia
         }
 
         public static object WriteSource(TiaSession session, PlcRef plc, string source, string sourceName, string extension, bool keepSource, bool compile,
-                                         bool allowLanguageChange = false, bool review = false, string folder = null, int? number = null, bool compileAll = false, bool allowWithoutBackup = false)
+                                         bool allowLanguageChange = false, bool review = false, string folder = null, int? number = null, bool compileAll = false, bool allowWithoutBackup = false,
+                                         string tool = "tia_write_source", string reviewSummary = null, string basedOn = null)
         {
             CheckFolderName(folder);
             extension = (extension ?? "scl").Trim().TrimStart('.').ToLowerInvariant();
@@ -1061,7 +1062,7 @@ namespace TiaMcpBridge.Tia
                     texts.Add((n, xmlNow));
                 }
                 var languagesLost = OtherLanguagesLost(session, texts, staged: true);
-                var staged = Staging.Stage(session, plc, "tia_write_source", Staging.Kinds.Source, source, i =>
+                var staged = Staging.Stage(session, plc, tool, Staging.Kinds.Source, source, i =>
                 {
                     i.AllowWithoutBackup = allowWithoutBackup;
                     i.Targets = names;
@@ -1071,7 +1072,8 @@ namespace TiaMcpBridge.Tia
                     i.Compile = compile;
                     i.CompileAll = compileAll;
                     i.Folder = string.IsNullOrWhiteSpace(folder) ? null : FolderPath.Normal(folder);
-                    i.Summary = string.Join(", ", names.Select(n => n + (FindBlockOrType(plc, n) != null ? " (replaces the existing one)" : " (new)"))) +
+                    i.BasedOn = basedOn;
+                    i.Summary = (reviewSummary ?? string.Join(", ", names.Select(n => n + (FindBlockOrType(plc, n) != null ? " (replaces the existing one)" : " (new)")))) +
                                 (languagesLost == null ? "" : " · " + languagesLost);
                 });
                 Phases.Mark("staged");
@@ -1105,7 +1107,7 @@ namespace TiaMcpBridge.Tia
                 existedBefore.Add(unitName);
                 stampsBefore[unitName] = StampOf(existing);
                 var mandatory = riskyNames.Contains(unitName);
-                var entry = Backup(session, plc, existing, mandatory ? "before language change by tia_write_source" : "before replacement by tia_write_source", out var failure);
+                var entry = Backup(session, plc, existing, mandatory ? "before language change by " + tool : "before replacement by " + tool, out var failure);
                 if (entry != null)
                 {
                     backups.Add(entry.Describe());
@@ -1124,7 +1126,7 @@ namespace TiaMcpBridge.Tia
             var writing = units.Select(u => (string)u["name"]).Distinct().ToList();
             string BackupIdOf(string n) => backups.FirstOrDefault(x => Equals(x["block"], n))?["id"] as string;
             string KindOf(string n) => existedBefore.Contains(n) ? ChangeLog.Kinds.Changed : ChangeLog.Kinds.Created;
-            foreach (var n in writing) ChangeLog.Record(session, plc, n, KindOf(n), null, BackupIdOf(n), "tia_write_source", ChangeLog.Started);
+            foreach (var n in writing) ChangeLog.Record(session, plc, n, KindOf(n), null, BackupIdOf(n), tool, ChangeLog.Started);
 
             // the folder the new objects are generated into: the block folder when the source makes a new block, else the
             // data type folder; new data types next to new blocks are still moved afterwards (one folder per generation)
@@ -1189,7 +1191,7 @@ namespace TiaMcpBridge.Tia
                 if (error != null)
                 {
                     foreach (var n in writing)
-                        RecordAfterFailure(session, plc, n, KindOf(n), existedBefore.Contains(n), stampsBefore.TryGetValue(n, out var s) ? s : null, null, BackupIdOf(n), "tia_write_source");
+                        RecordAfterFailure(session, plc, n, KindOf(n), existedBefore.Contains(n), stampsBefore.TryGetValue(n, out var s) ? s : null, null, BackupIdOf(n), tool);
                     result["generated"] = false;
                     result["error"] = error;
                     var keywords = KeywordMemberHint(source, error);
@@ -1213,8 +1215,8 @@ namespace TiaMcpBridge.Tia
             foreach (var n in unitNames)
             {
                 var f = FindBlockOrType(plc, n);
-                if (f != null) ChangeLog.Record(session, plc, n, KindOf(n), Describe(f)["kind"] as string, BackupIdOf(n), "tia_write_source");
-                else ChangeLog.Record(session, plc, n, KindOf(n), null, BackupIdOf(n), "tia_write_source", ChangeLog.NotDone);
+                if (f != null) ChangeLog.Record(session, plc, n, KindOf(n), Describe(f)["kind"] as string, BackupIdOf(n), tool);
+                else ChangeLog.Record(session, plc, n, KindOf(n), null, BackupIdOf(n), tool, ChangeLog.NotDone);
             }
             // TIA Portal gave no error, yet a block is not there: none at all is a failure, not a success (reviewer, 2026-12-14)
             var missing = unitNames.Where(n => FindBlockOrType(plc, n) == null).ToList();

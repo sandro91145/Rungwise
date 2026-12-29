@@ -37,6 +37,10 @@ cable. The drawings are general shapes, not pictures of the product. It reads th
 **What is still used is no longer deleted by mistake.** `tia_delete_block` and `tia_delete_tag_table` refuse and name the users, unless you want it anyway (`allow_in_use=true`; the review page then says so).
 A user that itself waits to be deleted or replaced does not count. When something cannot be read, the answer says "could not look everywhere" instead of "no known uses". The first delete in a project builds the cross-reference index (about a minute for 1000 objects).
 
+**A few lines of an SCL block are changed without writing the whole block again** (`tia_edit_source`). The old lines must be there exactly once, if needed within one `REGION`; everything
+else stays the same to the letter, and the compare shows only those lines. Several changes to a block wait for review together. If someone changes the block in TIA Portal before you apply, the
+change is refused instead of undoing that work.
+
 **The tags and constants of the safety program are left alone.** A tag that a safety block uses is not moved, given another data type, renamed or removed, on any way a tag table is written, imported, restored or deleted;
 before, only tags on fail-safe I/O were safe. New tags, comments and tags that no safety block uses stay free.
 

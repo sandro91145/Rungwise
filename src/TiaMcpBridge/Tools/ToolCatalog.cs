@@ -293,7 +293,7 @@ Rules:
                                   "with their own count and the total with_subfolders. consistent=false: not compiled (short lists or check_compiled).",
                     InputSchema = new Schema()
                         .Str("plc", PlcArg)
-                        .Str("folder", "Only this folder and below, e.g. 'Conveyors/Motors'; %2F: slash in a name.")
+                        .Str("folder", "This folder and below, e.g. 'Conveyors/Motors'; %2F: slash in a name.")
                         .Str("name_contains", "Only items whose name contains this text.")
                         .Bool("include_types", "Also list PLC data types.", true)
                         .Int("limit", "Most items (default: as many as fit).", 500)
@@ -322,32 +322,59 @@ Rules:
                     Name = "tia_write_source",
                     Title = "Write SCL / STL / DB / UDT source",
                     Description = "Writes source text into the PLC: generates the blocks/types it declares (existing ones with the same name are REPLACED), " +
-                                  "compiles them and returns the errors. One source may hold several units; dependencies first. Refused, and nothing changed: " +
+                                  "compiles them and returns the errors. For a few lines of an SCL block use tia_edit_source. One source may hold several units; dependencies first. Refused, and nothing changed: " +
                                   "replacing a block of another language (LAD/FBD/GRAPH/STL -> SCL) or type (FC vs FB), a know-how protected or a fail-safe (F) " +
                                   "block, a block number already taken. Members named like source keywords (name, title, version, author, family, type, time, " +
                                   "timer, counter) must be in quotes: \"name\" : String;\n\nExample:\nFUNCTION_BLOCK \"Motor\"\n{ S7_Optimized_Access := 'TRUE' " +
-                                  "}\nVERSION : 0.1\n   VAR_INPUT\n      Start : Bool;\n   END_VAR\n   VAR_OUTPUT\n      Running : Bool;\n   END_VAR\nBEGIN\n   " +
+                                  "}\nVERSION : 0.1\nVAR_INPUT\nStart : Bool;\nEND_VAR\nVAR_OUTPUT\nRunning : Bool;\nEND_VAR\nBEGIN\n" +
                                   "#Running := #Start;\nEND_FUNCTION_BLOCK",
                     Writes = true,
                     Destructive = true,
                     InputSchema = new Schema()
                         .Str("source", "The complete source text.", true)
                         .Str("plc", PlcArg)
-                        .Str("source_type", "File type TIA Portal parses it as: scl (default; may contain TYPE, DATA_BLOCK and code blocks), db, udt or awl (STL).", false, "scl", "db", "udt", "awl")
-                        .Str("source_name", "Name of the external source (default: generated).")
-                        .Bool("keep_source", "Keep the external source in the project.", false)
+                        .Str("source_type", "scl (default) also takes TYPE and DATA_BLOCK; awl = STL.", false, "scl", "db", "udt", "awl")
+                        .Str("source_name", "Name for the external source.")
+                        .Bool("keep_source", "Keep it in the project.", false)
                         .Bool("compile", "Compile the written blocks.", true)
-                        .Bool("compile_all", "Compile the whole PLC software (slower; also checks callers).", false)
-                        .Str("folder", "Folder for the written blocks, e.g. 'Tests' (created if missing). A replaced block in another folder is moved there once it compiles. " +
-                             "Default: new blocks go into the root, replaced ones stay where they are.")
-                        .Int("number", "Number for the one NEW block this source creates (default: the next free one).")
-                        .Bool("allow_language_change", "Allow replacing an existing LAD/FBD/GRAPH/STL block with this source (its networks are lost). " +
-                              "Only set this after the user explicitly confirmed it.", false)
+                        .Bool("compile_all", "Compile the whole PLC (slower; also checks callers).", false)
+                        .Str("folder", "Folder, e.g. 'Tests' (created if missing); a replaced block is moved there once it compiles. Default: root for new blocks, replaced ones stay.")
+                        .Int("number", "Number for the one NEW block (default: the next free one).")
+                        .Bool("allow_language_change", "Replace a LAD/FBD/GRAPH/STL block (its networks are lost). Only after the user explicitly confirmed it.", false)
                         .Bool("allow_without_backup", "Replace even when no backup can be made. ONLY after the user explicitly agreed to lose its current version for good.", false)
                         .Build(),
                     Handler = a => PlcOps.WriteSource(s, s.ResolvePlc(a.Str("plc")), a.Str("source", true), a.Str("source_name"),
                         a.Str("source_type"), a.Bool("keep_source", false), a.Bool("compile", true), a.Bool("allow_language_change", false), Staging.ReviewMode,
                         a.Str("folder"), a.Int("number"), a.Bool("compile_all", false), a.Bool("allow_without_backup", false)),
+                },
+                new Tool
+                {
+                    Name = "tia_edit_source",
+                    Title = "Change lines of an SCL block",
+                    Description = "Replaces a few lines of an SCL block without rewriting it (backup first, then compiled). Each old_text must be there exactly once, " +
+                                  "as tia_read_block shows it; the rest stays the same to the letter.",
+                    Writes = true,
+                    InputSchema = new Schema()
+                        .Str("name", "Block name.", true)
+                        .Str("plc", PlcArg)
+                        .Add("edits", new System.Text.Json.Nodes.JsonObject
+                        {
+                            ["type"] = "array",
+                            ["description"] = "All refer to the block BEFORE this call. region: look only in that REGION.",
+                            ["items"] = new System.Text.Json.Nodes.JsonObject
+                            {
+                                ["type"] = "object",
+                                ["properties"] = new System.Text.Json.Nodes.JsonObject
+                                {
+                                    ["old_text"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string" },
+                                    ["new_text"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string" },
+                                    ["region"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string" },
+                                },
+                                ["required"] = new System.Text.Json.Nodes.JsonArray("old_text", "new_text"),
+                            },
+                        }, true)
+                        .Build(),
+                    Handler = a => SourceEdit.Run(s, s.ResolvePlc(a.Str("plc")), a.Str("name", true), a.Array("edits", true), Staging.ReviewMode),
                 },
                 new Tool
                 {
@@ -506,7 +533,7 @@ Rules:
                     InputSchema = new Schema()
                         .Str("xml", "The SimaticML document.", true)
                         .Str("kind", "What the XML contains.", true, "block", "type", "tagtable")
-                        .Str("folder", "Target folder, e.g. 'Conveyors/Motors' (created if missing).")
+                        .Str("folder", "Target folder (created if missing).")
                         .Str("plc", PlcArg)
                         .Bool("allow_without_backup", "Replace even when no backup can be made. ONLY after the user explicitly agreed to lose its current version for good.", false)
                         .Build(),
@@ -573,7 +600,7 @@ Rules:
                 Name = "tia_edit_networks",
                 Title = "Change networks of a block",
                 Description = "Replaces, inserts or deletes single networks of a LAD/FBD/STL block without rewriting it (backup first). Network numbers " +
-                              "always refer to the block BEFORE this call; several edits can go into one call. Replace/insert take one " +
+                              "refer to the block BEFORE this call. Replace/insert take one " +
                               "<SW.Blocks.CompileUnit> element per network (from tia_read_networks, changed); the bridge renumbers the IDs. Afterwards " +
                               "compile the block.",
                 Writes = true,
@@ -583,15 +610,15 @@ Rules:
                     .Add("edits", new System.Text.Json.Nodes.JsonObject
                     {
                         ["type"] = "array",
-                        ["description"] = "The changes, e.g. [{\"action\":\"replace\",\"network\":12,\"xml\":\"<SW.Blocks.CompileUnit ...>\"}, {\"action\":\"delete\",\"network\":20}].",
+                        ["description"] = "The changes.",
                         ["items"] = new System.Text.Json.Nodes.JsonObject
                         {
                             ["type"] = "object",
                             ["properties"] = new System.Text.Json.Nodes.JsonObject
                             {
                                 ["action"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["enum"] = new System.Text.Json.Nodes.JsonArray("replace", "insert_after", "insert_before", "delete") },
-                                ["network"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "integer", ["description"] = "Network number in the block before the edits; insert_after 0 = at the start." },
-                                ["xml"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["description"] = "One <SW.Blocks.CompileUnit> element (not for delete)." },
+                                ["network"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "integer", ["description"] = "insert_after 0 = at the start." },
+                                ["xml"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["description"] = "Not for delete." },
                             },
                             ["required"] = new System.Text.Json.Nodes.JsonArray("action", "network"),
                         },
@@ -607,7 +634,7 @@ Rules:
                               "tia_add_call or tia_edit_networks (no SimaticML by hand). For SCL blocks, DBs and UDTs use tia_write_source.",
                 Writes = true,
                 InputSchema = new Schema()
-                    .Str("name", "Name of the new block.", true)
+                    .Str("name", "Its name.", true)
                     .Str("type", "FC or FB.", false, "FC", "FB")
                     .Str("language", "LAD or FBD.", false, "LAD", "FBD")
                     .Add("interface", new System.Text.Json.Nodes.JsonObject
@@ -617,9 +644,9 @@ Rules:
                                           "or {\"name\", \"type\", \"start_value\", \"comment\", \"retain\"}. E.g. {\"input\": [\"Enable : Bool\"]}. " +
                                           "Start values and retain only in an FB's input, output, in_out and static; start values also in constants.",
                     }, false)
-                    .Str("return_type", "FC only: data type of the return value (default Void).")
-                    .Int("number", "Block number (default: the lowest free one).")
-                    .Str("folder", "Folder for the block, e.g. 'ZZ_Claude_Test' (created if missing).")
+                    .Str("return_type", "FC only (default Void).")
+                    .Int("number", "Default: the lowest free one.")
+                    .Str("folder", "Folder (created if missing).")
                     .Str("title", "Block title.")
                     .Str("comment", "Block comment.")
                     .Str("plc", PlcArg)
@@ -637,7 +664,7 @@ Rules:
                               "the instance DB is created when missing, or with multi_instance=true a static variable of the calling FB. Compile afterwards.",
                 Writes = true,
                 InputSchema = new Schema()
-                    .Str("block", "The LAD/FBD block that gets the new network, e.g. 'Main' or 'Conveyor_Call'.", true)
+                    .Str("block", "The LAD/FBD block that gets the network.", true)
                     .Str("call", "The FB or FC to call.", true)
                     .Add("parameters", new System.Text.Json.Nodes.JsonObject
                     {
@@ -645,10 +672,10 @@ Rules:
                         ["description"] = "Operand per parameter, e.g. {\"Running\": \"\\\"Motor_DB\\\".busy\", \"Hours\": \"#hours\"}.",
                         ["additionalProperties"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string" },
                     }, false)
-                    .Str("instance", "FB only: instance DB name (default <FB>_DB), or with multi_instance the static variable's name.")
-                    .Bool("multi_instance", "FB only: call as a multi-instance (a static variable of the calling FB) instead of an instance DB.", false)
-                    .Str("instance_folder", "Folder for a new instance DB (default: the FB's folder).")
-                    .Int("after_network", "Insert after this network (0 = at the start). Default: at the end.")
+                    .Str("instance", "FB only: name of the instance DB (default <FB>_DB) or of the static variable.")
+                    .Bool("multi_instance", "FB only: a static variable of the calling FB instead of an instance DB.", false)
+                    .Str("instance_folder", "For a new instance DB (default: the FB's folder).")
+                    .Int("after_network", "0 = at the start. Default: at the end.")
                     .Str("title", "Network title (default: 'Call <block>').")
                     .Str("comment", "Network comment.")
                     .Str("plc", PlcArg)
