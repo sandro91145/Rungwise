@@ -267,6 +267,9 @@ namespace Siemens.Engineering
         public int SaveCount { get; private set; }
         public LanguageSettings LanguageSettings { get; } = new LanguageSettings();
         public DeviceComposition Devices { get; } = new DeviceComposition();
+        /// <summary>Tests: devices outside every group, and the subnets.</summary>
+        public UngroupedDevices UngroupedDevicesGroup { get; } = new UngroupedDevices();
+        public List<Subnet> Subnets { get; } = new List<Subnet>();
         public void Save() { SaveCount++; IsModified = false; }
         public void Close() => owner.Remove(this);
     }
@@ -350,9 +353,13 @@ namespace Siemens.Engineering.HW
         public string Name { get; set; }
         public string TypeIdentifier { get; set; }
         public DeviceItemComposition DeviceItems { get; } = new DeviceItemComposition();
+        public DeviceItem Add(DeviceItem item) { DeviceItems.List.Add(item); return item; }
     }
 
     public sealed class DeviceItemComposition : Composition<DeviceItem> { }
+    public sealed class UngroupedDevices { public string Name => "Ungrouped devices"; public List<Device> Devices { get; } = new List<Device>(); }
+    public sealed class Subnet { public string Name { get; set; } public string NetType { get; set; } = "Ethernet"; public List<IoSystem> IoSystems { get; } = new List<IoSystem>(); }
+    public sealed class IoSystem { public string Name { get; set; } }
 
     public sealed class DeviceItem : INamed, IEngineeringServiceProvider
     {
@@ -378,8 +385,24 @@ namespace Siemens.Engineering.HW
         public string TypeIdentifier { get; set; }
         public DeviceItemComposition DeviceItems { get; } = new DeviceItemComposition();
 
+        public bool IsBuiltIn { get; set; }
+        public bool IsPlugged { get; set; } = true;
+        public int PositionNumber { get; set; }
+        public string Classification { get; set; } = "None";
+        public NetworkInterface Interface { get; set; }
+
+        /// <summary>Tests: adds an item below this one.</summary>
+        public DeviceItem Add(DeviceItem item) { DeviceItems.List.Add(item); return item; }
+        public DeviceItem With(string attribute, object value) { Attributes[attribute] = value; return this; }
+        public DeviceItem At(string io, int start, int bits)
+        {
+            addresses.List.Add(new Address { IoType = (AddressIoType)Enum.Parse(typeof(AddressIoType), io), StartAddress = start, Length = bits });
+            return this;
+        }
+
         public T GetService<T>() where T : class, IEngineeringService
         {
+            if (typeof(T) == typeof(NetworkInterface)) return Interface as T;
             if (typeof(T) == typeof(SoftwareContainer)) FakeHooks.SoftwareAsked?.Invoke();
             if (typeof(T) == typeof(SoftwareContainer) && Software != null) return new SoftwareContainer(Software) as T;
             return null;
@@ -394,6 +417,25 @@ namespace Siemens.Engineering.HW.Features
         internal SoftwareContainer(object software) { Software = software; }
         public object Software { get; }
     }
+
+    public sealed class NetworkInterface : IEngineeringService
+    {
+        public string InterfaceType { get; set; } = "Ethernet";
+        public string InterfaceOperatingMode { get; set; } = "IoDevice";
+        public List<NetworkNode> Nodes { get; } = new List<NetworkNode>();
+        public List<IoController> IoControllers { get; } = new List<IoController>();
+        public List<IoConnector> IoConnectors { get; } = new List<IoConnector>();
+    }
+
+    /// <summary>Like Openness: address, mask and PROFINET name are attributes, not properties.</summary>
+    public sealed class NetworkNode
+    {
+        public readonly Dictionary<string, object> Attributes = new Dictionary<string, object>();
+        public object GetAttribute(string name) => Attributes.TryGetValue(name, out var value) ? value : throw new EngineeringNotSupportedException("The attribute " + name + " is not supported");
+        public Siemens.Engineering.HW.Subnet ConnectedSubnet { get; set; }
+    }
+    public sealed class IoController { public Siemens.Engineering.HW.IoSystem IoSystem { get; set; } }
+    public sealed class IoConnector { public Siemens.Engineering.HW.IoSystem ConnectedToIoSystem { get; set; } public int PnDeviceNumber { get; set; } }
 }
 
 namespace Siemens.Engineering.Compiler

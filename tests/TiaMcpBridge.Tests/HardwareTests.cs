@@ -1,0 +1,220 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+using Siemens.Engineering.HW;
+using Siemens.Engineering.HW.Features;
+using TiaMcpBridge.Mcp;
+using TiaMcpBridge.Tia;
+using TiaMcpBridge.Tools;
+using Xunit;
+
+namespace TiaMcpBridge.Tests
+{
+    /// <summary>tia_list_hardware (backlog item 15), on stations built like the ones tools/HwProbe show found on V20: rack and modules side by side, addresses and interfaces built in below them.</summary>
+    public class HardwareTests : IDisposable
+    {
+        readonly TiaSession session;
+        readonly McpServer server;
+        readonly string workDir;
+        readonly Siemens.Engineering.Project project;
+        readonly Subnet subnet = new Subnet { Name = "PN_1" };
+        readonly IoSystem system = new IoSystem { Name = "IO_1" };
+        int nextId = 1;
+
+        public HardwareTests()
+        {
+            OpennessRuntime.ConfiguredDll = Path.Combine(AppContext.BaseDirectory, "Siemens.Engineering.dll");
+            Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "ResetSimulation");
+            session = new TiaSession();
+            server = new McpServer(ToolCatalog.Build(session, readOnly: true), ToolCatalog.Instructions);
+            workDir = Path.Combine(Path.GetTempPath(), "tia-mcp-tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(workDir);
+            Backups.Root = Path.Combine(workDir, "backups");
+            ActivityJournal.FilePath = Path.Combine(workDir, "activity.jsonl");
+            var writing = new McpServer(ToolCatalog.Build(session, readOnly: false), ToolCatalog.Instructions);
+            Ask(writing, "tia_connect", "{\"mode\":\"start\",\"with_ui\":false}");
+            Ask(writing, "tia_create_project", "{\"directory\":" + JsonValue.Create(workDir)!.ToJsonString() + ",\"name\":\"Hw\"}");
+            project = (Siemens.Engineering.Project)session.Project;
+        }
+
+        public void Dispose()
+        {
+            session.Dispose();
+            try { Directory.Delete(workDir, true); } catch { }
+        }
+
+        (bool isError, string text) Ask(McpServer to, string tool, string args)
+        {
+            var line = "{\"jsonrpc\":\"2.0\",\"id\":" + nextId++ + ",\"method\":\"tools/call\",\"params\":{\"name\":\"" + tool + "\",\"arguments\":" + args + "}}";
+            var result = Assert.IsType<JsonObject>(to.HandleLine(line))["result"]!;
+            return (result["isError"]!.GetValue<bool>(), result["content"]![0]!["text"]!.GetValue<string>());
+        }
+
+        JsonNode Hw(string args = "{}")
+        {
+            var (error, text) = Ask(server, "tia_list_hardware", args);
+            Assert.False(error, text);
+            return JsonNode.Parse(text)!;
+        }
+
+        static DeviceItem Item(string name, string type, int slot, bool builtIn = false) => new DeviceItem { Name = name, TypeIdentifier = type, PositionNumber = slot, IsBuiltIn = builtIn };
+
+        NetworkInterface Net(string? ip, bool inSystem = true, int number = 0, Subnet? on = null)
+        {
+            var node = new NetworkNode { ConnectedSubnet = on ?? subnet };
+            node.Attributes["NodeType"] = "Ethernet";
+            if (ip != null) node.Attributes["Address"] = ip;
+            node.Attributes["SubnetMask"] = "255.255.255.0";
+            node.Attributes["IpProtocolSelection"] = "Project";
+            node.Attributes["PnDeviceName"] = "device-" + number;
+            var net = new NetworkInterface();
+            net.Nodes.Add(node);
+            // like TIA Portal: a place for a second controller that is not used
+            net.IoConnectors.Add(new IoConnector { ConnectedToIoSystem = inSystem ? system : null, PnDeviceNumber = number });
+            net.IoConnectors.Add(new IoConnector());
+            return net;
+        }
+
+        Device IoStation(string name, string ip, int number)
+        {
+            var device = new Device { Name = name, TypeIdentifier = "System:Device.ET200SP" };
+            device.Add(Item("Rack_0", "System:Rack.ET200SP", 0));
+            var head = Item(name, "OrderNumber:6ES7 155-6AU01-0CN0/V4.2", 0).With("TypeName", "IM 155-6 PN/2 HF");
+            head.Classification = "HM";
+            var pn = head.Add(Item("PROFINET interface", null!, 1, builtIn: true).With("Label", "X1"));
+            pn.Interface = Net(ip, number: number);
+            // the project lists them in the order they were plugged in, not by slot
+            var safe = Item("F-DI_1", "OrderNumber:6ES7 136-6BA01-0CA0/V1.0", 3).With("TypeName", "F-DI 8x24VDC HF");
+            safe.Add(Item("F-DI_1", null!, 1, builtIn: true).With("Failsafe_FDestinationAddress", 100).At("Input", 4010, 48).At("Output", 4010, 32));
+            var di = Item("DI_1", "OrderNumber:6ES7 131-6BF00-0CA0/V2.0", 2).With("TypeName", "DI 8x24VDC HF");
+            di.Add(Item("DI_1", null!, 1, builtIn: true).At("Input", 500, 8).At("Diagnosis", -1, 0));
+            var empty = Item("Free", "OrderNumber:6ES7 000/V1.0", 4);
+            empty.IsPlugged = false;
+            foreach (var m in new[] { head, safe, di, empty }) device.Add(m);
+            return device;
+        }
+
+        Device Robot()
+        {
+            var device = new Device { Name = "Robot_1", TypeIdentifier = "GSD:GSDML-ROBOT.XML/D" };
+            device.Add(Item("Rack", "GSD:GSDML-ROBOT.XML/R/DIM 1", 0));
+            var head = Item("Robot_1", "GSD:GSDML-ROBOT.XML/DAP/DIM 1", 0).With("TypeName", "Robot controller").With("OrderNumber", "0x300").With("FirmwareVersion", "V6.0");
+            head.Classification = "HM";
+            head.Add(Item("Interface1", null!, 1, builtIn: true).With("Label", "X1")).Interface = Net("192.168.0.30", inSystem: false);
+            var io = Item("1024 in/out", "GSD:GSDML-ROBOT.XML/M/17", 2).With("TypeName", "1024 in- and outputs");
+            io.Add(Item("1024 in/out", null!, 0, builtIn: true).At("Input", 10012, 1024));
+            device.Add(head);
+            device.Add(io);
+            return device;
+        }
+
+        [Fact]
+        public void Without_arguments_one_short_line_per_station()
+        {
+            project.UngroupedDevicesGroup.Devices.Add(IoStation("Station_A", "192.168.0.10", 10));
+            project.UngroupedDevicesGroup.Devices.Add(Robot());
+            var answer = Hw();
+            Assert.Equal(2, answer["stations_in_project"]!.GetValue<int>());
+            Assert.Equal(new[] { "Station_A|IM 155-6 PN/2 HF|ungrouped devices|3", "Robot_1|Robot controller|ungrouped devices|2" },
+                answer["stations"]!.AsArray().Select(s => s!["name"] + "|" + s["type"] + "|" + s["group"] + "|" + s["modules"]).ToArray());
+            Assert.Null(answer["left_out"]);
+            var page = Hw("{\"limit\":1}");
+            Assert.Single(page["stations"]!.AsArray());
+            Assert.Contains("1–1 of 2", page["left_out"]!.GetValue<string>());
+            Assert.Equal("Robot_1", Hw("{\"from\":2}")["stations"]![0]!["name"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void The_modules_of_a_station_come_by_slot_with_order_number_firmware_and_addresses()
+        {
+            project.UngroupedDevicesGroup.Devices.Add(IoStation("Station_A", "192.168.0.10", 10));
+            var answer = Hw("{\"station\":\"station_a\"}");
+            var rows = answer["modules"]![0]!["modules"]!.AsArray();
+            Assert.Equal(new[]
+            {
+                "0|Station_A|6ES7 155-6AU01-0CN0|V4.2||",
+                "2|DI_1|6ES7 131-6BF00-0CA0|V2.0|%I500|",
+                "3|F-DI_1|6ES7 136-6BA01-0CA0|V1.0|%I4010…4015 %Q4010…4013|true",
+            }, rows.Select(r => string.Join("|", r!["slot"], r["name"], r["order_number"], r["firmware"], string.Join(" ", (r["addresses"]?.AsArray() ?? new JsonArray()).Select(a => a!.GetValue<string>())),
+                                            r["fail_safe"]?.ToJsonString())).ToArray());
+            var net = Assert.Single(answer["interfaces"]!.AsArray())!;
+            Assert.Equal("X1|192.168.0.10|device-10|PN_1|IO_1|10", string.Join("|", net["interface"], net["ip"], net["profinet_name"], net["subnet"], net["io_system"], net["device_number"]));
+            Assert.Null(answer["in_no_io_system"]);
+        }
+
+        [Fact]
+        public void What_a_gsd_device_does_not_have_is_said_and_the_rest_is_there()
+        {
+            project.UngroupedDevicesGroup.Devices.Add(Robot());
+            var answer = Hw("{\"station\":\"Robot_1\"}");
+            var rows = answer["modules"]![0]!["modules"]!.AsArray();
+            Assert.Equal(new[] { "0x300|V6.0", "not available|not available" }, rows.Select(r => r!["order_number"] + "|" + r["firmware"]).ToArray());
+            Assert.Equal("%I10012…10139", rows[1]!["addresses"]![0]!.GetValue<string>());
+            Assert.Equal("Robot_1", Assert.Single(answer["in_no_io_system"]!.AsArray())!.GetValue<string>());
+        }
+
+        [Fact]
+        public void Two_devices_with_one_ip_address_are_named()
+        {
+            project.UngroupedDevicesGroup.Devices.Add(IoStation("Station_A", "192.168.0.10", 10));
+            project.UngroupedDevicesGroup.Devices.Add(IoStation("Station_B", "192.168.0.10", 11));
+            project.UngroupedDevicesGroup.Devices.Add(IoStation("Station_C", "192.168.0.12", 12));
+            project.Subnets.Add(subnet);
+            subnet.IoSystems.Add(system);
+            var answer = Hw("{\"what\":\"network\"}");
+            Assert.Equal("192.168.0.10: Station_A X1, Station_B X1", Assert.Single(answer["same_ip_twice"]!.AsArray())!.GetValue<string>());
+            Assert.Equal("IO_1", answer["subnets"]![0]!["io_systems"]![0]!.GetValue<string>());
+            Assert.Equal(3, answer["interfaces"]!.AsArray().Count);
+        }
+
+        [Fact]
+        public void Addresses_built_into_the_rack_are_not_lost_and_a_module_in_a_module_has_its_slot()
+        {
+            var reader = new Device { Name = "Reader_1", TypeIdentifier = "System:Device.Identsystems/MV4xx" };
+            var rack = Item("Rack_0", "System:Rack.Identsystems/MV4xx", 0);
+            rack.Add(Item("Ident profile", null!, 1, builtIn: true)).Add(Item("I/O addresses", null!, 0, builtIn: true).At("Input", 8320, 16));
+            var head = Item("Reader_1", "OrderNumber:6GF3 5**-*****/V1.0", 1);
+            head.Add(Item("Card", "OrderNumber:6GF3 000/V1.0", 7));
+            reader.Add(rack);
+            reader.Add(head);
+            project.UngroupedDevicesGroup.Devices.Add(reader);
+            var rows = Hw("{\"what\":\"modules\"}")["modules"]![0]!["modules"]!.AsArray();
+            Assert.Equal(new[] { "0 Rack_0 %I8320…8321", "1 Reader_1 ", "1.7 Card " }, rows.Select(r => r!["slot"] + " " + r["name"] + " " + r["addresses"]?[0]).ToArray());
+        }
+
+        [Fact]
+        public void A_station_that_does_not_answer_is_said_and_unknown_is_never_not_fail_safe()
+        {
+            var a = IoStation("Station_A", "192.168.0.10", 10);
+            var busy = IoStation("Station_B", "192.168.0.11", 11);
+            busy.DeviceItems.First(i => i.Name == "DI_1").DeviceItems.First().AddressesBusy = true;
+            var unsure = a.DeviceItems.First(i => i.Name == "DI_1").DeviceItems.First();
+            unsure.AttributesBusy = unsure.AttributeInfosBusy = true;
+            project.UngroupedDevicesGroup.Devices.Add(a);
+            project.UngroupedDevicesGroup.Devices.Add(busy);
+            var stations = Hw("{\"what\":\"modules\"}")["modules"]!.AsArray();
+            Assert.Equal("not available", stations[0]!["modules"]!.AsArray().Single(m => m!["name"]!.GetValue<string>() == "DI_1")!["fail_safe"]!.GetValue<string>());
+            Assert.Contains("TIA Portal is busy", stations[1]!["not_read"]!.GetValue<string>());
+            // the only station asked for does not answer: an error, not an empty list
+            var (error, text) = Ask(server, "tia_list_hardware", "{\"station\":\"Station_B\",\"what\":\"modules\"}");
+            Assert.True(error);
+            Assert.Contains("could not be read", text);
+        }
+
+        [Fact]
+        public void A_big_project_is_cut_at_whole_stations_and_a_wrong_name_is_an_error()
+        {
+            for (var i = 0; i < 60; i++) project.UngroupedDevicesGroup.Devices.Add(IoStation("Station_" + i.ToString("00"), "192.168.1." + i, i));
+            var answer = Hw("{\"what\":\"modules\"}");
+            Assert.Equal(40, answer["modules"]!.AsArray().Count);      // 3 modules each: 120
+            Assert.Contains("go on with from=41", answer["left_out"]!.GetValue<string>());
+            Assert.Equal(20, Hw("{\"what\":\"modules\",\"from\":41}")["modules"]!.AsArray().Count);
+            Assert.Contains("No station or module is named 'Nowhere'", Ask(server, "tia_list_hardware", "{\"station\":\"Nowhere\"}").text);
+            Assert.True(Ask(server, "tia_list_hardware", "{\"what\":\"rooms\"}").isError);
+        }
+
+        [Fact]
+        public void A_project_without_devices_says_so() => Assert.Contains("no devices", Hw()["note"]!.GetValue<string>());
+    }
+}

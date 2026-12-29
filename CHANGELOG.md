@@ -25,6 +25,9 @@ several blocks write that name, the answer lists them. A bit wired to an in/out 
 **A project that is not compiled, for example just upgraded.** The first search compiles each block it could not read otherwise; every later search then compiled and read some of them again (26 blocks, 90 s each time, on a real
 project in V21). Now a block is read again only when it changed, and the progress text says how many had to be compiled.
 
+**The hardware as a list, read only.** `tia_list_hardware` answers "which modules are in this station, with which order number, firmware and address?": the stations of the project, the modules of one or all of them
+with their I/O addresses and whether they are fail-safe, and the network: IP addresses, PROFINET names, IO systems, and IP addresses used twice.
+
 **Six more things worth a look, offline.** `offline_check` with `what='odd_logic'`, and `what='all'` and *Worth a look* with it, name a timer with time 0, an output that is set and nowhere reset, an output that can never be
 on because one bit is asked both on and off, an output assigned twice in one SCL block, on and off limits that overlap, and one timer called in two places. It is a list to check: each can be on purpose.
 

@@ -18,7 +18,9 @@ namespace TiaMcpBridge.Tia
         public const string LibraryTypeInstanceInfo = "Siemens.Engineering.Library.Types.LibraryTypeInstanceInfo";
         public const string SoftwareContainer = "Siemens.Engineering.HW.Features.SoftwareContainer";
 
-        public static readonly string[] All = { TiaPortal, TiaPortalMode, Compilable, SafetyAdministration, LibraryTypeInstanceInfo, SoftwareContainer };
+        public const string NetworkInterface = "Siemens.Engineering.HW.Features.NetworkInterface";
+
+        public static readonly string[] All = { TiaPortal, TiaPortalMode, Compilable, SafetyAdministration, LibraryTypeInstanceInfo, SoftwareContainer, NetworkInterface };
 
         /// <summary>The names the loaded Openness API does not have.</summary>
         public static List<string> Missing() => All.Where(n => OpennessRuntime.FindType(n) == null).ToList();

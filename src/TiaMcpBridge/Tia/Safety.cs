@@ -456,7 +456,7 @@ namespace TiaMcpBridge.Tia
 
         static readonly string[] FParameters = { "Failsafe_FDestinationAddress", "Failsafe_FSourceAddress" };
 
-        static bool IsFModule(object item)
+        internal static bool IsFModule(object item)
         {
             // Asking for the two F-parameters is about 3x faster than GetAttributeInfos, which costs a call into TIA Portal per
             // attribute name (V20, Line1_Clean_Test, 1005 device items: 4.0 s against 11.5-13.2 s, the same 60 F modules;

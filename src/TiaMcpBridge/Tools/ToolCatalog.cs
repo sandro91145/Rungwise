@@ -235,6 +235,20 @@ Rules:
                 },
                 new Tool
                 {
+                    Name = "tia_list_hardware",
+                    Title = "List hardware",
+                    Description = "Lists the hardware in the project: its stations; with 'station' the modules (order number, firmware, I/O addresses, " +
+                                  "fail-safe) and network (IP, PROFINET name, IO system).",
+                    InputSchema = new Schema()
+                        .Str("station", "Station or CPU name, or a part of it.")
+                        .Str("what", "Default: stations; with 'station' all. network: also IPs used twice.", false, "stations", "modules", "network", "all")
+                        .Int("from", "First row, for the next page.")
+                        .Int("limit", "Most rows.")
+                        .Build(),
+                    Handler = a => Hardware.List(s, a.Str("station"), a.Str("what"), a.Int("from"), a.Int("limit")),
+                },
+                new Tool
+                {
                     Name = "tia_add_device",
                     Title = "Add device",
                     Description = "Adds a device (e.g. a CPU) to the project by type identifier, e.g. 'OrderNumber:6ES7 516-3AN02-0AB0/V2.9' " +
@@ -318,7 +332,7 @@ Rules:
                         .Int("number", "Block number for the one NEW block this source creates (default: TIA Portal picks the next free one).")
                         .Bool("allow_language_change", "Allow replacing an existing LAD/FBD/GRAPH/STL block with this source (its networks are lost). " +
                               "Only set this after the user explicitly confirmed it.", false)
-                        .Bool("allow_without_backup", "Replace a block even when no backup of it can be made. ONLY after the user explicitly agreed to lose its current version for good.", false)
+                        .Bool("allow_without_backup", "Replace even when no backup can be made. ONLY after the user explicitly agreed to lose its current version for good.", false)
                         .Build(),
                     Handler = a => PlcOps.WriteSource(s, s.ResolvePlc(a.Str("plc")), a.Str("source", true), a.Str("source_name"),
                         a.Str("source_type"), a.Bool("keep_source", false), a.Bool("compile", true), a.Bool("allow_language_change", false), Staging.ReviewMode,
@@ -381,7 +395,7 @@ Rules:
                         .Str("plc", "PLC name. Default: the PLC the backup was taken in.")
                         .Bool("allow_other_project", "Allow a backup taken in another project (also another copy of this one) or another PLC. ONLY when the user explicitly asked to bring that backup into this project or PLC.", false)
                         .Bool("compile", "Compile the restored block and return the result.", true)
-                        .Bool("allow_without_backup", "Replace a block even when no backup of it can be made. ONLY after the user explicitly agreed to lose its current version for good.", false)
+                        .Bool("allow_without_backup", "Replace even when no backup can be made. ONLY after the user explicitly agreed to lose its current version for good.", false)
                         .Build(),
                     Handler = a => PlcOps.RestoreBackup(s, PlcOps.BackupPlc(s, a.Str("id", true), a.Str("plc")), a.Str("id", true), a.Bool("allow_other_project", false), Staging.ReviewMode, a.Bool("compile", true), a.Bool("allow_without_backup", false)),
                 },
@@ -399,7 +413,7 @@ Rules:
                         .Str("operand", "What to look for, e.g. DI_Start, \"Motor_DB\".Speed, #Fault or %Q4.0. Quotes and # are optional; with # only locals match.", true)
                         .Str("plc", "Only this PLC (default: all PLCs).")
                         .Bool("contains", "Also match operands that merely contain the text.", true)
-                        .Int("limit", "Most usages to return (default: up to 200, as many as keep the answer short).", 200)
+                        .Int("limit", "Most usages to return (default: up to 200).", 200)
                         .Build(),
                     Handler = a => (object)NoPlc(s, a, "usages") ?? XrefIndex.Find(s, a.Str("plc"), a.Str("operand", true), a.Bool("contains", true), a.Int("limit")),
                 },
@@ -481,7 +495,7 @@ Rules:
                         .Str("kind", "What the XML contains.", true, "block", "type", "tagtable")
                         .Str("folder", "Target folder, e.g. 'Conveyors/Motors' (created if missing).")
                         .Str("plc", PlcArg)
-                        .Bool("allow_without_backup", "Replace a block even when no backup of it can be made. ONLY after the user explicitly agreed to lose its current version for good.", false)
+                        .Bool("allow_without_backup", "Replace even when no backup can be made. ONLY after the user explicitly agreed to lose its current version for good.", false)
                         .Build(),
                     Handler = a => PlcOps.ImportXml(s, s.ResolvePlc(a.Str("plc")), a.Str("kind", true), a.Str("xml", true), a.Str("folder"), review: Staging.ReviewMode, allowWithoutBackup: a.Bool("allow_without_backup", false)),
                 },
@@ -711,8 +725,8 @@ Rules:
                               "offline_read_networks. Per item folder, type, number, language, networks (GRAPH: steps and transitions; SCL: lines), an " +
                               "instance DB's block, and the file. Library links hold no code: only their callers and instance DBs can be read.",
                 InputSchema = new Schema()
-                    .Str("export", "The export folder's name or path; optional when only one is open.")
-                    .Str("plc", "PLC folder name; optional when the export holds one PLC.")
+                    .Str("export", "Export name or path; optional when only one is open.")
+                    .Str("plc", "PLC folder; optional when there is one PLC.")
                     .Str("folder", "Only items in this folder (and below), e.g. 'Line A/Conveyors'.")
                     .Str("name_contains", "Only items whose name contains this text.")
                     .Bool("include_types", "Also list PLC data types (and library types).", true)
@@ -732,8 +746,8 @@ Rules:
                               "condition uses. DBs and data types: members. Safety (F) blocks show their code.",
                 InputSchema = new Schema()
                     .Str("name", "Block, data type, tag table or library link name.", true)
-                    .Str("export", "The export folder's name or path; optional when only one is open.")
-                    .Str("plc", "PLC folder name; optional when the export holds one PLC.")
+                    .Str("export", "Export name or path; optional when only one is open.")
+                    .Str("plc", "PLC folder; optional when there is one PLC.")
                     .Int("from", "First network (SCL: line, DB: member, tag table: tag) to read.")
                     .Int("to", "Last one to read (default: networks from, others the end).")
                     .Int("from_line", "In one long STL network (from): first line.")
@@ -752,12 +766,12 @@ Rules:
                               "search of a PLC reads all its files.",
                 InputSchema = new Schema()
                     .Str("operand", "What to look for, e.g. Conveyor_Run, \"Line_Data\".cycleCount, #Fault, %Q10.0 or a block name. Quotes and # are optional; with # only locals match.", true)
-                    .Str("export", "The export folder's name or path; optional when only one is open.")
-                    .Str("plc", "Only this PLC folder (default: all PLCs of the export).")
+                    .Str("export", "Export name or path; optional when only one is open.")
+                    .Str("plc", "Only this PLC folder (default: all).")
                     .Bool("contains", "Also match operands that merely contain the text.", true)
-                    .Int("limit", "Most usages to return (default: up to 200, as many as keep the answer short).", 200)
-                    .Str("other_plc", "Two lines side by side: a second PLC of this export (or of other_export).")
-                    .Str("other_export", "Two lines side by side: a second export folder (name or path; opened if needed).")
+                    .Int("limit", "Most usages to return (default: up to 200).", 200)
+                    .Str("other_plc", "Side by side: a second PLC of this export (or of other_export).")
+                    .Str("other_export", "Side by side: a second export (name or path; opened if needed).")
                     .Build(),
                 Handler = a => string.IsNullOrWhiteSpace(a.Str("other_plc")) && string.IsNullOrWhiteSpace(a.Str("other_export"))
                     ? Offline.OfflineExports.FindReferences(a.Str("export"), a.Str("plc"), a.Str("operand", true), a.Bool("contains", true), a.Int("limit"))
@@ -767,7 +781,7 @@ Rules:
             {
                 Name = "offline_check",
                 Title = "Check a whole export (offline)",
-                Description = "What in a whole opened export is worth a look, one kind of check per call (a list to check, not a verdict); start with " +
+                Description = "What in an opened export is worth a look, one kind per call (a list to check, not a verdict); start with " +
                               "what='all', then one kind for its full list; for one operand use offline_find_references. 'written_twice': outputs, memory " +
                               "and data written in more than one place (set/reset pairs left out, word moves counted). " +
                               "'never_used': tags, blocks, DBs and data types the program does not use. 'timers_and_limits': timer presets, GRAPH " +
@@ -780,15 +794,15 @@ Rules:
                               "double assignments, overlapping limits, timers called twice. No HMI, hardware or online values in an export.",
                 InputSchema = new Schema()
                     .Str("what", "The kind of check.", true, "written_twice", "never_used", "timers_and_limits", "graph", "why_off", "call_tree", "safety", "interlocks", "odd_logic", "all")
-                    .Str("export", "The export folder's name or path; optional when only one is open.")
-                    .Str("plc", "The PLC folder (needed when the export holds several PLCs).")
-                    .Int("limit", "Maximum number of rows (default: 100; call_tree: 200 lines).")
+                    .Str("export", "Export name or path; optional when only one is open.")
+                    .Str("plc", "PLC folder (needed when several).")
+                    .Int("limit", "Most rows (default: 100; call_tree: 200).")
                     .Int("from", "call_tree: the first line to show, for the next page.")
                     .Str("operand", "why_off: the bit to trace: Conveyor_Run, %Q10.0, or a block's own Counter#fault.")
-                    .Str("other_plc", "timers_and_limits: a second PLC of the export (or of other_export) to show side by side.")
-                    .Str("other_export", "timers_and_limits: a second export folder (name or path) to show side by side.")
-                    .Bool("include_values", "written_twice: also list words written only by moves and arithmetic (MOVE, T, ADD …, GRAPH :=) and elements written through a variable index, often on purpose.", false)
-                    .Str("format", "what='all' only: 'markdown' gives a short table to paste into a ticket or an email.", false, "json", "markdown")
+                    .Str("other_plc", "timers_and_limits: a second PLC (of other_export, if given), side by side.")
+                    .Str("other_export", "timers_and_limits: a second export (name or path), side by side.")
+                    .Bool("include_values", "written_twice: also words written only by moves and arithmetic, and elements written through a variable index; often on purpose.", false)
+                    .Str("format", "what='all' only: 'markdown' gives a short table for a ticket.", false, "json", "markdown")
                     .Build(),
                 Handler = a =>
                 {
@@ -808,8 +822,8 @@ Rules:
                               "first; a member without a start value of its own counts as the block's default.",
                 InputSchema = new Schema()
                     .Str("name", "The function block, e.g. Bypass_Ctrl.", true)
-                    .Str("export", "The export folder's name or path; optional when only one is open.")
-                    .Str("plc", "The PLC folder (needed when the export holds several PLCs).")
+                    .Str("export", "Export name or path; optional when only one is open.")
+                    .Str("plc", "PLC folder (needed when several).")
                     .Int("limit", "Maximum number of instance DBs that differ to list (default: 50).")
                     .Build(),
                 Handler = a => Offline.OfflineCompare.Instances(a.Str("export"), a.Str("plc"), a.Str("name", true), a.Int("limit")),
@@ -827,15 +841,15 @@ Rules:
                 InputSchema = new Schema()
                     .Str("left", "Export folder name or path (optional when only one export is open).")
                     .Str("right", "The other export folder name or path; leave out to compare two PLCs of the left export.")
-                    .Str("left_plc", "PLC folder on the left (needed when that export holds several PLCs).")
+                    .Str("left_plc", "PLC folder on the left (needed when several).")
                     .Str("right_plc", "PLC folder on the right.")
                     .Str("name", "One block, data type, tag table or library link: list its differences.")
                     .Str("match", "'folder' (default): pair objects with the same folder and name; 'name': the same name in any folder.", false, "folder", "name")
                     .Int("from", "First changed object to list (1-based), for the next page of a big compare.")
                     .Int("to", "Last changed object to list (default: from + 199).")
-                    .Bool("code_only", "SCL and STL code only: leave out changes to comments and blank lines (logic changes first).", false)
+                    .Bool("code_only", "SCL and STL: leave out changes to comments and blank lines.", false)
                     .Bool("brief", "For the shift: at most 30 lines, safety first, then logic, values, structure, comments.", false)
-                    .Str("rename", "Mirror lines whose names differ only by a part: 'L1_=L2_' (several with ';') reads that part of the left side's names as the right side's, in object names and inside the files, so they pair and only real differences show.")
+                    .Str("rename", "Mirror lines whose names differ by a part: 'L1_=L2_' (several with ';') reads that part of the left's names as the right's, also inside the files, so only real differences show.")
                     .Str("format", "'markdown': a table for a ticket.", false, "json", "markdown")
                     .Build(),
                 Handler = a =>

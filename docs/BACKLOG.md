@@ -307,6 +307,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* GSD devices without an order number, modules without addresses, sub-slots, a device in no IO system, two devices with the same IP address (say so), devices TIA Portal shows as "ungrouped". An attribute that is missing is "not available", never empty without a word.
   - *Done when:* Compared by hand with TIA Portal's device view for one PLC station, one I/O station and one GSD device; times for the short list and the full one on 69 devices are here; the answer stays small enough for one reply or is cut with a clear note.
   - *Not in it:* Online data (what is really plugged in), diagnostics, and any change; that is item 26.
+  *Progress (2026-12-29):* `tia_list_hardware` is written and tested on made-up stations (`HardwareTests`), after `HwProbe show` had shown what V20 answers. Still to do: compare with TIA Portal by hand (PLC, I/O station, GSD device) and the times on 69 devices.
 - [ ] **28. Ports: list and checks, read only** `hardware` `only reads` (the owner, 2026-12-29; comes right after 15 and shares its walk through the hardware.)
   - **`tia_list_ports`:** one row per PROFINET port: device, interface, port, partner ports (`NetworkPort.ConnectedPorts`), and the
     attributes the port really has: `PortActivation`, `TransmissionRateAndDuplex`, `TransmissionRateAutoNegotiation`,
@@ -662,6 +663,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 04:18 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvC\TiaMcpBridge.exe` · commit cd01512 (v0.15.0-rc.2-55-gcd01512)
 - 2026-12-29 04:38 UTC · V20 Whitelist **removed** Entry (14) (hash DSQaclKO...), V21 AllowList **removed** Entry (4) (hash DSQaclKO...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvC\TiaMcpBridge.exe`
 - 2026-12-29 04:40 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvD\TiaMcpBridge\TiaMcpBridge.exe` · commit 3726d15 (v0.15.0-rc.2-56-g3726d15)
+- 2026-12-29 05:13 UTC · V20 Whitelist added, V21 AllowList added · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 89d9a85 (v0.15.0-rc.2-60-g89d9a85)
 
 ## Questions for the reviewer
 
