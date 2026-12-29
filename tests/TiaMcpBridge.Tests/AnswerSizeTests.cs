@@ -238,11 +238,22 @@ namespace TiaMcpBridge.Tests
         public void Many_finished_changes_leave_the_pending_ones_in_the_answer()
         {
             Staging.Forced = true;
-            var ids = Enumerable.Range(0, 260).Select(i => Call("tia_write_tags", new JsonObject { ["table"] = "Review_Table_" + i,
+            string Stage(int i) => Call("tia_write_tags", new JsonObject { ["table"] = "Review_Table_" + i,
                 ["tags"] = new JsonArray(new JsonObject { ["name"] = "Reviewed_Valve_" + i, ["data_type"] = "Bool", ["address"] = "%M" + (10 + i) + ".0",
                                                           ["comment"] = "A long comment so that each change takes some room in the answer " + i }) })
-                .answer!["pending_change"]!["id"]!.GetValue<string>()).ToList();
-            foreach (var id in ids.Take(250)) Call("tia_discard_pending_change", new JsonObject { ["id"] = id });
+                .answer!["pending_change"]!["id"]!.GetValue<string>();
+            // 249 more finished ones as copies of the first one's files: staged one by one, each call reads all before it (4 minutes, 2026-12-29)
+            var first = Stage(100);
+            Call("tia_discard_pending_change", new JsonObject { ["id"] = first });
+            var finished = Staging.Find(first);
+            for (var i = 101; i < 350; i++)
+            {
+                var copy = first + "_" + i;
+                File.WriteAllText(Path.Combine(finished.Dir, copy + ".json"), File.ReadAllText(finished.JsonPath).Replace(first, copy).Replace("Review_Table_100", "Review_Table_" + i));
+                File.Copy(finished.PayloadPath, Path.Combine(finished.Dir, copy + ".payload"));
+            }
+            for (var i = 0; i < 10; i++) Stage(i);
+            Assert.Equal(260, Staging.List().Count);
 
             var (answer, chars) = Call("tia_pending_changes", new JsonObject { ["all"] = true });
             Assert.True(chars < 60000, "pending changes: " + chars + " characters");
