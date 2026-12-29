@@ -503,7 +503,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Result (2026-12-29, 1454ce6):* **done.** **V20 and V21, a project with three languages:** a tag and a constant with a comment in two languages; one text changes only the editing language, a text for one language only that one, the others stay; a language
     the project does not have is refused with the list of those it has; the table deleted and restored comes back with the last values and all comments (V21 and V20). **F-CPU copy, V20 (nothing saved):** a constant changed with its user named, 80 s the first time
     (939 objects read for the index), then 19 s; the used table refused in 8 s, deleted after its user was gone. Only the F-OB cannot be read there, and it does not block the change. The line under *Pending changes* counted only tags; it counts constants too now.
-- [ ] **24. Put the other languages back after a source replaced a block** `changes` `changes projects` Changes a project: rules above. When a text cannot be placed for certain, leave it out and say so.
+- [x] **24. Put the other languages back after a source replaced a block** `changes` `changes projects` Changes a project: rules above. When a text cannot be placed for certain, leave it out and say so.
   - **Put the texts in other languages back after a source replaced a block** (reviewer, 2026-12-24, from bug 114): until then the answer says which are lost. It needs a
     second import, and old texts must not end up on the wrong member or network.
   - *What it gives:* Comments and titles in a second language survive when Claude replaces an SCL block.
@@ -512,6 +512,9 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* A renamed or moved member, two members with the same name in different structures, a comment whose meaning changed with the code, the second import failing after the first went in (the block must stay usable, with its backup named).
   - *Done when:* A block in two languages comes back with every text that belongs to an unchanged member, nothing on a wrong one, on V20 and V21.
   - *Not in it:* Texts inside the SCL code: they exist only once.
+  - *Result (2026-12-29, b2f6813):* **done.** A text goes back only when the member (whole path and data type) or the network (by its content, never its place) is the same **and** its text in the editing language is the same as before; everything else is named in the
+    answer. When the second import fails, the block stays as the source made it (tested). **V20 and V21, a project with three languages:** a function block, a data block, a data type and an STL block, each replaced by changed source: 24 texts back in German and
+    Portuguese, in the right places also with a new network in front; a comment with another meaning and a removed member left out and named; all compile. Each replace took under a second.
 - [ ] **25. SCL: replace one region or a few lines** `changes` `changes projects` instead of the whole source (from the README's roadmap). Changes a project: rules above. The rest of the block must stay the same to the letter; refuse when the old text is
   not found exactly once; compare in *Review first* as for networks.
   - *What it gives:* Claude changes three lines in a block with 2,000 lines, and you review three lines.
@@ -765,6 +768,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 10:22 UTC · V20 Whitelist **removed** Entry (19) (hash LF7GcfWP...), V21 AllowList **removed** Entry (7) (hash LF7GcfWP...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvN\TiaMcpBridge\TiaMcpBridge.exe`
 - 2026-12-29 10:42 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvP\TiaMcpBridge\TiaMcpBridge.exe` · commit 1454ce6 (v0.15.0-rc.2-99-g1454ce6)
 - 2026-12-29 10:42 UTC · V20 Whitelist **removed** Entry (20) (hash 0PQrdmzK...), V21 AllowList **removed** Entry (8) (hash 0PQrdmzK...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvO\TiaMcpBridge\TiaMcpBridge.exe`
+- 2026-12-29 11:23 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvQ\TiaMcpBridge\TiaMcpBridge.exe` · commit b2f6813 (v0.15.0-rc.2-104-gb2f6813)
+- 2026-12-29 11:23 UTC · V20 Whitelist **removed** Entry (21) (hash pkkL4w6M...), V21 AllowList **removed** Entry (9) (hash pkkL4w6M...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvP\TiaMcpBridge\TiaMcpBridge.exe`
 
 ## Questions for the reviewer
 
@@ -796,7 +801,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   *Finished 2026-12-29:* after the next restart of Windows `C:\Projects\ZZ_Small_Test.vhdx` can be deleted (detaching it before needs an administrator). Until then `T:` holds only the test's own files.
   `'create vdisk file=C:\Projects\ZZ_Small_Test.vhdx maximum=64 type=fixed','select vdisk file=C:\Projects\ZZ_Small_Test.vhdx','attach vdisk','create partition primary','format fs=ntfs quick label=ZZ_Small','assign letter=T' | Set-Content $env:TEMP\zz-small.txt -Encoding ascii; diskpart /s $env:TEMP\zz-small.txt`
   The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-a6e199e` (`.mcpb` and `.zip`; it also closes bugs 157, 158 and 160, tag tables with constants). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-b2f6813` (`.mcpb` and `.zip`; it also closes bugs 157, 158 and 160, tag tables with constants). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.
