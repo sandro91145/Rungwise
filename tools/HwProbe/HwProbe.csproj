@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- A developer probe, not shipped and not in TiaMcpBridge.sln: reads only, except "plug", "kinds" and "undo" (own stations in a _Test project, never saved): times how the bridge tells F modules and PLC software apart in the hardware of the open
+  <!-- A developer probe, not shipped and not in TiaMcpBridge.sln: reads only, except "plug", "kinds", "limits" and "undo" (own stations in a _Test project, never saved): times how the bridge tells F modules and PLC software apart in the hardware of the open
        project (path must contain _Test), for the backlog item "Three slow Openness reads".
        Builds only where TIA Portal V20 is installed. -->
   <PropertyGroup>
