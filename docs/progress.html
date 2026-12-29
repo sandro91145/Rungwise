@@ -191,9 +191,9 @@ details.fin[open] summary::before{content:"▾ "}
 <script>
 {
 /* ===== DATA: edit here when items finish. An item: [text, who ("vm" | "you"), done day or ""] ===== */
-const ASOF="29 Dec, 17:20 UTC · work now in Rungwise";
-const FIGS=[["1099","tests passing"],["460","backlog items done"],["9","open for the VM"],["2","of your tasks"],["986","commits since v0.14.2"]];
-const DAYS=[["4 Dec",48],["5 Dec",3],["6 Dec",17],["7 Dec",139],["8 Dec",23],["9 Dec",7],["10 Dec",73],["13 Dec",3],["14 Dec",95],["17 Dec",55],["18 Dec",92],["19 Dec",13],["20 Dec",21],["21 Dec",27],["22 Dec",13],["23 Dec",13],["24 Dec",16],["28 Dec",16],["29 Dec",29]];
+const ASOF="29 Dec, 17:31 UTC · work now in Rungwise";
+const FIGS=[["1100","tests passing"],["461","backlog items done"],["9","open for the VM"],["2","of your tasks"],["988","commits since v0.14.2"]];
+const DAYS=[["4 Dec",48],["5 Dec",3],["6 Dec",17],["7 Dec",139],["8 Dec",23],["9 Dec",7],["10 Dec",73],["13 Dec",3],["14 Dec",95],["17 Dec",55],["18 Dec",92],["19 Dec",13],["20 Dec",21],["21 Dec",27],["22 Dec",13],["23 Dec",13],["24 Dec",16],["28 Dec",16],["29 Dec",30]];
 const OPEN=9;
 /* What the VM works on, looked up at every check, and its session: [item exactly as in the list, so that it is marked there; when; link]. A new session after a restart has a new link. */
 const NOW=["Open inputs that make no difference are no longer reported","16:10 UTC","https://claude.ai/code/session_01Peh7jRm5quJ5hiagbXWUYR"];
@@ -215,7 +215,6 @@ const COLS=[
    [what to do, how long, group, what it unlocks for the VM ("" when nothing)] */
 const YOU=[
  ["Start one simulated PLC named ZZ_Sim in PLCSIM Advanced (online access: PLCSIM / Softbus); a question about a licence is yours to answer","1 min","1","start testing on a simulated PLC (point 27)"],
- ["Look at the Ports drawing in the app: choose the 16-port switch, click ports 1 and 7","1 min","2","finish the look at points 15 and 28 (the lists are compared already)"],
  ["When convenient: open the password-protected archive once more with the next build; after a wrong password the Log on window should come again by itself","5 min","2","confirm the fix of bug 169"],
 ];
 const YOU_GROUPS={"1":"On the VM: unblocks the VM's work","2":"Short tests with the newest build (C:\\TIA-MCP-builds, the newest folder)","3":"Decisions"};
@@ -232,7 +231,7 @@ const LABELS=[
  [31, "Tag addresses beyond the CPU’s memory", "changes", "safety guard"],
  [33, "Exact drawings for each device type", "hardware", "devices with ports first"],
  [34, "Clean-up button for old backups, in the app", "app", "deletes only backups"]];
-const WAITS=[["Testing on a simulated PLC (PLCSIM Advanced)","waits for you to start ZZ_Sim"],["Hardware list: modules, addresses, IPs","waits for your look"],["Port list with checks","waits for your look"]];
+const WAITS=[["Testing on a simulated PLC (PLCSIM Advanced)","waits for you to start ZZ_Sim"]];
 /* percent per estimate, null = not asked yet. Add a day only when an estimate changes, with a reason in the report; tools/bug-count.py says when a week has passed */
 const ABILITY={days:["2026-12-07","2026-12-19","2026-12-24"],rows:[
  ["Reviewing code, overall",[70,80,83]],
@@ -243,7 +242,7 @@ const ABILITY={days:["2026-12-07","2026-12-19","2026-12-24"],rows:[
  ["Changing code (not safety)",[null,null,80]],
 ]};
 /* written by tools/bug-count.py from docs/BUGS.md; do not edit by hand */
-const BUGS={"weeks": [{"from": "2026-12-06", "to": "2026-12-06", "found": [5, 5, 0], "new": 0, "owner": 0, "fixed": 10}, {"from": "2026-12-07", "to": "2026-12-13", "found": [12, 11, 3], "new": 2, "owner": 0, "fixed": 26}, {"from": "2026-12-14", "to": "2026-12-20", "found": [13, 17, 3], "new": 14, "owner": 1, "fixed": 33}, {"from": "2026-12-21", "to": "2026-12-27", "found": [16, 23, 11], "new": 15, "owner": 7, "fixed": 50}, {"from": "2026-12-28", "to": "2027-01-03", "found": [19, 27, 6], "new": 17, "owner": 8, "fixed": 50}], "open": [["serious", "The module list marks a module as fail-safe as a whole when only one part of it is: a valve terminal's ordinary coil outputs look fail-safe too (the safety guard goes by part and is not affected)"], ["serious", "The port list gives an unconnected fibre port the cable \"FO_Standard_Cable_9\", while TIA Portal shows no cable name there"]], "total": 171};
+const BUGS={"weeks": [{"from": "2026-12-06", "to": "2026-12-06", "found": [5, 5, 0], "new": 0, "owner": 0, "fixed": 10}, {"from": "2026-12-07", "to": "2026-12-13", "found": [12, 11, 3], "new": 2, "owner": 0, "fixed": 26}, {"from": "2026-12-14", "to": "2026-12-20", "found": [13, 17, 3], "new": 14, "owner": 1, "fixed": 33}, {"from": "2026-12-21", "to": "2026-12-27", "found": [16, 23, 11], "new": 15, "owner": 7, "fixed": 50}, {"from": "2026-12-28", "to": "2027-01-03", "found": [19, 28, 6], "new": 18, "owner": 9, "fixed": 51}], "open": [["serious", "The module list marks a module as fail-safe as a whole when only one part of it is: a valve terminal's ordinary coil outputs look fail-safe too (the safety guard goes by part and is not affected)"], ["serious", "The port list gives an unconnected fibre port the cable \"FO_Standard_Cable_9\", while TIA Portal shows no cable name there"]], "total": 172};
 /* ===== end of DATA ===== */
 
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
