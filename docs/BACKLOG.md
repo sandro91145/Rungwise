@@ -433,6 +433,10 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* `A/B` as one folder beside `A` with `B` inside it; names with a backslash or with the escape sign itself; the folders remembered for restored blocks; pending changes staged before this change; the app's tree.
   - *Done when:* Create, list, read, write, copy, delete and restore work in both kinds of folder in the same project, on V20 and V21, and every old path in the tests still works.
   - *Not in it:* Renaming folders.
+  - *Decided (2026-12-29):* an escape. A slash inside a name is written `%2F`, a backslash `%5C` (`%25` for a percent sign only where it would read as one of these). Not a list of names: `folder` would become another type in every tool, and a path
+    copied from a list would not fit. Not `\/`: `\` already separates folders. Not `//`: it cannot tell a slash at the end of one name from one at the start of the next. An old path changes only if a folder's name really holds `%2F`, `%5C` or `%25`.
+  - *So far (2026-12-29, 953cda3):* **V20 done** on the big copy: `ZZ_Slash/Pumps` as one folder next to `Pumps` inside `ZZ_Slash`; write, list, read, copy into both, delete, delete the folder, restore (the folder was made again): each time the right one.
+    The app's tree shows the real names and needed nothing. **Open: the same round on V21** (`slash20.ps1`), when the four-hour run of item 9 has ended (about 09:13 UTC; one TIA Portal at a time).
 - [ ] **21. Open a project archive** `app` Into a new, empty folder that the user names; refuse a folder that has files; the archive itself is never changed.
   - **Open a project archive** (from *Opening projects, the odd cases*, 2026-12-07): `tia_open_project` refuses a
     `.zap*` and tells the user to retrieve it in TIA Portal. Openness can retrieve it (`Projects.Retrieve` into a folder),
@@ -713,6 +717,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 06:29 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvI\TiaMcpBridge\TiaMcpBridge.exe` · commit 369ef19 (v0.15.0-rc.2-71-g369ef19)
 - 2026-12-29 08:03 UTC · V20 Whitelist added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvJ\TiaMcpBridge\TiaMcpBridge.exe` · commit 787b478 (v0.15.0-rc.2-81-g787b478)
 - 2026-12-29 08:05 UTC · V20 Whitelist **removed** Entry (15) (hash cUHXoadU...), V21 AllowList **removed** Entry (5) (hash cUHXoadU...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvI\TiaMcpBridge\TiaMcpBridge.exe`
+- 2026-12-29 08:17 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvK\TiaMcpBridge\TiaMcpBridge.exe` · commit 953cda3 (v0.15.0-rc.2-85-g953cda3)
+- 2026-12-29 08:21 UTC · V20 Whitelist **removed** Entry (16) (hash +Y99MRh9...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvJ\TiaMcpBridge\TiaMcpBridge.exe`
 
 ## Questions for the reviewer
 
@@ -737,7 +743,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   *Finished 2026-12-29:* after the next restart of Windows `C:\Projects\ZZ_Small_Test.vhdx` can be deleted (detaching it before needs an administrator). Until then `T:` holds only the test's own files.
   `'create vdisk file=C:\Projects\ZZ_Small_Test.vhdx maximum=64 type=fixed','select vdisk file=C:\Projects\ZZ_Small_Test.vhdx','attach vdisk','create partition primary','format fs=ntfs quick label=ZZ_Small','assign letter=T' | Set-Content $env:TEMP\zz-small.txt -Encoding ascii; diskpart /s $env:TEMP\zz-small.txt`
   The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-787b478` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-953cda3` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.
