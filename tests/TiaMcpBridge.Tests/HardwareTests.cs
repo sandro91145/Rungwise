@@ -489,13 +489,14 @@ namespace TiaMcpBridge.Tests
         public void IO_Link_ports_that_cannot_be_read_are_said_and_a_power_supply_is_no_master()
         {
             var device = new Device { Name = "Rack_1" };
-            device.Add(Item("Master_1", "OrderNumber:6ES7 137-6BD00-0BA0/V2.2", 3).With("TypeName", "CM 4xIO-Link"));
+            var one = device.Add(Item("Master_1", "OrderNumber:6ES7 137-6BD00-0BA0/V2.2", 3).With("TypeName", "CM 4xIO-Link"));
+            one.Add(Item("Master_1", null!, 1, true).With("PnSubslotNumber", 1).At("Input", 68, 256).At("Output", 68, 256)).Classification = "IoLinkModule";
             device.Add(Item("Supply_1", "GSD:GSDML-POWER.XML/M/1", 4).With("TypeName", "PS/3AC/24DC/40/IOL"));
             var lost = device.Add(Item("Lost_1", "GSD:GSDML-LINKS.XML/SM/1", 0).With("TypeName", "IOL_I_SI"));
             var found = TiaMcpBridge.Tia.IoLink.Of(device);
             Assert.Empty(found.Masters);
             Assert.Equal(2, found.Unread.Count);
-            Assert.Contains(found.Unread, u => u.StartsWith("Master_1:"));
+            Assert.Contains("Master_1: TIA Portal gives the ports of this master only as one whole, not one by one (%I68…99, %Q68…99)", found.Unread);
             Assert.Contains(found.Unread, u => u.StartsWith("IOL_I_SI:"));
             Assert.StartsWith("IO-Link: ", TiaMcpBridge.Tia.PortPictures.Read(device).Note);
         }

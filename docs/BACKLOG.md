@@ -841,7 +841,8 @@ They were written from the desk: where the project or TIA Portal shows something
     *Checked (V20, build 4ca5c0a, `_Test` copies):* Project A: all 17 devices, the same ports, order and masters as the raw reading (47.3 s for all 332 network ports and the IO-Link ports). Project B: 10 devices agree; on an eleventh (a 55510) no IO-Link module is
     plugged, and "cannot be read" was wrong for it: now "no IO-Link port is set up in the project".
   - *Siemens (2026-12-29, V20, `HwProbe iolink`, scratch project, nothing saved):* ET 200eco PN 6ES7 148-6JG00: each port is an item of the kind `IoLinkModule`, named "Port_1" as at the socket, its `TypeName` is the setting ("IO-Link 2I + PQI"), `ActivatePort1` on the head
-    switches it, `ConfigurationWithoutS7PCT` = False means S7-PCT may have a say. Built after that. Both S7-1200 CPUs (standard and fail-safe), a 1512C and a 1516F are plain `CPU`, so no check was fooled by a second kind. **Left:** the ET 200SP master (CM 4xIO-Link; `PlugNew` refused it, the reason is being looked for), the port by port comparison with the bridge itself, the owner's look.
+    switches it, `ConfigurationWithoutS7PCT` = False means S7-PCT may have a say. Built after that. Both S7-1200 CPUs (standard and fail-safe), a 1512C and a 1516F are plain `CPU`, so no check was fooled by a second kind. The bridge gives the same 8 and 4 ports of two such blocks.
+    ET 200SP, CM 4xIO-Link V1.0, V2.1 and V2.2: **one** item for all four ports, one address range (32 bytes in and out by default) and a number for the setting (`InputOrOutputType` = 147) that is not interpreted; so it is named with its addresses, without ports. **Left:** the owner's look.
   - *What can go wrong:* A submodule taken for a port that is none (a status or diagnostics part), port numbers that do not follow the sub-slot numbers, one submodule for several ports, ports set up in S7-PCT, whose devices TIA Portal does not know (say "set up in S7-PCT", guess nothing). Unknown stays unknown.
   - *Done when:* For one Siemens master and one of another maker, port by port the same as in TIA Portal's device view; the network ports are listed as before; the owner has looked at one.
   - *Not in it:* Parameters inside the sensor or valve on the port (they are in S7-PCT or the maker's tool), changing anything, online values.
@@ -1029,6 +1030,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 20:01 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 7c6c3ad (v0.15.0-rc.3-48-g7c6c3ad)
 - 2026-12-29 20:09 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit b47c5b1 (v0.15.0-rc.3-49-gb47c5b1)
 - 2026-12-29 20:10 UTC · V20 Whitelist refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge2\TiaMcpBridge.exe` · commit b47c5b1 (v0.15.0-rc.3-49-gb47c5b1)
+- 2026-12-29 20:15 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit cbb1824 (v0.15.0-rc.3-50-gcbb1824)
 
 ## Questions for the reviewer
 

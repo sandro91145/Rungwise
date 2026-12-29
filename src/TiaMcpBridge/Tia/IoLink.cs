@@ -13,6 +13,7 @@ namespace TiaMcpBridge.Tia
     /// has sub-slot 1, another's sub-slot 2. So the sub-slot is said, never a port number.
     /// Siemens' own masters (ET 200eco PN, tools/HwProbe iolink): each port is built in, of the kind IoLinkModule, named "Port_1" as at the socket, its
     /// setting is its TypeName ("IO-Link 2I + PQI"); ActivatePort1 on the head switches it off, ConfigurationWithoutS7PCT tells whether S7-PCT may have a say.
+    /// An ET 200SP master (CM 4xIO-Link V1.0 to V2.2) is one item for all four ports, with one address range: its ports are not known one by one.
     /// </summary>
     internal static class IoLink
     {
@@ -104,32 +105,37 @@ namespace TiaMcpBridge.Tia
             // the head of a device names what its modules have: only one with no master at all is open
             var head = named.FirstOrDefault(i => (Late.Str(i, "TypeIdentifier") ?? "").Contains("/DAP/"));
             foreach (var item in named.Where(i => i == head ? found.Masters.Count == 0 && named.Count == 1 : !found.Masters.Any(m => m.Item.Equals(i))))
-                found.Unread.Add(Late.Str(item, "Name") + (IsGsd(item) ? ": the name says IO-Link, but no IO-Link port is set up in the project" : ": the name says IO-Link, but its ports cannot be read here"));
+                found.Unread.Add(Late.Str(item, "Name") + (IsGsd(item) ? ": the name says IO-Link, but no IO-Link port is set up in the project" : ": TIA Portal gives the ports of this master only as one whole, not one by one" + Together(item)));
             return found;
         }
 
         static bool IsGsd(object item) => (Late.Str(item, "TypeIdentifier") ?? "").StartsWith("GSD", StringComparison.OrdinalIgnoreCase);
 
-        internal const string InPct = "may set up more on this port; the project does not show it";
+        internal const string InPct = "may set up more on these ports; the project does not show it";
 
         static void BuiltIn(object items, object head, List<Port> ports)
         {
             foreach (var item in Late.Items(Late.Get(items, "DeviceItems")))
             {
-                if (Hardware.IsA(item, "IoLinkModule"))
+                var number = Regex.Match(Late.Str(item, "Name") ?? "", @"^Port_(\d+)$");
+                if (number.Success && Hardware.IsA(item, "IoLinkModule"))
                 {
                     var port = Read(item, Hardware.Text(item, "TypeName") ?? Hardware.NotAvailable);
-                    var number = Regex.Match(port.Name ?? "", @"^Port_(\d+)$");
-                    if (number.Success)
-                    {
-                        port.Number = number.Groups[1].Value;
-                        port.Off |= Hardware.Text(head, "ActivatePort" + port.Number) == "False";
-                    }
+                    port.Number = number.Groups[1].Value;
+                    port.Off |= Hardware.Text(head, "ActivatePort" + port.Number) == "False";
                     port.Pct = Hardware.Text(item, "ConfigurationWithoutS7PCT") == "False";
                     ports.Add(port);
                 }
                 BuiltIn(item, head, ports);
             }
+        }
+
+        static string Together(object master)
+        {
+            var all = new Hardware.Module { Item = master };
+            foreach (var part in new[] { master }.Concat(Late.Items(Late.Get(master, "DeviceItems")))) all.Parts.Add(part);
+            var addresses = Hardware.Addresses(all);
+            return addresses.Count == 0 ? "" : " (" + string.Join(", ", addresses) + ")";
         }
 
         static Port Read(object item, string set)
@@ -148,12 +154,12 @@ namespace TiaMcpBridge.Tia
         internal static Dictionary<string, object> Describe(string station, Master master, bool full)
         {
             var row = new Dictionary<string, object> { ["station"] = station, ["master"] = master.Name, ["slot"] = master.Slot };
+            if (full && master.Ports.Any(p => p.Pct)) row["s7_pct"] = InPct;
             row["ports"] = !full ? master.Ports.Count : (object)master.Ports.Select(p =>
             {
                 var port = new Dictionary<string, object> { ["sub_slot"] = p.SubSlot ?? Hardware.NotAvailable, ["set_to"] = p.Set };
                 if (p.Number != null) port["port"] = p.Number;
                 if (p.Off) port["off"] = true;
-                if (p.Pct) port["s7_pct"] = InPct;
                 if (p.Addresses.Count > 0) port["addresses"] = p.Addresses;
                 if (p.FailSafe != false) port["fail_safe"] = p.FailSafe.HasValue ? true : (object)Hardware.NotAvailable;
                 return port;
