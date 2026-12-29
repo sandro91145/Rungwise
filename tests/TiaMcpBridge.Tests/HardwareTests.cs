@@ -378,7 +378,17 @@ namespace TiaMcpBridge.Tests
             var expected = Enumerable.Range(1, 16).Select(n => "P" + n + "R").ToArray();
             var rows = PortList("{\"station\":\"Switch_A\"}")["ports"]!.AsArray();
             Assert.Equal(expected.Select(p => "X1 " + p), rows.Select(p => p!["interface"] + " " + p["port"]!.GetValue<string>().Split(' ')[0]));
-            Assert.Equal(expected, PortPictures.Read(device).Ports.Select(p => p.Label));
+            // a module that is itself the port, and a communication module with an interface of its own
+            var self = device.Add(Item("Plug_17", "OrderNumber:6GK5 992-1AL00-8AA0", 6).With("Label", "P17R"));
+            self.Port = new NetworkPort(self);
+            var cp = device.Add(Item("CP_1", "OrderNumber:6GK7 543-1AX00-0XE0/V3.0", 7));
+            var pn = cp.Add(Item("Interface", null!, 1, builtIn: true).With("Label", "X1"));
+            pn.Interface = Net("192.168.0.9", false);
+            var at = pn.Add(Item("Port_1", null!, 1, builtIn: true).With("Label", "P18R"));
+            at.Port = new NetworkPort(at);
+            var picture = PortPictures.Read(device);
+            Assert.Equal(expected.Append("P17R").Append("P18R"), picture.Ports.Select(p => p.Label));
+            Assert.Equal("CP_1", Assert.Single(picture.Modules).Name);      // the ports are not drawn a second time as modules
         }
 
         [Fact]

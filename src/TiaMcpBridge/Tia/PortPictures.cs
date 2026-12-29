@@ -33,7 +33,7 @@ namespace TiaMcpBridge.Tia
                 Type = head == null ? null : Hardware.Text(head.Item, "TypeName"),
                 Article = head == null ? null : Hardware.OrderNumber(head.Item).order,
                 // a module in a module ("1.1": a bus adapter, a submodule of a GSD device) has no slot of its own on the rail
-                Modules = modules.Where(m => m != head && !(m.Slot ?? "").Contains(".") && !IsRail(m)).Select(m => new ModulePicture { Slot = m.Slot, Name = Late.Str(m.Item, "Name"), FailSafe = FailSafe(m) }).ToList(),
+                Modules = modules.Where(m => m != head && !(m.Slot ?? "").Contains(".") && !IsRail(m) && !IsPortOnly(m)).Select(m => new ModulePicture { Slot = m.Slot, Name = Late.Str(m.Item, "Name"), FailSafe = FailSafe(m) }).ToList(),
                 Ports = ports.Select(p => Picture(p, several)).ToList(),
             };
             picture.Kind = KindOf(head != null && Late.Str(head.Item, "Classification") == "CPU", picture.Article, picture.Modules.Count, picture.Ports.Count);
@@ -54,6 +54,11 @@ namespace TiaMcpBridge.Tia
             var order = (Hardware.OrderNumber(module.Item).order ?? "").Replace(" ", "");
             return order.StartsWith("6ES7590", StringComparison.OrdinalIgnoreCase) || order.StartsWith("6ES7390", StringComparison.OrdinalIgnoreCase);
         }
+
+        /// <summary>A port that is plugged in (an SFP or RJ45 module of a switch): it is drawn as a port, so not as a module beside the device too (the owner, 2026-12-29).
+        /// A communication module has ports as well, but with an interface of its own: it stays a module.</summary>
+        internal static bool IsPortOnly(Hardware.Module module) =>
+            module.Parts.Any(p => Late.GetService(p, OpennessNames.NetworkPort) != null) && module.Parts.All(p => Late.GetService(p, OpennessNames.NetworkInterface) == null);
 
         static bool FailSafe(Hardware.Module module)
         {
