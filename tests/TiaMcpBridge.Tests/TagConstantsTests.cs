@@ -232,6 +232,7 @@ namespace TiaMcpBridge.Tests
             Assert.Equal("5", Table()["constants"]![0]!["value"]!.GetValue<string>());
             Staging.Forced = false;
             Call("tia_apply_pending_change", new JsonObject { ["id"] = id });
+            Assert.StartsWith("1 tag and 2 constants written to Limits", Staging.Find(id).Result);
             Assert.Equal(2, Table()["constant_count"]!.GetValue<int>());
             Assert.Equal(2, Table()["tag_count"]!.GetValue<int>());
         }

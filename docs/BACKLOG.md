@@ -17,6 +17,8 @@ archive repository.
   - *What to build:* The rule in the reviewer's answer under *Questions for the reviewer*, in one place, called by import, restore, delete and later by writing; when a change is staged and again when it is applied. Compare the old table with the new one, so only constants that really change count.
   - *What can go wrong:* A constant used only inside a constant or an array bound of a data type or DB that a safety block uses. An index that is out of date. A table that is imported unchanged must not be refused.
   - *Done when:* A test for each way in (import, restore, delete, staged and direct, `allow_in_use`), each failing without the guard; a refusal seen on the F-CPU `_Test` copy, nothing saved; the bug line closed.
+  - *So far (2026-12-29, 1454ce6):* built (`TagConstants.Guard`), with tests for every way in, staged, applied and direct; three of them fail without the guard. **F-CPU copy, V20:** a constant that no safety block uses stays free, with every safety block read except the F-OB.
+    **Waits for the reviewer:** a refusal because a safety block uses the constant cannot be seen on the copies (see *Questions for the reviewer*).
   - *Not in it:* DBs and memory a safety block reads that the standard program writes: that is allowed in TIA Portal too.
 
 Labels after each title, for finding things (the order of the work stays the order of this list): `tests` hard tests of what is there; `review` finding faults and comparing;
@@ -482,7 +484,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *So far (2026-12-29, 2ce804f):* a test for each case. **F-CPU copy, V20:** a used block refused with its caller named, 18 s in a new bridge (finding the PLC and bringing the index up to date); after its caller was deleted, it went with a backup.
     On an F-CPU the answer always names the know-how protected F-OB as not read.
   - *Result (2026-12-29, 2ce804f):* the first delete with no index at all: 67 s on that copy (the index is built, and the wait says so); with one 14 to 18 s in a new bridge.
-- [ ] **23. User constants, and comments in every language** `changes` `changes projects` Changes a project: rules above.
+- [x] **23. User constants, and comments in every language** `changes` `changes projects` Changes a project: rules above.
   - **User constants:** the bridge neither lists nor writes a tag table's user constants (`PlcUserConstant`); the project
     has none, so nothing is lost today. A `constants` part in `tia_list_tags` / `tia_write_tags` would cover them.
   - **Comments in every project language:** `tia_write_tags` (like the other tools) writes a comment in the editing
@@ -494,7 +496,13 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Done when:* Write, change, delete and restore work on V20 and V21; a round trip leaves other languages unchanged; replacing a table never loses its constants without a word.
   - *Not in it:* Translating texts, and system constants.
   - *So far (2026-12-29, 8bba6cb):* **reading done:** constants with type, value and comment in `tia_list_tags`; `languages=true` gives every comment in all languages. Tried on V21 with a small test project by importing tables: TIA Portal stores **any** text as a value
-    without a word (`abc` for an Int, 70000 for an Int), so the bridge must check it; an import without the constants removes them without a word, and the blocks that use them no longer compile. Found: bug 157. **Next: writing.**
+    without a word (`abc` for an Int, 70000 for an Int), so the bridge must check it; an import without the constants removes them without a word, and the blocks that use them no longer compile. Found: bug 157.
+  - *So far (2026-12-29, bf7f44d and 1454ce6):* **writing done:** `constants` in `tia_write_tags`, a comment as one text or per language, values checked against their type (also in an imported table), the users of a changed constant named.
+    **V21, small test project:** five constants of different types created, one changed (users in LAD and SCL named, the blocks compile), the table refused while used, deleted with `allow_in_use`, restored with all values and comments.
+    Found there: bug 160, a constant in a LAD network was not seen by any search. A single constant is not deleted on its own: only with its table, or by importing the table without it.
+  - *Result (2026-12-29, 1454ce6):* **done.** **V20 and V21, a project with three languages:** a tag and a constant with a comment in two languages; one text changes only the editing language, a text for one language only that one, the others stay; a language
+    the project does not have is refused with the list of those it has; the table deleted and restored comes back with the last values and all comments (V21 and V20). **F-CPU copy, V20 (nothing saved):** a constant changed with its user named, 80 s the first time
+    (939 objects read for the index), then 19 s; the used table refused in 8 s, deleted after its user was gone. Only the F-OB cannot be read there, and it does not block the change. The line under *Pending changes* counted only tags; it counts constants too now.
 - [ ] **24. Put the other languages back after a source replaced a block** `changes` `changes projects` Changes a project: rules above. When a text cannot be placed for certain, leave it out and say so.
   - **Put the texts in other languages back after a source replaced a block** (reviewer, 2026-12-24, from bug 114): until then the answer says which are lost. It needs a
     second import, and old texts must not end up on the wrong member or network.
@@ -755,6 +763,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 09:46 UTC · V20 Whitelist **removed** Entry (hash btyHD5F3...), V21 AllowList **removed** Entry (hash btyHD5F3...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\ap\ArchiveProbe.exe`
 - 2026-12-29 10:22 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvO\TiaMcpBridge\TiaMcpBridge.exe` · commit bf7f44d (v0.15.0-rc.2-98-gbf7f44d)
 - 2026-12-29 10:22 UTC · V20 Whitelist **removed** Entry (19) (hash LF7GcfWP...), V21 AllowList **removed** Entry (7) (hash LF7GcfWP...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvN\TiaMcpBridge\TiaMcpBridge.exe`
+- 2026-12-29 10:42 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvP\TiaMcpBridge\TiaMcpBridge.exe` · commit 1454ce6 (v0.15.0-rc.2-99-g1454ce6)
+- 2026-12-29 10:42 UTC · V20 Whitelist **removed** Entry (20) (hash 0PQrdmzK...), V21 AllowList **removed** Entry (8) (hash 0PQrdmzK...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvO\TiaMcpBridge\TiaMcpBridge.exe`
 
 ## Questions for the reviewer
 
@@ -764,13 +774,9 @@ questions it can answer here instead of under *Needs the owner* ("is this fix th
 before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
 (releases, money, their projects) still go under *Needs the owner*.
 
-- **A constant that the safety program uses** (item 23, 2026-12-29): changing its value changes the safety program, and no guard looks at that today: `tia_import_xml` and `tia_restore_backup` of a tag table can already do it. A longer `Array[0.."X"]` can also reach
-  fail-safe I/O. My plan for writing, importing, restoring and deleting: refuse when a safety block uses the constant (from the index, brought up to date), also with `allow_in_use`; work out the tags' sizes again with the new value.
-  A know-how protected safety block cannot be read: then the answer says "could not look everywhere" but does not refuse, or no constant could ever be changed on an F-CPU. Is that right, or should it refuse there too?
-  **Reviewer, 2026-12-29:** the plan is right, and it comes first, as item 35 (bug 158), not only with the writing part. On what cannot be read: **refuse there too, with one exception.** The F-OB that TIA Portal makes itself is always protected and
-  only calls the main safety block, so it does not count: recognise it by its role in the F-runtime group (`RuntimeGroupBlocks`, "F-OB of ..."), never by its name. Any other safety block the index could not read: refuse, name the block, and say that
-  the constant can be changed in TIA Portal. The same when the index cannot be brought up to date, or when the runtime groups cannot be read. `allow_in_use` never lifts any of this. Constants that no safety block uses, with every safety block read, stay free.
-  Please also see on the F-CPU copy whether another address or data type for a **memory tag** (`%M`) that a safety block uses makes the safety program inconsistent. If it does, the same refusal for those tags; write down what you saw.
+- **Item 35 on a real F-CPU, and memory tags** (2026-12-29): your answer is built (1454ce6), with a test for every way in. Two things cannot be seen on the copies without changing a safety block, which I never do: none of the four real exports has a
+  user constant, and none of their safety blocks uses a `%M` tag. So neither a refusal "the safety block X uses it" nor what another address of such a `%M` tag does can be shown there. Is the refusal in the tests enough to close item 35, or should
+  the owner add one safety block with a constant and a `%M` tag to a `_Test` copy (about 5 minutes, with the safety password)?
 
 ## Needs the owner
 
@@ -787,7 +793,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   *Finished 2026-12-29:* after the next restart of Windows `C:\Projects\ZZ_Small_Test.vhdx` can be deleted (detaching it before needs an administrator). Until then `T:` holds only the test's own files.
   `'create vdisk file=C:\Projects\ZZ_Small_Test.vhdx maximum=64 type=fixed','select vdisk file=C:\Projects\ZZ_Small_Test.vhdx','attach vdisk','create partition primary','format fs=ntfs quick label=ZZ_Small','assign letter=T' | Set-Content $env:TEMP\zz-small.txt -Encoding ascii; diskpart /s $env:TEMP\zz-small.txt`
   The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-33b49e2` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-1454ce6` (`.mcpb` and `.zip`; it also closes bugs 157, 158 and 160, tag tables with constants). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.

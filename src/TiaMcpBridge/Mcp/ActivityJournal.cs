@@ -160,13 +160,19 @@ namespace TiaMcpBridge.Mcp
             if (compile != null)
                 parts.Add("compile: " + Str(compile["state"]) + ", " + Str(compile["errors"]) + " errors, " + Str(compile["warnings"]) + " warnings");
 
-            if (parts.Count == 0 && dict.Contains("table") && dict.Contains("tags") && dict["tags"] is ICollection tagRows)
+            if (parts.Count == 0 && dict.Contains("table") && ((dict.Contains("tags") && dict["tags"] is ICollection) || (dict.Contains("constants") && dict["constants"] is ICollection)))
             {
                 // seen on V20: a 129-character tag name failed in TIA Portal ("values that are not allowed") while the summary
                 // said "1 tag written"
-                var failed = Dicts(dict["tags"]).Where(t => t.Contains("status") && Str(t["status"]) == "error").ToList();
-                var written = tagRows.Count - failed.Count;
-                parts.Add(written + (written == 1 ? " tag" : " tags") + " written to " + Str(dict["table"]) +
+                List<IDictionary> Rows(string key) => dict.Contains(key) && dict[key] is ICollection ? Dicts(dict[key]).ToList() : new List<IDictionary>();
+                bool Wrong(IDictionary t) => t.Contains("status") && Str(t["status"]) == "error";
+                var failed = Rows("constants").Concat(Rows("tags")).Where(Wrong).ToList();
+                string Written(string key, string one)
+                {
+                    var n = Rows(key).Count(t => !Wrong(t));
+                    return Rows(key).Count == 0 ? null : n + " " + one + (n == 1 ? "" : "s");
+                }
+                parts.Add(string.Join(" and ", new[] { Written("tags", "tag"), Written("constants", "constant") }.Where(w => w != null)) + " written to " + Str(dict["table"]) +
                           (failed.Count == 0 ? "" : ", " + failed.Count + " failed (" + Str(failed[0]["name"]) + ": " +
                                                     LastLine(failed[0].Contains("error") ? Str(failed[0]["error"]) : "") + ")"));
             }
