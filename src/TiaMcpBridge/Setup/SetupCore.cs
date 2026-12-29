@@ -420,6 +420,7 @@ namespace TiaMcpBridge.Setup
                 if (name.IndexOf(".old-", StringComparison.OrdinalIgnoreCase) >= 0) continue;   // a running exe build.ps1 renamed aside
                 var target = Path.Combine(targetDir, name);
                 try { File.Copy(file, target, overwrite: true); }
+                catch (IOException e) when (DiskRoom.IsFull(e)) { throw new UserError("Could not install " + name + ": " + DiskRoom.Full(target).Message + "."); }
                 catch (Exception e) when ((e is IOException || e is UnauthorizedAccessException) && File.Exists(target))
                 {
                     var aside = target + ".old-" + stamp;
@@ -636,7 +637,7 @@ namespace TiaMcpBridge.Setup
             {
                 using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
                     root.WriteTo(writer);
-                File.WriteAllBytes(path, stream.ToArray());
+                SharedFile.WriteWhole(path, Encoding.UTF8.GetString(stream.ToArray()));   // never half of the user's settings (a full disk)
             }
         }
 

@@ -38,6 +38,7 @@ namespace TiaMcpBridge.Offline
                 case null: return "";
                 case AggregateException several when several.InnerException != null: return Said(several.InnerException);
                 case XmlException _: return Why(e);
+                case IOException full when DiskRoom.IsFull(full): return char.ToUpperInvariant(full.Message[0]) + full.Message.Substring(1);
                 case NullReferenceException _:
                 case InvalidCastException _:
                 case IndexOutOfRangeException _:

@@ -52,29 +52,83 @@ namespace TiaMcpBridge
                 {
                     try
                     {
-                        using (var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+                        // no buffer: a disk that is full fails here, where the half line can still be taken away
+                        using (var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, 1))
                         {
-                            stream.Seek(0, SeekOrigin.End);
-                            stream.Write(bytes, 0, bytes.Length);
+                            var end = stream.Seek(0, SeekOrigin.End);
+                            try { Put(stream, path, bytes); }
+                            // half a line at the end would swallow the next one too
+                            catch { try { stream.SetLength(end); } catch { } throw; }
                         }
                         return true;
                     }
+                    catch (IOException e) when (DiskRoom.IsFull(e)) { throw DiskRoom.Full(path, e); }
                     // an older bridge still opens it without sharing, for a moment
                     catch (IOException) when (attempt < 5) { Thread.Sleep(20 * attempt); }
                 }
             });
         }
 
+        /// <summary>Tests: how many bytes still fit on the disk a path is on (null: enough). The rest fails as Windows fails.</summary>
+        internal static Func<string, int?> RoomForTest;
+
+        static void Put(Stream stream, string path, byte[] bytes)
+        {
+            if (RoomForTest?.Invoke(path) is int fits && bytes.Length > fits)
+            {
+                stream.Write(bytes, 0, fits);
+                throw new IOException("There is not enough space on the disk.", unchecked((int)0x80070070));
+            }
+            stream.Write(bytes, 0, bytes.Length);
+        }
+
+        /// <summary>A new file of its own name, whole or not at all: what a full disk cut off is taken away again.</summary>
+        public static void WriteNew(string path, string text, Encoding encoding)
+        {
+            var start = encoding.GetPreamble();
+            var body = encoding.GetBytes(text ?? "");
+            var bytes = new byte[start.Length + body.Length];
+            start.CopyTo(bytes, 0);
+            body.CopyTo(bytes, start.Length);
+            try { using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 1)) Put(stream, path, bytes); }
+            catch (Exception e)
+            {
+                try { File.Delete(path); } catch { }
+                if (DiskRoom.IsFull(e)) throw DiskRoom.Full(path, e);
+                throw;
+            }
+        }
+
+        /// <summary>Two files that belong together: both have their room on the disk before the first one is replaced.</summary>
+        public static void WriteBoth(string first, string firstText, string second, string secondText)
+        {
+            var encoding = new UTF8Encoding(false);
+            var one = Prepare(first, firstText, encoding);
+            string two;
+            try { two = Prepare(second, secondText, encoding); }
+            catch { try { File.Delete(one); } catch { } throw; }
+            try { Place(one, first); }
+            catch { try { File.Delete(two); } catch { } throw; }
+            Place(two, second);
+        }
+
         /// <summary>Writes a file so that a reader in another process sees either the old or the new content, never half of it.</summary>
         public static void WriteWhole(string path, string text) => WriteWhole(path, text, new UTF8Encoding(false));
 
-        public static void WriteWhole(string path, string text, Encoding encoding)
+        public static void WriteWhole(string path, string text, Encoding encoding) => Place(Prepare(path, text, encoding), path);
+
+        /// <summary>The text in a temporary file next to its target; a half-written one is not left behind.</summary>
+        static string Prepare(string path, string text, Encoding encoding)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             RemoveStaleTemps(path);
             var temp = Path.Combine(Path.GetDirectoryName(path), "~" + Path.GetFileName(path) + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + ".tmp");
-            try { File.WriteAllText(temp, text, encoding); }
-            catch { try { File.Delete(temp); } catch { } throw; }   // a half-written temp file is not left behind
+            WriteNew(temp, text, encoding);
+            return temp;
+        }
+
+        static void Place(string temp, string path)
+        {
             for (var attempt = 0; ; attempt++)
             {
                 try

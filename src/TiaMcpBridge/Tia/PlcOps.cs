@@ -651,8 +651,11 @@ namespace TiaMcpBridge.Tia
                 var file = new FileInfo(Path.Combine(tmp.Path, SafeFileName(items.Count == 1 ? Late.Str(items[0], "Name") : "batch") + "." + extension));
                 var group = Late.Get(plc.Software, "ExternalSourceGroup");
                 var list = items.ToArray();
-                try { Late.Call(group, "GenerateSource", list, file, "None"); }
-                catch (LateBindingException) { Late.Call(group, "GenerateSource", list, file); }
+                DiskRoom.Written(file.FullName, () =>
+                {
+                    try { Late.Call(group, "GenerateSource", list, file, "None"); }
+                    catch (LateBindingException) { Late.Call(group, "GenerateSource", list, file); }
+                });
                 return File.ReadAllText(file.FullName);
             }
         }
@@ -673,7 +676,7 @@ namespace TiaMcpBridge.Tia
                 throw new UserError("TIA Portal does not permit exporting '" + Late.Str(item, "Name") + "' (" + FirstLine(e.Message) + "). " +
                                     "Blocks with know-how protection and some system blocks cannot be read or copied through Openness.");
             }
-            catch (Exception e) when (!(e is LateBindingException) && Late.TryGet(item, "IsConsistent") is bool consistent && !consistent)
+            catch (Exception e) when (!(e is LateBindingException) && !DiskRoom.IsFull(e) && Late.TryGet(item, "IsConsistent") is bool consistent && !consistent)
             {
                 if (LeaveUncompiled(item) is string why)
                     throw new UserError("'" + Late.Str(item, "Name") + "' was not read: " + why + ".") { Uncompiled = why };
@@ -683,7 +686,7 @@ namespace TiaMcpBridge.Tia
                 WhatChanged.CompileToRead(Late.Str(item, "Name"), () => Late.Call(compiler, "Compile"), () => StampOf(item));
                 CompiledAt = Late.TryGet(item, "ModifiedDate") as DateTime?;
                 try { return ExportOnce(item, withDefaults); }
-                catch (Exception again) when (!(again is LateBindingException) && Late.TryGet(item, "IsConsistent") is bool still && !still)
+                catch (Exception again) when (!(again is LateBindingException) && !DiskRoom.IsFull(again) && Late.TryGet(item, "IsConsistent") is bool still && !still)
                 {
                     throw new UserError("TIA Portal cannot export '" + Late.Str(item, "Name") + "': it does not compile (e.g. it uses a block or tag " +
                                         "that does not exist yet). Run tia_compile with block='" + Late.Str(item, "Name") + "' to see the errors, fix them, then try again.");
@@ -780,7 +783,7 @@ namespace TiaMcpBridge.Tia
             using (var tmp = new TempDir())
             {
                 var file = new FileInfo(Path.Combine(tmp.Path, "export.xml"));
-                Late.Call(item, "Export", file, withDefaults ? "WithDefaults" : "None");
+                DiskRoom.Written(file.FullName, () => Late.Call(item, "Export", file, withDefaults ? "WithDefaults" : "None"));
                 return File.ReadAllText(file.FullName);
             }
         }
@@ -1146,7 +1149,7 @@ namespace TiaMcpBridge.Tia
             using (var tmp = new TempDir())
             {
                 var path = Path.Combine(tmp.Path, sourceName + "." + extension);
-                File.WriteAllText(path, source, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+                SharedFile.WriteNew(path, source, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
 
                 var sources = Late.Get(Late.Get(plc.Software, "ExternalSourceGroup"), "ExternalSources");
                 var old = Late.TryFind(sources, sourceName);
@@ -1484,12 +1487,14 @@ namespace TiaMcpBridge.Tia
             xml = null;
             string xmlError, sourceError;
             try { xml = ExportXml(found.Item, false); if (!string.IsNullOrWhiteSpace(xml)) return null; xmlError = "TIA Portal exported nothing"; }
+            catch (Exception e) when (DiskRoom.IsFull(e)) { throw NoRoom(Late.Str(found.Item, "Name"), e); }
             catch (Exception e) when (!(e is LateBindingException)) { xmlError = Offline.PlainWords.Said(e); }
             var extension = SourceExtension(found);
             if (extension == null) sourceError = (Late.Str(found.Item, "ProgrammingLanguage") ?? "these") + " blocks have no text source";
             else
             {
                 try { if (!string.IsNullOrWhiteSpace(GenerateSource(plc, found.Item, extension))) return null; sourceError = "TIA Portal generated an empty source"; }
+                catch (Exception e) when (DiskRoom.IsFull(e)) { throw NoRoom(Late.Str(found.Item, "Name"), e); }
                 catch (Exception e) when (!(e is LateBindingException)) { sourceError = Offline.PlainWords.Said(e); }
             }
             if (Backups.LastImported(session, plc, found.Item) != null) return null;
@@ -1543,6 +1548,10 @@ namespace TiaMcpBridge.Tia
         static readonly string[] AllowWithoutBackupTools = { "tia_import_xml", "tia_write_source", "tia_restore_backup" };
 
         /// <summary>Refuses replacing a block no backup can be made of, worded as tia_delete_block does.</summary>
+        /// <summary>No backup because the disk is full: refused also when the user allowed to go without one, which was for a block TIA Portal cannot export.</summary>
+        static UserError NoRoom(string name, Exception e) =>
+            new UserError("Nothing was changed: '" + name + "' could not be backed up first: " + e.Message.TrimEnd('.') + ".");
+
         internal static UserError NoBackup(string name, string failure, string tool) =>
             new UserError("Nothing was changed: '" + name + "' could not be backed up first (" + failure + "). " +
                           (AllowWithoutBackupTools.Contains(tool)
@@ -1574,6 +1583,7 @@ namespace TiaMcpBridge.Tia
             var (table, folder) = FindTagTable(plc, name);
             if (table == null) return null;
             try { return Backups.CreateFromXml(session, plc, Late.Str(table, "Name"), "tagtable", "TagTable", folder, ExportXml(table, withDefaults: false), reason); }
+            catch (Exception e) when (DiskRoom.IsFull(e)) { throw NoRoom(name, e); }
             catch (Exception e) when (!(e is LateBindingException)) { failure = Offline.PlainWords.Said(e); return null; }
         }
 
@@ -1592,6 +1602,7 @@ namespace TiaMcpBridge.Tia
             failure = null;
             string xmlError, sourceError;
             try { return Backups.Create(session, plc, found, reason); }
+            catch (Exception e) when (DiskRoom.IsFull(e)) { throw NoRoom(Late.Str(found.Item, "Name"), e); }
             catch (Exception e) when (!(e is LateBindingException)) { xmlError = Offline.PlainWords.Said(e); }
             var extension = SourceExtension(found);
             if (extension == null) sourceError = (Late.Str(found.Item, "ProgrammingLanguage") ?? "these") + " blocks have no text source";
@@ -1603,12 +1614,14 @@ namespace TiaMcpBridge.Tia
                     if (string.IsNullOrWhiteSpace(source)) throw new InvalidOperationException("TIA Portal generated an empty source");
                     return Backups.CreateFromSource(session, plc, found, extension, source, reason);
                 }
+                catch (Exception e) when (DiskRoom.IsFull(e)) { throw NoRoom(Late.Str(found.Item, "Name"), e); }
                 catch (Exception e) when (!(e is LateBindingException)) { sourceError = Offline.PlainWords.Said(e); }
             }
             var imported = Backups.LastImported(session, plc, found.Item);
             if (imported != null)
             {
                 try { return Backups.CreateFromLastImported(session, plc, found, imported, reason); }
+                catch (Exception e) when (DiskRoom.IsFull(e)) { throw NoRoom(Late.Str(found.Item, "Name"), e); }
                 catch (Exception e) when (!(e is LateBindingException)) { sourceError += "; the version imported last: " + Offline.PlainWords.Said(e); }
             }
             failure = "Export: " + xmlError + "; source: " + sourceError +
@@ -2660,7 +2673,7 @@ namespace TiaMcpBridge.Tia
             using (var tmp = new TempDir())
             {
                 var file = new FileInfo(Path.Combine(tmp.Path, "import.xml"));
-                File.WriteAllText(file.FullName, xml, new UTF8Encoding(true));
+                SharedFile.WriteNew(file.FullName, xml, new UTF8Encoding(true));
                 object imported;
                 var changeKind = !existedBefore ? ChangeLog.Kinds.Created : kind == "tagtable" ? ChangeLog.Kinds.Tags : ChangeLog.Kinds.Changed;
                 var logged = logChange && importName != null;

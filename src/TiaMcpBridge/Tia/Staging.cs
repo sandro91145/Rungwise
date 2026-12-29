@@ -170,7 +170,6 @@ namespace TiaMcpBridge.Tia
             fill?.Invoke(item);
             Phases.Mark("staging: describe");
             Directory.CreateDirectory(item.Dir);
-            WriteWhole(item.PayloadPath, payload ?? "");
             try
             {
                 var needs = DependsOn(item, payload).Select(o => o.Id).ToList();
@@ -178,7 +177,7 @@ namespace TiaMcpBridge.Tia
             }
             catch { /* only a hint */ }
             Phases.Mark("staging: depends on");
-            Save(item);
+            SharedFile.WriteBoth(item.PayloadPath, payload ?? "", item.JsonPath, Json(item));
             Log.Info("Staged " + kind + " for review: " + string.Join(", ", item.Targets) + " (" + item.Id + ")");
             return item;
         }
@@ -230,7 +229,6 @@ namespace TiaMcpBridge.Tia
         {
             var current = List().FirstOrDefault(i => i.Id == item.Id) ?? item;
             if (current.Status != States.Pending) throw new UserError("Change " + item.Id + " is " + current.Status + "; it cannot be extended.");
-            WriteWhole(item.PayloadPath, payload ?? "");
             var summary = Regex.Replace(item.Summary ?? "", @" – needs .* applied first$", "");
             summary += (string.IsNullOrEmpty(addition) ? "" : ", then " + addition);
             try
@@ -239,8 +237,10 @@ namespace TiaMcpBridge.Tia
                 if (needs.Count > 0) summary += " – needs " + string.Join(", ", needs) + " applied first";
             }
             catch { /* only a hint */ }
+            var before = item.Summary;
             item.Summary = summary;
-            Save(item);
+            try { SharedFile.WriteBoth(item.PayloadPath, payload ?? "", item.JsonPath, Json(item)); }
+            catch { item.Summary = before; throw; }
         }
 
         // ------------------------------------------------------------- two processes, one folder
@@ -299,8 +299,9 @@ namespace TiaMcpBridge.Tia
         /// <summary>Staged files this thread has read: a test counts them (a clock measured the disk instead).</summary>
         [ThreadStatic] internal static int FilesRead;
 
-        public static void Save(Item item) =>
-            WriteWhole(item.JsonPath, JsonSerializer.Serialize(item, new JsonSerializerOptions { WriteIndented = true }));
+        public static void Save(Item item) => WriteWhole(item.JsonPath, Json(item));
+
+        static string Json(Item item) => JsonSerializer.Serialize(item, new JsonSerializerOptions { WriteIndented = true });
 
         public static string Payload(Item item)
         {
@@ -527,6 +528,21 @@ namespace TiaMcpBridge.Tia
         // ------------------------------------------------------------- an apply that was cut off
         /// <summary>Written before an apply touches TIA Portal, deleted after its status is saved.</summary>
         static string ApplyingPath(Item item) => Path.Combine(item.Dir, item.Id + ".applying");
+        const int RoomForStatus = 64 * 1024;
+
+        /// <summary>Frees the room the marker kept; its text and its time stay.</summary>
+        static void GiveRoom(string marker)
+        {
+            try
+            {
+                var time = File.GetLastWriteTimeUtc(marker);
+                using (var stream = new FileStream(marker, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+                    stream.SetLength(Math.Max(0, stream.Length - RoomForStatus));
+                File.SetLastWriteTimeUtc(marker, time);
+            }
+            catch (Exception e) { Log.Warn("Could not free the room of " + marker + ": " + e.Message); }
+        }
+
         static string LockPath(Item item) => Path.Combine(item.Dir, item.Id + ".lock");
 
         /// <summary>
@@ -637,7 +653,10 @@ namespace TiaMcpBridge.Tia
             CheckOrder(plc, item);
             var marker = ApplyingPath(item);
             var again = File.Exists(marker);
-            WriteWhole(marker, DateTime.Now.ToString("o") + " process " + System.Diagnostics.Process.GetCurrentProcess().Id);
+            // it also keeps the room for the status that is written afterwards: with none left the apply does not begin
+            try { WriteWhole(marker, DateTime.Now.ToString("o") + " process " + System.Diagnostics.Process.GetCurrentProcess().Id + new string(' ', RoomForStatus)); }
+            catch (IOException e) when (DiskRoom.IsFull(e))
+            { throw new UserError("Nothing was changed: change " + item.Id + " was not applied, because " + e.Message + ". It still waits."); }
             object result;
             var began = DateTime.Now;
             try
@@ -675,6 +694,7 @@ namespace TiaMcpBridge.Tia
                 if (session.LostDuring(e) is string lost)
                 {
                     item.Result = "not applied: TIA Portal closed while it was being applied (" + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + "); it waits to be applied again";
+                    GiveRoom(marker);
                     Save(item);
                     Forget(marker);
                     ChangeLog.Lost(item, began, DateTime.Now);
@@ -683,6 +703,7 @@ namespace TiaMcpBridge.Tia
                 item.Status = States.Failed;
                 item.Result = Failure(e);
                 item.Done = DateTime.Now;
+                GiveRoom(marker);
                 Save(item);
                 Forget(marker);
                 throw;
@@ -694,7 +715,16 @@ namespace TiaMcpBridge.Tia
             item.Applying = began;
             item.Result = (again ? "applied again after an interrupted apply: " : "") + Mcp.ActivityJournal.Summarize(result);
             item.Done = DateTime.Now;
-            Save(item);
+            GiveRoom(marker);
+            try { Save(item); }
+            catch (IOException e) when (DiskRoom.IsFull(e))
+            {
+                // TIA Portal has it: no failure, or it would be applied once more. The marker stays, so the list says "interrupted"
+                Log.Warn("Change " + item.Id + " is applied, but its status could not be saved: " + e.Message);
+                if (result is Dictionary<string, object> answer)
+                    answer["status_not_saved"] = "The change is in TIA Portal, but that could not be noted: " + e.Message + ". The list will show it as interrupted: discard it there.";
+                return result;
+            }
             Forget(marker);
             return result;
         }

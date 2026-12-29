@@ -75,10 +75,17 @@ namespace TiaMcpBridge.Tia
                 Id = id, Block = name, Kind = kind, BlockType = blockType, Folder = folder, Project = project, ProjectPath = PathOf(session, plc), Plc = plc.Label,
                 Reason = reason, Created = DateTime.Now, XmlPath = Path.Combine(dir, id + ".xml"),
             };
-            File.WriteAllText(entry.XmlPath, xml, new UTF8Encoding(true));
-            File.WriteAllText(Path.Combine(dir, id + ".json"), JsonSerializer.Serialize(entry, new JsonSerializerOptions { WriteIndented = true }));
+            Write(entry, xml);
             Log.Info("Backed up " + name + " to " + entry.XmlPath + " (" + reason + ")");
             return entry;
+        }
+
+        /// <summary>The backup and the .json that lists it. When the disk is full neither is left: half a backup must not pass for one.</summary>
+        static void Write(Entry entry, string content)
+        {
+            SharedFile.WriteNew(entry.XmlPath, content, new UTF8Encoding(true));
+            try { SharedFile.WriteNew(Path.ChangeExtension(entry.XmlPath, ".json"), JsonSerializer.Serialize(entry, new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false)); }
+            catch { try { File.Delete(entry.XmlPath); } catch { } throw; }
         }
 
         // ------------------------------------------------------------- the XML the bridge imported last
@@ -142,8 +149,7 @@ namespace TiaMcpBridge.Tia
                 XmlPath = Path.Combine(dir, id + ".xml"),
                 Note = "the version the bridge imported last (unchanged since), because TIA Portal does not export a block that does not compile",
             };
-            File.WriteAllText(entry.XmlPath, xml, new UTF8Encoding(true));
-            File.WriteAllText(Path.Combine(dir, id + ".json"), JsonSerializer.Serialize(entry, new JsonSerializerOptions { WriteIndented = true }));
+            Write(entry, xml);
             Log.Info("Backed up " + name + " from its last imported XML to " + entry.XmlPath + " (" + reason + ")");
             return entry;
         }
@@ -168,8 +174,7 @@ namespace TiaMcpBridge.Tia
                 Format = extension, XmlPath = Path.Combine(dir, id + "." + extension),
                 Note = "saved as " + extension.ToUpperInvariant() + " source because TIA Portal could not export the block itself",
             };
-            File.WriteAllText(entry.XmlPath, source, new UTF8Encoding(true));
-            File.WriteAllText(Path.Combine(dir, id + ".json"), JsonSerializer.Serialize(entry, new JsonSerializerOptions { WriteIndented = true }));
+            Write(entry, source);
             Log.Info("Backed up " + name + " as source to " + entry.XmlPath + " (" + reason + ")");
             return entry;
         }
@@ -217,8 +222,7 @@ namespace TiaMcpBridge.Tia
                 xml = PlcOps.ExportXml(found.Item, withDefaults: false);
                 entry.Note = "compiled before the backup because it was inconsistent";
             }
-            File.WriteAllText(entry.XmlPath, xml, new UTF8Encoding(true));
-            File.WriteAllText(Path.Combine(dir, id + ".json"), JsonSerializer.Serialize(entry, new JsonSerializerOptions { WriteIndented = true }));
+            Write(entry, xml);
             Log.Info("Backed up " + name + " to " + entry.XmlPath + " (" + reason + ")");
             return entry;
         }

@@ -187,7 +187,8 @@ namespace TiaMcpBridge.Viewer
                         painter.Paint(g, p, margin, y);
                         y += p.Height;
                     }
-                    bmp.Save(file, ImageFormat.Png);
+                    try { bmp.Save(file, ImageFormat.Png); }
+                    catch { try { File.Delete(file); } catch { } throw; }   // half a picture is no picture
                 }
                 written.Add(file);
             }
