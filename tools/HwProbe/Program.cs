@@ -17,6 +17,9 @@ using Siemens.Engineering.SW;
 //                 items' Classification (CPU) finds the same PLCs. In a new process each time, or the second way is the warm one.
 // HwProbe <pid> show [devices per kind]   what the project answers about hardware: per kind of device the first ones (default 1) with every item, all
 //                 its attributes (w = writable), addresses, network interface, nodes, ports and IO systems. For tia_list_hardware and tia_list_ports.
+// HwProbe <pid> plug    for tia_add_module (backlog item 26): what the hardware catalogue finds, which slots are free, what CanPlugNew and
+//                 PlugNew answer, which addresses a module gets, and whether Delete brings everything back. The only one that changes the
+//                 project: it adds two stations of its own (ZZ_Plug_...), takes them out again and never saves. No fail-safe module is plugged.
 static class Program
 {
     const string Api = @"C:\Program Files\Siemens\Automation\Portal V20\PublicAPI\V20";
@@ -28,8 +31,8 @@ static class Program
             var file = Path.Combine(Api, new AssemblyName(e.Name).Name + ".dll");
             return File.Exists(file) ? Assembly.LoadFrom(file) : null;
         };
-        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs | show [devices per kind]]"); return 2; }
-        try { return args.Length > 1 && args[1] == "show" ? Probe.Show(pid, args.Length > 2 ? int.Parse(args[2]) : 1) : args.Length > 1 ? Probe.Plcs(pid) : Probe.Run(pid); }
+        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs | plug | show [devices per kind]]"); return 2; }
+        try { return args.Length > 1 && args[1] == "show" ? Probe.Show(pid, args.Length > 2 ? int.Parse(args[2]) : 1) : args.Length > 1 && args[1] == "plug" ? PlugProbe.Run(pid) : args.Length > 1 ? Probe.Plcs(pid) : Probe.Run(pid); }
         catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
     }
 }
