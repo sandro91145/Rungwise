@@ -159,7 +159,7 @@ off, does not count, and is named as not finished. The export itself is only rea
 - **Another PLC of the same name:** when fewer than a quarter of the objects are the same, nothing is filed and Claude asks. `as` gives a PLC its own name.
 - **Two people at once:** the second waits up to 30 seconds for the first. A network drive works too; filing reads each file about three times, so it
   takes longer there.
-- **A moved block** did not change: the history goes by the name. The report lists it as removed and added, as `offline_compare` does.
+- **A moved block** did not change: the history goes by the name. The report pairs by name too, so it does not list the move (`offline_compare` by folder shows it as removed and added).
 - To take an export out of the history, delete its folder and its `.json` file. The bridge never deletes one.
 
 ## What it cannot see

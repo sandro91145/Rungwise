@@ -176,3 +176,5 @@ Commits before 2026-12-20 are in the older, private repository.
 | 149 | 2026-12-29 | 2026-12-29 | annoying | VM | old | A block a search could not read because the disk was full was left out of every search for 10 minutes, also with room again | cbac021 |
 | 150 | 2026-12-29 | 2026-12-29 | serious | reviewer | new | The new check for a tag assigned twice in one SCL block said "the first has no effect" also when a block called in between can read the tag | 25c7bf1 |
 | 151 | 2026-12-29 | 2026-12-29 | annoying | reviewer | new | Bug 147 was fixed for blocks only: a waiting tag change whose backup did not fit on a full disk was still marked failed | 25c7bf1 |
+| 152 | 2026-12-29 | 2026-12-29 | annoying | reviewer | new | A port's partner in a station whose name has a slash (TIA Portal's own "S71500/ET200MP station_1") was named only "S71500", and *Go to the partner* stayed grey | 820c636 |
+| 153 | 2026-12-29 | 2026-12-29 | serious | reviewer | new | The change history's report for a ticket said "Removed" for a block that was only moved to another folder | 820c636 |
