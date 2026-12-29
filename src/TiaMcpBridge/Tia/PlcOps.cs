@@ -1547,11 +1547,11 @@ namespace TiaMcpBridge.Tia
         /// <summary>The tools that take allow_without_backup: a replace without a backup only when the user agreed (reviewer, 2026-12-07).</summary>
         static readonly string[] AllowWithoutBackupTools = { "tia_import_xml", "tia_write_source", "tia_restore_backup" };
 
-        /// <summary>Refuses replacing a block no backup can be made of, worded as tia_delete_block does.</summary>
         /// <summary>No backup because the disk is full: refused also when the user allowed to go without one, which was for a block TIA Portal cannot export.</summary>
         static UserError NoRoom(string name, Exception e) =>
             new UserError("Nothing was changed: '" + name + "' could not be backed up first: " + e.Message.TrimEnd('.') + ".");
 
+        /// <summary>Refuses replacing a block no backup can be made of, worded as tia_delete_block does.</summary>
         internal static UserError NoBackup(string name, string failure, string tool) =>
             new UserError("Nothing was changed: '" + name + "' could not be backed up first (" + failure + "). " +
                           (AllowWithoutBackupTools.Contains(tool)
