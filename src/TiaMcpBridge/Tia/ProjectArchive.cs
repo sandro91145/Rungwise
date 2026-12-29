@@ -139,7 +139,9 @@ namespace TiaMcpBridge.Tia
                 Target.Refresh();
                 if (!Target.Exists || Target.EnumerateFiles("*", SearchOption.AllDirectories).Count() < files) return null;
                 var found = Target.EnumerateDirectories().SelectMany(d => d.EnumerateFiles("*.ap*")).Where(f => Regex.IsMatch(f.Extension, @"^\.ap\d+$", RegexOptions.IgnoreCase)).ToList();
-                return found.Count == 1 ? found[0] : null;
+                // made again from the full path: in the .NET Framework a listed file calls itself by its bare name, and TIA Portal
+                // then refuses it ("The argument 'path' cannot be a relative path", V20, 2026-12-29)
+                return found.Count == 1 ? new FileInfo(found[0].FullName) : null;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return null; }
         }

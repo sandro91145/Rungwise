@@ -228,6 +228,8 @@ namespace Siemens.Engineering
 
         public Project Open(FileInfo path, UmacDelegate umacDelegate)
         {
+            // as TIA Portal V20 (2026-12-29): it goes by the path the FileInfo was made with, and a listed one has only the name in the .NET Framework
+            if (!Path.IsPathRooted(path.ToString())) throw new EngineeringTargetInvocationException("The argument 'path' cannot be a relative path");
             if (!path.Exists) throw new EngineeringTargetInvocationException("File not found");
             // the bridge reads a project file's first line (<Data Type="Project" ...>); the fake's own line may follow it
             var content = File.ReadAllLines(path.FullName).Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("protected:"));
