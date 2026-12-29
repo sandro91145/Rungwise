@@ -176,6 +176,46 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_gap_in_front_of_it_is_said()
+        {
+            Assert.Contains("these slots are empty: 2, 4, 5.", Add(Args(slot: 6))["gap"]!.GetValue<string>());
+            Staging.Forced = true;
+            var waits = Add(Args(slot: 4));
+            Assert.Contains("these slots are empty: 2.", waits["gap"]!.GetValue<string>());
+            Assert.EndsWith(", leaves a gap: 2", waits["pending_change"]!["summary"]!.GetValue<string>());
+            Assert.Null(Add(Args())["gap"]);                    // the first free one
+            Assert.Null(Add(Args())["gap"]);                    // slot 5: the ones waiting in 2 and 4 count
+            Staging.Forced = false;
+            Assert.Contains("these slots are empty: 2.", Call("tia_apply_pending_change", new JsonObject { ["id"] = waits["pending_change"]!["id"]!.GetValue<string>() }).ToJsonString());
+        }
+
+        [Fact]
+        public void Nothing_goes_behind_the_server_module()
+        {
+            // bug 166: V20 takes a module there, but the server module closes the real station
+            var station = Station("ET_2");
+            var rack = station.Add(new DeviceItem { Name = "Rack_0", TypeIdentifier = "System:Rack.ET200SP", Slots = new[] { 300, 1, 2, 3, 4, 5 } });
+            station.Add(new DeviceItem { Name = "IM_2", TypeIdentifier = "OrderNumber:6ES7 155-6AU01-0BN0/V4.2", Classification = "HM" });
+            const string Module = "6ES7 131-6BH01-0BA0", Server = "6ES7 193-6PA00-0AA0";
+            Assert.Equal(3, Add(Args(Server, slot: 3, station: "ET_2"))["module"]!["slot"]!.GetValue<int>());
+            Refused("the server module in slot 3 of 'ET_2' closes the station", Args(Module, slot: 4, station: "ET_2"));
+            Add(Args(Module, station: "ET_2"));
+            Add(Args(Module, station: "ET_2"));
+            var before = Modules(rack);
+            Refused("the server module in slot 3 of 'ET_2' closes the station", Args(Module, station: "ET_2"));
+            Refused("does not fit into any free slot", Args(station: "ET_2"));                      // another system: that is the reason to give
+            Assert.Equal(before, Modules(rack));
+
+            Staging.Forced = true;
+            var other = Station("ET_3").Add(new DeviceItem { Name = "Rack_0", TypeIdentifier = "System:Rack.ET200SP", Slots = new[] { 1, 2, 3 } });
+            var behind = Add(Args(Module, slot: 2, station: "ET_3"));
+            Add(Args(Server, slot: 1, station: "ET_3"));
+            Refused("the server module in slot 1 of 'ET_3'", Args(Module, slot: 3, station: "ET_3"));   // the one waiting counts
+            other.Add(new DeviceItem { Name = "Server", TypeIdentifier = "OrderNumber:6ES7 193-6PA00-0AA0/V1.1", PositionNumber = 1 });
+            Refused("closes the station", new JsonObject { ["id"] = behind["pending_change"]!["id"]!.GetValue<string>() }, "tia_apply_pending_change");
+        }
+
+        [Fact]
         public void A_distributed_station_without_addresses_says_why()
         {
             var station = Station("ET_1");

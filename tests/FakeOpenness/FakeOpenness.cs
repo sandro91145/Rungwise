@@ -509,7 +509,8 @@ namespace Siemens.Engineering.HW.HardwareCatalog
         {
             Di("V1.0"), Di("V2.0"), Di("V2.10"), Di("V2.2"),
             new CatalogEntry { ArticleNumber = "6ES7 505-0KA00-0AB0", Version = "V1.0", TypeName = "PS 25W 24VDC", CatalogPath = @"Root\Controllers\SIMATIC S7-1500\PS", Description = "System power supply", Takes = (rack, slot) => rack == "System:Rack.Rail" && slot == 0 },
-            new CatalogEntry { ArticleNumber = "6ES7 131-6BH01-0BA0", Version = "V0.0", TypeName = "DI 16x24VDC ST", CatalogPath = @"Root\Distributed I/O\ET 200SP\DI", Description = "Digital input module", Takes = (rack, slot) => rack == "System:Rack.ET200SP" },
+            new CatalogEntry { ArticleNumber = "6ES7 131-6BH01-0BA0", Version = "V0.0", TypeName = "DI 16x24VDC ST", CatalogPath = @"Root\Distributed I/O\ET 200SP\DI", Description = "Digital input module", Takes = (rack, slot) => rack == "System:Rack.ET200SP" && slot < 100 },
+            new CatalogEntry { ArticleNumber = "6ES7 193-6PA00-0AA0", Version = "V1.1", TypeName = "Server module", CatalogPath = "Root", Description = "Server module", Takes = (rack, slot) => rack == "System:Rack.ET200SP" && slot < 100 },
             new CatalogEntry { ArticleNumber = "6ES7 526-1BH00-0AB0", Version = "V1.0", TypeName = "F-DI 16x24V DC", CatalogPath = @"Root\Controllers\SIMATIC S7-1500\DI\F-DI 16x24V DC", Description = "Digital input module DI 16x24VDC, PROFIsafe V2, fail-safe", Takes = Rail },
             new CatalogEntry { ArticleNumber = "6ES7 999-0AA00-0AA0", Version = "V1.0", TypeName = "DI 8 unlabelled", CatalogPath = "Root", Description = "Digital input module", Takes = Rail, Plugged = i => i.With("Failsafe_FDestinationAddress", 1) },
         };

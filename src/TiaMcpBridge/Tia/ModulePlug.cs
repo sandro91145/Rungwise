@@ -22,13 +22,15 @@ namespace TiaMcpBridge.Tia
         {
             public string Station, Type, Name, What;
             public int Slot;
+            /// <summary>Empty slots in front of it: TIA Portal does not compile the hardware with them.</summary>
+            public string Gap;
 
-            public string Json() => new JsonObject { ["station"] = Station, ["type_identifier"] = Type, ["slot"] = Slot, ["name"] = Name, ["what"] = What }.ToJsonString();
+            public string Json() => new JsonObject { ["station"] = Station, ["type_identifier"] = Type, ["slot"] = Slot, ["name"] = Name, ["what"] = What, ["gap"] = Gap }.ToJsonString();
 
             public static Plan Read(string json)
             {
                 var o = JsonNode.Parse(json).AsObject();
-                return new Plan { Station = o["station"].GetValue<string>(), Type = o["type_identifier"].GetValue<string>(), Slot = o["slot"].GetValue<int>(), Name = o["name"].GetValue<string>(), What = o["what"]?.GetValue<string>() };
+                return new Plan { Station = o["station"].GetValue<string>(), Type = o["type_identifier"].GetValue<string>(), Slot = o["slot"].GetValue<int>(), Name = o["name"].GetValue<string>(), What = o["what"]?.GetValue<string>(), Gap = o["gap"]?.GetValue<string>() };
             }
         }
 
@@ -55,9 +57,13 @@ namespace TiaMcpBridge.Tia
                                         (pending != null ? "is taken by '" + pending.Name + "', which waits for review" : there != null ? "is taken by '" + Late.Str(there.Item, "Name") + "'" : "is not free or does not exist") +
                                         ". Free: " + Slots(free) + ".");
             }
+            var server = ServerSlot(modules, waiting);
+            if (slot is int behind && Behind(behind, server)) throw new UserError(BehindServer(stationName, server.Value));
             var after = int.TryParse(Hardware.Head(modules.Where(m => !m.IsRack).ToList())?.Slot, out var h) ? h : 0;
             // behind the CPU or interface module first; a power supply in front of it only when nothing else fits
             var order = slot != null ? new List<int> { slot.Value } : free.Where(s => s > after).Concat(free.Where(s => s <= after)).ToList();
+            var closed = order.Where(s => Behind(s, server)).ToList();
+            order = order.Except(closed).ToList();
 
             var names = new HashSet<string>(AllNames(device).Concat(waiting.Select(p => p.Name)), StringComparer.OrdinalIgnoreCase);
             if (!string.IsNullOrWhiteSpace(name))
@@ -74,16 +80,20 @@ namespace TiaMcpBridge.Tia
                 {
                     if (!racks.Any(r => Fits(r, type, called, s))) continue;
                     var plan = new Plan { Station = stationName, Type = type, Slot = s, Name = called, What = Late.Str(entry, "TypeName") };
+                    var empty = s < Special ? free.Where(x => x > after && x < s).ToList() : new List<int>();
+                    if (empty.Count > 0) plan.Gap = Slots(empty);
                     if (!review) return Plug(session, plan);
                     var staged = Staging.Staged(Staging.Stage(session, null, "tia_add_module", Staging.Kinds.Module, plan.Json(), i =>
                     {
                         i.Targets = new List<string> { called };
-                        i.Summary = stationName + ": " + plan.What + " (" + type.Substring(Prefix.Length) + ") into slot " + s + " as '" + called + "'";
+                        i.Summary = stationName + ": " + plan.What + " (" + type.Substring(Prefix.Length) + ") into slot " + s + " as '" + called + "'" + (plan.Gap == null ? "" : ", leaves a gap: " + plan.Gap);
                     }));
                     staged["module"] = Described(plan);
+                    if (plan.Gap != null) staged["gap"] = Gap(plan);
                     return staged;
                 }
             }
+            if (closed.Count > 0 && entries.Any(e => racks.Any(r => closed.Any(s => Fits(r, Late.Str(e, "TypeIdentifier"), "ZZ_fits", s))))) throw new UserError(BehindServer(stationName, server.Value));
             throw new UserError("Nothing was added: '" + orderNumber.Trim() + "'" + (firmware == null ? "" : " " + firmware) + " does not fit " + (slot == null ? "into any free slot" : "into slot " + slot) + " of '" + stationName +
                                 "' (" + (Hardware.Head(modules.Where(m => !m.IsRack).ToList()) is Hardware.Module head ? Hardware.Text(head.Item, "TypeName") ?? "?" : "?") + "). It may belong to another system, or the slot is for another kind of module.");
         }
@@ -96,6 +106,8 @@ namespace TiaMcpBridge.Tia
             RefuseSafety(device, plan.Station);
             var firmware = plan.Type.Split('/').Skip(1).FirstOrDefault();
             Entries(session, plan.Type, ref firmware);                                     // refuses a fail-safe one here too
+            var server = ServerSlot(Hardware.ModulesOf(device), new List<Plan>());
+            if (Behind(plan.Slot, server)) throw new UserError(BehindServer(plan.Station, server.Value));
             var before = Addresses(device);
             var rack = Racks(device).FirstOrDefault(r => Fits(r, plan.Type, plan.Name, plan.Slot)) ??
                 throw new UserError("Nothing was added: slot " + plan.Slot + " of '" + plan.Station + "' does not take " + plan.What + " (" + plan.Type.Substring(Prefix.Length) + ") any more. Free: " + Slots(Racks(device).SelectMany(Free).Distinct().OrderBy(s => s).ToList()) + ".");
@@ -132,6 +144,7 @@ namespace TiaMcpBridge.Tia
             if (addresses.Count > 0) answer["addresses"] = addresses;
             else answer["addresses_note"] = "No I/O addresses yet: a distributed station gets them when it is assigned to an IO system.";
             answer["other_modules"] = "unchanged, with their addresses";
+            if (plan.Gap != null) answer["gap"] = Gap(plan);
             answer["undo"] = "Delete the module in slot " + plan.Slot + " in TIA Portal's device view.";
             answer["next"] = "The hardware has to be compiled in TIA Portal, and it reaches the PLC only when the user downloads it.";
             return answer;
@@ -152,6 +165,20 @@ namespace TiaMcpBridge.Tia
             after.Insert(at, Line(plan.Slot.ToString(CultureInfo.InvariantCulture), plan.Name, plan.What, type[0], type.Length > 1 ? type[1] : null, ""));
             return (string.Join("\n", before), string.Join("\n", after));
         }
+
+        /// <summary>From here on slots are not places in a row: 127 the bus adapter of an ET 200SP, 300 (V20).</summary>
+        const int Special = 100;
+
+        /// <summary>The slot of an ET 200SP's server module, by its order number. It closes the station; TIA Portal still takes a module behind it.</summary>
+        static int? ServerSlot(List<Hardware.Module> modules, List<Plan> waiting) =>
+            modules.Where(m => IsServer(Hardware.OrderNumber(m.Item).Item1)).Select(m => int.TryParse(m.Slot, out var s) ? (int?)s : null)
+                .Concat(waiting.Where(p => IsServer(p.Type.Substring(Prefix.Length))).Select(p => (int?)p.Slot)).Where(s => s != null).Min();
+
+        static bool IsServer(string number) => Key(number).StartsWith("6ES7193-6PA", StringComparison.Ordinal);
+        static bool Behind(int slot, int? server) => slot < Special && slot > server;
+        static string BehindServer(string station, int server) => "Nothing was added: the server module in slot " + server + " of '" + station +
+            "' closes the station, so no module can go behind it. Ask the user to move the server module further along in TIA Portal's device view; then the slot in front of it is free.";
+        static string Gap(Plan plan) => "In front of it these slots are empty: " + plan.Gap + ". TIA Portal does not compile the hardware with a gap in the rack: fill them, or use the first free slot. Tell the user.";
 
         static string Line(string slot, string name, string type, string number, string firmware, string addresses) =>
             ("slot " + slot + "  :  " + name + "  :  " + type + "  " + number + " " + firmware + (string.IsNullOrEmpty(addresses) ? "" : "  @ " + addresses)).TrimEnd();

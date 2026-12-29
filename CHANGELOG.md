@@ -43,7 +43,7 @@ A user that itself waits to be deleted or replaced does not count. When somethin
 
 **Claude can add a standard module to a station** (`tia_add_module`): by order number, into the first free slot or the one you name. The hardware catalogue must have it, otherwise the nearest ones are named.
 It waits for review like any change, with the station's modules before and after. Nothing in the station is replaced; should an address of another module move, the new one is taken out again. Fail-safe modules, and stations
-with a fail-safe CPU or module, stay yours. Nothing reaches the PLC before you compile and download.
+with a fail-safe CPU or module, stay yours. Nothing goes behind the server module of an ET 200SP, and Claude says so when a slot would leave a gap in the rack. Nothing reaches the PLC before you compile and download.
 
 **A few lines of an SCL block are changed without writing the whole block again** (`tia_edit_source`). The old lines must be there exactly once, if needed within one `REGION`; everything
 else stays the same to the letter, and the compare shows only those lines. Several changes to a block wait for review together. If someone changes the block in TIA Portal before you apply, the
