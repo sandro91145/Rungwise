@@ -1060,7 +1060,7 @@ namespace TiaMcpBridge.Tia
                     if (BackupFailure(session, plc, replaced, out var xmlNow) is string noBackup && !allowWithoutBackup) throw NoBackup(n, noBackup, "tia_write_source");
                     texts.Add((n, xmlNow));
                 }
-                var languagesLost = OtherLanguagesLost(session, texts);
+                var languagesLost = OtherLanguagesLost(session, texts, staged: true);
                 var staged = Staging.Stage(session, plc, "tia_write_source", Staging.Kinds.Source, source, i =>
                 {
                     i.AllowWithoutBackup = allowWithoutBackup;
@@ -1208,7 +1208,6 @@ namespace TiaMcpBridge.Tia
             }
 
             result["generated"] = true;
-            if (OtherLanguagesLost(session, textsBefore) is string lost) result["other_languages_lost"] = lost + " The backup still has them.";
             var unitNames = units.Select(u => (string)u["name"]).Distinct().ToList();
             // generated: logged now, so a later step that fails (moving, numbering, compiling) does not leave the change unlogged
             foreach (var n in unitNames)
@@ -1310,6 +1309,10 @@ namespace TiaMcpBridge.Tia
                 MoveResult();
             }
 
+            // before the compile: the second import makes the block inconsistent again
+            var languages = new LanguagesBack(session, plc, textsBefore);
+            languages.PutBack();
+
             // compile first, then describe: otherwise a block that compiled fine is still reported as inconsistent
             if (compile)
             {
@@ -1331,7 +1334,11 @@ namespace TiaMcpBridge.Tia
                     catch (Exception e) when (!(e is LateBindingException)) { Log.Warn("Moving " + n + " after the compile failed: " + e.Message); }
                 }
                 if (retry.Count > 0) MoveResult();
+                // a block that could not be read before what it uses was compiled
+                if (languages.Waiting && languages.PutBack() is List<string> late && late.Count > 0)
+                    result["compile"] = compileAll ? Compile(plc, null, includeInfo: false) : CompileBlocks(plc, late);
             }
+            languages.Say(result);
 
             var generated = unitNames.Select(n => FindBlockOrType(plc, n)).Where(f => f != null).Select(f => Describe(f)).ToList();
             result["blocks"] = generated;
@@ -1526,7 +1533,7 @@ namespace TiaMcpBridge.Tia
         /// Says which languages' comments and titles go when a source replaces these blocks, or null. Seen on V20 with three project
         /// languages (2026-12-24): a source has one language, the editing language, and TIA Portal drops the others without a word.
         /// </summary>
-        static string OtherLanguagesLost(TiaSession session, IEnumerable<(string name, string xml)> before)
+        static string OtherLanguagesLost(TiaSession session, IEnumerable<(string name, string xml)> before, bool staged = false)
         {
             string editing = null;
             try { editing = session.EditingCulture(); } catch { /* optional */ }
@@ -1540,8 +1547,72 @@ namespace TiaMcpBridge.Tia
                 if (others.Count > 0) parts.Add("'" + name + "' (" + string.Join(", ", others) + ")");
             }
             return parts.Count == 0 ? null
+                : staged && editing != null ? "A source has comments and titles in one language only, " + editing + ". The texts in other languages are put back where the member or network and its " + editing +
+                  " text stay the same, the others are lost: " + string.Join(", ", parts) + "."
                 : "A source has comments and titles in one language only" + (editing == null ? "" : ", " + editing) + ": the texts in other languages are lost in " +
                   string.Join(", ", parts) + ".";
+        }
+
+        /// <summary>Puts a replaced block's texts in the other languages back in a second import, and says what came back and what did not (item 24).</summary>
+        sealed class LanguagesBack
+        {
+            readonly TiaSession session;
+            readonly PlcRef plc;
+            readonly string editing;
+            List<(string name, string xml)> waiting;
+            readonly Dictionary<string, string> failed = new Dictionary<string, string>(StringComparer.Ordinal);
+            readonly List<string> back = new List<string>(), left = new List<string>();
+
+            public LanguagesBack(TiaSession session, PlcRef plc, List<(string name, string xml)> before)
+            {
+                this.session = session;
+                this.plc = plc;
+                try { editing = session.EditingCulture(); } catch { /* then nothing is put back: which text the source has is not known */ }
+                waiting = before.Where(b => OtherLanguagesLost(session, new[] { b }) != null).ToList();
+            }
+
+            public bool Waiting => editing != null && waiting.Count > 0;
+
+            /// <summary>The blocks that were imported again. A block that fails waits for another try; it stays as the source made it.</summary>
+            public List<string> PutBack()
+            {
+                var done = new List<string>();
+                if (!Waiting) return done;
+                foreach (var (name, xml) in waiting.ToList())
+                {
+                    try
+                    {
+                        if (!(FindBlockOrType(plc, name) is Found found)) { failed[name] = "it is not there any more"; continue; }
+                        var texts = OtherLanguages.PutBack(xml, ExportXml(found.Item, withDefaults: false), editing);
+                        if (texts.Xml != null)
+                        {
+                            ImportXml(session, plc, found.IsType ? "type" : "block", texts.Xml, found.Folder, backup: false, logChange: false);
+                            done.Add(name);
+                            back.Add("'" + name + "' (" + texts.Back + " in " + string.Join(", ", texts.Languages) + ")");
+                        }
+                        if (texts.Left.Count > 0) left.Add("'" + name + "': " + FirstTen(texts.Left));
+                        waiting.RemoveAll(w => w.name == name);
+                        failed.Remove(name);
+                    }
+                    catch (Exception e) when (!(e is LateBindingException) && !(e is OutOfMemoryException))
+                    {
+                        Log.Warn("The texts in other languages of " + name + " were not put back: " + e.Message);
+                        failed[name] = Offline.PlainWords.Said(e);
+                    }
+                }
+                Phases.Mark("other languages");
+                return done;
+            }
+
+            public void Say(Dictionary<string, object> result)
+            {
+                if (back.Count > 0) result["other_languages_kept"] = "Comments and titles in other languages were put back: " + string.Join(", ", back) + ".";
+                var lost = new List<string>();
+                if (left.Count > 0) lost.Add("Not put back, because it is not certain that they still fit: " + string.Join("; ", left) + ".");
+                foreach (var w in waiting)
+                    lost.Add(OtherLanguagesLost(session, new[] { w }) + (failed.TryGetValue(w.name, out var why) ? " They could not be put back: " + why.TrimEnd('.') + ". The block is as the source made it." : ""));
+                if (lost.Count > 0) result["other_languages_lost"] = string.Join(" ", lost) + " The backup still has them.";
+            }
         }
 
         /// <summary>The tools that take allow_without_backup: a replace without a backup only when the user agreed (reviewer, 2026-12-07).</summary>

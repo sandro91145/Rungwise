@@ -1037,6 +1037,7 @@ namespace Siemens.Engineering.SW.ExternalSources
             PlcBlockComposition Find(PlcBlockGroup g) =>
                 g.Blocks.Find(block.Name) != null ? g.Blocks : g.Groups.Select(Find).FirstOrDefault(c => c != null);
             if (block.Source != null && block.Source.Contains("MAKE_INCONSISTENT")) block.IsConsistent = false;
+            block.RawXml = ExportAs?.Invoke(block.Name, block.Source);
             var where = Find(sw.BlockGroup);
             var replaced = where?.Find(block.Name);
             if (replaced != null && replaced.GetType() == block.GetType()) block.Number = replaced.Number;   // V20 (2026-12-08): a replaced block keeps its number
@@ -1073,6 +1074,9 @@ namespace Siemens.Engineering.SW.ExternalSources
 
         /// <summary>Tests: how the last generation was called ("plain", "blocks:Folder", "types:Folder").</summary>
         public static string LastCall;
+
+        /// <summary>Tests: what a generated block exports, by name and source (null: only its name and number).</summary>
+        public static Func<string, string, string> ExportAs;
 
         /// <summary>Tests: the folder overloads put new objects in the root, as if this Openness could not generate into a folder.</summary>
         public static bool FolderIgnored;

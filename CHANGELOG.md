@@ -37,6 +37,9 @@ cable. The drawings are general shapes, not pictures of the product. It reads th
 **What is still used is no longer deleted by mistake.** `tia_delete_block` and `tia_delete_tag_table` refuse and name the users, unless you want it anyway (`allow_in_use=true`; the review page then says so).
 A user that itself waits to be deleted or replaced does not count. When something cannot be read, the answer says "could not look everywhere" instead of "no known uses". The first delete in a project builds the cross-reference index (about a minute for 1000 objects).
 
+**Comments in other languages survive when a source replaces a block.** `tia_write_source` puts comments and titles back where the member or network and its text in the editing language stayed the same.
+The answer says what came back and what did not; the backup has all of them.
+
 **A user constant used in LAD, FBD or STL is found.** Searches, the check before deleting and the safety guard saw it only in SCL and declarations.
 
 **User constants, and comments in every language.** `tia_write_tags` creates and changes a tag table's user constants (`constants`), and a comment can be one text per language.

@@ -587,6 +587,7 @@ src/TiaMcpBridge/
   Tia/CallNetwork.cs       tia_add_call: a network calling an FB/FC, built from its interface
   Tia/NewBlock.cs          tia_create_block: a new LAD/FBD block in the project's own export format
   Tia/FolderPath.cs        folder paths: a slash inside a folder's name is written %2F
+  Tia/OtherLanguages.cs    puts a replaced block's comments in the other languages back where they surely fit
   Tia/TagConstants.cs      a tag table's user constants: checks before one is written, and the safety program's guard
   Tia/ProjectArchive.cs    project archives (.zap): what is checked before one is unpacked
   Tia/Safety.cs            safety program guard: F blocks, F-runtime group blocks, fail-safe I/O tags

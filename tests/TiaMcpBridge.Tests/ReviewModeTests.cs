@@ -686,10 +686,10 @@ namespace TiaMcpBridge.Tests
 
             Import("<MultiLanguageText Lang=\"de-DE\">Drehzahl</MultiLanguageText>");
             var said = Call("tia_write_source", (JsonObject)Copy(source))!;
-            Assert.Equal("A source has comments and titles in one language only, en-US: the texts in other languages are lost in 'ZZ_Texts' (de-DE).", said["other_languages_lost"]!.GetValue<string>());
-            Assert.Contains("lost in 'ZZ_Texts' (de-DE)", said["pending_change"]!["summary"]!.GetValue<string>());            // the user sees it before applying
+            Assert.Equal("A source has comments and titles in one language only, en-US. The texts in other languages are put back where the member or network and its en-US text stay the same, the others are lost: 'ZZ_Texts' (de-DE).", said["other_languages_lost"]!.GetValue<string>());
+            Assert.Contains("the others are lost: 'ZZ_Texts' (de-DE)", said["pending_change"]!["summary"]!.GetValue<string>());            // the user sees it before applying
             var applied = Call("tia_apply_pending_change", new JsonObject { ["id"] = said["pending_change"]!["id"]!.GetValue<string>() })!;
-            Assert.EndsWith("(de-DE). The backup still has them.", applied["other_languages_lost"]!.GetValue<string>());
+            Assert.Contains("speed (not in the new block, or not certain which one it is)", applied["other_languages_lost"]!.GetValue<string>());
 
             // the same for XML over a block (reviewer, 2026-12-24): only the languages the new XML has no text in
             Import("<MultiLanguageText Lang=\"de-DE\">Drehzahl</MultiLanguageText><MultiLanguageText Lang=\"pt-PT\">Velocidade</MultiLanguageText>");
