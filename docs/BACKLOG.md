@@ -459,6 +459,10 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* Uses the search cannot see: know-how protected blocks, HMI, calls by number, blocks that are not compiled. Then say "could not look everywhere" instead of "not used". A block that only its own instance DB uses. Deleting a whole folder whose blocks only use each other.
   - *Done when:* Tests for each of these; on the F-CPU copy a used block is refused, an unused one goes with its backup, and the time with and without an index is here.
   - *Not in it:* Deleting the callers too.
+  - *Decided (2026-12-29):* used or not checkable: refused, when staged and again when applied, unless `allow_in_use=true`. A user that itself waits to be deleted, or to be replaced by a version that no longer names it, does not count when staging, but must be applied first.
+    Only its own instance DB uses it: refused with "delete the DB first" (that order always works). Two blocks that only use each other need `allow_in_use` once. What cannot be read does not refuse: "no use found, but could not look everywhere: ...".
+  - *So far (2026-12-29, 2ce804f):* a test for each case. **F-CPU copy, V20:** a used block refused with its caller named, 18 s in a new bridge (finding the PLC and bringing the index up to date); after its caller was deleted, it went with a backup.
+    On an F-CPU the answer always names the know-how protected F-OB as not read. **Open: the time without an index**, when the run of item 9 has ended (it uses the same index file).
 - [ ] **23. User constants, and comments in every language** `changes` `changes projects` Changes a project: rules above.
   - **User constants:** the bridge neither lists nor writes a tag table's user constants (`PlcUserConstant`); the project
     has none, so nothing is lost today. A `constants` part in `tia_list_tags` / `tia_write_tags` would cover them.
@@ -722,6 +726,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 08:17 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvK\TiaMcpBridge\TiaMcpBridge.exe` · commit 953cda3 (v0.15.0-rc.2-85-g953cda3)
 - 2026-12-29 08:21 UTC · V20 Whitelist **removed** Entry (16) (hash +Y99MRh9...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvJ\TiaMcpBridge\TiaMcpBridge.exe`
 - 2026-12-29 08:24 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\ap\ArchiveProbe.exe` · commit ef6afd3 (v0.15.0-rc.2-87-gef6afd3)
+- 2026-12-29 08:56 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvM\TiaMcpBridge\TiaMcpBridge.exe` · commit 2ce804f (v0.15.0-rc.2-89-g2ce804f)
+- 2026-12-29 08:59 UTC · V20 Whitelist **removed** Entry (17) (hash eXjiGqWN...), V21 AllowList **removed** Entry (5) (hash eXjiGqWN...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvK\TiaMcpBridge\TiaMcpBridge.exe`
 
 ## Questions for the reviewer
 
@@ -746,7 +752,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   *Finished 2026-12-29:* after the next restart of Windows `C:\Projects\ZZ_Small_Test.vhdx` can be deleted (detaching it before needs an administrator). Until then `T:` holds only the test's own files.
   `'create vdisk file=C:\Projects\ZZ_Small_Test.vhdx maximum=64 type=fixed','select vdisk file=C:\Projects\ZZ_Small_Test.vhdx','attach vdisk','create partition primary','format fs=ntfs quick label=ZZ_Small','assign letter=T' | Set-Content $env:TEMP\zz-small.txt -Encoding ascii; diskpart /s $env:TEMP\zz-small.txt`
   The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-953cda3` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-2ce804f` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.
