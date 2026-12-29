@@ -17,8 +17,10 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
 each item (the owner, 2026-12-29: "detailed info on all the points from now on"): what it gives, today, what to build, what can go wrong, done when, not in it.
 They were written from the desk: where the project or TIA Portal shows something else, correct the point and say so.
 
+- **The owner is away since 2026-12-29 03:44 UTC; keep going.** Nobody can click *Yes* at an Openness access window, log on or type a password. Use builds whose exe is on the allow-list (logged as always); when a window waits
+  for a person anyway, note it under *Needs the owner* and take the next item. Do not restart Windows: the test disk `T:` for item 10 would be gone, so do item 10 soon. This note goes when the owner is back.
 - **Note from the reviewer, 2026-12-28 22:00 UTC: the owner's tests with rc.2 are done, batch 3 is below.** All passed; what they found is in batch 3, items 1 to 3.
-  The app fixes of today are read and good. Take the twelve items in order. The owner may still be at the PC: read "TIA Portal closed" as a wish, not as a fact, look first
+  The app fixes of today are read and good. Take the twelve items in order. Look first
   what is open, and close nothing you did not open. The Openness access window is the owner's to answer: never click it, never write a script that does.
   Every bug still gets its line in `docs/BUGS.md` (see DEVELOPMENT.md).
 
