@@ -164,8 +164,10 @@ namespace TiaMcpBridge.Tia
             // copy made the first index twice as slow); whatever a batch leaves out is generated on its own below
             var listed = clock.Elapsed;
             // it said "reading 934 of 934 objects" at the start and nothing more for 48 s on V20: as if it was nearly done
+            var compiled = 0;
             string Reading(int n) => what + ": reading " + n + " of " + toRead.Count + (toRead.Count < items.Count ? " new or changed objects" : " objects") +
-                                     (old == null && items.Count > 300 ? " (about a minute for 1000 objects; only the first search reads them all)" : "");
+                                     (compiled > 0 ? " (" + compiled + (compiled == 1 ? " was" : " were") + " not compiled: TIA Portal compiles each of them before it can be read, a second or more each)" :
+                                      old == null && items.Count > 300 ? " (about a minute for 1000 objects; only the first search reads them all)" : "");
             if (toRead.Count > 0) Say(Reading(1));
             var said = clock.Elapsed;
             progress?.Invoke("Reading PLC data types and global DBs");
@@ -183,6 +185,7 @@ namespace TiaMcpBridge.Tia
                 progress?.Invoke("Reading " + name + " (" + done + "/" + toRead.Count + ")");
                 if (progress == null && started - said >= ProgressEvery) { said = started; Say(Reading(done)); }
                 var entry = new BlockEntry { Name = name, BlockType = type, Folder = folder, Modified = modified };
+                PlcOps.CompiledAt = null;
                 try
                 {
                     entry.Usages = (type == "PlcType" || type == "GlobalDB" || type == "ArrayDB") && sources.TryGetValue(name, out var source)
@@ -198,6 +201,13 @@ namespace TiaMcpBridge.Tia
                     entry.Error = Offline.PlainWords.Said(e);
                     entry.Tried = DateTime.Now;
                     result.Failed.Add(name + ": " + Offline.PlainWords.Said(e));
+                }
+                if (PlcOps.CompiledAt is DateTime at)
+                {
+                    // compiled so that it could be read, which moves its date: with the date from before, every search compiled and
+                    // read the same 26 blocks again, 90 s each time (V21, right after an upgrade, 2026-12-29)
+                    entry.Modified = at.ToString("o");
+                    compiled++;
                 }
                 result.Index.Blocks[key] = entry;
                 result.Read++;

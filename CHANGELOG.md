@@ -22,6 +22,11 @@ or a call's EN. Now every inversion is said, and the FBD drawing shows the circl
 **Why is it off, for a block's own names.** `Counter#fault` traces `#fault` inside the block *Counter*; before, the answer was "set by its caller" also when the block writes it itself. If
 several blocks write that name, the answer lists them. A bit wired to an in/out parameter now says so, and where to look next.
 
+**A project that is not compiled, for example just upgraded.** The first search compiles each block it could not read otherwise; every later search then compiled and read some of them again (26 blocks, 90 s each time, on a real
+project in V21). Now a block is read again only when it changed, and the progress text says how many had to be compiled.
+
+**TIA Portal waiting at its *Log on* window** is no longer "no TIA Portal is running. Start TIA Portal": the answer names the window and says not to start another one.
+
 # 0.15.0-rc.2 (release candidate, 2026-12-28)
 
 The second release candidate gathers what testing on real projects with read-only mode on, and a check of the safety

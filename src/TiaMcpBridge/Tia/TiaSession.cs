@@ -435,11 +435,27 @@ namespace TiaMcpBridge.Tia
                     Connect("attach", null, true);
                     return portal;
                 }
+                if (processes.Count == 0 && lost == null && OtherVersionRuns(OpennessRuntime.Loaded?.Major) == null && NotOfferedYet() is string busy)
+                    throw new UserError(busy);
                 if (processes.Count == 0)
                     throw new UserError(lost ?? ("Not connected and no TIA Portal" + (OtherVersionRuns(OpennessRuntime.Loaded?.Major) != null ? VersionLabel() : "") + " is running. " + (OtherVersionRuns(OpennessRuntime.Loaded?.Major) ?? "Start TIA Portal, or call tia_connect with mode='start'.")));
                 throw new UserError("Not connected. Several TIA Portal instances are running; call tia_list_processes and then tia_connect with process_id.",
                     DescribeProcesses(processes));
             }
+        }
+
+        /// <summary>
+        /// A TIA Portal runs, but Openness does not list it: it waits for its own log on, or is still starting (V21, 2026-12-29: every
+        /// tool then said "no TIA Portal is running. Start TIA Portal", which starts a second one). Null when none runs.
+        /// </summary>
+        static string NotOfferedYet()
+        {
+            int[] running;
+            try { running = PortalWindowsProcesses().ToArray(); }
+            catch { return null; }
+            if (running.Length == 0) return null;
+            return "Not connected. " + (OpennessPrompt.Hint() ?? "TIA Portal (process " + string.Join(", ", running) + ") is running but does not answer programs yet: it is still " +
+                   "starting, or a window in it waits for an answer. Ask the user to look at it.") + " Do not start another TIA Portal; once the project is open there, call tia_connect.";
         }
 
         /// <summary>What to do when a TIA Portal of another version is running than the one the bridge uses, or null (one process loads one version).</summary>

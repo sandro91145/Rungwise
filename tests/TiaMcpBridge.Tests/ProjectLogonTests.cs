@@ -432,6 +432,18 @@ namespace TiaMcpBridge.Tests
 
             var status = Diagnostics.Report(session);                                              // tia_status names it, no call busy
             Assert.Contains("'Log on' window", (string)status["action_needed"]);
+
+            // and so does every other tool: "no TIA Portal is running. Start TIA Portal" had Claude start a second one (V21, 2026-12-29)
+            foreach (var window in new[] { "Log on", null })
+            {
+                OpennessPrompt.OpenWindows = () => window == null ? new List<(int, string)>() : new List<(int, string)> { (4711, window) };
+                error = Assert.Throws<UserError>(() => session.Portal);
+                Assert.Contains("(process 4711) " + (window == null ? "is running but does not answer programs yet" : "shows its 'Log on' window"), error.Message);
+                Assert.Contains("Do not start another TIA Portal", error.Message);
+                Assert.DoesNotContain("no TIA Portal", error.Message);
+            }
+            TiaSession.PortalWindowsProcesses = () => new int[0];
+            Assert.Contains("no TIA Portal", Assert.Throws<UserError>(() => session.Portal).Message);
         }
 
         [Fact]

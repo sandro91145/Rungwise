@@ -157,6 +157,34 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_block_compiled_to_be_read_is_not_compiled_again_by_the_next_search()
+        {
+            // V21, a project just upgraded, 2026-12-29: the compile moved the block's date, and each search compiled and read the same 26 blocks again
+            Call("tia_connect", new JsonObject { ["mode"] = "start", ["with_ui"] = false });
+            Call("tia_create_project", new JsonObject { ["directory"] = dir, ["name"] = "Line1" });
+            Call("tia_add_device", new JsonObject { ["type_identifier"] = "OrderNumber:6ES7 516-3AN02-0AB0/V2.9", ["name"] = "PLC_1" });
+            Call("tia_create_block", new JsonObject { ["name"] = "ZZ_Old", ["type"] = "FC", ["language"] = "FBD" });
+            var block = PlcOps.FindBlockOrType(session.ResolvePlc(null), "ZZ_Old")!.Item;
+            void Uncompiled() => block.GetType().GetProperty("IsConsistent")!.GetSetMethod(true)!.Invoke(block, new object[] { false });
+            var compiles = 0;
+            Siemens.Engineering.FakeHooks.Compiling = b => { compiles++; b.GetType().GetProperty("ModifiedDate")!.SetValue(b, b.ModifiedDate.AddSeconds(1)); };
+            try
+            {
+                Uncompiled();
+                int Read() => Call("tia_find_references", new JsonObject { ["operand"] = "ZZ_Old" })!["index"]![0]!["read_now"]!.GetValue<int>();
+                Assert.True(Read() > 0);
+                Assert.Equal(1, compiles);
+                Uncompiled();                                                                         // as TIA Portal leaves it when a block it uses is compiled
+                Assert.Equal(0, Read());
+                Assert.Equal(1, compiles);
+                block.GetType().GetProperty("ModifiedDate")!.SetValue(block, DateTime.Now.AddMinutes(1));   // a real change is read
+                Assert.Equal(1, Read());
+                Assert.Equal(2, compiles);
+            }
+            finally { Siemens.Engineering.FakeHooks.Compiling = null; }
+        }
+
+        [Fact]
         public void Another_copy_of_the_project_does_not_answer_for_this_one()
         {
             // reviewer, 2026-12-07: copies of a project (or its upgrade) can share the name, and the saved index is filed by name

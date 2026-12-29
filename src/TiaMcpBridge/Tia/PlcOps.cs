@@ -661,6 +661,7 @@ namespace TiaMcpBridge.Tia
         /// Exports a block / type as SimaticML. TIA Portal cannot export an inconsistent block (e.g. right after an import, or an
         /// instance DB after its FB changed): then just this block is compiled and the export is tried once more.
         /// </summary>
+        /// <remarks>CompiledAt: the block's ModifiedDate that the last such compile on this thread left, read before the export.</remarks>
         public static string ExportXml(object item, bool withDefaults)
         {
             // seen on V20 with a know-how protected OB: Openness only says "The export of block 'X' is not permitted."
@@ -678,6 +679,7 @@ namespace TiaMcpBridge.Tia
                 if (compiler == null) throw;
                 Log.Info(Late.Str(item, "Name") + " is inconsistent and cannot be exported; compiling just this block first.");
                 WhatChanged.CompileToRead(Late.Str(item, "Name"), () => Late.Call(compiler, "Compile"), () => StampOf(item));
+                CompiledAt = Late.TryGet(item, "ModifiedDate") as DateTime?;
                 try { return ExportOnce(item, withDefaults); }
                 catch (Exception again) when (!(again is LateBindingException) && Late.TryGet(item, "IsConsistent") is bool still && !still)
                 {
@@ -686,6 +688,8 @@ namespace TiaMcpBridge.Tia
                 }
             }
         }
+
+        [ThreadStatic] internal static DateTime? CompiledAt;
 
         static readonly Regex RejectedWord = new Regex(@"The specified value \\?""(?<w>[A-Za-z_][A-Za-z0-9_]*)\\?"" is invalid|after '+(?<w>[A-Za-z_][A-Za-z0-9_]*) '+");
 

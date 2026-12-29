@@ -391,6 +391,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-28 23:27 UTC · V20 Whitelist **removed** Entry (15) (hash UUZ3BVno...), V21 AllowList **removed** Entry (5) (hash UUZ3BVno...) · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-rc2\TiaMcpBridge.exe`
 - 2026-12-28 23:52 UTC · V20 Whitelist **removed** Entry (16) (hash 5J+YE425...), V21 AllowList **removed** Entry (6) (hash 5J+YE425...) · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-today\TiaMcpBridge.exe`
 - 2026-12-28 23:52 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-item7\TiaMcpBridge.exe` · commit 30d5229 (v0.15.0-rc.2-16-g30d5229)
+- 2026-12-29 00:30 UTC · V20 Whitelist **removed** Entry (14) (hash 3FayP0TT...), V21 AllowList **removed** Entry (4) (hash 3FayP0TT...) · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\pub-item7\TiaMcpBridge.exe`
+- 2026-12-29 00:31 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\rv8\TiaMcpBridge\TiaMcpBridge.exe` · commit 8fe91b4 (v0.15.0-rc.2-19-g8fe91b4)
 
 ## Questions for the reviewer
 
@@ -400,6 +402,9 @@ questions it can answer here instead of under *Needs the owner* ("is this fix th
 before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
 (releases, money, their projects) still go under *Needs the owner*.
 
+- **May reading compile safety blocks?** (2026-12-29, item 8) TIA Portal does not export a block that is not compiled, so `ExportXml` compiles it first, F-blocks too, also with `--read-only`. On a project just upgraded to V21
+  one search did that to 250 blocks, the F-blocks among them (in memory, on a `_Test` copy, closed unsaved). The README said it for reading one LAD/FBD block, now also for the search. Proposal: leave an F-block that is not
+  compiled unread ("compile the safety program in TIA Portal first"), in every mode, and the rest as it is. Is that right, and before 1.0?
 
 ## Needs the owner
 
@@ -410,7 +415,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   the last session the owner had started was closed, as it should. Not tried yet: the OFF shortcut.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-28-5fc656f` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-8fe91b4` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.
