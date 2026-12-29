@@ -67,8 +67,9 @@ cable. The drawings are general shapes, not pictures of the product. It reads th
 A user that itself waits to be deleted or replaced does not count. When something cannot be read, the answer says "could not look everywhere" instead of "no known uses". The first delete in a project builds the cross-reference index (about a minute for 1000 objects).
 
 **Claude can add a standard module to a station** (`tia_add_module`): by order number, into the first free slot or the one you name. The hardware catalogue must have it, otherwise the nearest ones are named.
-It waits for review like any change, with the station's modules before and after. Nothing in the station is replaced; should an address of another module move, the new one is taken out again. Fail-safe modules, and stations
-with a fail-safe CPU or module, stay yours. Nothing goes behind the server module of an ET 200SP, and Claude says so when a slot would leave a gap in the rack. Nothing reaches the PLC before you compile and download.
+It waits for review like any change, with the station's modules before and after. Nothing in the station is replaced; should an address of another module move, the new one is taken out again. Fail-safe modules stay yours.
+A standard one may also go into a station with a fail-safe CPU or fail-safe modules: the station's fail-safe values and addresses are read before and after, and if one differs or cannot be read the new module is taken out again.
+The review page says so, and that you check the collective F-signature in TIA Portal after compiling. Nothing goes behind the server module of an ET 200SP, and Claude says so when a slot would leave a gap in the rack. Nothing reaches the PLC before you compile and download.
 
 **A few lines of an SCL block are changed without writing the whole block again** (`tia_edit_source`). The old lines must be there exactly once, if needed within one `REGION`; everything
 else stays the same to the letter, and the compare shows only those lines. Several changes to a block wait for review together. If someone changes the block in TIA Portal before you apply, the

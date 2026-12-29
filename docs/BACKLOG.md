@@ -645,6 +645,11 @@ They were written from the desk: where the project or TIA Portal shows something
       what was compared, and that a person checks the F-signature in TIA Portal after compiling.
     - *What can go wrong:* an F address or signature that differs after compiling (then **stop**: keep the refusal, write the values here, the owner decides again); an unknown module type counted as standard (what cannot be read counts as fail-safe, as now); taking out fails (name the slot, tell the person to close without saving).
     - *Done when:* the comparison after compiling shows no difference in both places, tests cover the F module refused, the difference that takes the module out again, and the unreadable value; the full suites pass.
+    - **The test, V20 (2026-12-29, `tools/HwProbe fbeside compile`, e31eda7, F-CPU copy with 62 F items and 108 safety blocks, no safety password, closed without saving): 0 differences in 3,424 values**, each time after compiling hardware and software: compiled twice without the module,
+      with `6ES7 521-1BH00-0AB0` in slot 2 of the F-CPU's rack, taken out again, with `6ES7 131-6BF01-0BA0` in an ET 200SP with 8 F items between its last module and the server module (moved one slot on for the test), taken out again. No errors.
+      **What it does not show:** the hardware was compiled anew (17 to 21 s, 3 s when nothing changed), but TIA Portal saw no reason to compile a safety block again (software 2 s, no block with another date), so a forced rebuild of the safety program was not tried.
+      The collective F-signature cannot be read by Openness, only each block's. **V21 not tried:** its F-CPU copies ask for a log on.
+    - **The guard is built (2026-12-29):** as above; also, when a fail-safe value still differs after the module was taken out again, the answer says so and to close without saving. **Left:** a run of the tool itself on the V20 copy.
     - *Not in it:* fail-safe modules and their settings, moving a server module, downloading. Step 2 keeps refusing stations with a safety side until the owner says otherwise.
 - [ ] **27. Testing with PLCSIM Advanced** `simulation` `simulated PLC only` **No longer waits:** the owner installed PLCSIM Advanced V8 on 2026-12-29. Its turn comes after 28, 29 and 26; step 1 (read only) first. Before that, check that it starts and finds its licence, and write the exact version here.
   - **Testing with PLCSIM Advanced** (the owner, 2026-12-19): change values
@@ -1066,6 +1071,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 20:23 UTC · V20 Whitelist refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge2\TiaMcpBridge.exe` · commit 2ee066e (v0.15.0-rc.3-51-g2ee066e)
 - 2026-12-29 20:23 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 2ee066e (v0.15.0-rc.3-51-g2ee066e)
 - 2026-12-29 20:30 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 2810dd2 (v0.15.0-rc.3-53-g2810dd2)
+- 2026-12-29 21:33 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit e31eda7 (v0.15.0-rc.3-66-ge31eda7)
 
 ## Questions for the reviewer
 

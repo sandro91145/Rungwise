@@ -121,14 +121,72 @@ namespace TiaMcpBridge.Tests
         {
             Refused("(F-DI 16x24V DC) is a fail-safe module", Args("6ES7 526-1BH00-0AB0"));
             Refused("it is a fail-safe module", Args("6ES7 999-0AA00-0AA0"));                       // the catalogue does not say so: seen once it is plugged, and taken out again
-            cpu.With("Failsafe_FCapabilityActivated", true);
-            Refused("its CPU has a safety program", Args());
-            cpu.With("Failsafe_FCapabilityActivated", false);
-            var f = rail.Add(new DeviceItem { Name = "F_1", TypeIdentifier = "OrderNumber:6ES7 526-1BH00-0AB0/V1.0", PositionNumber = 5 }.With("Failsafe_FDestinationAddress", 7));
-            Refused("'F_1' in it is fail-safe", Args());
-            f.Delete();
+            FailSafeStation();                                                                      // nor into a station that has some already
+            Refused("(F-DI 16x24V DC) is a fail-safe module", Args("6ES7 526-1BH00-0AB0"));
+            Refused("it is a fail-safe module", Args("6ES7 999-0AA00-0AA0"));
             cpu.AttributesBusy = true;
             Refused("could not read whether it is part of a safety program", Args());
+        }
+
+        DeviceItem FailSafeStation()
+        {
+            cpu.With("Failsafe_FCapabilityActivated", true);
+            return rail.Add(new DeviceItem { Name = "F_1", TypeIdentifier = "OrderNumber:6ES7 526-1BH00-0AB0/V1.0", PositionNumber = 5 }.With("Failsafe_FDestinationAddress", 7).With("Failsafe_FMonitoringTime", 150));
+        }
+
+        [Fact]
+        public void A_standard_module_goes_beside_fail_safe_ones_and_the_answer_says_what_was_compared()
+        {
+            Assert.Null(Add(Args())["safety"]);                                                     // a standard station
+            FailSafeStation();
+            var said = Add(Args())["safety"]!.GetValue<string>();
+            Assert.Contains("its CPU has a safety program", said);
+            Assert.Contains("Its 3 fail-safe values", said);                                        // two of F_1, one of the CPU
+            Assert.Contains("nothing changed", said);
+            Assert.Contains("collective F-signature", said);
+            Assert.Equal("1 PLC_1, 2 DI 16x24VDC HF_1, 3 Old, 4 DI 16x24VDC HF_2, 5 F_1", Modules());
+            cpu.With("Failsafe_FCapabilityActivated", false);
+            Assert.Contains("'F_1' in it is fail-safe", Add(Args(slot: 6))["safety"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void When_a_fail_safe_value_differs_or_cannot_be_read_the_module_is_taken_out_again()
+        {
+            var f = FailSafeStation();
+            rail.Plugged = _ => f.With("Failsafe_FDestinationAddress", 8);
+            Refused("changed fail-safe values of the station: 'F_1' Failsafe_FDestinationAddress from 7 to 8. But the fail-safe values of 'Station_1' still differ", Args());      // it stays 8 without the module: said
+            f.With("Failsafe_FDestinationAddress", 7);
+            rail.Plugged = m => { f.With("Failsafe_FDestinationAddress", 8); m.Removed = () => f.With("Failsafe_FDestinationAddress", 7); };
+            var (_, back) = Raw("tia_add_module", Args());
+            Assert.StartsWith("The module was taken out again, because it changed fail-safe values", back);
+            Assert.DoesNotContain("still differ", back);
+            rail.Plugged = _ => cpu.With("Failsafe_New", 1);
+            Refused("'PLC_1' Failsafe_New from nothing to 1", Args());
+            rail.Plugged = _ => f.AttributeInfosBusy = true;
+            Refused("because the station could not be read back", Args());
+            rail.Plugged = _ => Assert.Fail("nothing may be plugged when the values cannot be read before");
+            Refused("its fail-safe values could not be read to compare them afterwards", Args());
+            f.AttributeInfosBusy = false;
+            rail.Plugged = m => { f.With("Failsafe_FDestinationAddress", 9); m.Stays = true; };
+            var (error, text) = Raw("tia_add_module", Args());
+            Assert.True(error, text);
+            Assert.Contains("in slot 2 of 'Station_1'", text);
+            Assert.Contains("could not be taken out again", text);
+        }
+
+        [Fact]
+        public void The_review_page_says_that_the_station_has_a_safety_side()
+        {
+            FailSafeStation();
+            Staging.Forced = true;
+            var waits = Add(Args());
+            Assert.Contains("takes the module out again if one differs or cannot be read", waits["safety"]!.GetValue<string>());
+            Assert.EndsWith("The station has a safety side: its CPU has a safety program", waits["pending_change"]!["summary"]!.GetValue<string>());
+            var item = Staging.List(pendingOnly: true).Single();
+            var page = ModulePlug.Preview(session, ModulePlug.Plan.Read(Staging.Payload(item)));
+            Assert.Contains("check the collective F-signature there before downloading", page.after);
+            Assert.DoesNotContain("safety side", page.before);
+            Assert.Contains("nothing changed", Call("tia_apply_pending_change", new JsonObject { ["id"] = item.Id }).ToJsonString());
         }
 
         [Fact]

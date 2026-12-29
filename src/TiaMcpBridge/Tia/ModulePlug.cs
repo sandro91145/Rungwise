@@ -11,7 +11,9 @@ namespace TiaMcpBridge.Tia
     /// tia_add_module (backlog item 26, step 1): plugs one standard module into a free slot of a station. Nothing that is there is replaced:
     /// a taken slot is refused, and when an address of another module moves, the module is taken out again. Undone by deleting the module
     /// (V20, tools/HwProbe plug: the station is then as before). Fail-safe modules are refused by what the hardware catalogue says about
-    /// them, before anything is plugged.
+    /// them, before anything is plugged. A standard module may go into a station with a safety side (step 1b, the owner, 2026-12-29): its fail-safe
+    /// values are read before and after, and a difference or a value that cannot be read takes the module out again. V20, F-CPU copy, compiled without
+    /// and with the module (tools/HwProbe fbeside compile): 0 differences in 3,424 values, in the F-CPU's rack and in an ET 200SP with F modules.
     /// </summary>
     internal static class ModulePlug
     {
@@ -39,7 +41,7 @@ namespace TiaMcpBridge.Tia
             var project = session.Project;
             var device = Station(project, station);
             var stationName = Late.Str(device, "Name");
-            RefuseSafety(device, stationName);
+            var safety = SafetySide(device, stationName);
             var entries = Entries(session, orderNumber, ref firmware);
 
             // what already waits for this station counts as plugged
@@ -86,10 +88,11 @@ namespace TiaMcpBridge.Tia
                     var staged = Staging.Staged(Staging.Stage(session, null, "tia_add_module", Staging.Kinds.Module, plan.Json(), i =>
                     {
                         i.Targets = new List<string> { called };
-                        i.Summary = stationName + ": " + plan.What + " (" + type.Substring(Prefix.Length) + ") into slot " + s + " as '" + called + "'" + (plan.Gap == null ? "" : ", leaves a gap: " + plan.Gap);
+                        i.Summary = stationName + ": " + plan.What + " (" + type.Substring(Prefix.Length) + ") into slot " + s + " as '" + called + "'" + (plan.Gap == null ? "" : ", leaves a gap: " + plan.Gap) + (safety == null ? "" : ". The station has a safety side: " + safety);
                     }));
                     staged["module"] = Described(plan);
                     if (plan.Gap != null) staged["gap"] = Gap(plan);
+                    if (safety != null) staged["safety"] = WillCompare(safety);
                     return staged;
                 }
             }
@@ -103,12 +106,17 @@ namespace TiaMcpBridge.Tia
         {
             var project = session.Project;
             var device = Station(project, plan.Station, exactly: true);
-            RefuseSafety(device, plan.Station);
+            var safety = SafetySide(device, plan.Station);
             var firmware = plan.Type.Split('/').Skip(1).FirstOrDefault();
             Entries(session, plan.Type, ref firmware);                                     // refuses a fail-safe one here too
             var server = ServerSlot(Hardware.ModulesOf(device), new List<Plan>());
             if (Behind(plan.Slot, server)) throw new UserError(BehindServer(plan.Station, server.Value));
             var before = Addresses(device);
+            Dictionary<string, string> safeBefore = null;
+            if (safety != null)
+                try { safeBefore = SafeValues(device, null); }
+                catch (Exception e) when (!(e is LateBindingException) && !(e is OperationCanceledException))
+                { throw new UserError("Nothing was added: '" + plan.Station + "' has a safety side (" + safety + "), and its fail-safe values could not be read to compare them afterwards (" + Offline.PlainWords.Said(e) + "). Ask the user to add the module in TIA Portal."); }
             var rack = Racks(device).FirstOrDefault(r => Fits(r, plan.Type, plan.Name, plan.Slot)) ??
                 throw new UserError("Nothing was added: slot " + plan.Slot + " of '" + plan.Station + "' does not take " + plan.What + " (" + plan.Type.Substring(Prefix.Length) + ") any more. Free: " + Slots(Racks(device).SelectMany(Free).Distinct().OrderBy(s => s).ToList()) + ".");
             object module;
@@ -124,6 +132,12 @@ namespace TiaMcpBridge.Tia
                     var now = Addresses(device);
                     var moved = before.Where(b => !now.TryGetValue(b.Key, out var a) || a != b.Value).Select(b => "'" + b.Key.name + "' from " + b.Value + " to " + (now.TryGetValue(b.Key, out var a) ? a : "nothing")).ToList();
                     if (moved.Count > 0) wrong = "it moved the addresses of " + PlcOps.FirstTen(moved) + ", and tags would no longer fit";
+                    if (wrong == null && safety != null)
+                    {
+                        var safeNow = SafeValues(device, module);
+                        var differ = Differences(safeBefore, safeNow);
+                        if (differ.Count > 0) wrong = "it changed fail-safe values of the station: " + PlcOps.FirstTen(differ);
+                    }
                 }
             }
             catch (Exception e) { wrong = "the station could not be read back (" + Offline.PlainWords.Said(e) + ")"; }
@@ -135,6 +149,18 @@ namespace TiaMcpBridge.Tia
                     WhatChanged.Object(plan.Name, true);
                     throw new UserError("The module '" + plan.Name + "' is in slot " + plan.Slot + " of '" + plan.Station + "', but " + wrong + ", and it could not be taken out again (" + Offline.PlainWords.Said(e) + "). Ask the user to delete it in TIA Portal.");
                 }
+                if (safety != null)
+                {
+                    // taking it out must have brought the fail-safe values back too
+                    string left;
+                    try { left = Differences(safeBefore, SafeValues(device, null)) is var still && still.Count > 0 ? "still differ: " + PlcOps.FirstTen(still) : null; }
+                    catch (Exception e) { left = "cannot be read (" + Offline.PlainWords.Said(e) + ")"; }
+                    if (left != null)
+                    {
+                        WhatChanged.Object(plan.Station, true);
+                        throw new UserError("The module was taken out again, because " + wrong + ". But the fail-safe values of '" + plan.Station + "' " + left + ". Tell the user to close the project without saving, or to check these values in TIA Portal.");
+                    }
+                }
                 throw new UserError("Nothing was added: the module was taken out again, because " + wrong + ". Ask the user to add it in TIA Portal.");
             }
             WhatChanged.Object(plan.Name, true);
@@ -145,6 +171,7 @@ namespace TiaMcpBridge.Tia
             else answer["addresses_note"] = "No I/O addresses yet: a distributed station gets them when it is assigned to an IO system.";
             answer["other_modules"] = "unchanged, with their addresses";
             if (plan.Gap != null) answer["gap"] = Gap(plan);
+            if (safety != null) answer["safety"] = "This station has a safety side: " + safety + ". Its " + safeBefore.Count + " fail-safe values and all its I/O addresses were read before and after: nothing changed. " + Check;
             answer["undo"] = "Delete the module in slot " + plan.Slot + " in TIA Portal's device view.";
             answer["next"] = "The hardware has to be compiled in TIA Portal, and it reaches the PLC only when the user downloads it.";
             return answer;
@@ -153,7 +180,8 @@ namespace TiaMcpBridge.Tia
         /// <summary>For the review page: the station's modules by slot, as they are and with the new one.</summary>
         internal static (string before, string after) Preview(TiaSession session, Plan plan)
         {
-            var rows = Hardware.ModulesOf(Station(session.Project, plan.Station, exactly: true)).Where(m => !m.IsRack).Select(m =>
+            var device = Station(session.Project, plan.Station, exactly: true);
+            var rows = Hardware.ModulesOf(device).Where(m => !m.IsRack).Select(m =>
             {
                 var (number, firmware) = Hardware.OrderNumber(m.Item);
                 return (slot: m.Slot ?? "", line: Line(m.Slot, Late.Str(m.Item, "Name"), Hardware.Text(m.Item, "TypeName"), number, firmware, string.Join(" ", Hardware.Addresses(m))));
@@ -163,6 +191,7 @@ namespace TiaMcpBridge.Tia
             var before = rows.Select(r => r.line).ToList();
             var after = before.ToList();
             after.Insert(at, Line(plan.Slot.ToString(CultureInfo.InvariantCulture), plan.Name, plan.What, type[0], type.Length > 1 ? type[1] : null, ""));
+            if (SafetySide(device, plan.Station) is string safety) after.AddRange(new[] { "", WillCompare(safety) });
             return (string.Join("\n", before), string.Join("\n", after));
         }
 
@@ -199,20 +228,52 @@ namespace TiaMcpBridge.Tia
                 : "Nothing was added: '" + name + "' fits " + found.Count + " stations: " + PlcOps.FirstTen(found.Select(d => "'" + Late.Str(d.device, "Name") + "'").ToList()) + ". Give the full name of one.");
         }
 
-        /// <summary>A station with a fail-safe CPU or module is left alone; what cannot be read counts as fail-safe.</summary>
-        static void RefuseSafety(object device, string station)
+        const string Check = "Tell the user: compile in TIA Portal and check the collective F-signature there before downloading; the bridge cannot read it.";
+
+        static string WillCompare(string safety) => "This station has a safety side: " + safety + ". When the module is added, the bridge reads the station's fail-safe values (F-addresses and F-parameters) and I/O addresses before and after, " +
+            "and takes the module out again if one differs or cannot be read. " + Check;
+
+        /// <summary>What is fail-safe in the station, null for a standard one. A station that does not say is refused.</summary>
+        static string SafetySide(object device, string station)
         {
-            string why = null;
             try
             {
                 foreach (var part in Hardware.ModulesOf(device).SelectMany(m => m.Parts))
                 {
-                    if (Safety.IsFModule(part)) { why = "'" + Late.Str(part, "Name") + "' in it is fail-safe"; break; }
-                    if (Hardware.IsA(part, "CPU") && FCpu(part)) { why = "its CPU has a safety program"; break; }
+                    if (Safety.IsFModule(part)) return "'" + Late.Str(part, "Name") + "' in it is fail-safe";
+                    if (Hardware.IsA(part, "CPU") && FCpu(part)) return "its CPU has a safety program";
+                }
+                return null;
+            }
+            catch (Exception e) when (!(e is LateBindingException))
+            { throw new UserError("Nothing was added: the bridge does not change the station '" + station + "', because it could not read whether it is part of a safety program (" + Offline.PlainWords.Said(e) + "). Ask the user to add the module in TIA Portal."); }
+        }
+
+        static List<string> Differences(Dictionary<string, string> before, Dictionary<string, string> now) =>
+            before.Keys.Union(now.Keys).Where(k => !before.TryGetValue(k, out var a) || !now.TryGetValue(k, out var b) || a != b)
+                .Select(k => k + " from " + (before.TryGetValue(k, out var a) ? a : "nothing") + " to " + (now.TryGetValue(k, out var b) ? b : "nothing")).ToList();
+
+        /// <summary>
+        /// Every attribute of the station's fail-safe items, and the Failsafe_ ones of its F-CPU, without <paramref name="added"/>. A value that cannot be read is an error, never left out:
+        /// the caller must not take it for "unchanged" (V20, 62 F items: all 2,309 readable).
+        /// </summary>
+        static Dictionary<string, string> SafeValues(object device, object added)
+        {
+            var found = new Dictionary<string, string>(StringComparer.Ordinal);
+            var inCpu = Hardware.ModulesOf(device).SelectMany(m => m.Parts).Where(p => Hardware.IsA(p, "CPU") && FCpu(p)).SelectMany(p => Parts(p)).ToList();
+            foreach (var part in Late.Items(Late.Get(device, "DeviceItems")).SelectMany(i => Parts(i, added)))
+            {
+                var safe = Safety.IsFModule(part);
+                if (!safe && !inCpu.Any(c => c.Equals(part))) continue;
+                foreach (var name in Late.Items(Late.Call(part, "GetAttributeInfos")).Select(i => Late.Str(i, "Name")))
+                {
+                    if (!safe && !name.StartsWith("Failsafe_", StringComparison.Ordinal)) continue;
+                    var key = "'" + Late.Str(part, "Name") + "' " + name;
+                    while (found.ContainsKey(key)) key += " (another)";
+                    found[key] = Convert.ToString(Late.Call(part, "GetAttribute", name), CultureInfo.InvariantCulture);
                 }
             }
-            catch (Exception e) when (!(e is LateBindingException)) { why = "the bridge could not read whether it is part of a safety program (" + Offline.PlainWords.Said(e) + ")"; }
-            if (why != null) throw new UserError("Nothing was added: the bridge does not change the station '" + station + "', because " + why + ". Ask the user to add the module in TIA Portal.");
+            return found;
         }
 
         static bool FCpu(object cpu)
@@ -278,14 +339,17 @@ namespace TiaMcpBridge.Tia
 
         static bool Fits(object rack, string type, string name, int slot) => Late.Call(rack, "CanPlugNew", type, name, slot) is bool can && can;
 
-        static IEnumerable<object> Parts(object item)
+        static IEnumerable<object> Parts(object item) => Parts(item, null);
+
+        static IEnumerable<object> Parts(object item, object without)
         {
+            if (item.Equals(without)) yield break;
             yield return item;
             foreach (var child in Late.Items(Late.Get(item, "DeviceItems")))
-                foreach (var part in Parts(child)) yield return part;
+                foreach (var part in Parts(child, without)) yield return part;
         }
 
-        static IEnumerable<string> AllNames(object device) => Late.Items(Late.Get(device, "DeviceItems")).SelectMany(Parts).Select(i => Late.Str(i, "Name")).Where(n => n != null);
+        static IEnumerable<string> AllNames(object device) => Late.Items(Late.Get(device, "DeviceItems")).SelectMany(i => Parts(i)).Select(i => Late.Str(i, "Name")).Where(n => n != null);
 
         static Dictionary<(string slot, string name), string> Addresses(object device)
         {

@@ -458,7 +458,10 @@ namespace Siemens.Engineering.HW
         {
             if (Stays) throw new EngineeringTargetInvocationException("The object is in use.");
             ((DeviceItem)Parent).DeviceItems.List.Remove(this);
+            Removed?.Invoke();
         }
+        /// <summary>Tests: called after it was taken out.</summary>
+        public Action Removed { get; set; }
 
         /// <summary>Tests: adds an item below this one.</summary>
         public DeviceItem Add(DeviceItem item) { DeviceItems.List.Add(item); item.Parent = this; return item; }
