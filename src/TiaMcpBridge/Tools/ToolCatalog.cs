@@ -338,8 +338,8 @@ Rules:
                         .Bool("keep_source", "Keep the external source file in the project after generating.", false)
                         .Bool("compile", "Compile the generated blocks afterwards and return errors.", true)
                         .Bool("compile_all", "Compile the whole PLC software (slower; also checks callers).", false)
-                        .Str("folder", "Folder for the written blocks, e.g. 'Tests' (created if missing). A replaced block in another folder is moved there once it compiles (move_warning until then). " +
-                             "Without 'folder' new blocks go into the root of Program blocks and replaced blocks stay where they are.")
+                        .Str("folder", "Folder for the written blocks, e.g. 'Tests' (created if missing). A replaced block in another folder is moved there once it compiles. " +
+                             "Default: new blocks go into the root, replaced ones stay where they are.")
                         .Int("number", "Number for the one NEW block this source creates (default: the next free one).")
                         .Bool("allow_language_change", "Allow replacing an existing LAD/FBD/GRAPH/STL block with this source (its networks are lost). " +
                               "Only set this after the user explicitly confirmed it.", false)
@@ -429,16 +429,17 @@ Rules:
                 {
                     Name = "tia_list_tags",
                     Title = "List PLC tags",
-                    Description = "Lists PLC tag tables and their tags (name, data type, address, comment). Tags on the addresses of fail-safe I/O are marked " +
+                    Description = "Lists PLC tag tables with their tags (name, data type, address, comment) and user constants. Tags on the addresses of fail-safe I/O are marked " +
                                   "safety_io. Over " + PlcOps.MaxListedTags + " tags and no 'table': only the tables and their tag counts.",
                     InputSchema = new Schema()
                         .Str("plc", PlcArg)
                         .Str("table", "Only this table.")
                         .Bool("include_tags", "false: table names and counts only.", true)
                         .Int("from", "With table: first tag, for the next page.")
+                        .Bool("languages", "Comments in every language.", false)
                         .Bool("whole", "Return every tag, however long the answer.", false)
                         .Build(),
-                    Handler = a => (object)NoPlc(s, a, "tables") ?? PlcOps.ListTags(s.ResolvePlc(a.Str("plc")), a.Str("table"), a.Bool("include_tags", true), s, a.Bool("whole", false), a.Int("from")),
+                    Handler = a => (object)NoPlc(s, a, "tables") ?? PlcOps.ListTags(s.ResolvePlc(a.Str("plc")), a.Str("table"), a.Bool("include_tags", true), s, a.Bool("whole", false), a.Int("from"), a.Bool("languages", false)),
                 },
                 new Tool
                 {
@@ -770,7 +771,7 @@ Rules:
                               "blocks of two PLCs offline_compare. Answered as tia_find_references does; uses inside library blocks are not in an export. With other_plc or " +
                               "other_export: one operand on two lines side by side, per block the uses on both and on one side only (a missing interlock stands out).",
                 InputSchema = new Schema()
-                    .Str("operand", "What to look for, e.g. Conveyor_Run, \"Line_Data\".cycleCount, #Fault, %Q10.0 or a block name. Quotes and # are optional; with # only locals match.", true)
+                    .Str("operand", "E.g. Conveyor_Run, \"Line_Data\".cycleCount, #Fault, %Q10.0 or a block name. Quotes and # are optional; with # only locals match.", true)
                     .Str("export", "Export name or path, when several are open.")
                     .Str("plc", "Only this PLC folder (default: all).")
                     .Bool("contains", "Also operands that only contain the text.", true)
@@ -786,7 +787,7 @@ Rules:
             {
                 Name = "offline_check",
                 Title = "Check a whole export (offline)",
-                Description = "What in an opened export is worth a look, one kind per call (a list to check, not a verdict); start with what='all', then one kind for its full list; for one operand use offline_find_references. 'written_twice': outputs, memory and data written in more than one place. 'never_used': tags, blocks, DBs and data types the program does not use. 'timers_and_limits': timer presets, GRAPH supervision times and compared constants per block; with other_plc or other_export a second PLC side by side, differences first. 'graph': steps no transition leads to or with no way out, transitions always true, false or empty. 'why_off' with operand=…: what writes an output and its conditions in words, 3 levels back (no live values). 'call_tree': which OB calls which block, with instance DBs and cycles; paged with from. 'safety': the safety program for review only: what it calls, its ESTOP, ACK and muting boxes and their tags, where acknowledgement comes from. 'interlocks': interlock, release or bypass inputs fixed to TRUE/FALSE or left open. 'odd_logic': timers with time 0, outputs set and never reset or never on, double assignments, overlapping limits, timers called twice.",
+                Description = "What in an opened export is worth a look, one kind per call (a list to check, not a verdict); start with what='all', then one kind for its full list; for one operand use offline_find_references. 'written_twice': outputs, memory and data written in more than one place. 'never_used': tags, blocks, DBs and data types the program does not use. 'timers_and_limits': timer presets, GRAPH supervision times and compared constants per block; with other_plc or other_export a second PLC side by side. 'graph': steps no transition leads to or with no way out, transitions always true, false or empty. 'why_off' with operand=…: what writes an output and its conditions in words, 3 levels back (no live values). 'call_tree': which OB calls which block, with instance DBs and cycles; paged with from. 'safety': the safety program for review only: what it calls, its ESTOP, ACK and muting boxes and their tags, where acknowledgement comes from. 'interlocks': interlock, release or bypass inputs fixed to TRUE/FALSE or left open. 'odd_logic': timers with time 0, outputs set and never reset or never on, double assignments, overlapping limits, timers called twice.",
                 InputSchema = new Schema()
                     .Str("what", "The kind of check.", true, "written_twice", "never_used", "timers_and_limits", "graph", "why_off", "call_tree", "safety", "interlocks", "odd_logic", "all")
                     .Str("export", "Export name or path, when several are open.")
@@ -828,9 +829,8 @@ Rules:
                 Description = "What changed between two exports (two versions of one PLC) or differs between two PLCs of one export (mirror lines), object " +
                               "by object; for one tag on both use offline_find_references with other_plc, for presets and limits offline_check " +
                               "what='timers_and_limits' with other_plc. Counts what is the same, changed, differs only in comments or titles, or is only " +
-                              "on one side, with one line per changed object ('next' says where to go on). With name: that object's " +
-                              "differences in words. Folders not opened yet " +
-                              "are opened. For a table or ticket always call this with format='markdown', also after a compare; never write your own.",
+                              "on one side, with one line per changed object ('next' says where to go on). " +
+                              "For a table or ticket always call this with format='markdown', also after a compare; never write your own.",
                 InputSchema = new Schema()
                     .Str("left", "Export name or path, when several are open.")
                     .Str("right", "The other export; leave out to compare two PLCs of the left one.")
@@ -839,7 +839,7 @@ Rules:
                     .Str("name", "One object: list its differences.")
                     .Str("match", "'folder' (default): pair by folder and name; 'name': by name in any folder.", false, "folder", "name")
                     .Int("from", "First changed object, for the next page.")
-                    .Int("to", "Last one to list (default: from + 199).")
+                    .Int("to", "Last one (default: from + 199).")
                     .Bool("code_only", "SCL and STL: leave out changes to comments and blank lines.", false)
                     .Bool("brief", "For the shift: at most 30 lines, most important first.", false)
                     .Str("rename", "Mirror lines: 'L1_=L2_' (several with ';') reads that part of the left's names as the right's, so only real differences show.")

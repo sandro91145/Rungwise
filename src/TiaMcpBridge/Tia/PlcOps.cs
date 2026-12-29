@@ -1725,15 +1725,18 @@ namespace TiaMcpBridge.Tia
             var name = Late.Str(target, "Name");
             if (Late.TryGet(target, "IsDefault") is bool d && d) throw new UserError("The default tag table cannot be deleted: TIA Portal always keeps it. Nothing was deleted.");
             var count = Late.Items(Late.TryGet(target, "Tags")).Count;
+            var constants = Late.Items(Late.TryGet(target, "UserConstants"));   // blocks use them as well (V21, 2026-12-29)
+            var constantsText = constants.Count == 0 ? "" : constants.Count == 1 ? ", 1 constant" : ", " + constants.Count + " constants";
             RefuseSafetyTags(session, plc, Enumerable.Empty<(string, string, string)>(), name, "deletes");
-            var uses = RefuseInUse(session, plc, "tag table '" + name + "'", "tag table " + name, Late.Items(Late.TryGet(target, "Tags")).Select(t => Late.Str(t, "Name")).ToList(), allowInUse, review, applying);
+            var uses = RefuseInUse(session, plc, "tag table '" + name + "'", "tag table " + name,
+                                   Late.Items(Late.TryGet(target, "Tags")).Concat(constants).Select(t => Late.Str(t, "Name")).ToList(), allowInUse, review, applying);
             if (review)
                 return Staging.Staged(Staging.Stage(session, plc, "tia_delete_tag_table", Staging.Kinds.Delete, "", i =>
                 {
                     i.Targets = new List<string> { name };
                     i.XmlKind = "tagtable";
                     i.AllowInUse = allowInUse;
-                    i.Summary = "delete tag table " + name + " (" + count + (count == 1 ? " tag)" : " tags)") + " · " + uses;
+                    i.Summary = "delete tag table " + name + " (" + count + (count == 1 ? " tag" : " tags") + constantsText + ") · " + uses;
                 }));
             Backups.Entry backup;
             try { backup = Backups.CreateFromXml(session, plc, name, "tagtable", "TagTable", FindTagTable(plc, name).folder, ExportXml(target, withDefaults: false), "before tia_delete_tag_table"); }
@@ -1741,7 +1744,7 @@ namespace TiaMcpBridge.Tia
             WhatChanged.Object(name, null);
             Late.Call(target, "Delete");
             ChangeLog.Record(session, plc, name, ChangeLog.Kinds.Deleted, "TagTable", backup.Id, "tia_delete_tag_table");
-            return new Dictionary<string, object> { ["deleted"] = true, ["tag_table"] = name, ["tags"] = count, ["backup"] = backup.Describe(), ["uses"] = uses };
+            return new Dictionary<string, object> { ["deleted"] = true, ["tag_table"] = name, ["tags"] = count, ["constants"] = constants.Count == 0 ? null : (object)constants.Count, ["backup"] = backup.Describe(), ["uses"] = uses };
         }
 
         /// <summary>Deletes an empty folder of program blocks. Blocks in it must be deleted first (each with its own backup).</summary>
@@ -2122,7 +2125,7 @@ namespace TiaMcpBridge.Tia
         /// <summary>Above this many tags in all tables, tia_list_tags without 'table' lists the tables and their counts only (V20: 947 tags, 192 KB).</summary>
         public const int MaxListedTags = 300;
 
-        public static object ListTags(PlcRef plc, string table, bool includeTags, TiaSession session = null, bool whole = false, int? from = null)
+        public static object ListTags(PlcRef plc, string table, bool includeTags, TiaSession session = null, bool whole = false, int? from = null, bool languages = false)
         {
             // the hardware walk takes seconds on big projects (about 20 s on V20 with ~30 stations): only for I/O addresses, and the list waits for a part of it only
             string pending = null;
@@ -2140,6 +2143,7 @@ namespace TiaMcpBridge.Tia
                 .Select(x => (t: x.item, x.folder, tags: Late.Items(Late.TryGet(x.item, "Tags")))).ToList();
             string culture = null;
             try { culture = session?.EditingCulture(); } catch { /* optional */ }
+            object Comment(object of) => languages ? (object)CommentsByLanguage(Late.TryGet(of, "Comment")) : ReadComment(Late.TryGet(of, "Comment"), culture);
             string tagsLeftOut = null;
             var allTags = found.Sum(x => x.tags.Count);
             if (from > 1 && string.IsNullOrEmpty(table)) throw new UserError("'from' goes on inside one tag table: name it with 'table'.");
@@ -2157,6 +2161,28 @@ namespace TiaMcpBridge.Tia
                 if (!string.IsNullOrEmpty(folder)) row["folder"] = folder;
                 if (Late.TryGet(t, "IsDefault") is bool isDefault && isDefault) row["default"] = true;
                 row["tag_count"] = tags.Count;
+                var constants = Late.Items(Late.TryGet(t, "UserConstants"));
+                if (constants.Count > 0) row["constant_count"] = constants.Count;
+                var room = MaxListChars;
+                if (includeTags && constants.Count > 0 && skip == 0)
+                {
+                    var rows = constants.Select(c => new Dictionary<string, object>
+                    {
+                        ["name"] = Late.Str(c, "Name"), ["data_type"] = Late.Str(c, "DataTypeName"), ["value"] = Late.Str(c, "Value"), ["comment"] = Comment(c),
+                    }).ToList();
+                    if (!whole)
+                    {
+                        var used = 0;
+                        var fit = rows.TakeWhile(r => (used += Mcp.McpServer.AnswerChars(r)) <= MaxListChars / 2).Count();
+                        if (fit < rows.Count)
+                        {
+                            rows = rows.Take(fit).ToList();
+                            row["constants_left_out"] = "The first " + fit + " of " + constants.Count + " constants are listed to keep the answer short: whole=true lists every one.";
+                        }
+                        room -= Math.Min(used, MaxListChars / 2);
+                    }
+                    row["constants"] = rows;
+                }
                 if (includeTags)
                 {
                     if (skip > 0 && skip >= tags.Count) throw new UserError("Tag table '" + name + "' has only " + tags.Count + " tags.");
@@ -2167,7 +2193,7 @@ namespace TiaMcpBridge.Tia
                             ["name"] = Phases.Timed("tags: name, type, address", () => Late.Str(tag, "Name")),
                             ["data_type"] = Phases.Timed("tags: name, type, address", () => Late.Str(tag, "DataTypeName")),
                             ["address"] = Phases.Timed("tags: name, type, address", () => Late.Str(tag, "LogicalAddress")),
-                            ["comment"] = Phases.Timed("tags: comment", () => ReadComment(Late.TryGet(tag, "Comment"), culture)),
+                            ["comment"] = Phases.Timed("tags: comment", () => Comment(tag)),
                         };
                         // fail-safe I/O: read-only for the bridge
                         if (Safety.IsIoAddress((string)d["address"]) &&
@@ -2183,9 +2209,9 @@ namespace TiaMcpBridge.Tia
                         var list = (List<Dictionary<string, object>>)row["tags"];
                         var keep = list.Count;
                         var shown = new Dictionary<string, object> { ["tables"] = new[] { new Dictionary<string, object> { ["tags"] = list } } };
-                        for (var chars = Mcp.McpServer.AnswerChars(shown); chars > MaxListChars && keep > 1; )
+                        for (var chars = Mcp.McpServer.AnswerChars(shown); chars > room && keep > 1; )
                         {
-                            keep = Math.Max(1, (int)(keep * (double)MaxListChars / chars * 0.97));
+                            keep = Math.Max(1, (int)(keep * (double)room / chars * 0.97));
                             shown = new Dictionary<string, object> { ["tables"] = new[] { new Dictionary<string, object> { ["tags"] = list.Take(keep).ToList() } } };
                             chars = Mcp.McpServer.AnswerChars(shown);
                         }
@@ -2542,6 +2568,15 @@ namespace TiaMcpBridge.Tia
                 first = first ?? text;
             }
             return first;
+        }
+
+        /// <summary>The comment in every language of the project, an empty text where it has none; null when it is empty everywhere.</summary>
+        static Dictionary<string, object> CommentsByLanguage(object multilingualText)
+        {
+            var all = new Dictionary<string, object>();
+            foreach (var item in Late.Items(Late.TryGet(multilingualText, "Items")))
+                if (Late.TryGet(Late.TryGet(item, "Language"), "Culture")?.ToString() is string culture) all[culture] = Late.Str(item, "Text") ?? "";
+            return all.Values.All(t => (string)t == "") ? null : all;
         }
 
         static void WriteComment(object multilingualText, string text, string culture)

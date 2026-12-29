@@ -109,6 +109,23 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_tag_table_whose_constants_are_used_stays()
+        {
+            // V21, 2026-12-29 (bug 157): only the tags were looked for, and a table with a used constant went with "no known uses"
+            Call("tia_write_tags", new JsonObject { ["table"] = "Limits", ["tags"] = new JsonArray(new JsonObject { ["name"] = "Spare", ["data_type"] = "Bool", ["address"] = "%M0.0" }) });
+            var table = PlcOps.AllTagTables(session.ResolvePlc(null)).First(t => Late.Str(t.item, "Name") == "Limits").item;
+            Late.Call(Late.Get(table, "UserConstants"), "Create", "MAX_PUMPS", "Int", "5");
+            Fc("Counts", "#n := \"MAX_PUMPS\";");
+            Assert.Contains("tag table 'Limits' is still used by Counts", Refused("Limits", "tia_delete_tag_table"));
+            Delete("Counts");
+            var gone = Call("tia_delete_tag_table", new JsonObject { ["table"] = "Limits" });
+            Assert.Equal(1, gone["constants"]!.GetValue<int>());
+            Call("tia_restore_backup", new JsonObject { ["id"] = gone["backup"]!["id"]!.GetValue<string>() });
+            var back = Call("tia_list_tags", new JsonObject { ["table"] = "Limits" })["tables"]![0]!;
+            Assert.Equal("5", back["constants"]![0]!["value"]!.GetValue<string>());
+        }
+
+        [Fact]
         public void An_FB_with_only_its_instance_DB_says_to_delete_that_first()
         {
             Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION_BLOCK \"Motor\"\nBEGIN\nEND_FUNCTION_BLOCK\n" });

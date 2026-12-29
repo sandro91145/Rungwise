@@ -892,14 +892,21 @@ namespace Siemens.Engineering.SW.Tags
         public bool IsDefault { get; internal set; }
         public PlcTagComposition Tags { get; } = new PlcTagComposition();
         public PlcUserConstantComposition UserConstants { get; } = new PlcUserConstantComposition();
+        public PlcTagTable() { UserConstants.Table = this; }
         public DateTime ModifiedTimeStamp => Tags.Select(t => t.Touched).Concat(new[] { Tags.Changed }).Max();
+        static string CommentXml(MultilingualText comment) => comment.Items.All(i => string.IsNullOrEmpty(i.Text)) ? "" :
+            "<ObjectList><MultilingualText ID=\"M\" CompositionName=\"Comment\"><ObjectList>" + string.Concat(comment.Items.Select(i => "<MultilingualTextItem ID=\"I\" CompositionName=\"Items\"><AttributeList><Culture>" +
+            i.Language.Culture + "</Culture><Text>" + System.Security.SecurityElement.Escape(i.Text ?? "") + "</Text></AttributeList></MultilingualTextItem>")) + "</ObjectList></MultilingualText></ObjectList>";
+
         /// <summary>In TIA Portal's format (name and tags), so a backup of the table can be imported again.</summary>
         public void Export(FileInfo path, ExportOptions options)
         {
             string E(string s) => System.Security.SecurityElement.Escape(s ?? "");
             var tags = string.Concat(Tags.Select((t, i) => "<SW.Tags.PlcTag ID=\"" + (i + 1) + "\" CompositionName=\"Tags\"><AttributeList>" +
                 "<DataTypeName>" + E(t.DataTypeName) + "</DataTypeName><LogicalAddress>" + E(t.LogicalAddress) + "</LogicalAddress>" +
-                "<Name>" + E(t.Name) + "</Name></AttributeList></SW.Tags.PlcTag>"));
+                "<Name>" + E(t.Name) + "</Name></AttributeList>" + CommentXml(t.Comment) + "</SW.Tags.PlcTag>")) +
+                string.Concat(UserConstants.Select((c, i) => "<SW.Tags.PlcUserConstant ID=\"C" + (i + 1) + "\" CompositionName=\"UserConstants\"><AttributeList>" +
+                "<DataTypeName>" + E(c.DataTypeName) + "</DataTypeName><Name>" + E(c.Name) + "</Name><Value>" + E(c.Value) + "</Value></AttributeList>" + CommentXml(c.Comment) + "</SW.Tags.PlcUserConstant>"));
             File.WriteAllText(path.FullName, "<Document><SW.Tags.PlcTagTable ID=\"0\"><AttributeList><Name>" + E(Name) + "</Name></AttributeList>" +
                 "<ObjectList>" + tags + "</ObjectList></SW.Tags.PlcTagTable></Document>");
         }
@@ -907,16 +914,23 @@ namespace Siemens.Engineering.SW.Tags
 
     public sealed class PlcUserConstant : INamed
     {
-        public string Name { get; internal set; }
+        internal PlcUserConstantComposition Owner;
+        public string Name { get; set; }
         public string DataTypeName { get; set; }
-        public string Value { get; set; }
+        public string Value { get; set; }                // V21 stores any text, "abc" for an Int as well (2026-12-29)
+        public MultilingualText Comment { get; } = new MultilingualText();
+        public void Delete() => Owner.List.Remove(this);
     }
 
     public sealed class PlcUserConstantComposition : Composition<PlcUserConstant>
     {
+        internal PlcTagTable Table;
+        protected override StringComparison NameComparison => StringComparison.OrdinalIgnoreCase;
+
         public PlcUserConstant Create(string name, string dataTypeName, string value)
         {
-            var c = new PlcUserConstant { Name = name, DataTypeName = dataTypeName, Value = value };
+            if (Find(name) != null) throw new EngineeringTargetInvocationException("Constant exists");
+            var c = new PlcUserConstant { Owner = this, Name = name, DataTypeName = dataTypeName, Value = value };
             List.Add(c);
             return c;
         }
@@ -951,7 +965,14 @@ namespace Siemens.Engineering.SW.Tags
             if (existing != null) List.Remove(existing);
             var table = Create(name);
             foreach (var tag in tableElement.Descendants().Where(e => e.Name.LocalName == "SW.Tags.PlcTag"))
-                table.Tags.Create(Value(tag, "Name"), Value(tag, "DataTypeName"), Value(tag, "LogicalAddress"));
+                Comments(tag, table.Tags.Create(Value(tag, "Name"), Value(tag, "DataTypeName"), Value(tag, "LogicalAddress")).Comment);
+            foreach (var c in tableElement.Descendants().Where(e => e.Name.LocalName == "SW.Tags.PlcUserConstant"))
+                Comments(c, table.UserConstants.Create(Value(c, "Name"), Value(c, "DataTypeName"), Value(c, "Value")).Comment);
+            void Comments(System.Xml.Linq.XElement of, MultilingualText comment)
+            {
+                foreach (var item in of.Descendants().Where(e => e.Name.LocalName == "MultilingualTextItem"))
+                    if (comment.Items.FirstOrDefault(i => i.Language.Culture.ToString() == Value(item, "Culture")) is MultilingualTextItem to) to.Text = Value(item, "Text");
+            }
             return new List<PlcTagTable> { table };
         }
     }
