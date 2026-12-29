@@ -33,7 +33,8 @@ namespace TiaMcpBridge.Tia
         {
             public object Node;
             public string Station, Interface, Subnet;
-            public List<string> Controls, Controlled;
+            /// <summary>The IO systems themselves: two controllers of a project can both have one called "PROFINET IO-System".</summary>
+            public List<object> Controls, Controlled;
             public readonly Dictionary<string, string> Values = new Dictionary<string, string>(StringComparer.Ordinal);
             public string this[string name] => Values.TryGetValue(name, out var v) ? v : null;
             public string Where => "'" + Station + "' " + Interface;
@@ -104,7 +105,7 @@ namespace TiaMcpBridge.Tia
             if (plan.Ip != null || plan.Mask != null)
             {
                 if (target["IpProtocolSelection"] is string source && source != "Project") throw Refused("the IP address of " + target.Where + " is not set in the project (" + source + ").");
-                if (plan.Mask != null && target.Controlled.Count > 0) throw Refused(target.Where + " belongs to the IO system '" + target.Controlled[0] + "', and its subnet mask is the one of the controller.");
+                if (plan.Mask != null && target.Controlled.Count > 0) throw Refused(target.Where + " belongs to the IO system '" + Late.Str(target.Controlled[0], "Name") + "', and its subnet mask is the one of the controller.");
                 var ip = Number(plan.Ip ?? target[Address]) ?? throw Refused("'" + (plan.Ip ?? target[Address]) + "' is not an IP address like 192.168.0.10.");
                 var mask = Number(plan.Mask ?? target[SubnetMask]) ?? 0;
                 if (mask == 0 || (~mask & (~mask + 1)) != 0 || ~mask < 3) throw Refused("'" + (plan.Mask ?? target[SubnetMask]) + "' is not a subnet mask like 255.255.255.0.");
@@ -116,10 +117,10 @@ namespace TiaMcpBridge.Tia
                 if (plan.Ip != null && taken != null) throw Refused(Dotted(ip) + " is taken by " + taken.Where + " in the same subnet '" + target.Subnet + "'.");
 
                 var moves = Number(target[Address]) is uint was && Number(target[SubnetMask]) is uint wasMask && (wasMask != mask || (was & wasMask) != (ip & mask));
-                var devices = others.Where(p => p.Controlled.Intersect(target.Controls).Any()).ToList();
+                var devices = Partners(others, p => p.Controlled, target.Controls, target.Subnet);
                 if (moves && devices.Count > 0)
                     throw Refused("another network or mask for the controller " + target.Where + " would change the addresses of its " + devices.Count + " device(s) too, e.g. " + devices[0].Where + ". Ask the user to do that in TIA Portal.");
-                var controller = others.FirstOrDefault(p => p.Controls.Intersect(target.Controlled).Any());
+                var controller = Partners(others, p => p.Controls, target.Controlled, target.Subnet).FirstOrDefault();
                 if (controller != null && Number(controller[Address]) is uint its && Number(controller[SubnetMask]) is uint itsMask && (its & itsMask) != (ip & itsMask))
                     throw Refused(Dotted(ip) + " is not in the network of its controller " + controller.Where + " (" + controller[Address] + ", mask " + controller[SubnetMask] + ").");
             }
@@ -141,6 +142,13 @@ namespace TiaMcpBridge.Tia
             }
             if (Changes(plan, target).Count == 0) throw Refused(target.Where + " has these settings already.");
             return (target, all, unread);
+        }
+
+        /// <summary>The interfaces of the same IO system. Only when none is the same object, those with a system of the same name in the same subnet: rather one too many than none.</summary>
+        static List<Port> Partners(List<Port> others, Func<Port, List<object>> systems, List<object> mine, string subnet)
+        {
+            var exact = others.Where(p => systems(p).Any(s => mine.Any(m => m.Equals(s)))).ToList();
+            return exact.Count > 0 ? exact : others.Where(p => p.Subnet == subnet && systems(p).Any(s => mine.Any(m => Same(Late.Str(m, "Name"), Late.Str(s, "Name"))))).ToList();
         }
 
         static List<string> Notes(Plan plan, Port target, List<Port> all, List<string> unread)
@@ -289,8 +297,8 @@ namespace TiaMcpBridge.Tia
                         found.Add(Values(new Port
                         {
                             Node = node, Station = station, Interface = Hardware.Text(part, "Label") ?? Late.Str(part, "Name"), Subnet = Late.Str(Late.TryGet(node, "ConnectedSubnet"), "Name"),
-                            Controls = Late.Items(Late.TryGet(net, "IoControllers")).Select(c => Late.Str(Late.TryGet(c, "IoSystem"), "Name")).Where(n => n != null).ToList(),
-                            Controlled = Late.Items(Late.TryGet(net, "IoConnectors")).Select(c => Late.Str(Late.TryGet(c, "ConnectedToIoSystem"), "Name")).Where(n => n != null).ToList(),
+                            Controls = Late.Items(Late.TryGet(net, "IoControllers")).Select(c => Late.TryGet(c, "IoSystem")).Where(i => i != null).ToList(),
+                            Controlled = Late.Items(Late.TryGet(net, "IoConnectors")).Select(c => Late.TryGet(c, "ConnectedToIoSystem")).Where(i => i != null).ToList(),
                         }));
                     }
                 }

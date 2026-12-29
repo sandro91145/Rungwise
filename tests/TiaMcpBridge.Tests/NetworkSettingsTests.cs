@@ -152,6 +152,24 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void Two_controllers_with_an_IO_system_of_the_same_name_are_not_mixed_up()
+        {
+            // TIA Portal calls each one "PROFINET IO-System"; here the second controller is in another network of the same subnet
+            var other = new IoSystem { Name = system.Name };
+            var plc2 = Interface(Station("PLC_2", "CPU"), "X1", "10.1.1.1", "plc-2", subnet);
+            var et3 = Interface(Station("ET_3", "HM"), "X1", "10.1.1.2", "et_3", subnet);
+            var parts = ((Siemens.Engineering.Project)session.Project).UngroupedDevicesGroup.Devices.SelectMany(d => d.DeviceItems).SelectMany(i => i.DeviceItems).Where(i => i.Interface != null).ToList();
+            parts.Single(i => i.Interface.Nodes.Contains(plc2)).Interface.IoControllers.Add(new IoController { IoSystem = other });
+            parts.Single(i => i.Interface.Nodes.Contains(et3)).Interface.IoConnectors[0].ConnectedToIoSystem = other;
+
+            Set(Args("ET_3", ip: "10.1.1.20"));
+            Assert.Equal("10.1.1.20", et3.Attributes["Address"]);
+            Refused("not in the network of its controller 'PLC_2' X1", Args("ET_3", ip: "192.168.0.30"));
+            Refused("not in the network of its controller 'PLC_1' X1", Args("ET_1", ip: "10.1.1.30"));
+            Refused("its 1 device(s) too, e.g. 'ET_3' X1", Args("PLC_2", ip: "10.9.9.1"));
+        }
+
+        [Fact]
         public void When_something_else_changes_the_old_values_are_put_back()
         {
             et1.Written = (name, value) => { if (name == "Address") et2.Attributes["Address"] = (string)value == "192.168.0.2" ? "192.168.0.3" : "192.168.0.99"; };
