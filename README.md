@@ -585,6 +585,7 @@ src/TiaMcpBridge/
   Tia/NetworkEdit.cs       big blocks: read single networks, merge changed networks into the block
   Tia/CallNetwork.cs       tia_add_call: a network calling an FB/FC, built from its interface
   Tia/NewBlock.cs          tia_create_block: a new LAD/FBD block in the project's own export format
+  Tia/FolderPath.cs        folder paths: a slash inside a folder's name is written %2F
   Tia/Safety.cs            safety program guard: F blocks, F-runtime group blocks, fail-safe I/O tags
   Tia/OpennessPrompt.cs    TIA Portal windows that wait for an answer (Openness access, Log on, ...)
   Tia/XrefIndex.cs         cross-reference index, cached per project and PLC

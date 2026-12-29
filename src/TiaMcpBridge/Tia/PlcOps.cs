@@ -47,7 +47,7 @@ namespace TiaMcpBridge.Tia
             foreach (var sub in Late.Items(Late.TryGet(group, "Groups")))
             {
                 var name = Late.Str(sub, "Name");
-                foreach (var x in Walk(sub, itemsProperty, path.Length == 0 ? name : path + "/" + name, folders)) yield return x;
+                foreach (var x in Walk(sub, itemsProperty, FolderPath.Below(path, name), folders)) yield return x;
             }
         }
 
@@ -60,7 +60,7 @@ namespace TiaMcpBridge.Tia
             foreach (var sub in Late.Items(Late.TryGet(group, "Groups")))
             {
                 var subName = Late.Str(sub, "Name");
-                var found = FindIn(sub, itemsProperty, name, path.Length == 0 ? subName : path + "/" + subName);
+                var found = FindIn(sub, itemsProperty, name, FolderPath.Below(path, subName));
                 if (found != null) return found;
             }
             return null;
@@ -162,14 +162,14 @@ namespace TiaMcpBridge.Tia
         {
             var group = root;
             if (string.IsNullOrWhiteSpace(folder)) return group;
-            foreach (var part in folder.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries))
+            foreach (var part in FolderPath.Names(folder))
             {
                 var groups = Late.Get(group, "Groups");
-                var next = Late.TryFind(groups, part.Trim());
+                var next = Late.TryFind(groups, part);
                 if (next == null)
                 {
-                    if (!create) throw new UserError("Folder '" + folder + "' does not exist. tia_list_blocks lists the folders (names joined with '/').");
-                    next = Late.Call(groups, "Create", part.Trim());
+                    if (!create) throw new UserError("Folder '" + folder + "' does not exist. tia_list_blocks lists the folders (" + FolderPath.Hint + ").");
+                    next = Late.Call(groups, "Create", part);
                     created?.Add(next);
                 }
                 group = next;
@@ -258,7 +258,7 @@ namespace TiaMcpBridge.Tia
         public static object ListBlocks(PlcRef plc, string folder, string nameContains, bool includeTypes, int? limit, bool includeFolders = true, bool checkCompiled = false)
         {
             var maxRows = limit ?? 500;
-            var wanted = (folder ?? "").Replace('\\', '/').Trim().Trim('/');
+            var wanted = FolderPath.Normal(folder);
             // one walk gives the blocks and the folders with their counts: two took 2.9 of 7.7 s on 921 blocks (V20, 2026-12-20)
             var blockFolders = new List<(string path, int count)>();
             var typeFolders = new List<(string path, int count)>();
@@ -267,7 +267,7 @@ namespace TiaMcpBridge.Tia
             if (wanted.Length > 0)
             {
                 if (!blockFolders.Concat(typeFolders).Any(f => InFolder(f.path, wanted)))
-                    throw new UserError("There is no folder '" + wanted + "'" + (includeTypes ? "" : " under Program blocks") + ".",
+                    throw new UserError("There is no folder '" + wanted + "'" + (includeTypes ? "" : " under Program blocks") + " (" + FolderPath.Hint + ").",
                         new Dictionary<string, object> { ["folders"] = blockFolders.Select(f => f.path).Take(300).ToList() });
             }
             var hits = new List<(object item, string path, bool isType, string language)>();
@@ -825,9 +825,9 @@ namespace TiaMcpBridge.Tia
         internal static void CheckFolderName(string folder)
         {
             if (string.IsNullOrWhiteSpace(folder)) return;
-            foreach (var part in folder.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries))
+            foreach (var part in FolderPath.Names(folder))
                 if (LongNameProblem(part, "folder") is string problem)
-                    throw new UserError("Nothing was changed: folder '" + Shown(part.Trim()) + "' " + problem + ".");
+                    throw new UserError("Nothing was changed: folder '" + Shown(part) + "' " + problem + ".");
         }
 
         /// <summary>
@@ -876,7 +876,7 @@ namespace TiaMcpBridge.Tia
                 if (auto != null) auto.Value = "false";
             }
 
-            var target = string.IsNullOrWhiteSpace(folder) ? found.Folder : folder;
+            var target = string.IsNullOrWhiteSpace(folder) ? found.Folder : FolderPath.Normal(folder);
             var xml = doc.Declaration != null ? doc.Declaration + Environment.NewLine + doc.Root : doc.ToString(System.Xml.Linq.SaveOptions.None);
             var result = ImportXml(session, plc, found.IsType ? "type" : "block", xml, target, review: review, tool: "tia_copy_block") as Dictionary<string, object>
                          ?? new Dictionary<string, object>();
@@ -1070,7 +1070,7 @@ namespace TiaMcpBridge.Tia
                     i.Number = number;
                     i.Compile = compile;
                     i.CompileAll = compileAll;
-                    i.Folder = string.IsNullOrWhiteSpace(folder) ? null : folder.Trim('/');
+                    i.Folder = string.IsNullOrWhiteSpace(folder) ? null : FolderPath.Normal(folder);
                     i.Summary = string.Join(", ", names.Select(n => n + (FindBlockOrType(plc, n) != null ? " (replaces the existing one)" : " (new)"))) +
                                 (languagesLost == null ? "" : " · " + languagesLost);
                 });
@@ -1133,7 +1133,7 @@ namespace TiaMcpBridge.Tia
             if (!string.IsNullOrWhiteSpace(folder))
             {
                 var newKinds = units.Where(u => !existedBefore.Contains((string)u["name"])).Select(u => (string)u["kind"]).ToList();
-                var path = string.Join("/", folder.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()));
+                var path = FolderPath.Normal(folder);
                 try
                 {
                     if (newKinds.Any(k => k != "TYPE")) into = ResolveGroup(BlockRoot(plc), path, create: true, createdFolders);
@@ -1244,7 +1244,7 @@ namespace TiaMcpBridge.Tia
             // New blocks land in the root with the next free number: create the folder first, then move them there / give them
             // the number asked for. A replaced block that is in another folder than the one asked for is moved as well.
             var newNames = unitNames.Where(n => !existedBefore.Contains(n)).ToList();
-            var target = string.IsNullOrWhiteSpace(folder) ? null : string.Join("/", folder.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()));
+            var target = string.IsNullOrWhiteSpace(folder) ? null : FolderPath.Normal(folder);
             var toMove = new List<(Found found, string to, bool back)>();
             var generatedInto = new List<string>();   // new blocks TIA Portal generated straight into the folder asked for
             foreach (var f in unitNames.Select(n => FindBlockOrType(plc, n)).Where(f => f != null))
@@ -1720,17 +1720,18 @@ namespace TiaMcpBridge.Tia
         {
             if (string.IsNullOrWhiteSpace(folder)) throw new UserError("'folder' is required (e.g. 'Tests' or 'Machine/Tests').");
             var group = ResolveGroup(BlockRoot(plc), folder, create: false);
-            Safety.RefuseFolder(plc, group, folder.Trim('/'));
+            var path = FolderPath.Normal(folder);
+            if (path.Length == 0) throw new UserError("'folder' is required (e.g. 'Tests' or 'Machine/Tests').");
+            Safety.RefuseFolder(plc, group, path);
             // read strictly: a folder whose contents do not answer is not an empty one (Safety.RefuseFolder has refused that already)
             var blocks = Late.Items(Late.Get(group, "Blocks")).Select(b => Late.Str(b, "Name")).ToList();
             var subfolders = Late.Items(Late.Get(group, "Groups")).Select(g => Late.Str(g, "Name")).ToList();
             // blocks and subfolders that already wait as pending deletes (review mode) are as good as gone
-            var path = folder.Trim('/');
             var pending = Staging.Pending(plc)
                 .Where(i => i.Kind == Staging.Kinds.Delete).ToList();
             bool PendingBlock(string b) => pending.Any(i => (i.XmlKind == null || i.XmlKind == "block") && i.Targets.Contains(b, StringComparer.OrdinalIgnoreCase));
-            bool PendingFolder(string sub) => pending.Any(i => i.XmlKind == "folder" && i.Targets.Contains(path + "/" + sub, StringComparer.OrdinalIgnoreCase));
-            var waiting = blocks.Where(PendingBlock).Concat(subfolders.Where(PendingFolder).Select(s => path + "/" + s)).ToList();
+            bool PendingFolder(string sub) => pending.Any(i => i.XmlKind == "folder" && i.Targets.Contains(FolderPath.Below(path, sub), StringComparer.OrdinalIgnoreCase));
+            var waiting = blocks.Where(PendingBlock).Concat(subfolders.Where(PendingFolder).Select(s => FolderPath.Below(path, s))).ToList();
             var left = blocks.Where(b => !PendingBlock(b)).ToList();
             var leftFolders = subfolders.Where(s => !PendingFolder(s)).ToList();
             if (left.Count > 0 || leftFolders.Count > 0)
@@ -1752,7 +1753,7 @@ namespace TiaMcpBridge.Tia
             WhatChanged.Object("folder " + path, null);
             Late.Call(group, "Delete");
             Log.Info("Deleted the empty folder " + folder);
-            return new Dictionary<string, object> { ["deleted"] = true, ["folder"] = folder.Trim('/') };
+            return new Dictionary<string, object> { ["deleted"] = true, ["folder"] = path };
         }
 
         // ------------------------------------------------------------- backups
@@ -2593,6 +2594,7 @@ namespace TiaMcpBridge.Tia
             Phases.Mark("import: fit to project");
             if (kind == "block") CheckNumberFree(plc, xml, withPending: review);
             Phases.Mark("import: number free");
+            if (!string.IsNullOrWhiteSpace(folder)) folder = FolderPath.Normal(folder);
             // replacing an existing block: keep it in its folder (an import without folder would put a second copy into the root)
             if (string.IsNullOrEmpty(folder) && kind != "tagtable")
             {

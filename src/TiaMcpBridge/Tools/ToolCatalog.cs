@@ -286,11 +286,11 @@ Rules:
                 {
                     Name = "tia_list_blocks",
                     Title = "List blocks",
-                    Description = "Lists program blocks (OB, FB, FC, DB) and PLC data types (UDT) with folder, number and language, and the folders " +
-                                  "with their own count and the total with_subfolders. consistent=false: not compiled (read for short lists or with check_compiled).",
+                    Description = "Lists program blocks and PLC data types (UDT) with folder, number and language, and the folders " +
+                                  "with their own count and the total with_subfolders. consistent=false: not compiled (short lists or check_compiled).",
                     InputSchema = new Schema()
                         .Str("plc", PlcArg)
-                        .Str("folder", "Only this folder and below, e.g. 'Conveyors/Motors'.")
+                        .Str("folder", "Only this folder and below, e.g. 'Conveyors/Motors'; %2F: slash in a name.")
                         .Str("name_contains", "Only items whose name contains this text.")
                         .Bool("include_types", "Also list PLC data types.", true)
                         .Int("limit", "Most items (default: as many as fit).", 500)

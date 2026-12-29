@@ -34,6 +34,9 @@ differ, a station left out of the topology, monitoring on for only some ports. O
 **The ports of a device, to press on.** The app has a *Ports* button: pick a device, press a port on its drawing, and its settings and what is worth a look stand next to it; *Go to the partner* follows the
 cable. The drawings are general shapes, not pictures of the product. It reads the devices one after the other in the background, can be stopped, and changes nothing.
 
+**Folders with a slash in their name.** TIA Portal takes `Pumps/Valves` as one folder's name; the bridge read it as `Valves` inside `Pumps` and could not reach it.
+In a path such a slash is now written `%2F` (`Pumps%2FValves`), a backslash `%5C`: the same in every tool, list and answer, so a copied path works. Other paths stay as they were.
+
 **The tag list no longer waits for the hardware.** Which tags are fail-safe is read from every device; the first list waits 3 seconds for that at most, then answers and marks the open ones `not checked yet`.
 The bridge reads on between the calls, so a later list has the whole mark. A change of an I/O tag still waits for the whole check.
 

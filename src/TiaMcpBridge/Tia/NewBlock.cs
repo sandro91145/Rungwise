@@ -332,7 +332,7 @@ namespace TiaMcpBridge.Tia
                                     string.Join("; ", withStartValue) + ". " + string.Join(" ", typeWarnings));
             var xml = Build(kind, language, name, used, autoNumber: !number.HasValue, sections, returnType, cultures, title, comment, style);
             var summary = name + " (new " + language + " " + kind + " " + used + ", " + sections.Values.Sum(m => m.Count) + " interface entries, one empty network)";
-            var result = PlcOps.ImportXml(session, plc, "block", xml, string.IsNullOrWhiteSpace(folder) ? null : folder.Trim().Trim('/'),
+            var result = PlcOps.ImportXml(session, plc, "block", xml, string.IsNullOrWhiteSpace(folder) ? null : FolderPath.Normal(folder),
                                           review: review, reviewSummary: summary, tool: "tia_create_block") as Dictionary<string, object>
                          ?? new Dictionary<string, object>();
             result["block"] = name;
