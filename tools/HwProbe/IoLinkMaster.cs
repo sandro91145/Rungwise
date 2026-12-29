@@ -17,13 +17,21 @@ static class IoLinkMasterProbe
                 throw new InvalidOperationException("Refused: only a scratch project ZZ_..._Test.");
             string Newest(string order)
             {
-                var found = portal.HardwareCatalog.Find(order).Where(e => e.TypeIdentifier.StartsWith("OrderNumber:")).ToList();
+                var found = portal.HardwareCatalog.Find(order).Where(e => e.TypeIdentifier.StartsWith("OrderNumber:" + order)).ToList();
                 foreach (var e in found) Console.WriteLine("catalogue: " + e.TypeIdentifier + " | " + e.TypeName);
                 return found.LastOrDefault()?.TypeIdentifier;
             }
             var made = new List<Device>();
             try
             {
+                // is a CPU with inputs and outputs of its own "CPU" or "CPU, CompactModule"? The safety check of tia_add_module asks
+                foreach (var order in new[] { "6ES7 214-1AF40-0XB0", "6ES7 214-1AG40-0XB0", "6ES7 512-1CK01-0AB0", "6ES7 516-3FN02-0AB0" })
+                    if (Newest(order) is string cpu) Try("CPU " + cpu, () =>
+                    {
+                        var device = project.Devices.CreateWithItem(cpu, "ZZ_IOL_Cpu" + made.Count, "ZZ_IOL_CpuStation" + made.Count);
+                        made.Add(device);
+                        foreach (var item in device.DeviceItems) Console.WriteLine("  " + item.Name + " | " + item.TypeIdentifier + " | " + item.Classification);
+                    });
                 var head = Newest("6ES7 155-6AU01-0BN0");
                 var master = Newest("6ES7 137-6BD00-0BA0");
                 if (head != null && master != null) Try("ET 200SP with " + master, () =>

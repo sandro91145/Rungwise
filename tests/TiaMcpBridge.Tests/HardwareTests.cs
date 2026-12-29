@@ -497,7 +497,46 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(2, found.Unread.Count);
             Assert.Contains(found.Unread, u => u.StartsWith("Master_1:"));
             Assert.Contains(found.Unread, u => u.StartsWith("IOL_I_SI:"));
-            Assert.StartsWith("IO-Link ports that are not shown: ", TiaMcpBridge.Tia.PortPictures.Read(device).Note);
+            Assert.StartsWith("IO-Link: ", TiaMcpBridge.Tia.PortPictures.Read(device).Note);
+        }
+
+        [Fact]
+        public void A_Siemens_master_has_its_printed_port_numbers_and_a_GSD_device_without_ports_is_no_fault()
+        {
+            // as seen on V20 (tools/HwProbe iolink, 2026-12-29)
+            var device = new Device { Name = "Eco_1" };
+            var head = device.Add(Item("Eco_1", "OrderNumber:6ES7 148-6JG00-0BB0/V5.2", 0).With("TypeName", "ET 200eco PN 8IO-L 4xM12").With("ActivatePort1", true).With("ActivatePort2", false));
+            head.Classification = "HM, CompactModule";
+            var inside = head.Add(Item("8 IOL", null!, 1, true).With("TypeName", "8 IOL"));
+            inside.Add(Item("IO-Link Master + DI 4 (Pin 2)", null!, 1, true).With("TypeName", "IO-Link Master").With("PnSubslotNumber", 1).At("Input", 10, 8));
+            for (var n = 1; n <= 2; n++)
+            {
+                var port = inside.Add(Item("Port_" + n, null!, n + 1, true).With("TypeName", "IO-Link 2I + PQI").With("PnSubslotNumber", n + 1).With("ConfigurationWithoutS7PCT", n == 1));
+                port.Classification = "IoLinkModule";
+                port.At("Input", 10 + 3 * n, 24);
+            }
+            var master = Assert.Single(TiaMcpBridge.Tia.IoLink.Of(device).Masters);
+            Assert.Equal(new[] { "1", "2" }, master.Ports.Select(p => p.Number));
+            Assert.Equal(new[] { false, true }, master.Ports.Select(p => p.Off));
+            Assert.Equal(new[] { false, true }, master.Ports.Select(p => p.Pct));
+            Assert.Equal(new[] { "%I13…15" }, master.Ports[0].Addresses);
+            Assert.Equal(new[] { "IO-Link 0 P1", "IO-Link 0 P2" }, TiaMcpBridge.Tia.PortPictures.Read(device).Ports.Select(p => p.Label));
+
+            var empty = new Device { Name = "Links_2" };
+            empty.Add(Item("Links_2", "GSD:GSDML-LINKS.XML/DAP/1", 0).With("TypeName", "DI6 IOL2"));
+            Assert.Equal("Links_2: the name says IO-Link, but no IO-Link port is set up in the project", Assert.Single(TiaMcpBridge.Tia.IoLink.Of(empty).Unread));
+        }
+
+        [Theory]
+        [InlineData("CPU", true)]
+        [InlineData("CPU, CompactModule", true)]
+        [InlineData("HM, CompactModule", false)]
+        [InlineData("None", false)]
+        public void A_kind_is_found_beside_another(string classification, bool cpu)
+        {
+            var item = Item("X", "OrderNumber:X", 0);
+            item.Classification = classification;
+            Assert.Equal(cpu, TiaMcpBridge.Tia.Hardware.IsA(item, "CPU"));
         }
 
         [Fact]

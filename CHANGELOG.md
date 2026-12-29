@@ -14,8 +14,8 @@ module beside all its addresses, and the *Ports* drawing marks it *F part*. What
 **A tag beyond the CPU's memory is refused.** `%M20000.0` on a CPU with 16,384 bytes of bit memory was stored, and only failed later, where it was used. Now it is refused at once, with the CPU's last byte; for a CPU whose memory
 is not known to the bridge the answer carries a note instead.
 
-**IO-Link ports.** `tia_list_ports` and the *Ports* tab now show the IO-Link ports of devices with a GSD file: by master, what each is set to (IO-Link with its size, digital input, off) and its addresses. In the drawing they are round sockets below
-the device. Ports that cannot be read, such as those of Siemens masters, are named instead of left out in silence. In the hardware list such a port no longer has slot 0 or 1, but that of its master, as in *4.2*.
+**IO-Link ports.** `tia_list_ports` and the *Ports* tab now show the IO-Link ports, of Siemens ET 200eco PN masters and of devices with a GSD file: by master, what each is set to (IO-Link with its size, digital input, off) and its addresses. In the drawing they are round sockets below
+the device. A master whose ports cannot be read is named instead of left out in silence. In the hardware list such a port no longer has slot 0 or 1, but that of its master, as in *4.2*.
 
 **The first drawing of a real device in *Ports*.** A Festo CPX terminal with bus node 8110370 is drawn after its manual, with its two sockets where they are on the device. The line under the picture says whether you see
 the device itself or a general shape.

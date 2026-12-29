@@ -37,8 +37,8 @@ namespace TiaMcpBridge.Tia
                 Ports = ports.Select(p => Picture(p, several)).ToList(),
             };
             var links = IoLink.Of(device);
-            if (links.Unread.Count > 0) picture.Note = "IO-Link ports that are not shown: " + string.Join("; ", links.Unread) + ".";
-            picture.Kind = KindOf(head != null && Late.Str(head.Item, "Classification") == "CPU", picture.Article, picture.Modules.Count, picture.Ports.Count);
+            if (links.Unread.Count > 0) picture.Note = "IO-Link: " + string.Join("; ", links.Unread) + ".";
+            picture.Kind = KindOf(head != null && Hardware.IsA(head.Item, "CPU"), picture.Article, picture.Modules.Count, picture.Ports.Count);
             foreach (var master in links.Masters) picture.Ports.AddRange(master.Ports.Select(p => Picture(master, p)));
             return picture;
         }
@@ -76,7 +76,7 @@ namespace TiaMcpBridge.Tia
 
         static PortPicture Picture(IoLink.Master master, IoLink.Port port)
         {
-            var at = master.Slot + "." + (port.SubSlot ?? "?");
+            var at = port.Number != null ? master.Slot + " P" + port.Number : master.Slot + "." + (port.SubSlot ?? "?");
             var picture = new PortPicture
             {
                 Key = "IO-Link " + at + " " + port.Name, Label = "IO-Link " + at, Title = "IO-Link " + at + " (" + master.Name + ")",
@@ -86,7 +86,8 @@ namespace TiaMcpBridge.Tia
             picture.Settings.Add(("Addresses", port.Addresses.Count == 0 ? "None of its own" : string.Join(", ", port.Addresses)));
             picture.Settings.Add(("Fail-safe", port.FailSafe == null ? Hardware.NotAvailable : port.FailSafe.Value ? "Yes" : "No"));
             picture.Settings.Add(("Master", picture.Master));
-            picture.Settings.Add(("Sub-slot", (port.SubSlot ?? Hardware.NotAvailable) + " (the number printed at the socket can differ)"));
+            if (port.Pct) picture.Settings.Add(("S7-PCT", IoLink.InPct));
+            picture.Settings.Add(("Sub-slot", (port.SubSlot ?? Hardware.NotAvailable) + (port.Number != null ? "" : " (the number printed at the socket can differ)")));
             return picture;
         }
 

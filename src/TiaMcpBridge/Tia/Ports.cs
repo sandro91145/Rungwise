@@ -99,7 +99,7 @@ namespace TiaMcpBridge.Tia
                 answer["io_link"] = masters.Select(m => IoLink.Describe(m.station, m.master, full)).ToList();
                 answer["io_link_note"] = "sub_slot is TIA Portal's number; the number printed at the socket can differ.";
             }
-            if (!onlyToCheck && unread.Count > 0) answer["io_link_not_read"] = unread;
+            if (!onlyToCheck && unread.Count > 0) answer["io_link_none"] = unread;
             if (!full && shown.Count > 0) answer["more"] = "station='<name>' gives every setting of that station's ports, IO-Link too.";
             return answer;
         }

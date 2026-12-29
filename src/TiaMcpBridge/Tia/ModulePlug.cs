@@ -208,7 +208,7 @@ namespace TiaMcpBridge.Tia
                 foreach (var part in Hardware.ModulesOf(device).SelectMany(m => m.Parts))
                 {
                     if (Safety.IsFModule(part)) { why = "'" + Late.Str(part, "Name") + "' in it is fail-safe"; break; }
-                    if (Late.Str(part, "Classification") == "CPU" && FCpu(part)) { why = "its CPU has a safety program"; break; }
+                    if (Hardware.IsA(part, "CPU") && FCpu(part)) { why = "its CPU has a safety program"; break; }
                 }
             }
             catch (Exception e) when (!(e is LateBindingException)) { why = "the bridge could not read whether it is part of a safety program (" + Offline.PlainWords.Said(e) + ")"; }
@@ -272,7 +272,7 @@ namespace TiaMcpBridge.Tia
 
         /// <summary>What modules are plugged into: the rail of an S7-1500, the rack of an ET 200SP, not the CPU or interface module itself.</summary>
         static List<object> Racks(object device) =>
-            Late.Items(Late.Get(device, "DeviceItems")).Where(i => !(Late.Str(i, "Classification") is string c && (c == "CPU" || c == "HM")) && Free(i).Count > 0).ToList();
+            Late.Items(Late.Get(device, "DeviceItems")).Where(i => !Hardware.IsA(i, "CPU") && !Hardware.IsA(i, "HM") && Free(i).Count > 0).ToList();
 
         static List<int> Free(object rack) => Late.Items(Late.Call(rack, "GetPlugLocations")).Select(l => (int)Late.Get(l, "PositionNumber")).ToList();
 

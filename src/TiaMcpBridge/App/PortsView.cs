@@ -272,7 +272,7 @@ namespace TiaMcpBridge.App
         float zoom = 1f;
 
         public event Action<PortPicture> PortPicked;
-        internal string Says => layout == null ? "" : layout.Shape.Says + (layout.Masters.Count == 0 ? "" : " The IO-Link ports are below it, by slot and sub-slot: where they are on the real device is not known.");
+        internal string Says => layout == null ? "" : layout.Shape.Says + (layout.Masters.Count == 0 ? "" : " The IO-Link ports are below it, by slot: where they are on the real device is not known.");
 
         public DeviceCanvas()
         {

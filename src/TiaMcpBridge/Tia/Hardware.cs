@@ -288,10 +288,13 @@ namespace TiaMcpBridge.Tia
         }
 
         internal static Module Head(List<Module> modules) =>
-            modules.FirstOrDefault(m => Late.Str(m.Item, "Classification") is string c && (c == "CPU" || c == "HM")) ?? modules.FirstOrDefault();
+            modules.FirstOrDefault(m => IsA(m.Item, "CPU") || IsA(m.Item, "HM")) ?? modules.FirstOrDefault();
+
+        /// <summary>One of TIA Portal's kinds of device item. An item can have two at once: "HM, CompactModule" (ET 200eco PN, V20, tools/HwProbe iolink, 2026-12-29).</summary>
+        internal static bool IsA(object item, string kind) => (Late.Str(item, "Classification") ?? "").Split(',').Any(c => c.Trim() == kind);
 
         /// <summary>A CPU has no F-address of its own; its safety mode is an attribute that a standard CPU does not have.</summary>
-        static bool IsFCpu(object item) => Late.Str(item, "Classification") == "CPU" && Text(item, "Failsafe_FCapabilityActivated") == "True";
+        static bool IsFCpu(object item) => IsA(item, "CPU") && Text(item, "Failsafe_FCapabilityActivated") == "True";
 
         internal static (string order, string firmware) OrderNumber(object item)
         {
