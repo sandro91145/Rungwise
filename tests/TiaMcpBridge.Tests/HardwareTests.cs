@@ -295,7 +295,7 @@ namespace TiaMcpBridge.Tests
                 "P2 (Port_2): this port is set to 100 Mbit/s full duplex, its partner Switch_B, P2 (Port_2) to automatic",
                 "P4 (Port_4): monitoring is off here, but on for 3 of the 4 connected ports of this station",
             }, answer["ports"]!.AsArray().Select(p => p!["port"] + ": " + Assert.Single(p["check"]!.AsArray())).ToArray());
-            Assert.Equal("Alone (2 of 3 stations of IO_1 have one)", Assert.Single(answer["stations_without_partner"]!.AsArray())!.GetValue<string>());
+            Assert.Equal("{\"io_system\":\"IO_1\",\"stations_with_partner\":\"2 of 3\",\"without\":[\"Alone\"]}", Assert.Single(answer["stations_without_partner"]!.AsArray())!.ToJsonString());
         }
 
         [Fact]

@@ -67,15 +67,18 @@ namespace TiaMcpBridge.Tia
 
             CheckPorts(ports);
             var whole = chosen.Count == all.Count;
-            var lonely = whole ? NotInTopology(ports) : new List<string>();
+            var lonely = whole ? NotInTopology(ports) : new List<(string system, int connected, int all, List<string> stations)>();
 
             answer["port_count"] = ports.Count;
             answer["connected"] = ports.Count(p => p.Partners.Count > 0);
             var kinds = ports.SelectMany(p => p.Check).GroupBy(c => c.kind).ToDictionary(g => g.Key, g => (object)g.Count());
-            if (lonely.Count > 0) kinds["no partner, though the rest of the IO system has them"] = lonely.Count;
+            if (lonely.Count > 0) kinds["no partner, though the rest of the IO system has them"] = lonely.Sum(l => l.stations.Count);
             answer["to_check"] = kinds.Count > 0 ? kinds : (object)"nothing found";
             if (kinds.Count > 0) answer["to_check_note"] = "A list to look at; each can be on purpose.";
-            if (lonely.Count > 0) answer["stations_without_partner"] = lonely;
+            if (lonely.Count > 0) answer["stations_without_partner"] = lonely.Select(l => new Dictionary<string, object>
+            {
+                ["io_system"] = l.system, ["stations_with_partner"] = l.connected + " of " + l.all, ["without"] = l.stations,
+            }).ToList();
             if (without.Count > 0) answer["stations_without_ports"] = without;
             if (notRead.Count > 0) answer["not_read"] = notRead;
 
@@ -144,15 +147,15 @@ namespace TiaMcpBridge.Tia
         }
 
         /// <summary>Stations of an IO system without any partner while most of the others have one: left out of the topology, or never drawn.</summary>
-        internal static List<string> NotInTopology(List<Port> ports)
+        internal static List<(string system, int connected, int all, List<string> stations)> NotInTopology(List<Port> ports)
         {
-            var found = new List<string>();
+            var found = new List<(string, int, int, List<string>)>();
             foreach (var system in ports.Where(p => p.IoSystem != null).GroupBy(p => p.IoSystem))
             {
                 var stations = system.GroupBy(p => p.Station).Select(g => (name: g.Key, connected: g.Any(p => p.Partners.Count > 0))).ToList();
                 var connected = stations.Count(s => s.connected);
-                if (connected * 2 <= stations.Count) continue;      // the topology is not kept for this IO system
-                found.AddRange(stations.Where(s => !s.connected).Select(s => s.name + " (" + connected + " of " + stations.Count + " stations of " + system.Key + " have one)"));
+                if (connected * 2 <= stations.Count || connected == stations.Count) continue;      // no topology kept for this IO system, or a complete one
+                found.Add((system.Key, connected, stations.Count, stations.Where(s => !s.connected).Select(s => s.name).ToList()));
             }
             return found;
         }
