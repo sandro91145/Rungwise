@@ -34,6 +34,9 @@ differ, a station left out of the topology, monitoring on for only some ports. O
 **The ports of a device, to press on.** The app has a *Ports* button: pick a device, press a port on its drawing, and its settings and what is worth a look stand next to it; *Go to the partner* follows the
 cable. The drawings are general shapes, not pictures of the product. It reads the devices one after the other in the background, can be stopped, and changes nothing.
 
+**Pending changes: what waits comes first.** The app's list and `tia_pending_changes` show the waiting changes, then the failed ones and the last 10 finished ones; `since` or `all=true` lists the older ones.
+Finished changes move to `staging\done`, so the list no longer reads every change ever made (300 finished ones: 74 ms before, 2 ms now). Nothing else is deleted than before: a finished change 30 days after it finished.
+
 **Open interlock inputs and units, offline.** `offline_check what='all'` also names interlock, release and enable inputs nobody wired, when most other calls of the block wire them or they keep TRUE; the start value stands next to each.
 `what='timers_and_limits'` shows the comment of the compared tag or member beside the limit, so a limit in the wrong unit can be seen.
 

@@ -487,8 +487,8 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(2, failed.Count);                                                              // Bad, and the caller that needs it
             Assert.Equal(Staging.States.Failed, Staging.Find(bad.Id).Status);
             Assert.Equal(Staging.States.Pending, Staging.List().Single(i => i.Targets.Contains("BadCaller")).Status);
-            Assert.Equal(Staging.States.Discarded, Staging.List().Single(i => i.Targets.Contains("Late")).Status);
-            Assert.Equal(36, Staging.List().Count(i => i.Status == Staging.States.Applied));
+            Assert.Equal(Staging.States.Discarded, Staging.Listed(null, null, all: true).Single(i => i.Targets.Contains("Late")).Status);
+            Assert.Equal(36, Staging.Listed(null, null, all: true).Count(i => i.Status == Staging.States.Applied));
             for (var i = 1; i <= 10; i++) { Assert.True(BlockExists("Fb" + i)); Assert.True(BlockExists("Caller" + i)); }
             for (var i = 1; i <= 5; i++) Assert.False(BlockExists("Old" + i));
             Assert.False(BlockExists("Late"));

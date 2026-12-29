@@ -251,7 +251,7 @@ namespace TiaMcpBridge.Tests
                 try { return Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"" + name + "\" : Void\nVERSION : 0.1\nBEGIN\n   ;\nEND_FUNCTION\n" })!["pending_change"]!["id"]!.GetValue<string>(); }
                 finally { Staging.Forced = false; }
             }
-            Staging.Item Item(string id) => Staging.List().Single(i => i.Id == id);
+            Staging.Item Item(string id) => Staging.Listed(null, null, all: true).Single(i => i.Id == id);
             // what the app marks as changed by Claude
             string Marked() => string.Join(",", ChangeLog.Read(new[] { ChangeLog.FilePath }, DateTime.MinValue).Select(e => e.Block).Distinct().OrderBy(n => n, StringComparer.Ordinal));
             string Apply(string name) { var id = Stage(name); Call("tia_apply_pending_change", new JsonObject { ["id"] = id }); Modified(true); return id; }

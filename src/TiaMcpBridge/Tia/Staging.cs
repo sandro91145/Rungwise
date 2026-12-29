@@ -15,7 +15,7 @@ namespace TiaMcpBridge.Tia
     /// Review mode: instead of changing TIA Portal, the write tools put their change here as a "pending change".
     /// The user reviews it in the app and applies it (or discards it). Stored as &lt;id&gt;.json + &lt;id&gt;.payload in
     /// %LOCALAPPDATA%\TiaMcpBridge\staging (inside the Microsoft Store Claude Desktop's folder for the extension;
-    /// the app reads and updates both places).
+    /// the app reads and updates both places). Finished ones go to its folder "done".
     /// </summary>
     internal static class Staging
     {
@@ -227,7 +227,7 @@ namespace TiaMcpBridge.Tia
 
         static void UpdatePayloadClaimed(Item item, string payload, string addition)
         {
-            var current = List().FirstOrDefault(i => i.Id == item.Id) ?? item;
+            var current = Current(item.Id) ?? item;
             if (current.Status != States.Pending) throw new UserError("Change " + item.Id + " is " + current.Status + "; it cannot be extended.");
             var summary = Regex.Replace(item.Summary ?? "", @" – needs .* applied first$", "");
             summary += (string.IsNullOrEmpty(addition) ? "" : ", then " + addition);
@@ -313,6 +313,7 @@ namespace TiaMcpBridge.Tia
             {
                 try { return ReadShared(item.PayloadPath); }
                 catch (DirectoryNotFoundException) { return ""; }
+                catch (FileNotFoundException) when (PutAwayMeanwhile(item)) { }                        // read again there
                 catch (FileNotFoundException) when (attempt < 50 && BeingWritten(item)) { System.Threading.Thread.Sleep(10); }
                 catch (FileNotFoundException) { return ""; }
                 catch (Exception e) when ((e is UnauthorizedAccessException || e is IOException) && attempt < 50) { System.Threading.Thread.Sleep(10); }
@@ -356,6 +357,8 @@ namespace TiaMcpBridge.Tia
                     all.Add(item);
                 }
             if (settle) Settle(all);
+            PutAway(all);
+            Sweep();
             var list = new List<Item>();
             foreach (var item in all)
             {
@@ -378,6 +381,119 @@ namespace TiaMcpBridge.Tia
 
         static bool TooOld(Item item) =>
             (item.Status == States.Applied || item.Status == States.Discarded) && item.Done.HasValue && item.Done.Value < DateTime.Now - KeepFinished;
+
+        // ------------------------------------------------------------- finished ones out of the way
+        // Every listing read every change ever staged (2,324 on the test VM, 2026-12-29). What is finished for good goes to staging\done:
+        // discarded, or applied and saved (or it can never be known). Failed ones stay, someone has to decide; so do applied ones that are not
+        // saved yet, they may wait again. Nobody may take "not in the folder" for "still pending": Current looks in both places.
+
+        internal const string DoneFolder = "done";
+        /// <summary>How many finished ones are listed after the waiting ones, and how many one listing puts away at most (the app lists on its window's thread).</summary>
+        internal const int Few = 10, MostMoves = 100;
+        static DateTime restUntil, swept;
+
+        static bool Finished(Item i) => i.Status == States.Discarded || i.Status == States.Applied && (i.Saved.HasValue || i.FileTime == null || string.IsNullOrEmpty(i.ProjectPath));
+
+        static void PutAway(List<Item> items)
+        {
+            if (DateTime.UtcNow < restUntil) return;
+            foreach (var item in items.Where(Finished).Take(MostMoves))
+            {
+                try { using (Claim(item)) PutAwayClaimed(item); }
+                catch (UserError) { }                                                          // another process has it just now
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    restUntil = DateTime.UtcNow.AddMinutes(1);
+                    Log.Warn("Could not move the finished change " + item.Id + " to " + DoneFolder + ": " + e.Message);
+                    return;
+                }
+            }
+        }
+
+        /// <summary>The payload first: cut off in between, the .json is still in its old place and the next listing finishes the move.</summary>
+        static void PutAwayClaimed(Item item)
+        {
+            if (!File.Exists(item.JsonPath)) return;                                            // the other process was quicker
+            var done = Path.Combine(item.Dir, DoneFolder);
+            Directory.CreateDirectory(done);
+            var name = item.Id;
+            // an older version of the app, with a list from before, can have written the .json once more: both are kept
+            for (var n = 2; File.Exists(Path.Combine(done, name + ".json")); n++) name = item.Id + "_" + n;
+            if (File.Exists(item.PayloadPath)) File.Move(item.PayloadPath, Path.Combine(done, name + ".payload"));
+            File.Move(item.JsonPath, Path.Combine(done, name + ".json"));
+            if (name == item.Id) item.Dir = done;
+        }
+
+        /// <summary>The caller's copy is from before the move: it now points to the new place.</summary>
+        static bool PutAwayMeanwhile(Item item)
+        {
+            var done = Path.Combine(item.Dir, DoneFolder);
+            if (!File.Exists(Path.Combine(done, item.Id + ".payload"))) return false;
+            item.Dir = done;
+            return true;
+        }
+
+        /// <summary>A change as it is on disk now, waiting or finished; null when there is none. First the staging folder, then done: a change only ever moves that way.</summary>
+        static Item Current(string id)
+        {
+            var waiting = List().FirstOrDefault(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase));
+            if (waiting != null) return waiting;
+            if (string.IsNullOrEmpty(id) || !Regex.IsMatch(id, @"^[\w\-]+$")) return null;
+            return Roots().Select(r => ReadDone(new FileInfo(Path.Combine(r, DoneFolder, id + ".json")))).FirstOrDefault(i => i != null);
+        }
+
+        // finished changes do not change any more: each is read once
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Item> doneRead = new System.Collections.Concurrent.ConcurrentDictionary<string, Item>(StringComparer.OrdinalIgnoreCase);
+
+        static Item ReadDone(FileInfo json)
+        {
+            if (doneRead.TryGetValue(json.FullName, out var known)) return known;
+            try
+            {
+                if (!json.Exists) return null;
+                var item = JsonSerializer.Deserialize<Item>(ReadShared(json.FullName));
+                if (string.IsNullOrEmpty(item?.Id)) return null;
+                item.Dir = json.DirectoryName;
+                return doneRead[json.FullName] = item;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is JsonException) { return null; }
+        }
+
+        static List<FileInfo> DoneFiles() =>
+            Roots().Select(r => new DirectoryInfo(Path.Combine(r, DoneFolder))).Where(d => d.Exists).SelectMany(d => d.GetFiles("*.json")).OrderByDescending(f => f.LastWriteTimeUtc).ToList();
+
+        /// <summary>
+        /// What the app and tia_pending_changes list, the same rule for both: the waiting ones first (oldest first), then the failed ones, then
+        /// the last few others, newest first. all: every finished one too; since: every one finished since then.
+        /// </summary>
+        public static List<Item> Listed(string project, string projectPath, bool all = false, DateTime? since = null, List<Item> here = null)
+        {
+            here = here ?? List(project, projectPath: projectPath);
+            var ids = new HashSet<string>(here.Select(i => i.Id), StringComparer.OrdinalIgnoreCase);
+            var files = DoneFiles();
+            // for the last few, a project's own may lie behind those of others: looked for among the newest 200
+            if (!all) files = since.HasValue ? files.Where(f => f.LastWriteTime >= since.Value).ToList() : files.Take(200).ToList();
+            var others = files.Select(ReadDone).Where(i => i != null && ids.Add(i.Id) && !TooOld(i) && (project == null || i.Project == null || string.Equals(i.Project, project, StringComparison.OrdinalIgnoreCase)) &&
+                                                           (projectPath == null || SameProject(i.Project, i.ProjectPath, project, projectPath)));
+            int Rank(Item i) => i.Status == States.Pending ? 0 : i.Status == States.Failed ? 1 : i.SaveState == MayBeLost ? 2 : 3;
+            var ranked = here.Concat(others).OrderBy(Rank).ThenBy(i => Rank(i) == 0 ? i.Time.Ticks : -(i.Done ?? i.Time).Ticks).ToList();
+            if (all) return ranked;
+            var finished = ranked.Where(i => Rank(i) == 3).ToList();
+            var keep = new HashSet<Item>(since.HasValue ? finished.Where(i => (i.Done ?? i.Time) >= since.Value) : finished.Take(Few));
+            return ranked.Where(i => Rank(i) < 3 || keep.Contains(i)).ToList();
+        }
+
+        /// <summary>The 30 days hold in done too: looked at once a day, by the files' dates.</summary>
+        static void Sweep()
+        {
+            if (DateTime.UtcNow < swept.AddDays(1)) return;
+            swept = DateTime.UtcNow;
+            try { foreach (var f in DoneFiles().Where(f => f.LastWriteTime < DateTime.Now - KeepFinished)) if (ReadDone(f) is Item old && TooOld(old)) { doneRead.TryRemove(f.FullName, out _); Forget(old); } }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Log.Warn("Could not look through " + DoneFolder + ": " + e.Message); }
+        }
+
+        /// <summary>Tests: as a process that has just started.</summary>
+        internal static void ForgetDone() { doneRead.Clear(); swept = default; restUntil = default; }
 
         static void Forget(Item item)
         {
@@ -570,7 +686,7 @@ namespace TiaMcpBridge.Tia
         }
 
         public static Item Find(string id) =>
-            List().FirstOrDefault(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase)) ?? throw new UserError("No pending change with id '" + id + "'. tia_pending_changes lists them with their ids.");
+            Current(id) ?? throw new UserError("No pending change with id '" + id + "'. tia_pending_changes lists them with their ids.");
 
         /// <summary>Throws a pending (or failed) change away. A change that was applied meanwhile stays applied.</summary>
         public static void Discard(Item item)
@@ -580,7 +696,7 @@ namespace TiaMcpBridge.Tia
 
         static void DiscardClaimed(Item item)
         {
-            var current = List().FirstOrDefault(i => i.Id == item.Id) ?? item;   // read again: it may have been applied meanwhile
+            var current = Current(item.Id) ?? item;   // read again: it may have been applied meanwhile
             if (current.Status == States.Applied || current.Status == States.Discarded)
             {
                 item.Status = current.Status;
@@ -633,7 +749,7 @@ namespace TiaMcpBridge.Tia
 
         static object ApplyClaimed(TiaSession session, Item item)
         {
-            var onDisk = List().FirstOrDefault(i => i.Id == item.Id);   // read again under the claim: finished meanwhile?
+            var onDisk = Current(item.Id);   // read again under the claim: finished meanwhile?
             if (onDisk != null && onDisk.Status != States.Pending && !(onDisk.Status == States.Failed && item.Status == States.Pending))
                 item.Status = onDisk.Status;   // applied or discarded meanwhile (e.g. in another window or by Claude)
             else if (onDisk?.Status == States.Pending)

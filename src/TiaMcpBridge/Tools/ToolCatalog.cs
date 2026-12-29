@@ -651,35 +651,44 @@ Rules:
             {
                 Name = "tia_pending_changes",
                 Title = "Pending changes (review mode)",
-                Description = "Review mode: changes Claude made wait in the TIA MCP Bridge app until the user applies them there. Lists them with their status (pending, applied, failed with the error, discarded) and whether review mode is on.",
-                InputSchema = new Schema().Bool("all", "Also older changes (default: pending ones and the last day's).", false).Build(),
+                Description = "Review mode: changes Claude made wait in the TIA MCP Bridge app until the user applies them there. Lists the pending ones, then the last few others (applied, failed, discarded), and whether review mode is on.",
+                InputSchema = new Schema().Bool("all", "Also all finished ones.", false).Str("since", "Finished since: 2026-12-28.").Build(),
                 Handler = a =>
                 {
                     var project = s.IsConnected ? Backups.ProjectName(s) : null;
                     var projectPath = s.IsConnected ? TiaSession.ProjectPath(s.CurrentProjectOrNull()) : null;
                     var gone = s.NoticeUnsaved();                    // the user closed the project without saving, perhaps opened it again
-                    var items = Staging.List(project, projectPath: projectPath).Where(i => a.Bool("all", false) || i.Status == Staging.States.Pending || i.SaveState != null ||
-                                                                 (i.Done.HasValue && i.Done.Value > DateTime.Now.AddDays(-1))).ToList();
+                    var all1 = a.Bool("all", false);
+                    DateTime? since = null;
+                    if (!string.IsNullOrWhiteSpace(a.Str("since")))
+                        since = DateTime.TryParseExact(a.Str("since").Trim(), new[] { "yyyy-MM-dd", "yyyy-MM-dd HH:mm", "yyyy-MM-dd HH:mm:ss" }, System.Globalization.CultureInfo.InvariantCulture,
+                                                       System.Globalization.DateTimeStyles.None, out var day) ? day : throw new UserError("'since' is a day or a time, as 2026-12-28 or 2026-12-28 14:30; got '" + a.Str("since") + "'.");
+                    var here = Staging.List(project, projectPath: projectPath);
+                    var items = Staging.Listed(project, projectPath, all1, since, here);
                     var shown = items.ToList();
                     var answer = new Dictionary<string, object>
                     {
                         ["review_mode"] = Staging.ReviewMode,
                         ["pending"] = items.Count(i => i.Status == Staging.States.Pending),
                     };
-                    var unsaved = items.Count(i => i.SaveState == Staging.NotSaved);
+                    var failed = items.Count(i => i.Status == Staging.States.Failed);
+                    if (failed > 0) answer["failed"] = failed;
+                    var unsaved = here.Count(i => i.SaveState == Staging.NotSaved);
                     if (unsaved > 0)
                         answer["not_saved"] = (unsaved == 1 ? "1 applied change is" : unsaved + " applied changes are") + " not saved in TIA Portal yet: lost if it closes without saving. Save there, or with tia_save_project when the user asks.";
-                    if (gone.Length > 0) answer["waiting_again"] = gone.Trim();                    // over the budget: finished changes go first, oldest first; the pending ones are what Claude needs (V20: 23 changes, 9 KB)
+                    if (gone.Length > 0) answer["waiting_again"] = gone.Trim();
+                    if (!all1 && since == null && items.Count(i => i.Status == Staging.States.Applied || i.Status == Staging.States.Discarded) >= Staging.Few)
+                        answer["older"] = "Of the finished changes only the last " + Staging.Few + " are listed: since='2026-12-28' lists those from that day on, all=true every one.";
+                    // over the budget: finished changes go first, oldest first; the pending ones are what Claude needs (V20: 23 changes, 9 KB)
                     while (shown.Count > 1 && Mcp.McpServer.AnswerChars(new Dictionary<string, object>(answer) { ["changes"] = shown.Select(i => i.Describe()).ToList() }) > PlcOps.MaxListChars)
                     {
-                        var drop = shown.Where(i => i.Status != Staging.States.Pending).Take(Math.Max(1, shown.Count / 10)).ToList();
-                        if (drop.Count == 0) drop = shown.Skip(shown.Count - Math.Max(1, shown.Count / 10)).ToList();
-                        foreach (var d in drop) shown.Remove(d);
+                        var drop = Math.Max(1, shown.Count / 10);                            // the list ends with the oldest finished ones
+                        shown.RemoveRange(shown.Count - drop, drop);
                     }
                     answer["changes"] = shown.Select(i => i.Describe()).ToList();
                     if (shown.Count < items.Count)
                         answer["left_out"] = (items.Count - shown.Count) + " of " + items.Count + " changes are left out to keep the answer short (finished ones first, " +
-                                             "the oldest first); the app's Pending changes list shows all of them.";
+                                             "the oldest first); since= with a later day lists fewer.";
                     return answer;
                 },
             });
@@ -687,7 +696,7 @@ Rules:
             {
                 Name = "tia_discard_pending_change",
                 Title = "Discard a pending change",
-                Description = "Throws away a change that waits in review mode, not one already applied. Use it when the user asks, or for your own proposal that a newer one replaces, and tell the user.",
+                Description = "Throws away a waiting change, not one already applied. Use it when the user asks, or for your own proposal that a newer one replaces, and tell the user.",
                 InputSchema = new Schema().Str("id", "Id from tia_pending_changes.", true).Build(),
                 Handler = a =>
                 {

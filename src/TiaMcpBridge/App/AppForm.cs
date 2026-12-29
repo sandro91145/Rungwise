@@ -868,10 +868,9 @@ namespace TiaMcpBridge.App
         void RefreshPending(bool force)
         {
             List<Staging.Item> items;
-            try { items = Staging.List(projectRoot?.Name, projectPath: projectRoot?.Path); }
+            try { items = Staging.Listed(projectRoot?.Name, projectRoot?.Path); }        // the same rule as tia_pending_changes
             catch { return; }
-            var visible = items.Where(i => i.Status == Staging.States.Pending || i.Status == Staging.States.Failed || i.SaveState != null ||
-                                           (i.Done.HasValue && i.Done.Value > DateTime.Now.AddHours(-1))).ToList();
+            var visible = items;
             var print = string.Join(";", visible.Select(i => i.Id + i.Status + i.SaveState)) + "|" + Staging.ReviewMode;
             if (!force && print == pendingFingerprint) return;
             var newOnes = visible.Where(i => i.Status == Staging.States.Pending && !pendingItems.Any(o => o.Id == i.Id)).ToList();
@@ -881,7 +880,7 @@ namespace TiaMcpBridge.App
 
             pendingList.BeginUpdate();
             pendingList.Items.Clear();
-            foreach (var i in visible.OrderByDescending(i => i.Time))
+            foreach (var i in visible)                                                      // the waiting ones first
             {
                 var row = new ListViewItem(new[]
                 {

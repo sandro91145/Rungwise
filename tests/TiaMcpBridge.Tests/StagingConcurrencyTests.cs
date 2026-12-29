@@ -44,8 +44,10 @@ namespace TiaMcpBridge.Tests
             var recent = Aged(Staging.States.Applied, 29);
             var failed = Aged(Staging.States.Failed, 200);
             var pending = Aged(Staging.States.Pending, 0);
-            var left = Staging.List().Select(i => i.Id).ToList();
+            var left = Staging.Listed(null, null).Select(i => i.Id).ToList();
             Assert.Equal(new[] { recent.Id, failed.Id, pending.Id }.OrderBy(x => x), left.OrderBy(x => x));
+            Assert.True(File.Exists(Path.Combine(root, "done", recent.Id + ".json")));                 // finished: out of the way
+            recent = Staging.Find(recent.Id);
             Assert.False(File.Exists(applied.JsonPath) || File.Exists(applied.PayloadPath) || File.Exists(discarded.PayloadPath));
             Assert.True(File.Exists(failed.PayloadPath) && File.Exists(recent.PayloadPath) && File.Exists(pending.PayloadPath));
         }
@@ -139,6 +141,112 @@ namespace TiaMcpBridge.Tests
             var e = Assert.Throws<UserError>(() => Staging.Apply(null, stale));
             Assert.Contains("discarded", e.Message);
         }
+
+        [Fact]
+        public void A_finished_change_moves_to_done_and_is_still_found_and_never_done_again()
+        {
+            var item = NewChange("[1]");
+            var stale = Staging.Find(item.Id);                                 // the other process still has it as pending
+            Staging.Discard(Staging.Find(item.Id));
+            Staging.List();                                                    // the listing puts it away
+            Assert.Empty(Directory.GetFiles(root, "*.json").Concat(Directory.GetFiles(root, "*.payload")));
+            Assert.Empty(Staging.List());
+            Assert.Equal(Staging.States.Discarded, Staging.Find(item.Id).Status);                      // an id from before the move
+            Assert.Contains("is discarded, not pending", Assert.Throws<UserError>(() => Staging.Apply(null, stale)).Message);
+            Assert.Contains("already discarded", Assert.Throws<UserError>(() => Staging.Discard(NewCopy(stale))).Message);
+            Assert.Throws<UserError>(() => Staging.UpdatePayload(NewCopy(stale), "[2]", "more"));
+            Assert.Empty(Directory.GetFiles(root, "*.json"));                                          // none of them brought it back
+            Assert.Equal("[1]", Staging.Payload(NewCopy(stale)));                                      // the app shows it from its old list
+            Assert.Throws<UserError>(() => Staging.Find("..\\" + item.Id));
+        }
+
+        static Staging.Item NewCopy(Staging.Item of) => new Staging.Item { Id = of.Id, Dir = Staging.Root, Status = Staging.States.Pending, Kind = of.Kind, Targets = of.Targets };
+
+        [Fact]
+        public void A_move_cut_off_between_its_two_files_is_finished_by_the_next_listing()
+        {
+            var item = NewChange("[1]");
+            Staging.Discard(Staging.Find(item.Id));
+            var done = Directory.CreateDirectory(Path.Combine(root, "done")).FullName;
+            if (File.Exists(item.PayloadPath)) File.Move(item.PayloadPath, Path.Combine(done, item.Id + ".payload"));   // the payload goes first
+            Assert.Equal("[1]", Staging.Payload(Staging.Find(item.Id)));
+            Staging.List();
+            Assert.Equal(new[] { item.Id + ".json", item.Id + ".payload" }, Directory.GetFiles(done).Select(Path.GetFileName).OrderBy(f => f));
+            Assert.Empty(Directory.GetFiles(root));
+        }
+
+        [Fact]
+        public void The_waiting_ones_are_listed_first_then_the_failed_ones_and_the_last_few_finished()
+        {
+            Staging.Item With(string status, int minutesAgo)
+            {
+                var item = NewChange();
+                item.Status = status;
+                item.Done = status == Staging.States.Pending ? (DateTime?)null : DateTime.Now.AddMinutes(-minutesAgo);
+                Staging.Save(item);
+                if (status != Staging.States.Pending) File.SetLastWriteTime(item.JsonPath, item.Done!.Value);
+                return item;
+            }
+            var first = With(Staging.States.Pending, 0);
+            var finished = Enumerable.Range(1, 30).Select(n => With(n % 2 == 0 ? Staging.States.Applied : Staging.States.Discarded, n)).ToList();
+            var failed = With(Staging.States.Failed, 500);
+            var second = With(Staging.States.Pending, 0);
+            Assert.Equal(new[] { first.Id, second.Id, failed.Id }.Concat(finished.Take(Staging.Few).Select(i => i.Id)), Staging.Listed(null, null).Select(i => i.Id));
+            Assert.Equal(33, Staging.Listed(null, null, all: true).Count);
+            Assert.Equal(3 + 19, Staging.Listed(null, null, since: DateTime.Now.AddMinutes(-19.5)).Count);
+            Assert.Equal(3, Directory.GetFiles(root, "*.json").Length);                                // waiting and failed ones stay where they are
+        }
+
+#if NETFRAMEWORK
+        [Fact]
+        public void Two_real_processes_finishing_and_moving_the_same_changes_lose_none()
+        {
+            if (!System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows)) return;
+            var all = Enumerable.Range(0, 120).Select(n => NewChange("[" + n + "]").Id).ToList();
+            var script = Path.Combine(root, "other.ps1");
+            // (AssemblyResolve: the program's own .config, which names its libraries' versions, does not count in PowerShell)
+            // each process has all 120 in another order: discards what it can, lists in between (which moves the finished ones)
+            File.WriteAllText(script, @"param($exe, $root, $data, [int]$seed)
+$ErrorActionPreference = 'Stop'
+$dir = [IO.Path]::GetDirectoryName($exe)
+[AppDomain]::CurrentDomain.add_AssemblyResolve([ResolveEventHandler]{ param($o, $e) $p = [IO.Path]::Combine($dir, $e.Name.Split(',')[0] + '.dll'); if ([IO.File]::Exists($p)) { [Reflection.Assembly]::LoadFrom($p) } else { $null } })
+$a = [Reflection.Assembly]::LoadFrom($exe); $f = [Reflection.BindingFlags]'Static,Public,NonPublic'
+$a.GetType('TiaMcpBridge.Setup.SetupPaths').GetProperty('Folder', $f).SetValue($null, [Func[Environment+SpecialFolder,string]]{ param($x) [IO.Path]::Combine($data, [string]$x) })
+$s = $a.GetType('TiaMcpBridge.Tia.Staging'); $s.GetProperty('Root', $f).SetValue($null, $root)
+$find = $s.GetMethod('Find', $f); $discard = $s.GetMethod('Discard', $f); $list = $s.GetMethod('Listed', $f)
+$ids = [IO.Directory]::GetFiles($root, '*.payload') | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) } | Get-Random -SetSeed $seed -Count 1000
+[Console]::Out.WriteLine('ready'); [void][Console]::In.ReadLine()
+$won = 0; $refused = 0; $n = 0
+foreach ($id in $ids) {
+  try { $i = $find.Invoke($null, [object[]]@([string]$id)); [void]$discard.Invoke($null, [object[]]@($i.PSObject.BaseObject)); $won++ }
+  catch { $m = $_.Exception.GetBaseException().Message; if ($m -like '*already discarded*' -or $m -like '*right now in another window*') { $refused++ } else { 'ERROR ' + $m } }
+  if (++$n % 5 -eq 0) { [void]$list.Invoke($null, [object[]]@($null, $null, $false, $null, $null)) }
+}
+""won $won refused $refused""
+");
+            var exe = Path.Combine(AppContext.BaseDirectory, "TiaMcpBridge.exe");
+            var both = Enumerable.Range(1, 2).Select(seed => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe",
+                "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" \"" + exe + "\" \"" + root + "\" \"" + Path.Combine(root, "data") + "\" " + seed)
+                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardInput = true })!).ToList();
+            try
+            {
+                foreach (var p in both) Assert.Equal("ready", p.StandardOutput.ReadLine());
+                foreach (var p in both) p.StandardInput.WriteLine("go");
+                var said = both.Select(p => p.StandardOutput.ReadToEndAsync()).ToList();
+                foreach (var p in both) Assert.True(p.WaitForExit(120000), "not finished in 2 minutes");
+                var text = string.Join("\n", said.Select(t => t.Result.Trim()));
+                Assert.True(!text.Contains("ERROR"), text);
+                Assert.Equal(120, System.Text.RegularExpressions.Regex.Matches(text, @"won (\d+)").Cast<System.Text.RegularExpressions.Match>().Sum(m => int.Parse(m.Groups[1].Value)));   // each by exactly one of them
+                Assert.All(System.Text.RegularExpressions.Regex.Matches(text, @"won (\d+)").Cast<System.Text.RegularExpressions.Match>(), m => Assert.NotEqual("0", m.Groups[1].Value));      // and they did run at once
+            }
+            finally { foreach (var p in both) { try { if (!p.HasExited) p.Kill(); } catch { } p.Dispose(); } }
+            while (Staging.List().Count > 0) { }
+            var done = Path.Combine(root, "done");
+            Assert.Equal(all.OrderBy(i => i, StringComparer.Ordinal), Directory.GetFiles(done, "*.json").Select(Path.GetFileNameWithoutExtension).OrderBy(i => i, StringComparer.Ordinal));
+            Assert.Equal(120, Directory.GetFiles(done, "*.payload").Length);
+            Assert.All(all, id => Assert.Equal(Staging.States.Discarded, Staging.Find(id).Status));
+        }
+#endif
 
         [Fact]
         public void Staging_from_two_processes_at_once_loses_no_change()

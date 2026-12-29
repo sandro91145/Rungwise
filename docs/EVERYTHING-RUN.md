@@ -69,7 +69,7 @@ uses it.
 | `tia_write_tags` again, then `tia_discard_pending_change` | discarded; nothing changed in TIA Portal |
 | `tia_delete_folder folder=ZZ_Claude_Test` | refused while it holds blocks ("is not empty ... delete its blocks first"); after the blocks are deleted, it deletes the empty folder |
 | `tia_delete_block` of `ZZ_Run_Fb`, then `ZZ_Run_Fc2` and `ZZ_Run_Fc` (callers first), then `tia_delete_tag_table table=ZZ_Run_Tags`, then `tia_delete_folder` again | each staged and applied with a backup; the empty folder deleted. In this order: a block whose callee or tag is already gone does not compile, cannot be backed up and so cannot be deleted (restore the callee or table first) |
-| `tia_pending_changes` | nothing pending; the applied, failed and discarded ones of this run listed |
+| `tia_pending_changes` | nothing pending; the failed and the last 10 finished ones of this run listed, with `all=true` every one |
 
 Prompt: *"Create an SCL FC ZZ_Run_Fc that inverts a Bool, a LAD FB ZZ_Run_Fb that calls it, and a tag table ZZ_Run_Tags
 with two marker tags. Then copy the FC, delete the copy and restore it from its backup."*

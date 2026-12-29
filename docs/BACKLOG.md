@@ -394,7 +394,7 @@ They were written from the desk: where the project or TIA Portal shows something
     those that at least half of the block's calls wire (a numbered input: at least two calls) or that keep TRUE, and counts the others. That leaves 3, 0 and 2 rows, and the planted fault 12. **Real 0, false 0, cannot tell 5:** three times one input of a
     sequence block that 23 of 26 calls wire, and twice a limit switch input that keeps TRUE; only someone who knows the machine can say if that is on purpose. `what='interlocks'` still lists every open input, now with the value it keeps.
     *(b):* the comment stands after `//` beside the limit, also for DB members and a block's own members: 204 of 389, 165 of 279 and 177 of 297 lines have one. The planted fault 7 reads `> 6000.0 // Pressure in bar, 0 to 10`.
-- [ ] **18. Pending changes: short, and finished ones out of the way** `app` Also the staging part of *Backups: a retention rule* below (finished changes to `staging\done\`), with a test for two processes at once. Nothing is deleted.
+- [x] **18. Pending changes: short, and finished ones out of the way** `app` Also the staging part of *Backups: a retention rule* below (finished changes to `staging\done\`), with a test for two processes at once. Nothing is deleted.
   - **`tia_pending_changes` lists the whole day:** after a day of work it returns every change ever staged (~60 entries,
     applied, failed and discarded ones included), so the one pending change is hard to find. Default to the pending ones
     plus the last few others, with `all=true` (or `since`) for the history.
@@ -404,6 +404,11 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* Two bridges moving the same change, a move that is interrupted between its two files, an older version of the app reading the folder, an id from before the move that Claude still knows.
   - *Done when:* A test with two processes loses no change; an old id is still found; the time for the list with 300 finished changes is here, before and after.
   - *Not in it:* Deleting finished changes.
+  - *Result (2026-12-29):* the app and `tia_pending_changes` follow one rule: waiting ones first, then the failed ones and the last 10 finished; `since` and `all=true` for the rest. To `staging\done\` go discarded changes and applied ones known to be saved;
+    failed ones stay (someone has to decide), and applied ones not saved yet too (they may wait again). The rule from before stays: a finished change is deleted after 30 days, now looked for once a day.
+    **The time for one listing (the app does one every 2 s):** 300 finished changes 74 ms before, 2 ms now; a copy of this VM's 2,324 changes 883 ms before, 12 ms now (the first 23 listings move 100 each and take up to 1.5 s).
+    **Two processes:** 120 changes discarded and moved by two real processes at once: each by exactly one of them, none lost (three runs). An apply or discard with a list from before the move finds the change in `done` and is refused; without that it
+    would have been applied a second time. A move cut off between its two files is finished by the next listing. An older version of the app does not see `done`: it says "no pending change" for such an id, and refuses to apply it, because the payload is gone.
 - [ ] **19. List the tags at once** `app` A write must still wait for the mark; test that first.
   - **List the tags at once, the fail-safe mark later** (reviewer, 2026-12-24, from bug 98): a first list without waiting for the hardware, saying that the mark is still
     missing; writes wait for it as now. The data types' sizes are not kept between calls: a stale one could let a write miss a fail-safe range.

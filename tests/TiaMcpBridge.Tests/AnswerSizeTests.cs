@@ -253,7 +253,11 @@ namespace TiaMcpBridge.Tests
                 File.Copy(finished.PayloadPath, Path.Combine(finished.Dir, copy + ".payload"));
             }
             for (var i = 0; i < 10; i++) Stage(i);
-            Assert.Equal(260, Staging.List().Count);
+            Assert.Equal(260, Staging.Listed(null, null, all: true).Count);
+            var (few, _) = Call("tia_pending_changes", new JsonObject());                              // the waiting ones, then the last few
+            Assert.Equal(new[] { "pending", "discarded" }, few!["changes"]!.AsArray().Select(c => c!["status"]!.GetValue<string>()).Distinct());
+            Assert.Equal(10 + Staging.Few, few["changes"]!.AsArray().Count);
+            Assert.Contains("since=", few["older"]!.GetValue<string>());
 
             var (answer, chars) = Call("tia_pending_changes", new JsonObject { ["all"] = true });
             Assert.True(chars < 60000, "pending changes: " + chars + " characters");

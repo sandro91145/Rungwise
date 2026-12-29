@@ -199,6 +199,7 @@ Switch **Review: on** in the app header (or *Review changes first* in Claude Des
 - **Review** (double-click) shows **what is in TIA Portal now** next to **Claude's proposal**, opened **right at the first change**. LAD/FBD/GRAPH blocks are compared network by network: the changed operands are highlighted, and **changed contacts, boxes and wires are drawn in amber** (for example a normally open contact that becomes normally closed). SCL/STL sources and tags are compared line by line.
 - **Opening a pending block** from the tree shows the bar *"Claude proposes a change to this block (not in TIA Portal yet)"* with **Review / Apply / Discard**, and marks the networks that will change.
 - **Apply to TIA Portal** (one change) or **Apply all** carries it out, with the usual backup first. The block then shows "changed"/"new" with *Compare with before*. **Discard** throws it away; TIA Portal stays as it is.
+- The list shows what waits first, then the failed ones and the last 10 finished ones; ask Claude for older ones (*"list the pending changes since yesterday"*).
 - If applying fails (for example a syntax error in the SCL), the change stays in the list with the error, and Claude can read it with `tia_pending_changes`.
 
 Claude cannot compile its own changes in this mode, because they are not in TIA Portal yet. Compile after applying, and tell Claude the errors. `tia_apply_pending_change` lets Claude apply a change, but only when you ask it to.
@@ -436,7 +437,7 @@ log at 2 MB, and each keeps one old file (`.1`), so together they stay under abo
 one file per project and PLC in `xref\<project>\<PLC>.json`, as big as that PLC's program needs: measured 17 MB for a PLC of
 500 blocks and 1000 devices (938 objects), 4 to 9 KB for test projects of a few blocks and one tag table. The cache of a project not searched for 60 days is deleted at the
 first search for references after the bridge starts; the next search there builds it again (about a minute for the big PLC). To free the space sooner, delete the project's folder
-under `xref`. An applied or discarded pending change is deleted 30 days after it finished; pending and failed ones stay until someone
+under `xref`. A finished pending change (discarded, or applied and saved) moves to `staging\done` and is deleted 30 days after it finished; pending and failed ones stay until someone
 applies or discards them. Backups are kept until you delete them (*Safety* says how). Measured on the test PC after two weeks of
 unattended tests on seven project copies: 147 MB of cross-reference caches, 20 MB of finished changes, 15 MB of backups.
 
