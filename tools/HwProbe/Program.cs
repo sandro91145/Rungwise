@@ -15,6 +15,8 @@ using Siemens.Engineering.SW;
 //                 (TiaSession.DiscoverPlcs) apart. Changes nothing.
 // HwProbe <pid> plcs   only the search for the PLCs, device by device: the kinds of devices, what each step costs, and whether the
 //                 items' Classification (CPU) finds the same PLCs. In a new process each time, or the second way is the warm one.
+// HwProbe <pid> show [devices per kind]   what the project answers about hardware: per kind of device the first ones (default 1) with every item, all
+//                 its attributes (w = writable), addresses, network interface, nodes, ports and IO systems. For tia_list_hardware and tia_list_ports.
 static class Program
 {
     const string Api = @"C:\Program Files\Siemens\Automation\Portal V20\PublicAPI\V20";
@@ -26,8 +28,8 @@ static class Program
             var file = Path.Combine(Api, new AssemblyName(e.Name).Name + ".dll");
             return File.Exists(file) ? Assembly.LoadFrom(file) : null;
         };
-        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs]"); return 2; }
-        try { return args.Length > 1 ? Probe.Plcs(pid) : Probe.Run(pid); }
+        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs | show [devices per kind]]"); return 2; }
+        try { return args.Length > 1 && args[1] == "show" ? Probe.Show(pid, args.Length > 2 ? int.Parse(args[2]) : 1) : args.Length > 1 ? Probe.Plcs(pid) : Probe.Run(pid); }
         catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
     }
 }
@@ -122,6 +124,84 @@ static class Probe
                               " ms, Classification " + Ms(classMs) + " ms, software container " + Ms(serviceMs) + " ms");
         }
         return 0;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static int Show(int pid, int perKind)
+    {
+        var process = TiaPortal.GetProcesses().FirstOrDefault(p => p.Id == pid) ?? throw new InvalidOperationException("No TIA Portal V20 process " + pid + ".");
+        using (var portal = process.Attach())
+        {
+            var project = portal.Projects.First();
+            if (project.Path.FullName.IndexOf("_Test", StringComparison.OrdinalIgnoreCase) < 0)
+                throw new InvalidOperationException("Refused: only projects whose path contains _Test.");
+            Console.OutputEncoding = System.Text.Encoding.UTF8;
+            foreach (var subnet in project.Subnets)
+            {
+                Attributes("subnet", subnet, "");
+                foreach (var system in subnet.IoSystems) Attributes("IO system", system, "  ");
+            }
+            var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var device in Devices(project))
+            {
+                string type;
+                try { type = device.TypeIdentifier ?? "(none)"; } catch (Exception e) { type = e.GetType().Name; }
+                if (type.StartsWith("GSD", StringComparison.OrdinalIgnoreCase)) type = "GSD";
+                seen.TryGetValue(type, out var n);
+                seen[type] = n + 1;
+                if (n >= perKind) continue;
+                var watch = Stopwatch.StartNew();
+                Console.WriteLine();
+                Attributes("DEVICE", device, "");
+                foreach (var item in device.DeviceItems) ShowItem(item, "  ");
+                Console.WriteLine("(" + watch.ElapsedMilliseconds + " ms)");
+            }
+            Console.WriteLine();
+            foreach (var kind in seen.OrderByDescending(k => k.Value)) Console.WriteLine(kind.Value + " x " + kind.Key);
+        }
+        return 0;
+    }
+
+    static void ShowItem(DeviceItem item, string indent)
+    {
+        Attributes("item", item, indent);
+        foreach (var address in item.Addresses) Attributes("address", address, indent + "  ");
+        var net = item.GetService<NetworkInterface>();
+        if (net != null)
+        {
+            Attributes("network interface", net, indent + "  ");
+            foreach (var node in net.Nodes)
+            {
+                Attributes("node", node, indent + "    ");
+                Console.WriteLine(indent + "      subnet: " + (node.ConnectedSubnet?.Name ?? "(none)"));
+            }
+            foreach (var c in net.IoControllers) { Attributes("IO controller", c, indent + "    "); Console.WriteLine(indent + "      IO system: " + (c.IoSystem?.Name ?? "(none)")); }
+            foreach (var c in net.IoConnectors) { Attributes("IO connector", c, indent + "    "); Console.WriteLine(indent + "      IO system: " + (c.ConnectedToIoSystem?.Name ?? "(none)")); }
+        }
+        var port = item.GetService<NetworkPort>();
+        if (port != null)
+        {
+            Attributes("port", port, indent + "  ");
+            foreach (var other in port.ConnectedPorts) Console.WriteLine(indent + "    connected to: " + ((other.Parent as DeviceItem) is DeviceItem at ? Path(at) : "(unknown)"));
+        }
+        foreach (var child in item.DeviceItems) ShowItem(child, indent + "  ");
+    }
+
+    static void Attributes(string what, IEngineeringObject target, string indent)
+    {
+        var parts = new List<string>();
+        try
+        {
+            foreach (var info in target.GetAttributeInfos())
+            {
+                string value;
+                try { value = target.GetAttribute(info.Name) is object v ? v + (v.GetType().IsEnum ? " (" + v.GetType().Name + ")" : "") : "null"; }
+                catch (Exception e) { value = "<" + e.GetType().Name + ">"; }
+                parts.Add(info.Name + ((info.AccessMode & EngineeringAttributeAccessMode.Write) != 0 ? " w" : "") + "=" + value);
+            }
+        }
+        catch (Exception e) { parts.Add("<no attribute list: " + e.GetType().Name + ">"); }
+        Console.WriteLine(indent + what + ": " + string.Join("; ", parts));
     }
 
     static bool[] Pass(string name, List<(DeviceItem item, int depth, DeviceItem parent)> items, Func<DeviceItem, bool> test, Func<int, bool> byIndex = null)
