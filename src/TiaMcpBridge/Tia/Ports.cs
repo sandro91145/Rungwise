@@ -172,6 +172,7 @@ namespace TiaMcpBridge.Tia
         {
             var found = new List<Port>();
             var systems = new HashSet<string>(StringComparer.Ordinal);
+            var interfaces = new HashSet<string>(StringComparer.Ordinal);
             var station = Late.Str(device, "Name");
             void Walk(object items, string path, string label, string system)
             {
@@ -183,6 +184,7 @@ namespace TiaMcpBridge.Tia
                     if (net != null)
                     {
                         label = Hardware.Text(item, "Label") ?? Late.Str(item, "Name");
+                        if (label != null) interfaces.Add(label);
                         system = Late.Items(Late.TryGet(net, "IoControllers")).Select(c => Late.Str(Late.TryGet(c, "IoSystem"), "Name"))
                             .Concat(Late.Items(Late.TryGet(net, "IoConnectors")).Select(c => Late.Str(Late.TryGet(c, "ConnectedToIoSystem"), "Name"))).FirstOrDefault(n => n != null);
                         if (system != null) systems.Add(system);
@@ -195,7 +197,18 @@ namespace TiaMcpBridge.Tia
             Walk(Late.Get(device, "DeviceItems"), station, null, null);
             // ports of a bus adapter are not below the interface: they belong to the station's only one
             if (systems.Count == 1) foreach (var port in found.Where(p => p.IoSystem == null && p.Interface == null)) port.IoSystem = systems.First();
-            return found;
+            // nor are those of a plug-in module (a 16-port switch, V20, 2026-12-29: P1 to P4); TIA Portal calls them X1 P1 too
+            if (interfaces.Count == 1) foreach (var port in found.Where(p => p.Interface == null)) port.Interface = interfaces.First();
+            // by interface as they come, then by number: the plug-in modules were read after the built-in ports, as P4, P3, P1, P2
+            var order = found.Select(p => p.Interface).Distinct().ToList();
+            return found.OrderBy(p => order.IndexOf(p.Interface)).ThenBy(p => Number(p.Name)).ToList();
+        }
+
+        /// <summary>7 of "P7R (RJ45_7)"; a port without a number stays behind the others, in the order it was read.</summary>
+        static int Number(string name)
+        {
+            var m = Regex.Match(name ?? "", @"^P(?<n>\d{1,4})(?!\d)", RegexOptions.IgnoreCase);
+            return m.Success ? int.Parse(m.Groups["n"].Value) : int.MaxValue;
         }
 
         static Port Read(string station, string label, string system, string path, object item, object service)

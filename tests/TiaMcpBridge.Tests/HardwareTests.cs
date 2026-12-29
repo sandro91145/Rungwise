@@ -362,6 +362,25 @@ namespace TiaMcpBridge.Tests
             Assert.Contains(("Cable length", "not available"), port.Settings);
         }
 
+        /// <summary>As on a real 16-port switch (the owner, 2026-12-29): the ports in plug-in modules are not below the interface, and came last, as P4, P3, P1, P2.</summary>
+        [Fact]
+        public void Ports_of_plug_in_modules_belong_to_the_only_interface_and_all_are_in_order()
+        {
+            Ports("Switch_A", 12);
+            var device = project.UngroupedDevicesGroup.Devices.Single(d => d.Name == "Switch_A");
+            var items = device.DeviceItems.Single().DeviceItems.Single().DeviceItems.ToList();
+            for (var i = 0; i < items.Count; i++) items[i].With("Label", "P" + (i + 5) + "R");
+            foreach (var n in new[] { 4, 3, 1, 2 })
+            {
+                var item = device.Add(Item("Plug_" + n, "OrderNumber:6GK5 992-1AL00-8AA0", n + 1)).Add(Item("Port", null!, 1, builtIn: true).With("Label", "P" + n + "R"));
+                item.Port = new NetworkPort(item);
+            }
+            var expected = Enumerable.Range(1, 16).Select(n => "P" + n + "R").ToArray();
+            var rows = PortList("{\"station\":\"Switch_A\"}")["ports"]!.AsArray();
+            Assert.Equal(expected.Select(p => "X1 " + p), rows.Select(p => p!["interface"] + " " + p["port"]!.GetValue<string>().Split(' ')[0]));
+            Assert.Equal(expected, PortPictures.Read(device).Ports.Select(p => p.Label));
+        }
+
         [Fact]
         public void A_partner_whose_station_name_has_a_slash_is_named_in_full()
         {
