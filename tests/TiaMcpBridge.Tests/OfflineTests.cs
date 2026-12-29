@@ -895,7 +895,7 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(expected["steps"]!.ToJsonString(), read["steps"]!.ToJsonString());
             Assert.Equal(expected["transitions"]!.ToJsonString(), read["transitions"]!.ToJsonString());
             Assert.NotEmpty(read["interface"]!.AsArray());
-            Assert.Contains("more members are not listed", read["interface_left_out"]!.GetValue<string>());
+            Assert.Contains("more members are not listed; the exported file (source) has them all", read["interface_left_out"]!.GetValue<string>());
             if (tags > 3) Assert.Contains("the exported file (source) has them all", read["steps_note"]!.GetValue<string>());   // whole=true is online only
         }
 
@@ -1703,6 +1703,12 @@ namespace TiaMcpBridge.Tests
             Assert.Contains(lines, l => l.StartsWith("steps with no actions", StringComparison.Ordinal) && l.EndsWith("99", StringComparison.Ordinal));
             Assert.DoesNotContain(lines, l => l.StartsWith("step 1 ", StringComparison.Ordinal));                        // the initial step
             Assert.Contains("supervision with no message", answer["not_checked"]!.GetValue<string>());
+
+            // the power rail on an inverted transition is never true, not always (2026-12-29)
+            File.WriteAllText(graph, Transition(2, t => System.Text.RegularExpressions.Regex.Replace(t, @"<Part Name=""TrCoil"" UId=""(\d+)"" />", "<Part Name=\"TrCoil\" UId=\"$1\"><Negated Name=\"in\" /></Part>")));
+            Call("offline_open", new JsonObject { ["folder"] = export });
+            lines = Call("offline_check", new JsonObject { ["what"] = "graph" })["by_block"]!["Lift_Sequence"]!.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+            Assert.Contains(lines, l => l.StartsWith("transition T2 'Start_Drain': the power rail is wired to its inverted input: never true", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -2139,6 +2145,75 @@ namespace TiaMcpBridge.Tests
             File.Delete(Path.Combine(blocks, "Sim_Caller.xml"));
             Call("offline_open", new JsonObject { ["folder"] = export });
             Assert.Equal(new[] { "Sim_Logic: no block in this export calls it: unless a library block does, it never runs" }, Lines(Ask("Never_On"), "called"));
+        }
+
+        [Fact]
+        public void An_inversion_at_any_pin_is_said_and_drawn_and_a_blocks_own_name_is_traced_in_its_block()
+        {
+            // ten real blocks checked statement by statement, 2026-12-29: a coil with an inverted input read "on when X" where it is "on when NOT X"
+            var export = CopyFixture();
+            var blocks = Path.Combine(export, "PLC_Line_A", "Program blocks");
+            string Acc(int uid, string name, string scope = "GlobalVariable") => "<Access Scope=\"" + scope + "\" UId=\"" + uid + "\"><Symbol><Component Name=\"" + name + "\" /></Symbol></Access>";
+            string Con(int uid, string pin) => "<NameCon UId=\"" + uid + "\" Name=\"" + pin + "\" />";
+            string Op(int uid) => "<IdentCon UId=\"" + uid + "\" />";
+            string Part(string name, int uid, string negated = null, string inside = "") => "<Part Name=\"" + name + "\" UId=\"" + uid + "\">" + inside + (negated == null ? "" : "<Negated Name=\"" + negated + "\" />") + "</Part>";
+            const string two = "<TemplateValue Name=\"Card\" Type=\"Cardinality\">2</TemplateValue>";
+            string Unit(int id, string parts, string label, params string[] wires) =>
+                "<SW.Blocks.CompileUnit ID=\"" + id + "\" CompositionName=\"CompileUnits\"><AttributeList><NetworkSource><FlgNet xmlns=\"http://www.siemens.com/automation/Openness/SW/NetworkSource/FlgNet/v5\">" +
+                (label == null ? "" : "<Labels><LabelDeclaration UId=\"90\"><Label Name=\"" + label + "\" /></LabelDeclaration></Labels>") + "<Parts>" + parts + "</Parts><Wires>" +
+                string.Concat(wires.Select((w, i) => "<Wire UId=\"" + (60 + i) + "\">" + w + "</Wire>")) + "</Wires></FlgNet></NetworkSource><ProgrammingLanguage>FBD</ProgrammingLanguage></AttributeList></SW.Blocks.CompileUnit>";
+            void Fc(string name, int number, params string[] units) => File.WriteAllText(Path.Combine(blocks, name + ".xml"), "<?xml version=\"1.0\" encoding=\"utf-8\"?><Document><Engineering version=\"V20\" />" +
+                "<SW.Blocks.FC ID=\"0\"><AttributeList><Name>" + name + "</Name><Number>" + number + "</Number><ProgrammingLanguage>FBD</ProgrammingLanguage></AttributeList><ObjectList>" + string.Concat(units) + "</ObjectList></SW.Blocks.FC></Document>");
+            // two inputs, an AND with an inversion somewhere, a coil with one somewhere
+            string And(int id, string output, string andPin, string coilPin, string label = null) => Unit(id, Acc(21, "ZZ_A") + Acc(22, "ZZ_B") + Acc(23, output) + Part("A", 31, andPin, two) + Part("Coil", 32, coilPin), label,
+                Op(21) + Con(31, "in1"), Op(22) + Con(31, "in2"), Con(31, "out") + Con(32, "in"), Op(23) + Con(32, "operand"));
+            Fc("ZZ_Inverted", 940,
+                Unit(1, Acc(21, "ZZ_A") + Acc(22, "ZZ_Q1") + Part("Coil", 31, "in"), null, Op(21) + Con(31, "in"), Op(22) + Con(31, "operand")),
+                And(2, "ZZ_Q2", null, "in"),
+                And(3, "ZZ_Q3", "out", null),
+                And(4, "ZZ_Q4", "out", "in"),
+                Unit(5, Acc(21, "ZZ_A") + Acc(22, "ZZ_B") + Acc(23, "ZZ_Q5") + Part("Sr", 31, "r1"), null, Op(21) + Con(31, "s"), Op(22) + Con(31, "r1"), Op(23) + Con(31, "operand")),
+                Unit(6, Acc(21, "ZZ_A") + Acc(22, "ZZ_Q6") + "<Access Scope=\"TypedConstant\" UId=\"23\"><Constant><ConstantValue>T#3S</ConstantValue></Constant></Access>" +
+                        Part("TON", 31, "IN", "<Instance Scope=\"GlobalVariable\" UId=\"33\"><Component Name=\"ZZ_T\" /></Instance>") + Part("Coil", 32), null, Op(21) + Con(31, "IN"), Op(23) + Con(31, "PT"), Con(31, "Q") + Con(32, "in"), Op(22) + Con(32, "operand")),
+                Unit(7, Acc(21, "ZZ_A") + "<Access Scope=\"Label\" UId=\"22\"><Label Name=\"ZEND\" /></Access>" + Part("Jump", 31, "in"), null, Op(21) + Con(31, "in"), Op(22) + Con(31, "label")),
+                Unit(8, Acc(21, "ZZ_B") + Acc(22, "ZZ_Q8") + Part("Coil", 31), null, Op(21) + Con(31, "in"), Op(22) + Con(31, "operand")),
+                And(9, "ZZ_Q9", null, null, "ZEND"));
+            Fc("ZZ_Caller", 941, Unit(1, Acc(21, "ZZ_A") + "<Call UId=\"31\"><CallInfo Name=\"ZZ_Inverted\" BlockType=\"FC\" /><Negated Name=\"en\" /></Call>", null, Op(21) + Con(31, "en")));
+            string Own(int id, string from) => Unit(id, Acc(21, from) + Acc(22, "fault", "LocalVariable") + Part("Coil", 31), null, Op(21) + Con(31, "in"), Op(22) + Con(31, "operand"));
+            Fc("ZZ_InOut", 944, Unit(1, Acc(21, "ZZ_Q10") + "<Call UId=\"31\"><CallInfo Name=\"ZZ_Robot\" BlockType=\"FC\"><Parameter Name=\"finished\" Section=\"InOut\" Type=\"Bool\" /></CallInfo></Call>", null, Op(21) + Con(31, "finished")));
+            Fc("ZZ_Own_1", 942, Own(1, "ZZ_A"));
+            Fc("ZZ_Own_2", 943, Own(1, "ZZ_B"));
+            Call("offline_open", new JsonObject { ["folder"] = export });
+            JsonNode Ask(string operand) => Call("offline_check", new JsonObject { ["what"] = "why_off", ["operand"] = operand });
+            string First(string operand) => Ask(operand)["trace"]![0]!.GetValue<string>();
+
+            Assert.Equal("ZZ_Inverted, network 1: on when NOT \"ZZ_A\"", First("ZZ_Q1"));
+            Assert.Equal("ZZ_Inverted, network 2: on when NOT (\"ZZ_A\" AND \"ZZ_B\")", First("ZZ_Q2"));
+            Assert.Equal("ZZ_Inverted, network 3: on when NOT (\"ZZ_A\" AND \"ZZ_B\")", First("ZZ_Q3"));
+            Assert.Equal("ZZ_Inverted, network 4: on when NOT (NOT (\"ZZ_A\" AND \"ZZ_B\"))", First("ZZ_Q4"));
+            Assert.Equal("ZZ_Inverted, network 5: set when \"ZZ_A\"; reset when NOT \"ZZ_B\" (reset wins)", First("ZZ_Q5"));
+            Assert.Equal("ZZ_Inverted, network 6: on when output Q of TON (PT T#3S), started by NOT \"ZZ_A\"", First("ZZ_Q6"));
+            Assert.Equal("ZZ_Inverted, network 8: on when \"ZZ_B\"; skipped when NOT \"ZZ_A\" (network 7 jumps over it to ZEND)", First("ZZ_Q8"));
+            Assert.Equal("ZZ_Inverted: called in ZZ_Caller, network 1 when NOT \"ZZ_A\"", Assert.Single(Ask("ZZ_Q1")["called"]!.AsArray())!.GetValue<string>());
+
+            Assert.Equal("ZZ_InOut, network 1: is wired to the in/out parameter finished of \"ZZ_Robot\", which can write it inside; offline_check what='why_off' operand='ZZ_Robot#finished' shows where", First("ZZ_Q10"));
+
+            // drawn: a circle at the inverted output as at the inverted input
+            var drawn = TiaMcpBridge.Viewer.SimaticMl.Parse(File.ReadAllText(Path.Combine(blocks, "ZZ_Inverted.xml"))).Networks;
+            int Circles(int network) => TiaMcpBridge.Viewer.NetworkLayout.Build(drawn[network - 1], "FBD").Items.OfType<TiaMcpBridge.Viewer.CirclePrim>().Count();
+            Assert.Equal(new[] { 1, 1, 1, 2, 0 }, new[] { 1, 2, 3, 4, 9 }.Select(Circles));
+
+            // #fault is every block's own
+            var (isError, which) = CallRaw("offline_check", new JsonObject { ["what"] = "why_off", ["operand"] = "#fault" });
+            Assert.True(isError);
+            Assert.Contains("operand='ZZ_Own_1#fault' (ZZ_Own_1, ZZ_Own_2)", which);
+            foreach (var said in new[] { "ZZ_Own_2#fault", "\"ZZ_Own_2\".#fault" })
+            {
+                var own = Ask(said);
+                Assert.Equal("ZZ_Own_2#fault", own["operand"]!.GetValue<string>());
+                Assert.StartsWith("#fault is written in 1 place;", own["result"]!.GetValue<string>());
+                Assert.Equal("ZZ_Own_2, network 1: on when \"ZZ_B\"", own["trace"]![0]!.GetValue<string>());
+            }
         }
 
         [Fact]
@@ -3522,6 +3597,7 @@ namespace TiaMcpBridge.Tests
             var known = new[]
             {
                 " holds more than … files: that is not one export folder. Give the fold",
+                " is a block's own name, and … blocks write one of that name: say which",
                 " is a file. Give the folder TIA Portal exported into (the one with the",
                 "from=… is past the end: the call tree has … lines.",
                 "what='why_off' needs 'operand': the output or memory bit to trace, e.g",

@@ -34,7 +34,8 @@ namespace TiaMcpBridge.Offline
             if (string.IsNullOrWhiteSpace(operand))
                 throw new UserError("what='why_off' needs 'operand': the output or memory bit to trace, e.g. \"Conveyor_Run\" or %Q10.0.");
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            var wanted = Normal(operand);
+            var (inBlock, wanted) = OwnName(export, plc, operand.Trim());
+            wanted = Normal(wanted);
             var c = new Context
             {
                 Export = export, Plc = plc,
@@ -43,27 +44,47 @@ namespace TiaMcpBridge.Offline
                 Addresses = Tags(export, plc),
             };
             // the name as the project writes it, not as the user typed it (2026-12-21: "LAMPE DÉFAUT" for "Lampe défaut")
-            wanted = c.Writes.FirstOrDefault(u => Same(u.Operand, wanted))?.Operand
+            var local = wanted.StartsWith("#", StringComparison.Ordinal);
+            if (local && inBlock == null)
+            {
+                // a block's own name (ten real blocks read, 2026-12-29: "written in 38 places", then "set by its caller")
+                var blocks = c.Writes.Where(u => Same(u.Operand, wanted)).Select(u => u.Block).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(b => b, StringComparer.OrdinalIgnoreCase).ToList();
+                if (blocks.Count > 1)
+                    throw new UserError(wanted + " is a block's own name, and " + blocks.Count + " blocks write one of that name: say which, e.g. operand='" + blocks[0] + wanted + "' (" +
+                                        string.Join(", ", blocks.Take(10)) + (blocks.Count > 10 ? ", …" : "") + ").");
+                inBlock = blocks.FirstOrDefault();
+            }
+            wanted = c.Writes.FirstOrDefault(u => Same(u.Operand, wanted) && (!local || InScope(u, wanted, inBlock)))?.Operand
                      ?? c.Addresses.Keys.Where(k => Same("\"" + k + "\"", wanted)).Select(k => "\"" + k + "\"").FirstOrDefault() ?? wanted;
-            Trace(c, wanted, null, 0);
-            var direct = c.Writes.Count(u => Same(u.Operand, wanted));
+            Trace(c, wanted, inBlock, 0);
+            var direct = c.Writes.Count(u => Same(u.Operand, wanted) && InScope(u, wanted, inBlock));
             var answer = new Dictionary<string, object>
             {
                 ["export"] = export.Name + "/" + plc,
                 ["check"] = "why_off",
-                ["operand"] = wanted,
-                ["result"] = direct == 0 && Whole(c, wanted, null).Count + Bits(c, wanted, null).Count > 0 ? wanted + " is not written under its own name, but as part of its word or bit by bit:"
+                ["operand"] = local ? inBlock + wanted : wanted,
+                ["result"] = direct == 0 && Whole(c, wanted, inBlock).Count + Bits(c, wanted, inBlock).Count > 0 ? wanted + " is not written under its own name, but as part of its word or bit by bit:"
                     : direct == 0 ? wanted + " is not written by the PLC program in this export."
                     : wanted + " is written in " + direct + (direct == 1 ? " place" : " places") + "; what must be true for it to be on, and where each condition comes from (" + MaxDepth + " levels):",
                 ["trace"] = c.Lines,
                 ["no_live_values"] = "The export holds no live values: this shows what the program needs, not what is true now. Check the conditions online in TIA Portal (a watch table).",
                 ["read_only"] = "Read from the exported files, without TIA Portal.",
             };
-            var called = c.Writes.Where(u => Same(u.Operand, wanted)).Select(u => u.Block).Distinct(StringComparer.OrdinalIgnoreCase).Take(5).Select(b => Called(c, b)).Where(t => t != null).ToList();
+            var called = c.Writes.Where(u => Same(u.Operand, wanted) && InScope(u, wanted, inBlock)).Select(u => u.Block).Distinct(StringComparer.OrdinalIgnoreCase).Take(5).Select(b => Called(c, b)).Where(t => t != null).ToList();
             if (called.Count > 0) answer["called"] = called;
             if (c.Cut) answer["left_out"] = "The trace is cut at " + MaxLines + " lines; trace a condition on its own with operand=… .";
             answer["seconds"] = Math.Round(watch.Elapsed.TotalSeconds, 1);
             return answer;
+        }
+
+        /// <summary>"Counter#fault" or "Counter".#fault: the name #fault of the block Counter; else the operand as it is.</summary>
+        static (string block, string operand) OwnName(OfflineExport export, string plc, string operand)
+        {
+            var at = operand.IndexOf('#');
+            if (at <= 0) return (null, operand);
+            var name = operand.Substring(0, at).TrimEnd('.').Trim('\u0022', ' ');
+            var block = export.Items.FirstOrDefault(i => i.Plc == plc && !i.IsTagTable && !i.IsLibraryLink && string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase));
+            return block == null ? (null, operand) : (block.Name, operand.Substring(at));
         }
 
         static readonly Regex BitOfWord = new Regex(@"^([""#].*)\.(?:%[XBWD])?\d+$", RegexOptions.IgnoreCase);
@@ -172,7 +193,7 @@ namespace TiaMcpBridge.Offline
                 var net = Doc(c, item).Networks.FirstOrDefault(n => n.Index == call.Network)?.Graph;
                 var element = net?.Elements.Values.FirstOrDefault(e => e.IsCall && string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase));
                 var en = element == null ? null : Feeding(net, element.UId, "en");
-                var when = en == null || en.Kind == Viewer.EndpointKind.Powerrail || en.Kind == Viewer.EndpointKind.Open ? "" : " when " + Fbd(net, null, "", en).Item1;
+                var when = en == null || en.Kind == Viewer.EndpointKind.Powerrail || en.Kind == Viewer.EndpointKind.Open ? "" : " when " + (Inverted(element, "en") ? Not(Fbd(net, null, "", en).Item1) : Fbd(net, null, "", en).Item1);
                 return (when == " when TRUE" ? "" : when) + SkippedWhen(c, item, call.Network).text;
             }
             catch (Exception e) when (!(e is OutOfMemoryException) && !(e is UserError)) { return ""; }
@@ -198,7 +219,7 @@ namespace TiaMcpBridge.Offline
                     if (!doc.Networks.Any(x => x.Index > network && x.Graph != null && x.Graph.Labels.Contains(label.Text, StringComparer.OrdinalIgnoreCase))) continue;
                     var feed = Feeding(n.Graph, jump.UId, "in");
                     var (when, used) = feed == null ? ("TRUE", new List<string>()) : Fbd(n.Graph, null, "", feed);
-                    text += "; skipped " + (when == "TRUE" ? "always" : "when " + (jump.Name == "JumpNot" ? "NOT " + (when.Contains(" ") ? "(" + when + ")" : when) : when)) +
+                    text += "; skipped " + (when == "TRUE" && !Inverted(jump, "in") ? "always" : "when " + (jump.Name == "JumpNot" != Inverted(jump, "in") ? Not(when) : when)) +
                             " (network " + n.Index + " jumps over it to " + label.Text + ")";
                     operands.AddRange(used);
                 }
@@ -220,7 +241,7 @@ namespace TiaMcpBridge.Offline
                     var net = Doc(c, item).Networks.FirstOrDefault(n => n.Index == u.Network)?.Graph;
                     var box = net?.Elements.Values.FirstOrDefault(e => !e.IsCall && Same(e.Instance, name));
                     if (box == null) continue;
-                    var (text, operands) = Fbd(net, null, "", new Viewer.Endpoint { Kind = Viewer.EndpointKind.Pin, UId = box.UId, Pin = member.Groups[2].Value });
+                    var (text, operands) = Fbd(net, null, "", new Viewer.Endpoint { Kind = Viewer.EndpointKind.Pin, UId = box.UId, Pin = member.Groups[2].Value }, inside: true);
                     return (u, "is " + text, operands);
                 }
                 catch (Exception e) when (!(e is OutOfMemoryException) && !(e is UserError)) { }
@@ -419,7 +440,8 @@ namespace TiaMcpBridge.Offline
         // ------------------------------------------------------------ LAD / FBD
 
         /// <param name="only">Describe just this point of the network (a pin, what feeds a jump) instead of what writes the operand.</param>
-        static (string, List<string>) Fbd(Viewer.FlgNet net, string operand, string context, Viewer.Endpoint only = null)
+        /// <param name="inside">With only: the box's own value (its instance's member), without an inversion drawn at its output.</param>
+        static (string, List<string>) Fbd(Viewer.FlgNet net, string operand, string context, Viewer.Endpoint only = null, bool inside = false)
         {
             // pins by name in any case: TIA Portal writes the SR box's pins as s and r1 (real PLC: "set when (open)")
             var feeds = new Dictionary<string, Viewer.Endpoint>(StringComparer.OrdinalIgnoreCase);       // "uid.pin" → what feeds it
@@ -436,8 +458,18 @@ namespace TiaMcpBridge.Offline
                 return text;
             }
             var depth = 0;
-            string Feed(string uid, string pin) => feeds.TryGetValue(uid + "." + pin, out var src) ? Describe(src) : null;
-            string Describe(Viewer.Endpoint end)
+            // what arrives at a pin: with the pin's own inversion (real PLCs, 2026-12-29: 80 coils with an inverted input read "on when X"
+            // where it is "on when NOT X")
+            string Feed(string uid, string pin)
+            {
+                if (!feeds.TryGetValue(uid + "." + pin, out var src)) return null;
+                var v = Describe(src);
+                return v != "(open)" && net.Elements.TryGetValue(uid, out var to) && Inverted(to, pin) ? Not(v) : v;
+            }
+            // what leaves a pin: with the inversion at the box's output
+            string Describe(Viewer.Endpoint end) =>
+                end.Kind == Viewer.EndpointKind.Pin && net.Elements.TryGetValue(end.UId, out var from) && Inverted(from, end.Pin) ? Not(Inside(end)) : Inside(end);
+            string Inside(Viewer.Endpoint end)
             {
                 if (++depth > 200) return "…";
                 switch (end.Kind)
@@ -447,16 +479,14 @@ namespace TiaMcpBridge.Offline
                     case Viewer.EndpointKind.Operand: return Op(end.UId);
                 }
                 if (!net.Elements.TryGetValue(end.UId, out var e)) return "?";
-                var negated = e.Negated;
-                string In(string pin) { var v = Feed(e.UId, pin) ?? "(open)"; return negated.Contains(pin) ? "NOT " + Wrap(v) : v; }
+                string In(string pin) => Feed(e.UId, pin) ?? "(open)";
                 switch (e.Name)
                 {
                     case "Contact":
                     case "PContact":
                     case "NContact":
                     {
-                        var op = Feed(e.UId, "operand") ?? "?";
-                        var me = (negated.Contains("operand") ? "NOT " : "") + op + (e.Name == "PContact" ? " (rising edge)" : e.Name == "NContact" ? " (falling edge)" : "");
+                        var me = (Feed(e.UId, "operand") ?? "?") + (e.Name == "PContact" ? " (rising edge)" : e.Name == "NContact" ? " (falling edge)" : "");
                         var before = Feed(e.UId, "in");
                         return before == null || before == "TRUE" ? me : Wrap(before) + " AND " + me;
                     }
@@ -468,7 +498,7 @@ namespace TiaMcpBridge.Offline
                         var ins = Enumerable.Range(1, Math.Max(2, e.Cardinality)).Select(i => "in" + i).Where(p => feeds.ContainsKey(e.UId + "." + p)).Select(p => In(p)).Select(v => e.Name != "A" && (v.Contains(" AND ") || v.Contains(" OR ") || v.Contains(" XOR ")) ? "(" + v + ")" : Wrap(v)).ToList();
                         return string.Join(word, ins);
                     }
-                    case "Not": return "NOT " + Wrap(In("in"));
+                    case "Not": return Not(In("in"));
                     case "Gt": case "Lt": case "Ge": case "Le": case "Eq": case "Ne":
                     {
                         var sign = new Dictionary<string, string> { ["Gt"] = ">", ["Lt"] = "<", ["Ge"] = ">=", ["Le"] = "<=", ["Eq"] = "==", ["Ne"] = "<>" }[e.Name];
@@ -509,6 +539,11 @@ namespace TiaMcpBridge.Offline
             // a constant that decides the whole condition: "… AND false" looked like one more thing to check (real PLC, 2026-12-20)
             bool? Fixed(Viewer.Endpoint end, int level = 0)
             {
+                var v = FixedInside(end, level);
+                return end?.Kind == Viewer.EndpointKind.Pin && net.Elements.TryGetValue(end.UId, out var from) && Inverted(from, end.Pin) ? !v : v;
+            }
+            bool? FixedInside(Viewer.Endpoint end, int level)
+            {
                 if (end == null || level > 50) return null;
                 if (end.Kind == Viewer.EndpointKind.Powerrail) return true;
                 if (end.Kind == Viewer.EndpointKind.Operand)
@@ -517,7 +552,7 @@ namespace TiaMcpBridge.Offline
                 bool? Pin(string pin)
                 {
                     var v = feeds.TryGetValue(e.UId + "." + pin, out var src) ? Fixed(src, level + 1) : null;
-                    return e.Negated.Contains(pin) ? !v : v;
+                    return Inverted(e, pin) ? !v : v;
                 }
                 switch (e.Name)
                 {
@@ -539,7 +574,7 @@ namespace TiaMcpBridge.Offline
                     default: return null;
                 }
             }
-            if (only != null) return (Describe(only), operands);
+            if (only != null) return (inside ? Inside(only) : Describe(only), operands);
             // the coil, or the box output, that writes the operand
             foreach (var wire in net.Wires.Where(w => w.Source.Kind == Viewer.EndpointKind.Operand && net.Operands.TryGetValue(w.Source.UId, out var o) && Same(o.Text, operand)))
                 foreach (var t in wire.Targets.Where(t => t.Kind == Viewer.EndpointKind.Pin && t.Pin == "operand" && net.Elements.ContainsKey(t.UId)))
@@ -553,15 +588,48 @@ namespace TiaMcpBridge.Offline
                     }
                     var when = Feed(coil.UId, "in") ?? "(open)";
                     var verb = coil.Name == "SCoil" ? "set (S) when " : coil.Name == "RCoil" ? "reset (R) when " : coil.Negated.Contains("operand") || coil.Name == "NCoil" ? "off when " : "on when ";
-                    var never = feeds.TryGetValue(coil.UId + ".in", out var wired) && Fixed(wired) == false && when != "FALSE";
+                    var never = feeds.TryGetValue(coil.UId + ".in", out var wired) && Fixed(wired) == Inverted(coil, "in") && when != "FALSE";
                     return (verb + when + (never ? " (a fixed FALSE is wired in: this is never true)" : ""), operands);
                 }
             foreach (var wire in net.Wires.Where(w => w.Source.Kind == Viewer.EndpointKind.Pin && w.Targets.Any(t => t.Kind == Viewer.EndpointKind.Operand && net.Operands.TryGetValue(t.UId, out var o) && Same(o.Text, operand))))
                 return ("is " + Describe(wire.Source), operands);
+            // an in/out parameter: the called block reads and writes the operand itself (real PLC, 2026-12-29: only "(FB.finished)" was said)
+            foreach (var wire in net.Wires.Where(w => w.Source.Kind == Viewer.EndpointKind.Operand && net.Operands.TryGetValue(w.Source.UId, out var o) && Same(o.Text, operand)))
+                foreach (var t in wire.Targets.Where(t => t.Kind == Viewer.EndpointKind.Pin && net.Elements.TryGetValue(t.UId, out var to) && to.IsCall))
+                {
+                    var call = net.Elements[t.UId];
+                    if (!call.Parameters.Any(p => p.Section == "InOut" && string.Equals(p.Name, t.Pin, StringComparison.OrdinalIgnoreCase))) continue;
+                    return ("is wired to the in/out parameter " + t.Pin + " of \"" + call.Name + "\", which can write it inside; offline_check what='why_off' operand='" +
+                            call.Name + "#" + t.Pin + "' shows where", operands);
+                }
             return ("(" + context + ")", operands);
         }
 
-        static string Wrap(string text) => text.Contains(" OR ") || text.Contains(" XOR ") || (text.Contains(" AND ") && text.StartsWith("NOT ", StringComparison.Ordinal)) ? "(" + text + ")" : text;
+        static bool Inverted(Viewer.Element e, string pin) => pin != null && e.Negated.Contains(pin, StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The opposite: NOT "a", but NOT ("a" AND "b"): without the brackets it reads as (NOT "a") AND "b".</summary>
+        static string Not(string text)
+        {
+            if (text == "TRUE") return "FALSE";                                                   // the power rail
+            var plain = Regex.Replace(text, @"""[^""]*""", "_");
+            return Regex.IsMatch(plain, @" (AND|OR|XOR|==|<>|<=|>=|<|>|of) |^NOT |, ") ? "NOT (" + text + ")" : "NOT " + text;
+        }
+
+        /// <summary>NOT (…) as a whole: it needs no more brackets.</summary>
+        static bool IsWholeNot(string text)
+        {
+            if (!text.StartsWith("NOT (", StringComparison.Ordinal) || text[text.Length - 1] != ')') return false;
+            var (level, quoted) = (0, false);
+            for (var i = 4; i < text.Length; i++)
+            {
+                if (text[i] == '\u0022') quoted = !quoted;
+                else if (!quoted && text[i] == '(') level++;
+                else if (!quoted && text[i] == ')' && --level == 0) return i == text.Length - 1;
+            }
+            return false;
+        }
+
+        static string Wrap(string text) => IsWholeNot(text) ? text : text.Contains(" OR ") || text.Contains(" XOR ") || (text.Contains(" AND ") && text.StartsWith("NOT ", StringComparison.Ordinal)) ? "(" + text + ")" : text;
 
         static bool Constant(string text) => string.IsNullOrEmpty(text) || !(text[0] == '"' || text[0] == '#' || text[0] == '%');
 

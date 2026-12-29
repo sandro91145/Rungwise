@@ -783,7 +783,7 @@ Rules:
                     .Str("plc", "The PLC folder (needed when the export holds several PLCs).")
                     .Int("limit", "Maximum number of rows (default: 100; call_tree: 200 lines).")
                     .Int("from", "call_tree: the first line to show, for the next page.")
-                    .Str("operand", "why_off: the output or memory bit to trace, e.g. Conveyor_Run or %Q10.0.")
+                    .Str("operand", "why_off: the bit to trace: Conveyor_Run, %Q10.0, or a block's own Counter#fault.")
                     .Str("other_plc", "timers_and_limits: a second PLC of the export (or of other_export) to show side by side.")
                     .Str("other_export", "timers_and_limits: a second export folder (name or path) to show side by side.")
                     .Bool("include_values", "written_twice: also list words written only by moves and arithmetic (MOVE, T, ADD …, GRAPH :=) and elements written through a variable index, often on purpose.", false)

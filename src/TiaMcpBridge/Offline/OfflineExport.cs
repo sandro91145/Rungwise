@@ -937,13 +937,13 @@ namespace TiaMcpBridge.Offline
                 var shown = members.Take(MaxInterfaceRows).ToList();
                 result["interface"] = shown;
                 Tia.PlcOps.FitAnswer(result, shown);
-                if (shown.Count < members.Count) result["interface_left_out"] = (members.Count - shown.Count) + " more members are not listed.";
+                if (shown.Count < members.Count) result["interface_left_out"] = (members.Count - shown.Count) + " more members are not listed; the exported file (source) has them all.";
                 return result;
             }
             if (overview || (from == null && to == null))
             {
                 result["interface"] = members.Take(MaxInterfaceRows).ToList();
-                if (members.Count > MaxInterfaceRows) result["interface_left_out"] = (members.Count - MaxInterfaceRows) + " more members are not listed.";
+                if (members.Count > MaxInterfaceRows) result["interface_left_out"] = (members.Count - MaxInterfaceRows) + " more members are not listed; the exported file (source) has them all.";
             }
             result["network_count"] = Tia.NetworkEdit.Units(doc).Count;
             return Tia.NetworkEdit.ReadUnits(result, xml, doc, item.Name, from, to, overview, OnlyRead, codeLines: true, culture: item.TextLanguage, fromLine: fromLine);

@@ -16,6 +16,12 @@ reason comes first and in plain words, then what became of the project, TIA Port
 
 **Why is it off, through a timer in SCL.** The trace now goes from a timer, counter or edge called in SCL to what starts it, as it did in LAD and FBD; before, it sent you to "a library block" in TIA Portal.
 
+**Why is it off, with an inversion.** A coil with an inverted input read "on when X" where the network says "on when NOT X"; so did an inversion at a box's output, a timer's start, a jump
+or a call's EN. Now every inversion is said, and the FBD drawing shows the circle at an inverted output too. The GRAPH check no longer calls a transition "always true" when its inverted input is on the power rail: it is never true.
+
+**Why is it off, for a block's own names.** `Counter#fault` traces `#fault` inside the block *Counter*; before, the answer was "set by its caller" also when the block writes it itself. If
+several blocks write that name, the answer lists them. A bit wired to an in/out parameter now says so, and where to look next.
+
 # 0.15.0-rc.2 (release candidate, 2026-12-28)
 
 The second release candidate gathers what testing on real projects with read-only mode on, and a check of the safety

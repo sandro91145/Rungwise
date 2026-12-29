@@ -18,7 +18,9 @@ $script:id = 0
 function Invoke-Tool($name, $arguments) {
     $script:id++
     $msg = @{ jsonrpc = '2.0'; id = $script:id; method = 'tools/call'; params = @{ name = $name; arguments = $arguments } }
-    $p.StandardInput.WriteLine(($msg | ConvertTo-Json -Depth 10 -Compress)); $p.StandardInput.Flush()
+    # as \uXXXX: Windows PowerShell writes to a program in the console's code page, and "Behaelter" arrived as another name (2026-12-29)
+    $json = [regex]::Replace(($msg | ConvertTo-Json -Depth 10 -Compress), '[^\x00-\x7F]', { param($m) '\u{0:x4}' -f [int][char]$m.Value })
+    $p.StandardInput.WriteLine($json); $p.StandardInput.Flush()
     while ($true) {
         $line = $p.StandardOutput.ReadLine(); if ($null -eq $line) { return $null }
         $r = $line | ConvertFrom-Json

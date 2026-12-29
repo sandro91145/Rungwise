@@ -124,11 +124,15 @@ namespace TiaMcpBridge.Offline
             if (net == null || coil == null || !net.Wires.Any(w => w.Targets.Any(t => t.Kind == Viewer.EndpointKind.Pin && t.UId == coil.UId)))
                 return ("empty transitions", "no condition is programmed: check in TIA Portal what it does");
             var feed = net.Wires.First(w => w.Targets.Any(t => t.Kind == Viewer.EndpointKind.Pin && t.UId == coil.UId && t.Pin == "in")).Source;
+            if (feed.Kind == Viewer.EndpointKind.Powerrail && coil.Negated.Contains("in"))
+                return ("transitions always false", "the power rail is wired to its inverted input: never true, the sequence stops here");
             if (feed.Kind == Viewer.EndpointKind.Powerrail) return ("transitions always true", "the power rail is wired straight to it: always true, the step after it follows at once");
             if (feed.Kind == Viewer.EndpointKind.Open) return ("transitions always false", "its input is open: never true");
             // contacts on constants: TRUE/FALSE as an operand; with an OR in the network a constant may not decide it, so only AND chains
             var contacts = net.Elements.Values.Where(e => e.Name == "Contact").ToList();
             if (contacts.Count == 0 || net.Elements.Values.Any(e => e.Name == "O" || (e.Name != "Contact" && e.Name != "A" && e.Name != "TrCoil"))) return null;
+            // an inversion elsewhere turns a constant round: not decided here
+            if (net.Elements.Values.Any(e => e.Negated.Any(pin => e.Name != "Contact" || pin != "operand"))) return null;
             bool? Value(Viewer.Element contact)
             {
                 var wire = net.Wires.FirstOrDefault(w => w.Targets.Any(t => t.Kind == Viewer.EndpointKind.Pin && t.UId == contact.UId && t.Pin == "operand"));

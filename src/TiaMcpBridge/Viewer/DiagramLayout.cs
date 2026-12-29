@@ -721,7 +721,7 @@ namespace TiaMcpBridge.Viewer
         {
             public Element E;
             public List<(string pin, string label, bool negated, string fromUId, string fromPin)> Inputs = new List<(string, string, bool, string, string)>();
-            public List<(string pin, string label)> Outputs = new List<(string, string)>();
+            public List<(string pin, string label, bool negated)> Outputs = new List<(string, string, bool)>();
             public string Above;
             public float BoxW, LeftW, RightW, H, X, Y;
             public int Column;
@@ -753,9 +753,9 @@ namespace TiaMcpBridge.Viewer
                 {
                     var w = p.Out[pin];
                     var label = string.Join(", ", w.Targets.Where(t => t.Kind == EndpointKind.Operand && net.Operands.ContainsKey(t.UId)).Select(t => net.Operands[t.UId].Text));
-                    if (label.Length > 0 || !FeedsElements(net, w) || pin == "out" || pin == "eno" || pin == "q" || pin == "Q") n.Outputs.Add((pin, label));
+                    if (label.Length > 0 || !FeedsElements(net, w) || pin == "out" || pin == "eno" || pin == "q" || pin == "Q") n.Outputs.Add((pin, label, e.Negated.Contains(pin)));
                 }
-                if (n.Outputs.Count == 0) n.Outputs.Add(("out", ""));
+                if (n.Outputs.Count == 0) n.Outputs.Add(("out", "", e.Negated.Contains("out")));
 
                 var title = FbdTitles.TryGetValue(e.Name, out var t) && !e.IsCall ? t : DisplayName(e);
                 var pinW = n.Inputs.Select(i => TextWidth(PinName(i.pin), TextStyle.Pin)).DefaultIfEmpty(0).Max() + n.Outputs.Select(o => TextWidth(PinName(o.pin), TextStyle.Pin)).DefaultIfEmpty(0).Max();
@@ -861,9 +861,10 @@ namespace TiaMcpBridge.Viewer
             }
             for (var i = 0; i < n.Outputs.Count; i++)
             {
-                var (pin, label) = n.Outputs[i];
+                var (pin, label, negated) = n.Outputs[i];
                 var py = top + TitleH + i * PinH + PinH / 2;
-                d.Line(bx + n.BoxW, py, bx + n.BoxW + StubW, py);
+                d.Line(negated ? bx + n.BoxW + 6 : bx + n.BoxW, py, bx + n.BoxW + StubW, py);
+                if (negated) d.Items.Add(new CirclePrim { CX = bx + n.BoxW + 3, CY = py, R = 3 });   // was not drawn until 2026-12-29
                 if (!logic) d.Text(bx + n.BoxW / 2 - 3, py - 8, n.BoxW / 2, PinLabel(e, pin), TextStyle.Pin, Align.Right);
                 d.Text(bx + n.BoxW + StubW + 2, py - 9, n.RightW, label, TextStyle.Operand);
             }
