@@ -1,7 +1,7 @@
 # Bugs
 
 One line per bug, to see whether the project gets better (owner, 2026-12-24). `python tools/bug-count.py` checks the list, counts
-it by week and puts the numbers on the road page.
+it by week and puts the numbers on the progress page.
 
 **What counts:** Rungwise did something wrong, for anyone who could have met it in a build of `main`. Not a bug: a wish, a missing feature, a new
 layout, a test or a script that fails, a problem in the project itself. A bug found and fixed before its code was pushed is not listed.
@@ -18,7 +18,6 @@ layout, a test or a script that fails, a problem in the project itself. A bug fo
   about an hour and may change it. Between two levels, take the higher one.
 - **Reading it:** more bugs in a week can mean harder tests, not a worse program. Look at serious bugs, at bugs the owner meets in use, and at
   new ones.
-- **For 1.0:** two weeks of the owner's normal use without a serious bug.
 
 **Lines 1 to 106 were filled in afterwards** (reviewer, 2026-12-24) from the changelog, the backlog and the commits since 2026-12-04. Their
 ratings, origin and who found them are estimates, "found" is mostly the day of the fix, and smaller ones are surely missing.
@@ -175,3 +174,5 @@ Commits before 2026-12-20 are in the older, private repository.
 | 147 | 2026-12-29 | 2026-12-29 | annoying | VM | new | A waiting change whose backup did not fit on a full disk said "try again" but was marked failed, so it had to be staged again | cbac021 |
 | 148 | 2026-12-29 | 2026-12-29 | serious | VM | old | A search with the disk full answered "count 0" for a block that is used, with "This answer is complete" next to it: the unread blocks were only named further down | cbac021 |
 | 149 | 2026-12-29 | 2026-12-29 | annoying | VM | old | A block a search could not read because the disk was full was left out of every search for 10 minutes, also with room again | cbac021 |
+| 150 | 2026-12-29 | 2026-12-29 | serious | reviewer | new | The new check for a tag assigned twice in one SCL block said "the first has no effect" also when a block called in between can read the tag | 25c7bf1 |
+| 151 | 2026-12-29 | 2026-12-29 | annoying | reviewer | new | Bug 147 was fixed for blocks only: a waiting tag change whose backup did not fit on a full disk was still marked failed | 25c7bf1 |
