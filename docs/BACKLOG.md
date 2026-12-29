@@ -615,7 +615,10 @@ They were written from the desk: where the project or TIA Portal shows something
   - Only the bare order number goes to a website: never a project, station, plant or person's name. The app itself never goes online.
   - Pictures are a model only: kept outside the repository, never committed or shipped. When a site refuses automated visits, do not get around it: list the order numbers under *Needs the owner*, and the owner saves the pictures by hand.
   - *Tried by the reviewer, 2026-12-29:* Siemens' support site, catalogue and picture database answer an automated browser with "Access Denied". So for Siemens: first the device manual (PDF, by order number; it has the front view with the ports and the dimension
-    drawing), and only for what is missing there a list for the owner: order number and link, one line each, and the folder to save the picture in, named by the order number.
+    drawing), then other websites (below), and only for what is still missing a list for the owner: order number and link, one line each, and the folder to save the picture in, named by the order number.
+  - *The owner, 2026-12-29:* "instead of searching in Siemens try other websites and Google Images". A web search for the bare order number finds several sellers with a page of their own for it (tried with a CPU and an ET 200SP head module; the pictures were not opened).
+    Sellers often show a similar module, so a picture counts only when the order number can be read on the device in it, or when two sellers that are independent of each other show the same front and it fits the manual. Otherwise it goes on the owner's list.
+    Google Images with an ordinary visible browser and few lookups; when it asks whether you are a person, stop and put the search link on the owner's list. The same for any site that refuses. Log on nowhere, buy nothing, download only pictures and PDFs.
   - *What it gives:* The devices you really use look like the real ones, so you find the port you are standing in front of.
   - *Today:* Nothing yet; item 29 brings general shapes.
   - *What to build:* First the count per order number, then the owner's order. Per order number: size and proportions from the maker's public dimension drawing, our own drawing as data, port labels as printed on the device. A picture for the owner, then the next.
