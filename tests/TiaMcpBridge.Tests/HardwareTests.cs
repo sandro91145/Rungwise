@@ -215,6 +215,21 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_cpu_in_safety_mode_is_marked_and_a_standard_one_is_not()
+        {
+            foreach (var (name, on) in new[] { ("PLC_F", (object?)true), ("PLC_Off", false), ("PLC_S", null) })
+            {
+                var device = new Device { Name = "Station " + name, TypeIdentifier = "System:Device.S71500" };
+                var cpu = device.Add(Item(name, "OrderNumber:6ES7 517-3FP00-0AB0/V3.1", 1));
+                cpu.Classification = "CPU";
+                if (on != null) cpu.With("Failsafe_FCapabilityActivated", on);
+                project.UngroupedDevicesGroup.Devices.Add(device);
+            }
+            string? Marked(string cpu) => Hw("{\"station\":\"" + cpu + "\"}")["modules"]![0]!["modules"]![0]!["fail_safe"]?.ToJsonString();
+            Assert.Equal(new[] { "true", null, null }, new[] { Marked("PLC_F"), Marked("PLC_Off"), Marked("PLC_S") });
+        }
+
+        [Fact]
         public void A_project_without_devices_says_so() => Assert.Contains("no devices", Hw()["note"]!.GetValue<string>());
     }
 }

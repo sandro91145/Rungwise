@@ -61,7 +61,7 @@ namespace TiaMcpBridge.Tia
                 var row = new Dictionary<string, object> { ["name"] = Late.Str(device, "Name") };
                 Guarded(row, () =>
                 {
-                    var modules = ModulesOf(device).Where(m => !m.IsRack).ToList();
+                    var modules = ModulesOf(device, countOnly: true).Where(m => !m.IsRack).ToList();
                     var head = Head(modules);
                     row["type"] = (head == null ? null : Text(head.Item, "TypeName")) ?? Text(device, "TypeName") ?? NotAvailable;
                     if (group != null) row["group"] = group;
@@ -112,7 +112,7 @@ namespace TiaMcpBridge.Tia
                 ["firmware"] = firmware ?? NotAvailable,
             };
             if (addresses.Count > 0) row["addresses"] = addresses;
-            try { if (module.Parts.Any(Safety.IsFModule)) row["fail_safe"] = true; }
+            try { if (IsFCpu(module.Item) || module.Parts.Any(Safety.IsFModule)) row["fail_safe"] = true; }
             catch (Exception) { row["fail_safe"] = NotAvailable; }    // unknown is not "standard"
             return row;
         }
@@ -226,8 +226,11 @@ namespace TiaMcpBridge.Tia
                 foreach (var d in InGroup(g, path + "/" + Late.Str(g, "Name"))) yield return d;
         }
 
-        /// <summary>The rack and what is plugged in, by slot. What is built into one of them is one of its Parts.</summary>
-        internal static List<Module> ModulesOf(object device)
+        /// <summary>
+        /// The rack and what is plugged in, by slot. What is built into one of them is one of its Parts. <paramref name="countOnly"/> does not look
+        /// inside what is built in, where nothing is plugged in (V20, 69 devices: the same 293 modules either way).
+        /// </summary>
+        internal static List<Module> ModulesOf(object device, bool countOnly = false)
         {
             var found = new List<Module>();
             void Walk(object items, Module inside)
@@ -236,7 +239,9 @@ namespace TiaMcpBridge.Tia
                 {
                     if (Late.TryGet(item, "IsPlugged") is bool plugged && !plugged) continue;
                     var at = inside;
-                    if (inside == null || !(Late.TryGet(item, "IsBuiltIn") is bool builtIn && builtIn))
+                    var builtInto = inside != null && Late.TryGet(item, "IsBuiltIn") is bool builtIn && builtIn;
+                    if (builtInto && countOnly) continue;
+                    if (!builtInto)
                     {
                         var slot = Convert.ToString(Late.TryGet(item, "PositionNumber"), CultureInfo.InvariantCulture);
                         at = new Module { Item = item, IsRack = IsRack(item), Slot = inside == null || inside.IsRack ? slot : inside.Slot + "." + slot };
@@ -260,6 +265,9 @@ namespace TiaMcpBridge.Tia
 
         static Module Head(List<Module> modules) =>
             modules.FirstOrDefault(m => Late.Str(m.Item, "Classification") is string c && (c == "CPU" || c == "HM")) ?? modules.FirstOrDefault();
+
+        /// <summary>A CPU has no F-address of its own; its safety mode is an attribute that a standard CPU does not have.</summary>
+        static bool IsFCpu(object item) => Late.Str(item, "Classification") == "CPU" && Text(item, "Failsafe_FCapabilityActivated") == "True";
 
         internal static (string order, string firmware) OrderNumber(object item)
         {
