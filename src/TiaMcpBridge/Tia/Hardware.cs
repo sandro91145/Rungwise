@@ -296,7 +296,7 @@ namespace TiaMcpBridge.Tia
 
         // ---------------------------------------------------------------- small things
 
-        static List<(object device, string group)> Choose(List<(object device, string group)> all, string station)
+        internal static List<(object device, string group)> Choose(List<(object device, string group)> all, string station)
         {
             if (string.IsNullOrWhiteSpace(station)) return all;
             station = station.Trim();
@@ -309,7 +309,7 @@ namespace TiaMcpBridge.Tia
             return found;
         }
 
-        static IEnumerable<(object device, string group)> Each(List<(object device, string group)> devices, string doing)
+        internal static IEnumerable<(object device, string group)> Each(List<(object device, string group)> devices, string doing)
         {
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var said = TimeSpan.Zero;
@@ -325,7 +325,7 @@ namespace TiaMcpBridge.Tia
         }
 
         /// <summary>One station that cannot be read is said on its row; the others are still listed.</summary>
-        static void Guarded(Dictionary<string, object> row, Action read)
+        internal static void Guarded(Dictionary<string, object> row, Action read)
         {
             try { read(); }
             catch (Exception e)
@@ -342,9 +342,9 @@ namespace TiaMcpBridge.Tia
             if (stations > 0 && failed.Count == stations) throw new UserError("The hardware could not be read. " + failed[0]["not_read"]);
         }
 
-        static int First(int? from) => Math.Max(1, from ?? 1) - 1;
+        internal static int First(int? from) => Math.Max(1, from ?? 1) - 1;
 
-        static void LeftOut(Dictionary<string, object> answer, string things, int first, int shown, int total)
+        internal static void LeftOut(Dictionary<string, object> answer, string things, int first, int shown, int total)
         {
             if (first == 0 && shown >= total) return;
             answer["left_out"] = shown == 0 ? "There are only " + total + " " + things + "."
@@ -353,7 +353,7 @@ namespace TiaMcpBridge.Tia
         }
 
         /// <summary>A property or attribute as text; null when the object does not have it, or it is empty.</summary>
-        static string Text(object target, string name)
+        internal static string Text(object target, string name)
         {
             if (target == null) return null;
             var value = Late.TryGet(target, name);

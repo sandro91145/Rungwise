@@ -440,7 +440,7 @@ namespace TiaMcpBridge.Tia
         }
 
         /// <summary>Names from the device down to this item, to recognise the same item behind two Openness objects.</summary>
-        static string PathOf(object item)
+        internal static string PathOf(object item)
         {
             var names = new List<string>();
             for (var x = item; x != null && names.Count < 12; x = Late.TryGet(x, "Parent"))

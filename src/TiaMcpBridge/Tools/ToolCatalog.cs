@@ -75,7 +75,7 @@ Rules:
                                   "project and setup problems. A call over about 40 s (a big project, the first cross-reference search) goes on in the " +
                                   "background and other calls answer 'busy': call tia_status with wait_seconds to wait for it and get its result.",
                     InputSchema = new Schema()
-                        .Int("wait_seconds", "If an action is still running in the background, wait up to this many seconds (max 50) for it to finish.")
+                        .Int("wait_seconds", "Wait up to this many seconds (max 50) for an action in the background.")
                         .Build(),
                     Handler = a => Diagnostics.Report(s),
                 },
@@ -155,8 +155,8 @@ Rules:
                                   "window opens on the user's PC; tell the user to look for it. NEVER ask the user for the password in the chat.",
                     InputSchema = new Schema()
                         .Str("path", "Full path of the project file, e.g. C:\\Projects\\Line1\\Line1.ap19", true)
-                        .Bool("upgrade", "Open a project of an older TIA Portal version: TIA Portal writes an upgraded copy to a new folder (the answer's path) and opens it; the original stays as it was.", false)
-                        .Str("user", "Protected projects: user name to pre-fill in the Log on window (optional, never a password).", false)
+                        .Bool("upgrade", "Open a project of an older TIA Portal version: an upgraded copy goes to a new folder (the answer's path); the original stays as it was.", false)
+                        .Str("user", "Protected projects: user name for the Log on window (never a password).", false)
                         .Str("user_type", "Protected projects: 'local' (user of the project) or 'global' (UMC user). Default local.", false, "local", "global")
                         .Build(),
                     Handler = a =>
@@ -249,13 +249,27 @@ Rules:
                 },
                 new Tool
                 {
+                    Name = "tia_list_ports",
+                    Title = "List PROFINET ports",
+                    Description = "Lists the PROFINET ports in the project: on or off, speed, partner in the topology, and what is worth a look (off but " +
+                                  "connected, speeds that differ). Not online.",
+                    InputSchema = new Schema()
+                        .Str("station", "As for tia_list_hardware; gives every setting.")
+                        .Bool("only_to_check", "Only ports worth a look.", false)
+                        .Int("from", "First row, for the next page.")
+                        .Int("limit", "Most rows.")
+                        .Build(),
+                    Handler = a => Ports.List(s, a.Str("station"), a.Bool("only_to_check", false), a.Int("from"), a.Int("limit")),
+                },
+                new Tool
+                {
                     Name = "tia_add_device",
                     Title = "Add device",
                     Description = "Adds a device (e.g. a CPU) to the project by type identifier, e.g. 'OrderNumber:6ES7 516-3AN02-0AB0/V2.9' " +
                                   "or 'OrderNumber:6ES7 214-1AG40-0XB0/V4.6'. The firmware version must be one your TIA Portal supports.",
                     Writes = true,
                     InputSchema = new Schema()
-                        .Str("type_identifier", "TIA type identifier, usually 'OrderNumber:<MLFB>/<firmware>'.", true)
+                        .Str("type_identifier", "'OrderNumber:<MLFB>/<firmware>'.", true)
                         .Str("name", "Name of the CPU / device item, e.g. PLC_1.", true)
                         .Str("device_name", "Name of the station (defaults to name).")
                         .Build(),
@@ -301,7 +315,7 @@ Rules:
                         .Str("name", "Block or PLC data type name.", true)
                         .Str("plc", PlcArg)
                         .Str("format", "Default auto.", false, "auto", "source", "xml")
-                        .Bool("whole", "true: everything at once. Otherwise a big STL/LAD/FBD block points to tia_read_networks, a big GRAPH block lists its steps, other big sources come in parts.", false)
+                        .Bool("whole", "true: everything at once; otherwise a big block comes in parts or points to tia_read_networks.", false)
                         .Int("from_line", "Next part of a big source ('next' names it).")
                         .Build(),
                     Handler = a => PlcOps.ReadBlock(s.ResolvePlc(a.Str("plc")), a.Str("name", true), a.Str("format"), a.Bool("whole", false), a.Int("from_line")),
@@ -325,11 +339,11 @@ Rules:
                         .Str("source_type", "File type TIA Portal parses it as: scl (default; may contain TYPE, DATA_BLOCK and code blocks), db, udt or awl (STL).", false, "scl", "db", "udt", "awl")
                         .Str("source_name", "Name of the external source in the project (default: generated).")
                         .Bool("keep_source", "Keep the external source file in the project after generating.", false)
-                        .Bool("compile", "Compile the generated blocks afterwards and return errors (only these blocks; see compile_all).", true)
-                        .Bool("compile_all", "Compile the whole PLC software instead of only the generated blocks (slower; also checks callers).", false)
+                        .Bool("compile", "Compile the generated blocks afterwards and return errors.", true)
+                        .Bool("compile_all", "Compile the whole PLC software (slower; also checks callers).", false)
                         .Str("folder", "Folder for the written blocks, e.g. 'Tests' (created if missing). A replaced block in another folder is moved there once it compiles (move_warning until then). " +
                              "Without 'folder' new blocks go into the root of Program blocks and replaced blocks stay where they are.")
-                        .Int("number", "Block number for the one NEW block this source creates (default: TIA Portal picks the next free one).")
+                        .Int("number", "Number for the one NEW block this source creates (default: the next free one).")
                         .Bool("allow_language_change", "Allow replacing an existing LAD/FBD/GRAPH/STL block with this source (its networks are lost). " +
                               "Only set this after the user explicitly confirmed it.", false)
                         .Bool("allow_without_backup", "Replace even when no backup can be made. ONLY after the user explicitly agreed to lose its current version for good.", false)
@@ -533,7 +547,7 @@ Rules:
                     .Str("source", "Name of the block / data type to copy.", true)
                     .Str("new_name", "Name of the copy.", true)
                     .Int("number", "Block number of the copy (default: a free one from 9000).")
-                    .Str("folder", "Folder for the copy, e.g. 'Tests' or 'Machine/Tests' (default: the original's folder; created if missing).")
+                    .Str("folder", "Folder for the copy, e.g. 'Machine/Tests' (default: the original's; created if missing).")
                     .Str("plc", PlcArg)
                     .Build(),
                 Handler = a => PlcOps.CopyBlock(s, s.ResolvePlc(a.Str("plc")), a.Str("source", true), a.Str("new_name", true), a.Int("number"), a.Str("folder"), Staging.ReviewMode),
@@ -650,7 +664,7 @@ Rules:
                 Description = "Review mode: changes Claude made wait in the TIA MCP Bridge app, where the user compares and applies them; TIA Portal is not " +
                               "changed before that. Lists them with their status (pending, applied, failed with the error, discarded) and whether review " +
                               "mode is on.",
-                InputSchema = new Schema().Bool("all", "Also older changes (default: the pending ones and those applied, failed or discarded in the last day).", false).Build(),
+                InputSchema = new Schema().Bool("all", "Also older changes (default: pending ones and the last day's).", false).Build(),
                 Handler = a =>
                 {
                     var project = s.IsConnected ? Backups.ProjectName(s) : null;
@@ -731,7 +745,7 @@ Rules:
                     .Str("name_contains", "Only items whose name contains this text.")
                     .Bool("include_types", "Also list PLC data types (and library types).", true)
                     .Bool("include_tag_tables", "Also list tag tables.", true)
-                    .Int("limit", "Most items to return (default: up to 500, as many as keep the answer short).", 500)
+                    .Int("limit", "Most items to return (default: up to 500).", 500)
                     .Build(),
                 Handler = a => Offline.OfflineExports.ListBlocks(a.Str("export"), a.Str("plc"), a.Str("folder"), a.Str("name_contains"),
                     a.Bool("include_types", true), a.Bool("include_tag_tables", true), a.Int("limit")),
@@ -839,16 +853,16 @@ Rules:
                               "differences in words (networks, interface, SCL lines, tags). Library links compare by their version. Folders not opened yet " +
                               "are opened. For a table or ticket always call this with format='markdown', also after a compare; never write your own.",
                 InputSchema = new Schema()
-                    .Str("left", "Export folder name or path (optional when only one export is open).")
-                    .Str("right", "The other export folder name or path; leave out to compare two PLCs of the left export.")
+                    .Str("left", "Export name or path; optional when only one is open.")
+                    .Str("right", "The other export; leave out to compare two PLCs of the left one.")
                     .Str("left_plc", "PLC folder on the left (needed when several).")
                     .Str("right_plc", "PLC folder on the right.")
-                    .Str("name", "One block, data type, tag table or library link: list its differences.")
-                    .Str("match", "'folder' (default): pair objects with the same folder and name; 'name': the same name in any folder.", false, "folder", "name")
-                    .Int("from", "First changed object to list (1-based), for the next page of a big compare.")
+                    .Str("name", "One object: list its differences.")
+                    .Str("match", "'folder' (default): pair by folder and name; 'name': by name in any folder.", false, "folder", "name")
+                    .Int("from", "First changed object to list, for the next page.")
                     .Int("to", "Last changed object to list (default: from + 199).")
                     .Bool("code_only", "SCL and STL: leave out changes to comments and blank lines.", false)
-                    .Bool("brief", "For the shift: at most 30 lines, safety first, then logic, values, structure, comments.", false)
+                    .Bool("brief", "For the shift: at most 30 lines, most important first.", false)
                     .Str("rename", "Mirror lines whose names differ by a part: 'L1_=L2_' (several with ';') reads that part of the left's names as the right's, also inside the files, so only real differences show.")
                     .Str("format", "'markdown': a table for a ticket.", false, "json", "markdown")
                     .Build(),

@@ -229,6 +229,117 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(new[] { "true", null, null }, new[] { Marked("PLC_F"), Marked("PLC_Off"), Marked("PLC_S") });
         }
 
+        // ---------------------------------------------------------------- tia_list_ports (item 28)
+
+        JsonNode PortList(string args = "{}")
+        {
+            var (error, text) = Ask(server, "tia_list_ports", args);
+            Assert.False(error, text);
+            return JsonNode.Parse(text)!;
+        }
+
+        /// <summary>A switch or device with ports P1, P2, ... below its interface.</summary>
+        NetworkPort[] Ports(string station, int count, bool inSystem = true, params (string name, object value)[] settings)
+        {
+            var device = new Device { Name = station, TypeIdentifier = "System:Device.Scalance/X200" };
+            var head = device.Add(Item(station, "OrderNumber:6GK5 204-0BA00-2AF2/V5.2", 1));
+            var pn = head.Add(Item("Interface", null!, 1, builtIn: true).With("Label", "X1"));
+            pn.Interface = Net("192.168.0.1", inSystem);
+            var ports = Enumerable.Range(1, count).Select(i =>
+            {
+                var item = pn.Add(Item("Port_" + i, null!, i, builtIn: true).With("Label", "P" + i));
+                item.Port = new NetworkPort(item);
+                foreach (var (name, value) in settings.Length > 0 ? settings : new (string, object)[] { ("PortActivation", true), ("TransmissionRateAndDuplex", "Automatic"), ("PortMonitoring", false) })
+                    item.Port.Attributes[name] = value;
+                return item.Port;
+            }).ToArray();
+            project.UngroupedDevicesGroup.Devices.Add(device);
+            return ports;
+        }
+
+        static void Connect(NetworkPort a, NetworkPort b) { a.ConnectedPorts.Add(b); b.ConnectedPorts.Add(a); }
+
+        [Fact]
+        public void Ports_come_with_their_partner_and_automatic_on_both_sides_is_fine()
+        {
+            var a = Ports("Switch_A", 2);
+            var b = Ports("Switch_B", 1);
+            Connect(a[1], b[0]);
+            var answer = PortList();
+            Assert.Equal(new[]
+            {
+                "Switch_A X1 P1 (Port_1) \"no partner in the topology\" true automatic", "Switch_A X1 P2 (Port_2) [\"Switch_B, P1 (Port_1)\"] true automatic",
+                "Switch_B X1 P1 (Port_1) [\"Switch_A, P2 (Port_2)\"] true automatic",
+            }, answer["ports"]!.AsArray().Select(p => string.Join(" ", p!["station"], p["interface"], p["port"], p["connected_to"]!.ToJsonString(), p["on"]!.ToJsonString(), p["speed"])).ToArray());
+            Assert.Equal("nothing found", answer["to_check"]!.GetValue<string>());
+            Assert.Contains("not the real cables", answer["note"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void Each_check_names_its_port_once()
+        {
+            var a = Ports("Switch_A", 4);
+            var b = Ports("Switch_B", 4);
+            for (var i = 0; i < 4; i++) Connect(a[i], b[i]);
+            a[0].Attributes["PortActivation"] = false;
+            a[1].Attributes["TransmissionRateAndDuplex"] = "TP100MbpsFullDuplex";
+            a[2].Attributes["TransmissionRateAndDuplex"] = "TP100MbpsFullDuplex";
+            b[2].Attributes["TransmissionRateAndDuplex"] = "FO100MbpsFullDuplexLD";      // the same speed, another medium: nothing to say
+            foreach (var p in new[] { a[0], a[1], a[2] }) p.Attributes["PortMonitoring"] = true;
+            Ports("Alone", 1);
+            Ports("Not_In_The_System", 1, inSystem: false);
+            var answer = PortList("{\"only_to_check\":true}");
+            Assert.Equal(new[]
+            {
+                "P1 (Port_1): this port is off, but has a partner in the topology: Switch_B, P1 (Port_1)",
+                "P2 (Port_2): this port is set to 100 Mbit/s full duplex, its partner Switch_B, P2 (Port_2) to automatic",
+                "P4 (Port_4): monitoring is off here, but on for 3 of the 4 connected ports of this station",
+            }, answer["ports"]!.AsArray().Select(p => p!["port"] + ": " + Assert.Single(p["check"]!.AsArray())).ToArray());
+            Assert.Equal("Alone (2 of 3 stations of IO_1 have one)", Assert.Single(answer["stations_without_partner"]!.AsArray())!.GetValue<string>());
+        }
+
+        [Fact]
+        public void A_project_without_a_topology_is_not_full_of_warnings()
+        {
+            for (var i = 0; i < 5; i++) Ports("Station_" + i, 2);
+            var answer = PortList();
+            Assert.Null(answer["stations_without_partner"]);
+            Assert.Equal("nothing found", answer["to_check"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void What_a_port_lacks_is_not_available_and_never_off()
+        {
+            Ports("Panel", 1, true, ("TransmissionRateAndDuplex", "Something_New"), ("MediumAttachmentType", "FiberOptic"), ("CableLength", "Length100m"));
+            Ports("Other", 1);
+            Assert.Equal("not available", PortList()["ports"]![0]!["on"]!.GetValue<string>());
+            var row = PortList("{\"station\":\"Panel\"}")["ports"]![0]!;
+            Assert.Null(row["on"]);
+            Assert.Contains("on", row["not_available"]!.AsArray().Select(x => x!.GetValue<string>()));
+            Assert.Equal("Something_New (TIA Portal's own value)|fibre|100 m", row["speed"] + "|" + row["medium"] + "|" + row["cable_length"]);
+        }
+
+        [Fact]
+        public void A_station_without_ports_and_one_that_does_not_answer_are_named()
+        {
+            Ports("Switch_A", 1);
+            project.UngroupedDevicesGroup.Devices.Add(IoStation("Station_A", "192.168.0.10", 10));
+            var answer = PortList();
+            Assert.Equal("Station_A", Assert.Single(answer["stations_without_ports"]!.AsArray())!.GetValue<string>());
+            Assert.Equal(0, PortList("{\"station\":\"Station_A\"}")["port_count"]!.GetValue<int>());
+        }
+
+        [Theory]
+        [InlineData("Automatic", "automatic")]
+        [InlineData("TP100MbpsFullDuplex", "100 Mbit/s full duplex")]
+        [InlineData("X1000MbpsFullDuplex", "1000 Mbit/s full duplex")]
+        [InlineData("AsyncFiber10MbpsHalfDuplex", "10 Mbit/s half duplex (fibre)")]
+        [InlineData("POFPCF100MbpsFullDuplex", "100 Mbit/s full duplex (fibre)")]
+        [InlineData("AUI10Mbps", "10 Mbit/s AUI")]
+        [InlineData("None", "None (TIA Portal's own value)")]
+        [InlineData(null, "not available")]
+        public void Speeds_are_said_in_words(string? value, string words) => Assert.Equal(words, TiaMcpBridge.Tia.Ports.Speed(value!));
+
         [Fact]
         public void A_project_without_devices_says_so() => Assert.Contains("no devices", Hw()["note"]!.GetValue<string>());
     }

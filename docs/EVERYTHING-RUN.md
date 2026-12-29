@@ -36,6 +36,7 @@ finding as a new open item. A finding in a release that `main` already fixes is 
 | `tia_open_project path=<copy>` | the project, opened with the remembered log on and no window (log line *Logged on ... as*) |
 | `tia_list_processes`, `tia_project_info`, `tia_list_plcs` | the one TIA Portal; the project with its file times; one PLC, a 1517F |
 | `tia_list_hardware`, then `station=<the PLC>`, `what=network` | the stations with their number of modules; the CPU with order number, firmware and `fail_safe`; each interface with IP address and IO system |
+| `tia_list_ports`, then `station=<a switch>` | the ports with speed, on or off and partner; every setting of the switch, what a port lacks under `not_available` |
 | `tia_list_blocks name_contains=ZZ_` | 0 blocks (nothing from an earlier round) |
 | `tia_list_blocks`, `tia_list_tags` | counts by type and language, folders; the tag tables with counts |
 | `tia_read_block name=Main` | too big: points to `tia_read_networks` |

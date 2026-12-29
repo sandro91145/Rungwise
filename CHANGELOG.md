@@ -28,6 +28,9 @@ project in V21). Now a block is read again only when it changed, and the progres
 **The hardware as a list, read only.** `tia_list_hardware` answers "which modules are in this station, with which order number, firmware and address?": the stations of the project, the modules of one or all of them
 with their I/O addresses and whether they are fail-safe, and the network: IP addresses, PROFINET names, IO systems, and IP addresses used twice.
 
+**The PROFINET ports as a list, read only.** `tia_list_ports` shows which ports are off, their speed and their partner in the topology, and what is worth a look: a port that is off but connected, speeds that
+differ, a station left out of the topology, monitoring on for only some ports. One station by name gives every setting of its ports. It reads the project, not the real cables.
+
 **Six more things worth a look, offline.** `offline_check` with `what='odd_logic'`, and `what='all'` and *Worth a look* with it, name a timer with time 0, an output that is set and nowhere reset, an output that can never be
 on because one bit is asked both on and off, an output assigned twice in one SCL block, on and off limits that overlap, and one timer called in two places. It is a list to check: each can be on purpose.
 

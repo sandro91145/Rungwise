@@ -353,7 +353,7 @@ namespace Siemens.Engineering.HW
         public string Name { get; set; }
         public string TypeIdentifier { get; set; }
         public DeviceItemComposition DeviceItems { get; } = new DeviceItemComposition();
-        public DeviceItem Add(DeviceItem item) { DeviceItems.List.Add(item); return item; }
+        public DeviceItem Add(DeviceItem item) { DeviceItems.List.Add(item); item.Parent = this; return item; }
     }
 
     public sealed class DeviceItemComposition : Composition<DeviceItem> { }
@@ -390,9 +390,12 @@ namespace Siemens.Engineering.HW
         public int PositionNumber { get; set; }
         public string Classification { get; set; } = "None";
         public NetworkInterface Interface { get; set; }
+        public NetworkPort Port { get; set; }
+        /// <summary>Tests: the item or device this one is in.</summary>
+        public object Parent { get; set; }
 
         /// <summary>Tests: adds an item below this one.</summary>
-        public DeviceItem Add(DeviceItem item) { DeviceItems.List.Add(item); return item; }
+        public DeviceItem Add(DeviceItem item) { DeviceItems.List.Add(item); item.Parent = this; return item; }
         public DeviceItem With(string attribute, object value) { Attributes[attribute] = value; return this; }
         public DeviceItem At(string io, int start, int bits)
         {
@@ -403,6 +406,7 @@ namespace Siemens.Engineering.HW
         public T GetService<T>() where T : class, IEngineeringService
         {
             if (typeof(T) == typeof(NetworkInterface)) return Interface as T;
+            if (typeof(T) == typeof(NetworkPort)) return Port as T;
             if (typeof(T) == typeof(SoftwareContainer)) FakeHooks.SoftwareAsked?.Invoke();
             if (typeof(T) == typeof(SoftwareContainer) && Software != null) return new SoftwareContainer(Software) as T;
             return null;
@@ -425,6 +429,16 @@ namespace Siemens.Engineering.HW.Features
         public List<NetworkNode> Nodes { get; } = new List<NetworkNode>();
         public List<IoController> IoControllers { get; } = new List<IoController>();
         public List<IoConnector> IoConnectors { get; } = new List<IoConnector>();
+    }
+
+    /// <summary>A port's settings are attributes too, and not every port has every one.</summary>
+    public sealed class NetworkPort : IEngineeringService
+    {
+        public NetworkPort(Siemens.Engineering.HW.DeviceItem item) { Parent = item; }
+        public Siemens.Engineering.HW.DeviceItem Parent { get; }
+        public readonly Dictionary<string, object> Attributes = new Dictionary<string, object>();
+        public object GetAttribute(string name) => Attributes.TryGetValue(name, out var value) ? value : throw new EngineeringNotSupportedException("The attribute " + name + " is not supported");
+        public List<NetworkPort> ConnectedPorts { get; } = new List<NetworkPort>();
     }
 
     /// <summary>Like Openness: address, mask and PROFINET name are attributes, not properties.</summary>

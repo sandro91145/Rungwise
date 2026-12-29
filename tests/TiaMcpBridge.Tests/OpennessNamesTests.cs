@@ -35,7 +35,7 @@ namespace TiaMcpBridge.Tests
         {
             OpennessRuntime.ConfiguredDll = Path.Combine(AppContext.BaseDirectory, "Siemens.Engineering.dll");
             var used = (System.Collections.Generic.Dictionary<string, object>)TiaMcpBridge.Tools.Diagnostics.Report(null)["openness_in_use"];
-            Assert.Equal("all 7 found", used["api_names"]);
+            Assert.Equal("all 8 found", used["api_names"]);
             OpennessRuntime.Hidden = n => n == OpennessNames.SafetyAdministration;
             try
             {
