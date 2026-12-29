@@ -485,6 +485,8 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* A constant that blocks use with another value than before (name the uses), a data type the value does not fit, a language the project does not have (refuse and list those it has), a table restored from an older backup without constants.
   - *Done when:* Write, change, delete and restore work on V20 and V21; a round trip leaves other languages unchanged; replacing a table never loses its constants without a word.
   - *Not in it:* Translating texts, and system constants.
+  - *So far (2026-12-29, 8bba6cb):* **reading done:** constants with type, value and comment in `tia_list_tags`; `languages=true` gives every comment in all languages. Tried on V21 with a small test project by importing tables: TIA Portal stores **any** text as a value
+    without a word (`abc` for an Int, 70000 for an Int), so the bridge must check it; an import without the constants removes them without a word, and the blocks that use them no longer compile. Found: bug 157. **Next: writing.**
 - [ ] **24. Put the other languages back after a source replaced a block** `changes` `changes projects` Changes a project: rules above. When a text cannot be placed for certain, leave it out and say so.
   - **Put the texts in other languages back after a source replaced a block** (reviewer, 2026-12-24, from bug 114): until then the answer says which are lost. It needs a
     second import, and old texts must not end up on the wrong member or network.
@@ -751,6 +753,10 @@ questions it can answer here instead of under *Needs the owner* ("is this fix th
 "which message is clearer?"), then go on with the next item. The reviewer answers below each question; read this section
 before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
 (releases, money, their projects) still go under *Needs the owner*.
+
+- **A constant that the safety program uses** (item 23, 2026-12-29): changing its value changes the safety program, and no guard looks at that today: `tia_import_xml` and `tia_restore_backup` of a tag table can already do it. A longer `Array[0.."X"]` can also reach
+  fail-safe I/O. My plan for writing, importing, restoring and deleting: refuse when a safety block uses the constant (from the index, brought up to date), also with `allow_in_use`; work out the tags' sizes again with the new value.
+  A know-how protected safety block cannot be read: then the answer says "could not look everywhere" but does not refuse, or no constant could ever be changed on an F-CPU. Is that right, or should it refuse there too?
 
 ## Needs the owner
 

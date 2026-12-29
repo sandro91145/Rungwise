@@ -181,3 +181,4 @@ Commits before 2026-12-20 are in the older, private repository.
 | 154 | 2026-12-29 | 2026-12-29 | serious | VM | new | A damaged project archive (400 changed bytes in the project's data) was opened as if it were good: TIA Portal does not check it, and the bridge did not either | 33b49e2 |
 | 155 | 2026-12-29 | 2026-12-29 | annoying | VM | new | After a cancelled log on to a protected project from an archive, the answer called the completely unpacked project incomplete and said to delete it | 33b49e2 |
 | 156 | 2026-12-29 | 2026-12-29 | small | VM | new | An archive made without compression is a folder, and the answer was only "Project file not found" | 33b49e2 |
+| 157 | 2026-12-29 | 2026-12-29 | serious | VM | new | Deleting a tag table whose user constants are still used was not refused and said "no known uses": only its tags were looked for | 8bba6cb |
