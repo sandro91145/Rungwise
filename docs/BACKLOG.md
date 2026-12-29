@@ -21,6 +21,10 @@ archive repository.
   - *Done when:* On V20 and V21 a new, changed, imported, restored or deleted tag on these addresses is refused, and a module is not added to such a station; the list in (4) is written here without real names; tests with a coupler like this one fail without the fix; both full suites pass; the refusal part of `docs/EVERYTHING-RUN.md` is run again with the
     new build and has a line for the coupler.
   - *Not in it:* Item 32. This finding shows why it stays refused: "no F module found" was not true for these stations.
+  - *Built and shown on V20 (2026-12-29, build dcf1453):* the signs are the F-address, `Failsafe_FSIL` (a part of a key panel has only that), and PROFIsafe in the type name or type identifier of a GSD module. *Not* every `Failsafe_` attribute, as asked for in (3): the network interfaces of an F-CPU have `Failsafe_DefaultFmonitoringTimeDecentral`
+    too. On the Line1 copy only the coupler's two PROFIsafe modules were added to the list, its normal ones stay standard. A new tag on their first and last bytes, one that reaches into them, a moved tag, an import, and a module for that station: all refused, nothing applied. One round and the refusals of the everything run: 58 rows, none bad.
+    Changing, restoring or deleting a tag that already is there ran only in the tests with an F module: no copy has a tag on these bytes, and the bridge refuses to make one.
+  - *Left:* V21: what marks the modules there (`HwProbe coupler`), and the refusals, for which the V21 copy needs the owner's log on. The list of (4) for Project A and B with this build.
   - *Reviewer, 2026-12-29:* this fix goes to `main` although `src/` waits for the tag; items 30, 31, 33 and the rest of 32 keep waiting on their branches.
 
 - [x] **35. The safety program's constants and tags are not changed through a tag table** (bug 158, serious: before anything else, also before the writing part of item 23) `safety guard`
@@ -710,7 +714,7 @@ They were written from the desk: where the project or TIA Portal shows something
     | F-CPU | `Failsafe_FCapabilityActivated` | 3 of 3 |
     | F modules of an ET 200SP | F-address | 48 of 48 (one type of power module) |
     | Fail-safe parts of GSD devices: valve terminals, robot controllers, I/O blocks, drives, gate boxes, panels | F-address on the part, not on the head | 161 parts of 12 kinds; every block and panel with an F in its name (30 stations) has such a part |
-    | PROFIsafe modules of a PN/PN coupler | **not at all: bug 167.** They have no F-address; only the name and the identifier (`GETV4`) say it | 12 modules in 6 couplers |
+    | PROFIsafe modules of a PN/PN coupler | no F-address; only the type name says PROFIsafe. Recognised by it since bug 167 (item 39) | 12 modules in 6 couplers |
 
     **Not recognised by anything known here:** a plain transfer area between two CPUs (I-device, or a coupler's normal `IN/OUT` module) over which the safety programs exchange data; TIA Portal shows it like any other. Not tried, because no copy has one: S7-300/400 F modules, F modules in a central S7-1500 rack, PROFIBUS F devices, a device shared
     by two PLCs, a project without any fail-safe module.
@@ -924,6 +928,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 15:17 UTC · V20 Whitelist **removed** Entry (hash quC5Clsv...) · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe`
 - 2026-12-29 15:30 UTC · V20 Whitelist **removed** Entry (27) (hash oB2gc2bW...), V21 AllowList **removed** Entry (15) (hash oB2gc2bW...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvV\TiaMcpBridge\TiaMcpBridge.exe`
 - 2026-12-29 15:30 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvW\TiaMcpBridge\TiaMcpBridge.exe` · commit cf9b672 (v0.15.0-rc.2-141-gcf9b672)
+- 2026-12-29 15:38 UTC · V20 Whitelist **removed** Entry (14) (hash A+HwnC+6...), V21 AllowList **removed** Entry (4) (hash A+HwnC+6...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvW\TiaMcpBridge\TiaMcpBridge.exe`
+- 2026-12-29 15:38 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvX\TiaMcpBridge\TiaMcpBridge.exe` · commit dcf1453 (v0.15.0-rc.2-142-gdcf1453)
 
 ## Questions for the reviewer
 
@@ -959,7 +965,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   what it said. The session then reads which licence is in use and starts step 1.
 - [ ] **The first device drawing, 1 minute** (2026-12-29, item 33): the session sent you two pictures of it, light and dark. Is the style right for all the others? Say yes, or what to change.
 - [ ] **Decide: the safety refusals on V21 before the release?** (2026-12-29, item 37) They are shown on V20 only. If you want them on V21 too: open the V21 `_Test` copy with the F-CPU under `C:\Projects`, log on (2 minutes), leave it open and tell the session.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-dd74d64` (`.mcpb` and `.zip`; new in it: a standard module added to a station, a few lines of an SCL block changed). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-dcf1453` (`.mcpb` and `.zip`; new in it: the fix for bug 167, a standard module added to a station, a few lines of an SCL block changed). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.

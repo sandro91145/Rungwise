@@ -11,7 +11,7 @@ static class UndoProbe
 {
     static readonly List<Assembly> Api = new List<Assembly>();
 
-    public static int Run(int pid, string version)
+    internal static void Load(string version)
     {
         var dir = @"C:\Program Files\Siemens\Automation\Portal " + version + @"\PublicAPI\" + version;
         if (Directory.Exists(Path.Combine(dir, "net48"))) dir = Path.Combine(dir, "net48");
@@ -22,7 +22,11 @@ static class UndoProbe
         };
         foreach (var file in Directory.GetFiles(dir, "Siemens.Engineering*.dll").Where(f => f.IndexOf("AddIn", StringComparison.OrdinalIgnoreCase) < 0))
             try { Api.Add(Assembly.LoadFrom(file)); } catch (Exception e) { Console.WriteLine("not loaded: " + Path.GetFileName(file) + " " + e.GetType().Name); }
+    }
 
+    public static int Run(int pid, string version)
+    {
+        Load(version);
         dynamic process = ((IEnumerable)ApiType("Siemens.Engineering.TiaPortal").GetMethod("GetProcesses", Type.EmptyTypes).Invoke(null, null)).Cast<object>().FirstOrDefault(p => ((dynamic)p).Id == pid)
             ?? throw new InvalidOperationException("No TIA Portal " + version + " process " + pid + ".");
         using (IDisposable attached = process.Attach())
@@ -54,7 +58,7 @@ static class UndoProbe
         return 0;
     }
 
-    static Type ApiType(string name) => Api.Select(a => a.GetType(name, false)).FirstOrDefault(t => t != null) ?? throw new InvalidOperationException("No type " + name + ".");
+    internal static Type ApiType(string name) => Api.Select(a => a.GetType(name, false)).FirstOrDefault(t => t != null) ?? throw new InvalidOperationException("No type " + name + ".");
 
     static void Compile(object device, string when)
     {

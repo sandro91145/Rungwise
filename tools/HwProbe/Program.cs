@@ -26,6 +26,8 @@ using Siemens.Engineering.SW;
 //                 (CPU) and its PLC software agree, and takes the stations out again. Never saves.
 // HwProbe <pid> limits <order number, _ for a space> ...   how much %M, %I and %Q a CPU has (backlog item 31): in an empty ZZ_ scratch project, one station after the other, tags on both
 //                 sides of each possible border, a block for each tag, and what the compiler says. Never saves.
+// HwProbe <pid> coupler V20|V21   for the safety guard (bug 167): in an empty ZZ_ scratch project, adds a PN/PN coupler with two normal and two PROFIsafe modules, shows all their
+//                 attributes, and takes it out again. No F-CPU, no fail-safe module. Never saves.
 static class Program
 {
     const string Api = @"C:\Program Files\Siemens\Automation\Portal V20\PublicAPI\V20";
@@ -37,12 +39,17 @@ static class Program
             try { return UndoProbe.Run(own, args[2]); }
             catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
         }
+        if (args.Length == 3 && args[1] == "coupler" && int.TryParse(args[0], out var scratch))
+        {
+            try { return CouplerProbe.Run(scratch, args[2]); }
+            catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
+        }
         AppDomain.CurrentDomain.AssemblyResolve += (s, e) =>
         {
             var file = Path.Combine(Api, new AssemblyName(e.Name).Name + ".dll");
             return File.Exists(file) ? Assembly.LoadFrom(file) : null;
         };
-        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs | plug | kinds | limits <order number> ... | undo V20|V21 | show [devices per kind]]"); return 2; }
+        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs | plug | kinds | limits <order number> ... | undo V20|V21 | coupler V20|V21 | show [devices per kind]]"); return 2; }
         try { return args.Length > 1 && args[1] == "show" ? Probe.Show(pid, args.Length > 2 ? int.Parse(args[2]) : 1) : args.Length > 1 && args[1] == "plug" ? PlugProbe.Run(pid) : args.Length > 1 && args[1] == "kinds" ? KindsProbe.Run(pid) : args.Length > 2 && args[1] == "limits" ? LimitsProbe.Run(pid, args.Skip(2).Select(a => a.Replace("_", " ")).ToArray()) : args.Length > 1 ? Probe.Plcs(pid) : Probe.Run(pid); }
         catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
     }
