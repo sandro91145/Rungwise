@@ -25,6 +25,9 @@ several blocks write that name, the answer lists them. A bit wired to an in/out 
 **A project that is not compiled, for example just upgraded.** The first search compiles each block it could not read otherwise; every later search then compiled and read some of them again (26 blocks, 90 s each time, on a real
 project in V21). Now a block is read again only when it changed, and the progress text says how many had to be compiled.
 
+**No room on the disk.** When a backup does not fit, nothing is changed, the message says which disk is full and what to do, and going on without a backup is no longer offered for that. No half backup, half waiting change or half
+settings file is left behind. A waiting change is applied only when there is room to note that it was.
+
 **Read-only no longer offers `tia_compile`.** A compile changes no code, but TIA Portal then marks the project as changed, and read-only promises that nothing is. Claude says to compile in TIA Portal instead; the app's
 *Compile* button says the same.
 

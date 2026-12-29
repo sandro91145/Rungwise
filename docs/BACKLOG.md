@@ -194,6 +194,9 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
   that needs a compiled block says so without naming the tool. The app's *Compile* button follows the same rule. `tia_compile` is also no longer announced to Claude as a tool that only reads.
 - [ ] **10. No room on the disk** `tests`: a small virtual disk or a folder with a quota, never the VM's own disk filled up. Backup before a replace, an export, the saved index, the staged change: when the space ends in the
   middle, the write into the project must not happen without its backup, no half file may pass for a good one, and the message says what to do.
+  *Progress (2026-12-29):* every file the bridge writes was gone through, and the disk made "full" at each of them in tests (`DiskRoomTests`: the rest of the bytes fails as Windows fails, and half a file is there): backup, its list
+  entry, tag table backup, staged change, extended change, apply, change log, search index, Claude Desktop's settings. Four bugs, 140 to 143, fixed. An export or source that TIA Portal wrote while less than 1 MB was free is not trusted.
+  *Not tried on a real full disk:* a small virtual disk needs an administrator, which this session is not; see *Needs the owner*. What stays open until then: what TIA Portal itself says or leaves when its export does not fit.
 - [ ] **11. The PC sleeps in the middle** `tests`: suspend the bridge's process for some minutes instead of the VM (the loop needs it), during a read, a search, a compile and an apply. Afterwards it goes on or says clearly what
   happened; nothing is applied twice. Say here what a real sleep could do that this does not show.
 - [ ] **12. The everything run on today's main** `tests`: `docs/EVERYTHING-RUN.md` from start to end on V20 with the build that has items 1 to 3, both modes. Its last numbers there are from v0.14.2: replace them, and explain every
@@ -476,6 +479,9 @@ before each item, act on the answers and delete answered questions once done. Cl
   the last session the owner had started was closed, as it should. Not tried yet: the OFF shortcut.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
+- [ ] **A small test disk, 2 minutes, as an administrator** (2026-12-29, batch 3 item 10): PowerShell as administrator on the VM, these lines (a 64 MB disk `T:` in one file, nothing else is touched):
+  `'create vdisk file=C:\Projects\ZZ_Small_Test.vhdx maximum=64 type=fixed','select vdisk file=C:\Projects\ZZ_Small_Test.vhdx','attach vdisk','create partition primary','format fs=ntfs quick label=ZZ_Small','assign letter=T' | Set-Content $env:TEMP\zz-small.txt -Encoding ascii; diskpart /s $env:TEMP\zz-small.txt`
+  The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
 - **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-f53290f` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and

@@ -165,3 +165,7 @@ Commits before 2026-12-20 are in the older, private repository.
 | 137 | 2026-12-29 | 2026-12-29 | annoying | VM | old | On a project that is not compiled (just upgraded) every search for references compiled and read the same 26 blocks again, about 90 s each time | 3423d79 |
 | 138 | 2026-12-29 | 2026-12-29 | small | VM | old | After TIA Portal closed, while the user was starting it with another project, every tool said to open the old project again | ab90747 |
 | 139 | 2026-12-29 | 2026-12-29 | serious | VM | old | Reading a LAD, FBD or GRAPH block that is not compiled compiled it first, safety blocks too and also with `--read-only`: one search on a project just upgraded compiled 250 blocks | ddebf72 |
+| 140 | 2026-12-29 | 2026-12-29 | serious | VM | old | With the disk full, a block that could not be backed up was refused, but Claude was told to go on without a backup if the user agrees; a change staged with that consent was then applied without one | 1eae219 |
+| 141 | 2026-12-29 | 2026-12-29 | serious | VM | old | Setup wrote Claude Desktop's settings file in place: with the disk full it could be left cut or empty (its .bak stayed) | 1eae219 |
+| 142 | 2026-12-29 | 2026-12-29 | annoying | VM | old | With the disk full, half a backup file stayed in the backups folder (never listed, but it looks like one), and half a line in the change log swallowed the next one | 1eae219 |
+| 143 | 2026-12-29 | 2026-12-29 | annoying | VM | old | A change that was applied while the disk filled up was reported as failed, though it was in TIA Portal | 1eae219 |
