@@ -218,7 +218,7 @@ namespace TiaMcpBridge.Viewer
                 g.DrawString(spot.Printed, small, brush, Rect(box.X + 2, box.Y + 27, box.W - 4, 16), centre);
             }
             if (spot.Round) RoundSocket(g, port, s, font, plate, edge, centre);
-            else PushPull(g, port, s, font, plate, edge, centre);
+            else Rj45(g, port, s, spot.Plain, font, plate, edge, centre);
             if (!port.Check) return;
             using (var red = new SolidBrush(C(0xC91C10))) g.FillEllipse(red, s.Right - 14, s.Y - 12, 22, 22);
             using (var white = new SolidBrush(Color.White)) g.DrawString("!", font, white, Rect(s.Right - 14, s.Y - 12, 22, 22), centre);
@@ -236,7 +236,7 @@ namespace TiaMcpBridge.Viewer
                 else foreach (var (x, y) in new[] { (.4f, .4f), (.6f, .4f), (.4f, .6f), (.6f, .6f) }) g.FillEllipse(white, s.X + s.W * x - 2, s.Y + s.H * y - 2, 4, 4);
         }
 
-        static void PushPull(Graphics g, PortPicture port, Box s, Font font, Color plate, Color edge, StringFormat centre)
+        static void Rj45(Graphics g, PortPicture port, Box s, bool plain, Font font, Color plate, Color edge, StringFormat centre)
         {
             float cx = s.X + s.W / 2;
             using (var line = new Pen(edge, 1.2f))
@@ -244,13 +244,16 @@ namespace TiaMcpBridge.Viewer
             using (var dark = new SolidBrush(C(0x20262B)))
             using (var rim = new Pen(C(0x66727B), 2))
             {
-                var slope = new[] { new PointF(cx - 33, s.Y - 4), new PointF(cx - 24, s.Y - 28), new PointF(cx + 24, s.Y - 28), new PointF(cx + 33, s.Y - 4) };
-                g.FillPolygon(body, slope); g.DrawPolygon(line, slope);
-                g.FillRectangle(body, cx - 33, s.Y - 4, 66, s.H + 8); g.DrawRectangle(line, cx - 33, s.Y - 4, 66, s.H + 8);
-                foreach (var x in new[] { cx - 27, cx + 27 })
+                if (!plain)
                 {
-                    g.DrawEllipse(line, x - 4, s.Y + s.H / 2 - 4, 8, 8);
-                    g.DrawLine(line, x - 2, s.Y + s.H / 2, x + 2, s.Y + s.H / 2);
+                    var slope = new[] { new PointF(cx - 33, s.Y - 4), new PointF(cx - 24, s.Y - 28), new PointF(cx + 24, s.Y - 28), new PointF(cx + 33, s.Y - 4) };
+                    g.FillPolygon(body, slope); g.DrawPolygon(line, slope);
+                    g.FillRectangle(body, cx - 33, s.Y - 4, 66, s.H + 8); g.DrawRectangle(line, cx - 33, s.Y - 4, 66, s.H + 8);
+                    foreach (var x in new[] { cx - 27, cx + 27 })
+                    {
+                        g.DrawEllipse(line, x - 4, s.Y + s.H / 2 - 4, 8, 8);
+                        g.DrawLine(line, x - 2, s.Y + s.H / 2, x + 2, s.Y + s.H / 2);
+                    }
                 }
                 using (var path = Theme.RoundedRect(Rect(cx - 21, s.Y, 42, s.H), 5)) { g.FillPath(dark, path); g.DrawPath(rim, path); }
             }

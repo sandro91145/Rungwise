@@ -227,6 +227,28 @@ namespace TiaMcpBridge.Tests
                     if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "mgb-" + side + (palette.Dark ? "-dark" : "") + ".png"));
         }
 
+        [Theory]
+        [InlineData("6GK5 204-0BA00-2AF2", 4, "SCALANCE XF204")]
+        [InlineData("6GK5 204-0BA00-2AF2", 3, null)]
+        [InlineData("6GK5 204-2BC00-2AF2", 4, null)]
+        [InlineData("6GF3 5**-*****", 1, "optical reader MV500")]
+        [InlineData("6GF3 440-1CD10", 1, null)]
+        public void The_flat_switch_and_the_code_reader_are_drawn_for_their_own_numbers(string article, int ports, string? words)
+        {
+            var device = new DevicePicture { Name = "Device_1", Article = article };
+            for (var i = ports; i > 0; i--) device.Ports.Add(new PortPicture { Key = i.ToString(), Label = "P" + i + "R", Partner = i == 1 ? "Switch_1, P3" : null, Off = i == 3 });
+            var layout = DeviceLayout.Of(device);
+            Assert.Equal(words != null, layout.Shape.Spots != null);
+            if (words == null) return;
+            Assert.Equal(words, layout.Shape.Words);
+            Assert.Equal(Enumerable.Range(1, ports).Select(i => "P" + i + "R"), layout.Ports.OrderBy(p => p.box.X).Select(p => p.port.Label));
+            Assert.All(layout.Shape.Marks, m => Assert.True(m.Kind == MarkKind.Line || layout.Ports.All(p => !p.box.Overlaps(layout.OnFront(m.Box))), m.Kind + " " + m.Text + " covers a port"));
+            var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+            foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                using (var chosen = Draw(layout, palette, 2f, ports > 1 ? device.Ports.Single(p => p.Label == "P2R") : null))
+                    if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "drawn-" + words.Split(' ').Last() + (palette.Dark ? "-dark" : "") + ".png"));
+        }
+
         [Fact]
         public void IO_Link_ports_are_painted_below_a_drawn_article_and_do_not_change_its_front()
         {

@@ -160,6 +160,40 @@ namespace TiaMcpBridge.Viewer
                     Mark.Label(84, 280, 44, 14, "X80 24 V"), Mark.Round(106, 315, 12),                       // power, 8-pin
                 },
             },
+            new DeviceShape
+            {
+                // SCALANCE XF204, 75 x 120 mm, with its cover open: P1 to P4 from the left, the plugs come from below
+                Article = "6GK5 204-0BA00-2AF2", Words = "SCALANCE XF204", Kind = DeviceKind.Switch, Scale = 4.4f, Width = 75 * 4.4f, Height = 120 * 4.4f,
+                Source = "Siemens, SCALANCE X-200 Operating Instructions 11/2014, C79000-G8976-C284-05, page 16 (photo of the XF204) and figure A-8 (https://cache.industry.siemens.com/dl/files/719/102048719/att_85798/v1/BA_SCALANCE-X-200_76_en-US.pdf); 2026-12-29",
+                Spots = new[] { 1, 2, 3, 4 }.Select(i => new PortSpot
+                {
+                    Port = "P" + i, Printed = "P" + i, Plain = true, Box = new Box(4.5f + (i - 1) * 16.5f, 57, 16.4f, 29), Socket = new Box(5.7f + (i - 1) * 16.5f, 69, 14, 13),
+                }).ToList(),
+                Marks = new List<Mark>
+                {
+                    Mark.Led(12, 9.8f, "", true), Mark.Led(17, 9.8f, "", true), Mark.Led(22, 9.8f, "", true), Mark.Led(27, 9.8f, "", true),
+                    Mark.Led(52, 9.8f, "", true), Mark.Led(57.5f, 9.8f, "", true), Mark.Led(63, 9.8f, "", true),
+                    Mark.Line(0, 19.3f, 75, 19.3f), Mark.Line(0, 43, 75, 43), Mark.Label(10, 28, 55, 6, "SCALANCE XF204"),
+                    Mark.Label(36, 91, 17, 5, "fault"), Mark.Panel(38, 98, 13, 9),                            // signalling contact
+                    Mark.Label(54, 91, 18, 5, "24 V"), Mark.Panel(54, 98, 18, 9),
+                },
+            },
+            new DeviceShape
+            {
+                // optical reader MV500, 68 x 123.8 mm; the project knows all of them as 6GF3 5**-*****. One network socket, bottom right
+                Article = "6GF3 5", Words = "optical reader MV500", Kind = DeviceKind.Other, Scale = 3.2f, Width = 68 * 3.2f, Height = 123.8f * 3.2f,
+                Source = "Siemens, SIMATIC MV500 Operating Instructions 06/2018, C79000-G8976-C494-01, figure 6-1 (page 79) and figure 12-1 (page 201) (https://cache.industry.siemens.com/dl/files/658/109759658/att_959009/v1/BA_MV500_76_en-US.pdf); 2026-12-29",
+                Spots = new List<PortSpot>
+                {
+                    new PortSpot { Port = "P1", Printed = "Ethernet", Round = true, Box = new Box(43.5f, 83, 23.4f, 39.5f), Socket = new Box(46.7f, 103.3f, 17, 17) },
+                },
+                Marks = new List<Mark>
+                {
+                    Mark.Button(33.8f, 33.6f, 33, ""), Mark.Button(33.8f, 33.6f, 27, ""), Mark.Button(33.8f, 33.6f, 14, "optics"),
+                    Mark.Screw(8.6f, 76), Mark.Screw(58.5f, 76), Mark.Label(18, 73, 31, 6, "MV500"),
+                    Mark.Label(1, 92, 34, 6, "power, I/O"), Mark.Round(12.4f, 111.8f, 8.5f),                   // 12-pin
+                },
+            },
             Mgb("123011", "door safety system MGB-L2B-PNC-R", new[] { 65f, 100, 132 }, 113),
             Mgb("123012", "door safety system MGB-L2B-PNC-L", new[] { 52f, 83, 114 }, 74),
         };
@@ -177,6 +211,8 @@ namespace TiaMcpBridge.Viewer
         public Box Box, Socket;
         /// <summary>A round M12 socket; otherwise a push-pull one.</summary>
         public bool Round;
+        /// <summary>A plain RJ45 socket, without the housing of a push-pull plug.</summary>
+        public bool Plain;
 
         public bool Is(PortPicture port)
         {
