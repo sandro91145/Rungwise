@@ -163,6 +163,19 @@ namespace TiaMcpBridge.Tests
         static Staging.Item NewCopy(Staging.Item of) => new Staging.Item { Id = of.Id, Dir = Staging.Root, Status = Staging.States.Pending, Kind = of.Kind, Targets = of.Targets };
 
         [Fact]
+        public void A_finished_change_whose_record_cannot_be_read_is_not_applied_again()
+        {
+            var item = NewChange("[1]");
+            var stale = Staging.Find(item.Id);
+            Staging.Discard(Staging.Find(item.Id));
+            Staging.List();
+            Assert.Equal("[1]", Staging.Payload(stale));                                               // the app compares it first: that finds it in done
+            File.WriteAllText(Path.Combine(root, "done", item.Id + ".json"), "{ cut off");
+            Staging.ForgetDone();
+            Assert.Contains("was finished before", Assert.Throws<UserError>(() => Staging.Apply(null, stale)).Message);
+        }
+
+        [Fact]
         public void A_move_cut_off_between_its_two_files_is_finished_by_the_next_listing()
         {
             var item = NewChange("[1]");

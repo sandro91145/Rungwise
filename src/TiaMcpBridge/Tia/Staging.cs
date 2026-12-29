@@ -755,6 +755,9 @@ namespace TiaMcpBridge.Tia
             else if (onDisk?.Status == States.Pending)
                 item.Status = States.Pending;  // listed as interrupted before the claim; under it (the lock is ours) it is pending again
             if (item.Status != States.Pending) throw new UserError("Change " + item.Id + " is " + item.Status + ", not pending. tia_pending_changes lists the ones that wait.");
+            // only finished ones are in done: never a second time, also when its .json there cannot be read just now
+            if (onDisk == null && string.Equals(Path.GetFileName(item.Dir), DoneFolder, StringComparison.OrdinalIgnoreCase))
+                throw new UserError("Change " + item.Id + " was finished before, so it is not applied again. Nothing was changed.");
             // a change applies only to the project it was made for: found by id among every staged change, it once went into
             // whatever project was open, also another copy or the other TIA Portal version's upgrade of it (reviewer, 2026-12-07)
             var openName = SafeProject(session);
