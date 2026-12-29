@@ -1,4 +1,4 @@
-"""Checks docs/BUGS.md, counts its bugs by week found, and writes the numbers into docs/road-to-1.0.html (const BUGS)."""
+"""Checks docs/BUGS.md, counts its bugs by week found, and writes the numbers into docs/progress.html (const BUGS)."""
 import datetime, json, os, re, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs")
@@ -40,7 +40,7 @@ def main():
                       "fixed": sum(b[1] is not None and monday(b[1]) == w for b in bugs)})
         w += datetime.timedelta(7)
     data = {"weeks": weeks, "open": [[b[2], b[5]] for s in LEVELS for b in bugs if b[1] is None and b[2] == s], "total": len(bugs)}
-    page = os.path.join(ROOT, "road-to-1.0.html")
+    page = os.path.join(ROOT, "progress.html")
     with open(page, encoding="utf-8", newline="") as f:
         html = f.read()
     line = "const BUGS=" + json.dumps(data, ensure_ascii=False).replace("<", "\\u003c") + ";"

@@ -1,6 +1,6 @@
 # The everything run
 
-The same long test run after each release (and before 1.0): every tool once against a real TIA Portal, the refusals that
+The same long test run before each release: every tool once against a real TIA Portal, the refusals that
 protect the user, and a long session. It is run in the test VM under the rules of [DEVELOPMENT.md](DEVELOPMENT.md),
 *Unattended in a virtual machine* (only copies whose path contains `_Test`, never `Z:\`, one TIA Portal at a time).
 

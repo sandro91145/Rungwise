@@ -592,14 +592,14 @@ tests/
 
 ## Roadmap
 
-**Now:** release candidate 0.15.0-rc.2, and the last features before 1.0:
+**Now:** release candidate 0.15.0-rc.2, and the features being built next:
 - **Hardware, read only:** modules, addresses, firmware, IP addresses and PROFINET names in one list; later also adding a module and setting addresses.
 - **Ports:** every PROFINET port with its partner and settings, checks for typical mistakes, and a drawing of each device in the app where you click the ports; changing settings comes last.
 - **Change history, office side:** file each export a plant sends out by PLC and date, and show what changed since the
   previous one, safety blocks first. Nothing runs on the plant network or a factory PC.
 - More checks for typical mistakes, SCL changes in one region instead of the whole source, project archives, and tag constants and comments in every language.
 
-Then a new release candidate and two weeks of real use. Version 1.0 follows when nothing serious is found.
+There is no fixed goal such as a 1.0: a new version comes when enough useful work is finished and tested.
 
 **Planned, not fixed to a version:**
 - **Testing with PLCSIM Advanced:** read and write values of a simulated PLC, step through scans, download, and run

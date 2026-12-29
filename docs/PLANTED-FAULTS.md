@@ -45,4 +45,4 @@ An export folder with the 20 blocks, one GRAPH block without a fault, an OB, ins
 - No check named a fault in the block without one. Four rows of `written_twice` come from the way the GRAPH blocks were made (five copies write the same outputs), not from a fault.
 - The blocks are far simpler than real ones, so these numbers say what kinds of fault are covered, not how many are found on a real PLC.
 
-Found on the way and fixed: bug 130 (3: the timer called in SCL was "a library block") and bug 131 (19: a level at `%MD…` was "a memory bit"). New checks these faults suggest wait under *After 1.0* in the backlog.
+Found on the way and fixed: bug 130 (3: the timer called in SCL was "a library block") and bug 131 (19: a level at `%MD…` was "a memory bit"). New checks these faults suggest are items 14 and 17 in the backlog.

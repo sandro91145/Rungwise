@@ -1,6 +1,6 @@
-# Two weeks of daily use
+# Daily use
 
-Stop 4 of the plan to 1.0 is about two weeks of your everyday work with the bridge without a serious bug. This page
+Your everyday work with the bridge finds what tests do not. This page
 says what to try, what counts as serious, and how to report a problem so the next session can act on it.
 
 ## Before you start

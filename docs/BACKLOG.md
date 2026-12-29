@@ -16,7 +16,7 @@ archive repository.
   what is open, and close nothing you did not open. The Openness access window is the owner's to answer: never click it, never write a script that does.
   Every bug still gets its line in `docs/BUGS.md` (see DEVELOPMENT.md).
 
-- **Offline mode, the reference** (the six items above build it): read exported SimaticML / VCI folders without TIA Portal** (the owner, 2026-12-09; **moved before 1.0 by the owner, 2026-12-17**).
+- **Offline mode, the reference** (the six items above build it): read exported SimaticML / VCI folders without TIA Portal** (the owner, 2026-12-09; the owner, 2026-12-17: build it now).
   Every tool today needs a project open in TIA Portal. Read a folder of exported files instead (SimaticML blocks,
   types and tag tables, VCI / source-control exports, `.liblink` library links) and answer from it, read only:
   - cross-reference: where is X used (block, tag, DB member, type, library type);
@@ -162,7 +162,7 @@ archive repository.
 - [x] **6. Planted faults: how many does Claude's toolbox find?** (done 2026-12-28) Finding logic faults is the weakest part (the reviewer's estimate: 67 %), and nobody has counted. Make 20 small made-up `ZZ_` blocks, each with one
   typical fault a technician would know: two coils on one output, an interlock wired to TRUE, a timer whose time is 0, a set without a reset, a step nobody can leave, a sensor used the wrong way round,
   a limit compared with the wrong unit, and so on, in LAD, FBD, SCL and GRAPH. Write the list of faults down **before** you run anything. Count which ones `offline_check`, `why is it off` and *Worth a look*
-  show, which they could show, and which need knowledge that is not in the code. Fix what is a bug; do not build new checks, note them under *After 1.0*.
+  show, which they could show, and which need knowledge that is not in the code. Fix what is a bug; do not build new checks, note them as a new item.
   *Result ([PLANTED-FAULTS.md](PLANTED-FAULTS.md), the list committed before the run, `a46f43a`):* of 20, a check **names 8**; 8 more are in an answer without being called odd (the reader must notice), 3 need knowledge
   of the machine, 1 is missed (one timer instance used twice). *Worth a look* and `what='all'` name 7. Not measured: whether Claude sees the 8 that are only shown. Fixed: bugs 130 and 131.
 - [x] **7. What does this block do, ten times** (done 2026-12-29): ten different standard blocks on Line1 and Project A (valve, drive, robot, counter, a GRAPH sequence, an SCL block, an STL block…). Read each with the tools a technician's question uses, write down what the
@@ -201,18 +201,18 @@ archive repository.
   Also from the owner's Uninstall (2026-12-29): with the extension still there it ended "Restart Claude Desktop to drop the TIA Portal tools", which is not so: say that the extension's bridge stays and is the one in use. And the
   line above it still said "Your PC looks ready. Choose your settings and click 'Install / Update'", which would bring the second bridge back: not after an uninstall, nor as the advice when the extension is installed.
 
-- [ ] **14. Six more fault checks, offline, for 1.0** (the owner, 2026-12-29: an exception to the feature freeze for these six, moved up from *After 1.0*; see [PLANTED-FAULTS.md](PLANTED-FAULTS.md)). Read only, on exports, in
+- [ ] **14. Six more fault checks, offline** (the owner, 2026-12-29; see [PLANTED-FAULTS.md](PLANTED-FAULTS.md)). Read only, on exports, in
   `offline_check` with `what='all'` and *Worth a look*: (a) a timer whose time is a constant 0; (b) an output or bit that is set and nowhere reset (count resets by a whole word, a DB, SCL, an in/out parameter and the HMI-writable
   bits as "cannot tell", not as a fault); (c) a contact and its opposite in series, so the coil can never be on; (d) an output assigned twice in one SCL block, both outside IF/CASE/loops; (e) on and off limits of one output
   that overlap or are swapped; (f) one timer or counter instance called in two places (fault 20, the one that was missed).
   **First count, then decide:** write each check, run it on the real exports of Line1 and Project A to C, look at up to 20 hits per check by hand and write here how many are real and how many are false (counts only, no names). More
-  than about 1 false alarm in 5: make it stricter, or leave it out of 1.0 and say so here. Words: "a list to check", never "fault". Then run the 20 planted faults again with the same list and write the new
+  than about 1 false alarm in 5: make it stricter, or leave it out and say so here. Words: "a list to check", never "fault". Then run the 20 planted faults again with the same list and write the new
   numbers next to the old ones; add 5 blocks that look like these faults but are correct, and none of them may be named. Speed: `what='all'` on a real export at most 20 % slower than before, times here.
 
-- **Batch 4: the features that waited for after 1.0** (the owner, 2026-12-29: "start adding the other features to the list"; the feature freeze is lifted for items 15 to 29). Take them in this order, after 9 to 14: first what
+- **Batch 4: new features** (the owner, 2026-12-29: "start adding the other features to the list"). Take them in this order, after 9 to 14: first what
   only reads, then what changes a project. For each: made-up data in tests and pictures; tests on both targets; tried on a `_Test` copy in V20 and V21; README, CHANGELOG and the list of tools; one feature per commit series, so
   that one can be left out. **What changes a project** also gets: hidden in read-only mode, *Review first*, a backup before, refused for anything fail-safe, and refused when the bridge cannot tell. A feature that is not solid is
-  taken out again and noted under *After 1.0*. After the last one the freeze holds again, until 1.0: a new release candidate, then the two weeks of daily use.
+  taken out again, with a new item that says why.
 - [ ] **15. Hardware, read only** Never write; answer in parts on a big station (69 devices), with times here.
   - **Hardware, read only (`tia_list_hardware`):** devices, racks and modules with order numbers and firmware, I/O
     address ranges per module, PROFINET device names and IP addresses, subnets and IO systems, which modules are
@@ -235,7 +235,7 @@ archive repository.
     with the theme's colours: a few general shapes (controller, I/O station, switch, drive, other), so a new device needs no
     new picture. Never product photos, logos or pictures out of TIA Portal or a GSD file: the repository is public.
   - Keep each shape as data (outline, places for modules and ports) apart from the code that draws it, chosen by article number or
-    GSD name with the general shape as the fallback, so better drawings can be added one at a time later (see *After 1.0*).
+    GSD name with the general shape as the fallback, so better drawings can be added one at a time later (item 33).
   - Works with the keyboard (every port reachable, a plain list of ports beside the picture), at 100 to 200 % scaling and in
     both themes; never by colour alone; a device with many ports or modules stays readable. Screenshots only from made-up data.
 - [ ] **16. Change history, office side** Offline and local only. The history lives in a folder of its own that the user names, never in the export folder.
@@ -250,7 +250,7 @@ archive repository.
     must also say plainly that whatever Claude reads leaves the company for Anthropic's cloud, so the user checks their
     company's rules before using it on production projects.
 - [ ] **17. The last two checks from the planted faults** Read only. The same rule as item 14: count false alarms first, then decide.
-  - **More checks the planted faults suggest** (2026-12-28, [PLANTED-FAULTS.md](PLANTED-FAULTS.md); six of them moved into 1.0 by the owner, 2026-12-29: item 14): interlock inputs left open also in `what='all'`; the tag's comment (its unit) next to a limit. Each needs a count of false alarms on a real PLC first.
+  - **More checks the planted faults suggest** (2026-12-28, [PLANTED-FAULTS.md](PLANTED-FAULTS.md); six of them are item 14): interlock inputs left open also in `what='all'`; the tag's comment (its unit) next to a limit. Each needs a count of false alarms on a real PLC first.
 - [ ] **18. Pending changes: short, and finished ones out of the way** Also the staging part of *Backups: a retention rule* below (finished changes to `staging\done\`), with a test for two processes at once. Nothing is deleted.
   - **`tia_pending_changes` lists the whole day:** after a day of work it returns every change ever staged (~60 entries,
     applied, failed and discarded ones included), so the one pending change is hard to find. Default to the pending ones
@@ -293,7 +293,7 @@ archive repository.
     port (`ConnectToPort`, `DisconnectFromPort`) from the *Ports* tab and as a tool. Old and new value shown before anything is
     applied, old values saved so they can be put back, a setting the port lacks stays greyed out, read back after writing. If it
     is not solid, 28 and 29 ship without it. It reaches the PLC only when the user downloads.
-- [ ] **27. Testing with PLCSIM Advanced** **No longer waits:** the owner installed PLCSIM Advanced V8 on 2026-12-29. Its turn comes after 28, 29 and 26; step 1 (read only) first. Before that, check that it starts and finds its licence, and write the exact version here. It does not hold up 1.0.
+- [ ] **27. Testing with PLCSIM Advanced** **No longer waits:** the owner installed PLCSIM Advanced V8 on 2026-12-29. Its turn comes after 28, 29 and 26; step 1 (read only) first. Before that, check that it starts and finds its licence, and write the exact version here.
   - **Testing with PLCSIM Advanced** (the owner, 2026-12-19): change values
     and test the code on a simulated PLC. Use S7-PLCSIM Advanced and its documented .NET API; plain S7-PLCSIM has no such
     interface and is not the target. In steps, each released and tested before the next:
@@ -307,17 +307,8 @@ archive repository.
     PLC, a real IP address or an online connection to hardware, and fails closed when it cannot tell. Fail-safe CPUs can be
     simulated, but a test result on safety logic is a help, never proof, and the answer says so. Needs a PLCSIM Advanced
     licence and install in the VM (the owner) before any of it can be tested.
-
-## After 1.0 (feature freeze until then)
-
-What is still here waits until 1.0 is released. The owner's freeze of 2026-12-04 was lifted on 2026-12-29 for batch 4 (items 15 to 29 under *Open*) and holds again after it.
-A new idea goes here, not under *Open*.
-
-- [ ] **A better drawing for each type of device** (the owner, 2026-12-29; follows item 29): the general shapes are only the start.
-  Then one drawing after another that looks like the real device type, with its ports in the right places, beginning with the types the
-  owner uses most: count them in Project A, B and C with `tia_list_hardware` and let the owner choose the order from that list. Our own
-  drawings only, no product photos or logos. The owner looks at each one before it counts as done. A device without one keeps its general shape.
-- [ ] **Finding the PLC once, not per bridge** (reviewer, 2026-12-14): the first block list spends 21.7 s finding the
+- **Batch 5: what was parked** (the owner, 2026-12-29: "drop 1.0, keep building"). After batch 4, in this order, with the same rules as batch 4.
+- [ ] **30. Finding the PLC faster** (reviewer, 2026-12-14): the first block list spends 21.7 s finding the
   PLC among 1,005 device items, again in every new bridge. See whether the bridge can go straight to it (e.g. through
   the device it found last time for this project file, checked before use) without ever picking the wrong PLC. Times
   before and after on the F-CPU copy.
@@ -327,34 +318,25 @@ A new idea goes here, not under *Open*.
   PLC came in since (a CPU added to an existing station is a new device item, not a new device), and without 'plc' the
   bridge picks the only PLC, so a remembered one could be the wrong one. A safe gain would be to ask only the device items
   that are CPUs (their `Classification`) for a software container; whether that is cheaper must be measured with a build
-  from main. Not changed during the feature freeze unless the reviewer wants it. *Reviewer, 2026-12-18:* after 1.0.
-- **Find the PLCs right after connecting** (reviewer, 2026-12-07: after 1.0): the first write in a new bridge process
-  spends 7.2 s finding the PLCs on an F-CPU project with 1005 device items (listing them 3.1 s, the software container
-  of each 4.1 s), later writes 1.1-1.4 s. Doing it in the background after `tia_connect` / `tia_open_project` would hide
-  it, but races the user's next call.
-- **I/O tags on an F-CPU without F modules** (reviewer, 2026-12-07): today every `%I`/`%Q` tag change on such a PLC is
+  from main. *Reviewer, 2026-12-29:* now it is its turn; look first what batch 3 already gained, and measure again.
+  - **Find the PLCs right after connecting** (reviewer, 2026-12-07): the first write in a new bridge process
+    spends 7.2 s finding the PLCs on an F-CPU project with 1005 device items (listing them 3.1 s, the software container
+    of each 4.1 s), later writes 1.1-1.4 s. Doing it in the background after `tia_connect` / `tia_open_project` would hide
+    it, but races the user's next call.
+- [ ] **31. Tags beyond the CPU's own memory** (from *Tag checks for the other types*, 2026-12-06): a Bool at `%M20000.0` is
+  stored and then fails where used with "The entered address is not within the valid address range" on the V20 test
+  CPU. The bridge refuses only byte addresses above 65535; checking against the CPU's real %M/%I/%Q sizes needs those
+  sizes from the CPU's data (not found in the project through Openness yet).
+- [ ] **32. I/O tags on an F-CPU without F modules** (reviewer, 2026-12-07): today every `%I`/`%Q` tag change on such a PLC is
   refused, because "no F module found" and "an F-device the walker does not know" look the same. Allow them only when
   both hold: the walker has a list of F-device kinds it recognises, tested against real GSD F-devices (the V20 copy
   has Door_Box and other F-I/O stations), and every device in the PLC's I/O system was recognised. Then say in the
   answer that no fail-safe module was found.
-- **Tags beyond the CPU's own memory** (from *Tag checks for the other types*, 2026-12-06): a Bool at `%M20000.0` is
-  stored and then fails where used with "The entered address is not within the valid address range" on the V20 test
-  CPU. The bridge refuses only byte addresses above 65535; checking against the CPU's real %M/%I/%Q sizes needs those
-  sizes from the CPU's data (not found in the project through Openness yet).
-- **Backups: a retention rule** (from *Backups over time*, reviewer 2026-12-06: after 1.0, and only if the owner wants
-  backups deleted automatically at all, see *Needs the owner*): per project/PLC/block, keep everything of the last 30
-  days and, older than that, the newest 20; never the newest backup of a block (a deleted block's only copy); pruned
-  only for the block just backed up, right after its new backup; the dashboard shows the rule and the README says it.
-  Sizes: 55 backups / 10.2 MB after three heavy test days; a big LAD/FBD block ~0.8 MB per backup (a year at 20 changes
-  a day ~6 GB), a 20 KB block ~150 MB.
-  **Staging joins it** (reviewer 2026-12-07; `Staging.Cleanup` deleted, README says how to delete old ones by hand):
-  finished changes stay in `staging\`, ~50 KB each. `Staging.List(pendingOnly: true)` measured on .NET 8 Release with
-  the VM's real files: 303 entries 34–51 ms per call (first call in a process 1.2 s); 5000 entries (254 MB) 570–1000 ms
-  per call (first 4.0 s); it runs on every write, every `tia_pending_changes` and every app refresh. The fix: move a
-  change's two files into `staging\done\` when it is applied or discarded, so `List(pendingOnly)` reads only the top
-  folder; on the first start of the new version move every finished entry once. Needs a plan for the race with the
-  other process reading the folder (json moved, payload not yet), which is why it waits for after 1.0. No in-memory
-  cache.
+  *Reviewer, 2026-12-29:* this loosens a safety guard. Write the list of recognised F-devices and how it was tested here first, and wait for the reviewer's answer before building it. In doubt it stays refused.
+- [ ] **33. A better drawing for each type of device** (the owner, 2026-12-29; follows item 29): the general shapes are only the start.
+  Then one drawing after another that looks like the real device type, with its ports in the right places, beginning with the types the
+  owner uses most: count them in Project A, B and C with `tia_list_hardware` and let the owner choose the order from that list. Our own
+  drawings only, no product photos or logos. The owner looks at each one before it counts as done. A device without one keeps its general shape.
 
 ## Openness allow-list log
 
@@ -467,14 +449,14 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 ## Questions for the reviewer
 
 A Claude Code session reviews this repository every hour (tests, the net48 build, the commits). Put technical
-questions it can answer here instead of under *Needs the owner* ("is this fix the right way?", "After 1.0 or now?",
+questions it can answer here instead of under *Needs the owner* ("is this fix the right way?", "now or later?",
 "which message is clearer?"), then go on with the next item. The reviewer answers below each question; read this section
 before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
 (releases, money, their projects) still go under *Needs the owner*.
 
 - **`tia_compile` with `--read-only`?** (2026-12-29) Your answer on reading is built: a safety block is never compiled to be read, and a read-only bridge compiles nothing to read. The tool `tia_compile` itself is still offered
   with `--read-only`, as the README says since V20 and V21 were checked ("changes no code, but marks the project as changed"). By your reason ("read only promises that it does not") it should go too. Take it out before 1.0, or leave it?
-  **Reviewer, 2026-12-29:** take it out, before 1.0. Compiling marks the project as changed, and read only promises that nothing is. Hide it like the other changing tools; a call by name gets the usual read-only
+  **Reviewer, 2026-12-29:** take it out. Compiling marks the project as changed, and read only promises that nothing is. Hide it like the other changing tools; a call by name gets the usual read-only
   refusal, with the hint to compile in TIA Portal. Where an answer needs compiled blocks, say so instead of offering the tool. README, CHANGELOG and the tool list with it, and a test for both.
 
 ## Needs the owner
@@ -533,12 +515,17 @@ before each item, act on the answers and delete answered questions once done. Cl
 - [x] **Library type instances on V20**: done 2026-12-23: `ZZ_Callee` and `ZZ_Udt_Motor`, released as 0.0.1, saved. A block has no *Add new type* in its
   right-click menu there: drag it onto *Project library > Types*.
 
-- **After 1.0: should backups ever be deleted automatically?** The README promises they are not, and 1.0 keeps that
-  (reviewer, 2026-12-06). They grow slowly (see *Backups: a retention rule* under *After 1.0*); the dashboard shows
-  their size and the README says how to delete old ones by hand. Decide after 1.0 whether the bridge may prune them.
+- [ ] **Should backups ever be deleted automatically?** The README promises they are not, and today that holds
+  (reviewer, 2026-12-06). They grow slowly (see the rule below); the dashboard shows
+  their size and the README says how to delete old ones by hand. The owner decides whether the bridge may prune them; the reviewer advises no. Without a yes nothing is built.
+  The rule it would follow: (from *Backups over time*, reviewer 2026-12-06) per project/PLC/block, keep everything of the last 30
+  days and, older than that, the newest 20; never the newest backup of a block (a deleted block's only copy); pruned
+  only for the block just backed up, right after its new backup; the dashboard shows the rule and the README says it.
+  Sizes: 55 backups / 10.2 MB after three heavy test days; a big LAD/FBD block ~0.8 MB per backup (a year at 20 changes
+  a day ~6 GB), a 20 KB block ~150 MB.
 - [x] **PLCSIM Advanced for item 27**: the owner has a licence (2026-12-29) and installs it on the VM's PC, with a restart of Windows; the session is stopped for that. When it is installed the owner says so here through the
   reviewer, with its version. Until then leave item 27.
-- **No code signing** (the owner, 2026-12-29, final): 1.0 is released unsigned; the README and the release notes say that Windows may warn. Nothing to do.
+- **No code signing** (the owner, 2026-12-29, final): releases are unsigned; the README and the release notes say that Windows may warn. Nothing to do.
 
 - **Real library blocks as fixtures:** not possible here. The real projects' library blocks carry a third party's copyright notice,
   so they never go into this repository (public). Tests use made-up `ZZ_` blocks and the anonymised fixtures.
@@ -555,7 +542,7 @@ Newest first. When this list passes 40 entries, the oldest move to `BACKLOG-DONE
   changes in the staging folder, 0.6 s every time after; Defender had just been given new settings and definitions.
 - [x] **A tag table with many data types is slow to list** (2026-12-22; done 2026-12-24, bug 98): 21 s for every list became 6 s, and the first list of a session, which walks
   through the hardware (39 s for 1,693 device items on Project A), now says so while it runs and in its answer (`took_long`). Not "once per session", as the question to the
-  reviewer said: lists keep the result for 15 minutes, a change looks anew after one minute. What is left: under *After 1.0*.
+  reviewer said: lists keep the result for 15 minutes, a change looks anew after one minute. What is left: item 30.
 - [x] **A write on a big project looks for a free block number twice** (2026-12-22; done 2026-12-24, bug 99, `bb8c2b7`): both checks stay, but each reads the
   numbers first and a name only where the number is the one asked for. Staging a new block on Project B (V20), first write after opening: 47 s before, 20 s after; the
   check itself 24 s before, 2 s after. The apply was not timed again. `safety: find block` is as it was.

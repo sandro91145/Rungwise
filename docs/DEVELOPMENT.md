@@ -112,10 +112,9 @@ bridge on its own. In that VM, these rules replace the ones above where they dif
   The reviewer checks the ratings. A bug that waits also needs its backlog item. No real names there either: it is public.
 - **Real exports as fixtures:** blocks of the copy may be exported into `tests/TiaMcpBridge.Tests/Fixtures/SimaticML/` for tests,
   but anonymised (no customer, plant or person names, no IP addresses).
-- **Features before 1.0:** only those the owner put into the backlog's *Open* list (batch 4, items 15 to 27, and item 14; the owner, 2026-12-29). Otherwise fixes, tests and documentation; a new idea goes under
-  *After 1.0* in the backlog. When batch 4 is done, no new tools or features at all until 1.0.
-  **One exception (the owner, 2026-12-17):** offline mode (*Offline 1* to *Offline 6* in BACKLOG.md, design in
-  OFFLINE-MODE.md) is part of 1.0: build those new read-only tools. They are established work, not new work.
+- **No 1.0 goal, no feature freeze** (the owner, 2026-12-29: "drop 1.0, keep building"): work through *Open* in order, features and fixes alike. A new idea goes to the end of *Open*
+  with a line on what it gives the user; the reviewer and the owner set the order. One feature at a time, finished (tests on both targets, a `_Test` copy, README, CHANGELOG) before the next, so that `main` can become a
+  version at any time. A bug rated serious comes before any feature.
 - **This repository is public.** No real project, PLC, library, company or person name, no real path from the
   owner's projects, no e-mail address, in any commit (code, tests, docs, commit messages). The local guard
   (`.git\hooks`, with the words in `C:\dev\rungwise-local\private-words.txt`) refuses such a commit; never bypass it
