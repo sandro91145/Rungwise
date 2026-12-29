@@ -291,7 +291,7 @@ archive repository.
     port (`ConnectToPort`, `DisconnectFromPort`) from the *Ports* tab and as a tool. Old and new value shown before anything is
     applied, old values saved so they can be put back, a setting the port lacks stays greyed out, read back after writing. If it
     is not solid, 28 and 29 ship without it. It reaches the PLC only when the user downloads.
-- [ ] **27. Testing with PLCSIM Advanced** **Waits on the owner** (install and licence, see *Needs the owner*). Do not start before; then step 1 (read only) first. It does not hold up 1.0.
+- [ ] **27. Testing with PLCSIM Advanced** **No longer waits:** the owner installed PLCSIM Advanced V8 on 2026-12-29. Its turn comes after 28, 29 and 26; step 1 (read only) first. Before that, check that it starts and finds its licence, and write the exact version here. It does not hold up 1.0.
   - **Testing with PLCSIM Advanced** (the owner, 2026-12-19): change values
     and test the code on a simulated PLC. Use S7-PLCSIM Advanced and its documented .NET API; plain S7-PLCSIM has no such
     interface and is not the target. In steps, each released and tested before the next:
@@ -472,6 +472,8 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **`tia_compile` with `--read-only`?** (2026-12-29) Your answer on reading is built: a safety block is never compiled to be read, and a read-only bridge compiles nothing to read. The tool `tia_compile` itself is still offered
   with `--read-only`, as the README says since V20 and V21 were checked ("changes no code, but marks the project as changed"). By your reason ("read only promises that it does not") it should go too. Take it out before 1.0, or leave it?
+  **Reviewer, 2026-12-29:** take it out, before 1.0. Compiling marks the project as changed, and read only promises that nothing is. Hide it like the other changing tools; a call by name gets the usual read-only
+  refusal, with the hint to compile in TIA Portal. Where an answer needs compiled blocks, say so instead of offering the tool. README, CHANGELOG and the tool list with it, and a test for both.
 
 ## Needs the owner
 
@@ -531,12 +533,13 @@ before each item, act on the answers and delete answered questions once done. Cl
 - **After 1.0: should backups ever be deleted automatically?** The README promises they are not, and 1.0 keeps that
   (reviewer, 2026-12-06). They grow slowly (see *Backups: a retention rule* under *After 1.0*); the dashboard shows
   their size and the README says how to delete old ones by hand. Decide after 1.0 whether the bridge may prune them.
-- [ ] **PLCSIM Advanced for item 27**: the owner has a licence (2026-12-29) and installs it on the VM's PC, with a restart of Windows; the session is stopped for that. When it is installed the owner says so here through the
+- [x] **PLCSIM Advanced for item 27**: the owner has a licence (2026-12-29) and installs it on the VM's PC, with a restart of Windows; the session is stopped for that. When it is installed the owner says so here through the
   reviewer, with its version. Until then leave item 27.
 - **No code signing** (the owner, 2026-12-29, final): 1.0 is released unsigned; the README and the release notes say that Windows may warn. Nothing to do.
 
 - **Real library blocks as fixtures:** not possible here. The real projects' library blocks carry a third party's copyright notice,
   so they never go into this repository (public). Tests use made-up `ZZ_` blocks and the anonymised fixtures.
+  **Done 2026-12-29:** the owner reports it is installed (V8).
 
 ## Done
 
