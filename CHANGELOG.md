@@ -1,5 +1,8 @@
 # Unreleased
 
+**Fewer false alarms about open inputs.** An interlock or release input that nobody wired is named under *Worth a look* only when the other calls can really behave differently. A call that passes just its own instance DB's value, or a constant equal to
+the start value, counts as open. How many were left out, and why, stays in the answer; a safety block's input is never left out. The comment on the input stands beside the finding.
+
 **A button that cleans up old backups.** *Clean up old backups...* in the dashboard's *Backups* tab shows how many backups and how much space would go and stay, and deletes only after you say yes; the default is *No*. Everything of the
 last 30 days stays, of the older ones the newest 20 of each block, and always the newest one. Nothing is ever deleted by itself, and Claude cannot do it.
 
