@@ -140,7 +140,7 @@ namespace TiaMcpBridge.Tia
             WhatChanged.Object(plan.Name, true);
             Safety.ForgetIo(project);
             var answer = new Dictionary<string, object> { ["added"] = true, ["station"] = plan.Station, ["module"] = Described(plan) };
-            var addresses = Hardware.ModulesOf(device).Where(m => Same(Late.Str(m.Item, "Name"), plan.Name) && m.Slot == plan.Slot.ToString(CultureInfo.InvariantCulture)).SelectMany(Hardware.Addresses).ToList();
+            var addresses = Hardware.ModulesOf(device).Where(m => Same(Late.Str(m.Item, "Name"), plan.Name) && m.Slot == plan.Slot.ToString(CultureInfo.InvariantCulture)).SelectMany(m => Hardware.Addresses(m)).ToList();
             if (addresses.Count > 0) answer["addresses"] = addresses;
             else answer["addresses_note"] = "No I/O addresses yet: a distributed station gets them when it is assigned to an IO system.";
             answer["other_modules"] = "unchanged, with their addresses";
