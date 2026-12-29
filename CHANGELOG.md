@@ -34,6 +34,9 @@ differ, a station left out of the topology, monitoring on for only some ports. O
 **The ports of a device, to press on.** The app has a *Ports* button: pick a device, press a port on its drawing, and its settings and what is worth a look stand next to it; *Go to the partner* follows the
 cable. The drawings are general shapes, not pictures of the product. It reads the devices one after the other in the background, can be stopped, and changes nothing.
 
+**What is still used is no longer deleted by mistake.** `tia_delete_block` and `tia_delete_tag_table` refuse and name the users, unless you want it anyway (`allow_in_use=true`; the review page then says so).
+A user that itself waits to be deleted or replaced does not count. When something cannot be read, the answer says "could not look everywhere" instead of "no known uses". The first delete in a project builds the cross-reference index (about a minute for 1000 objects).
+
 **Opening a project archive.** `tia_open_project` also takes a `.zap17` to `.zap21` file, with `retrieve_to`: a new or empty folder that you name. The archive itself is not changed.
 Before TIA Portal starts to unpack, the bridge checks that the folder is empty, that the archive is whole, that there is room, and that no path gets too long. An older version's archive is only upgraded when you ask for it.
 

@@ -317,12 +317,13 @@ machine without TIA Portal*.
 - **Safeguard:** `tia_write_source` refuses replacements that would lose work. That covers a LAD/FBD/GRAPH/STL block rewritten as SCL (for example Main/OB1), FC ↔ FB, know-how protected blocks and a block number that is already taken. Claude has to ask you first.
 - **Nothing is replaced or deleted without a backup:** when a block cannot be backed up (for example a LAD block that does not compile), `tia_write_source`, `tia_import_xml`, `tia_restore_backup` and `tia_delete_block` refuse and change nothing.
 - **A block you have open in TIA Portal's editor** can still be changed by Claude. TIA Portal does not refuse it: it closes the editor without a message (seen on V20). The bridge reads the block as it stands in the editor, so edits you have not saved are in what Claude reads and in the backup. Changing single networks keeps your other edits; replacing or deleting the block takes them with it, and *Restore* brings them back. In review mode nothing happens to your editor until you click *Apply*.
-- **Safety parameters, only after you agreed:** three parameters lift a refusal. Claude may set one only after you explicitly said yes to exactly that, never on its own:
+- **Safety parameters, only after you agreed:** four parameters lift a refusal. Claude may set one only after you explicitly said yes to exactly that, never on its own:
 
   | Parameter | Tools | What it allows |
   |---|---|---|
   | `allow_language_change` | `tia_write_source` | Replacing an existing LAD/FBD/GRAPH/STL block with SCL: its networks are lost. |
   | `allow_without_backup` | `tia_write_source`, `tia_import_xml`, `tia_restore_backup`, `tia_delete_block` | Replacing or deleting a block of which no backup can be made: its current version is lost for good. |
+  | `allow_in_use` | `tia_delete_block`, `tia_delete_tag_table` | Deleting something that is still used: the blocks that use it no longer compile until it is back. |
   | `allow_other_project` | `tia_restore_backup` | Restoring a backup taken in another project, another copy of this one, or another PLC. |
 
   None of them reaches the safety program: fail-safe blocks and tags stay refused.

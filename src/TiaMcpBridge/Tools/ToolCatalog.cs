@@ -367,17 +367,16 @@ Rules:
                     Name = "tia_delete_block",
                     Title = "Delete block",
                     Description = "Deletes a block or PLC data type. Only use this when the user explicitly asked for it. A backup is taken first (XML, or the " +
-                                  "source of a block TIA Portal cannot export); without one nothing is deleted. Blocks that use it stop compiling: when unsure " +
-                                  "whether anything uses it, call tia_find_references first. The answer names the known uses, if the cross-reference index was " +
-                                  "built before.",
+                                  "source of a block TIA Portal cannot export); without one nothing is deleted. Refused while something still uses it.",
                     Writes = true,
                     Destructive = true,
                     InputSchema = new Schema()
                         .Str("name", "Block or PLC data type name.", true)
                         .Str("plc", PlcArg)
+                        .Bool("allow_in_use", "Delete although it is still used. ONLY when the user wants that.", false)
                         .Bool("allow_without_backup", "Delete even when no backup can be made (e.g. a broken LAD block). ONLY after the user explicitly agreed to lose it for good.", false)
                         .Build(),
-                    Handler = a => PlcOps.DeleteBlock(s, s.ResolvePlc(a.Str("plc")), a.Str("name", true), Staging.ReviewMode, a.Bool("allow_without_backup", false)),
+                    Handler = a => PlcOps.DeleteBlock(s, s.ResolvePlc(a.Str("plc")), a.Str("name", true), Staging.ReviewMode, a.Bool("allow_without_backup", false), a.Bool("allow_in_use", false)),
                 },
                 new Tool
                 {
@@ -512,12 +511,12 @@ Rules:
             {
                 Name = "tia_delete_tag_table",
                 Title = "Delete a tag table",
-                Description = "Deletes a PLC tag table with all its tags (not the default tag table) after an XML backup (tia_restore_backup). Blocks that " +
-                              "use its tags stop compiling: when unsure whether anything uses them, call tia_find_references first. The answer names the " +
-                              "known uses, if the cross-reference index was built before.",
+                Description = "Deletes a PLC tag table with all its tags (not the default tag table) after an XML backup (tia_restore_backup). " +
+                              "Refused while something still uses its tags.",
                 Writes = true,
-                InputSchema = new Schema().Str("table", "Name of the tag table.", true).Str("plc", PlcArg).Build(),
-                Handler = a => PlcOps.DeleteTagTable(s, s.ResolvePlc(a.Str("plc")), a.Str("table", true), Staging.ReviewMode),
+                InputSchema = new Schema().Str("table", "Name of the tag table.", true).Str("plc", PlcArg)
+                    .Bool("allow_in_use", "Delete although its tags are still used. ONLY when the user wants that.", false).Build(),
+                Handler = a => PlcOps.DeleteTagTable(s, s.ResolvePlc(a.Str("plc")), a.Str("table", true), Staging.ReviewMode, a.Bool("allow_in_use", false)),
             });
             all.Add(new Tool
             {

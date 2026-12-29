@@ -48,6 +48,8 @@ namespace TiaMcpBridge.Tia
             [JsonPropertyName("backup")] public string Backup { get; set; }             // restore: backup id
             [JsonPropertyName("allow_language_change")] public bool AllowLanguageChange { get; set; }
             [JsonPropertyName("allow_without_backup")] public bool AllowWithoutBackup { get; set; }
+            /// <summary>A delete the user wants although it is still used. A change staged before 2026-12-29 has it in its summary only.</summary>
+            [JsonPropertyName("allow_in_use")] public bool AllowInUse { get; set; }
             [JsonPropertyName("allow_other_project")] public bool AllowOtherProject { get; set; }   // restore: allowed from another project or PLC
             /// <summary>tia_write_source: the number asked for, and whether to compile after Apply (null in changes staged before: compile).</summary>
             [JsonPropertyName("number")] public int? Number { get; set; }
@@ -796,9 +798,9 @@ namespace TiaMcpBridge.Tia
                         result = PlcOps.WriteTags(session, plc, item.Table, JsonNode.Parse(payload) as JsonArray);
                         break;
                     case Kinds.Delete:
-                        result = item.XmlKind == "tagtable" ? PlcOps.DeleteTagTable(session, plc, item.Targets.FirstOrDefault())
+                        result = item.XmlKind == "tagtable" ? PlcOps.DeleteTagTable(session, plc, item.Targets.FirstOrDefault(), allowInUse: InUseAllowed(item), applying: true)
                                : item.XmlKind == "folder" ? PlcOps.DeleteFolder(session, plc, item.Targets.FirstOrDefault())
-                               : PlcOps.DeleteBlock(session, plc, item.Targets.FirstOrDefault(), allowWithoutBackup: item.AllowWithoutBackup);
+                               : PlcOps.DeleteBlock(session, plc, item.Targets.FirstOrDefault(), allowWithoutBackup: item.AllowWithoutBackup, allowInUse: InUseAllowed(item), applying: true);
                         break;
                     case Kinds.Restore:
                         result = PlcOps.RestoreBackup(session, plc, item.Backup, allowOtherProject: item.AllowOtherProject, allowWithoutBackup: item.AllowWithoutBackup);
@@ -856,6 +858,32 @@ namespace TiaMcpBridge.Tia
             }
             Forget(marker);
             return result;
+        }
+
+        /// <summary>Staged before the refusal was there, a delete named its uses in the summary the user saw on the review page: that stays enough.</summary>
+        static bool InUseAllowed(Item item) => item.AllowInUse || (item.Summary ?? "").Contains(" · known uses: ");
+
+        /// <summary>
+        /// Of these users of some names (blocks, or "tag table " and its name): those that no longer use them once the waiting changes are
+        /// applied, because they are deleted, or replaced by a version that does not mention any of the names.
+        /// </summary>
+        internal static List<string> GoneAfter(PlcRef plc, List<string> users, List<string> names)
+        {
+            var pending = Pending(plc).ToList();
+            return users.Where(user =>
+            {
+                const string table = "tag table ";
+                var isTable = user.StartsWith(table, StringComparison.OrdinalIgnoreCase);
+                var name = isTable ? user.Substring(table.Length) : user;
+                var last = pending.LastOrDefault(i => (i.XmlKind == "tagtable") == isTable && i.XmlKind != "folder" && i.Kind != Kinds.Tags && i.Kind != Kinds.Restore &&
+                                                      i.Targets.Contains(name, StringComparer.OrdinalIgnoreCase));
+                if (last == null) return false;
+                if (last.Kind == Kinds.Delete) return true;
+                string text;
+                try { text = Payload(last); } catch (Exception e) { Log.Warn("Pending change " + last.Id + " not read: " + e.Message); return false; }
+                return !string.IsNullOrEmpty(text) && !names.Any(n => text.IndexOf(n, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                                                      text.IndexOf(System.Security.SecurityElement.Escape(n), StringComparison.OrdinalIgnoreCase) >= 0);
+            }).ToList();
         }
 
         /// <summary>

@@ -1630,39 +1630,67 @@ namespace TiaMcpBridge.Tia
         }
 
         /// <summary>
-        /// What the cross-reference index knows about who uses what is about to be deleted, after re-reading the blocks changed
-        /// since it was built, for the answer and the staged change's summary. Never builds it (a minute on a big project): says so.
+        /// Refuses to delete what is still used, or what could not be checked (backlog item 22), unless the user wants it anyway
+        /// (allowInUse); else gives what the answer and the staged change's summary say about the uses. Brings the cross-reference index
+        /// up to date first, or builds it. A user that waits to be deleted itself, or to be replaced by a version that no longer names it,
+        /// does not count when the delete is staged; when it is applied, it must have gone first.
         /// </summary>
-        internal static string KnownUsesNote(TiaSession session, PlcRef plc, IEnumerable<string> names, string self)
+        /// <param name="applying">A staged delete is being applied: nobody can pass allow_in_use there.</param>
+        static string RefuseInUse(TiaSession session, PlcRef plc, string what, string self, List<string> names, bool allowInUse, bool review, bool applying)
         {
             XrefIndex.KnownUses known;
             try { known = XrefIndex.Known(session, plc, names, self); }
-            catch (Exception e) { Log.Warn("Known uses not read: " + e.Message); known = null; }
-            if (known == null) return "uses not checked (the cross-reference index of this project is not built yet): tia_find_references lists them";
-            var at = known.Built.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
-            var when = known.Refreshed
-                ? "cross-reference index, brought up to date " + at
-                : "cross-reference index of " + at + ", could not be brought up to date; blocks changed since then are not in it";
-            if (known.UsedBy.Count == 0) return "no known uses (" + when + ")";
-            var shown = string.Join(", ", known.UsedBy.Take(10)) + (known.UsedBy.Count > 10 ? " and " + (known.UsedBy.Count - 10) + " more" : "");
-            return "known uses: " + shown + " (" + when + "). They will not compile until it is back: tia_restore_backup brings it back";
+            catch (Exception e) when (!(e is OutOfMemoryException)) { Log.Warn("Known uses not read: " + e.Message); known = null; }
+            var anyway = applying ? "Discard this change; if the user wants it deleted anyway, ask Claude to delete it although it is still used."
+                                  : "Only if the user wants it deleted anyway, call again with allow_in_use=true.";
+            if (known == null || !known.Refreshed)
+            {
+                var old = known == null || known.UsedBy.Count == 0 ? "" : " Known from " + At(known) + ": used by " + FirstTen(known.UsedBy) + ".";
+                if (!allowInUse)
+                    throw new UserError("Nothing was deleted: the bridge could not check whether " + what + " is still used: the list of who uses what could not be " +
+                                        (known == null ? "made" : "brought up to date") + "." + old + " Look at tia_status and try again. " + anyway);
+                return "uses not checked, deleted anyway as asked." + old;
+            }
+            var when = "cross-reference index, brought up to date " + At(known);
+            var users = known.UsedBy;
+            var going = users.Count == 0 ? new List<string>() : Staging.GoneAfter(plc, users, names);
+            var left = review ? users.Where(u => !going.Contains(u, StringComparer.OrdinalIgnoreCase)).ToList() : users;
+            if (left.Count > 0 && !allowInUse)
+            {
+                var onlyInstances = left.All(u => known.Instances.Contains(u, StringComparer.OrdinalIgnoreCase));
+                var hint = !review && left.All(u => going.Contains(u, StringComparer.OrdinalIgnoreCase)) ? "The pending changes of " + FirstTen(left) + " take these uses away: apply them first. "
+                         : onlyInstances ? (left.Count == 1 ? "That is its instance DB: delete the DB first, if nothing uses it. " : "These are its instance DBs: delete them first, if nothing uses them. ")
+                         : "They would not compile any more. tia_find_references shows each place; change those first. ";
+                throw new UserError("Nothing was deleted: " + what + " is still used by " + FirstTen(left) + " (" + when + "). " + hint + anyway,
+                                    new Dictionary<string, object> { ["used_by"] = left.Take(100).ToList(), ["used_by_count"] = left.Count });
+            }
+            if (left.Count > 0) return "STILL USED, deleting it anyway was asked for; known uses: " + FirstTen(left) + " (" + when + "). They will not compile until it is back: tia_restore_backup brings it back";
+            var waiting = users.Count > 0 ? "; " + FirstTen(users) + " used it, and a pending change takes that away" : "";
+            return known.NotRead.Count == 0
+                ? "no known uses (" + when + waiting + "; HMI and calls by number are not in it)"
+                : "no use found, but could not look everywhere: " + string.Join("; ", XrefIndex.NotIndexed(known.NotRead)) + " (" + when + waiting + "; HMI and calls by number are not in it)";
         }
+
+        static string At(XrefIndex.KnownUses known) => known.Built.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+        static string FirstTen(List<string> names) => string.Join(", ", names.Take(10)) + (names.Count > 10 ? " and " + (names.Count - 10) + " more" : "");
 
         /// <summary>
         /// Deletes a block or type after a backup: an XML export, or, when TIA Portal cannot export it (a block that does not compile),
         /// its generated SCL/DB/UDT/STL source. Without any backup only when the user explicitly allowed it (allowWithoutBackup).
         /// </summary>
-        public static object DeleteBlock(TiaSession session, PlcRef plc, string name, bool review = false, bool allowWithoutBackup = false)
+        public static object DeleteBlock(TiaSession session, PlcRef plc, string name, bool review = false, bool allowWithoutBackup = false, bool allowInUse = false, bool applying = false)
         {
             var found = RequireBlockOrType(plc, name);
             Safety.RefuseExisting(plc, name, "deletes");
             var info = Describe(found);
-            var uses = KnownUsesNote(session, plc, new[] { (string)info["name"] }, (string)info["name"]);
+            var uses = RefuseInUse(session, plc, info["kind"] + " '" + info["name"] + "'", (string)info["name"], new List<string> { (string)info["name"] }, allowInUse, review, applying);
             if (review)
                 return Staging.Staged(Staging.Stage(session, plc, "tia_delete_block", Staging.Kinds.Delete, "", i =>
                 {
                     i.Targets = new List<string> { (string)info["name"] };
                     i.AllowWithoutBackup = allowWithoutBackup;
+                    i.AllowInUse = allowInUse;
                     i.Summary = "delete " + info["kind"] + " " + info["name"] + (allowWithoutBackup ? " (without a backup if none can be made)" : "") + " · " + uses;
                 }));
             var backup = Backup(session, plc, found, "before tia_delete_block", out var failure);
@@ -1688,7 +1716,7 @@ namespace TiaMcpBridge.Tia
         }
 
         /// <summary>Deletes a tag table (not the default one), after an XML backup of it.</summary>
-        public static object DeleteTagTable(TiaSession session, PlcRef plc, string table, bool review = false)
+        public static object DeleteTagTable(TiaSession session, PlcRef plc, string table, bool review = false, bool allowInUse = false, bool applying = false)
         {
             if (string.IsNullOrWhiteSpace(table)) throw new UserError("'table' is required.");
             var target = Walk(TagRoot(plc), "TagTables", "").Select(x => x.item)
@@ -1698,12 +1726,13 @@ namespace TiaMcpBridge.Tia
             if (Late.TryGet(target, "IsDefault") is bool d && d) throw new UserError("The default tag table cannot be deleted: TIA Portal always keeps it. Nothing was deleted.");
             var count = Late.Items(Late.TryGet(target, "Tags")).Count;
             RefuseSafetyTags(session, plc, Enumerable.Empty<(string, string, string)>(), name, "deletes");
-            var uses = KnownUsesNote(session, plc, Late.Items(Late.TryGet(target, "Tags")).Select(t => Late.Str(t, "Name")), "tag table " + name);
+            var uses = RefuseInUse(session, plc, "tag table '" + name + "'", "tag table " + name, Late.Items(Late.TryGet(target, "Tags")).Select(t => Late.Str(t, "Name")).ToList(), allowInUse, review, applying);
             if (review)
                 return Staging.Staged(Staging.Stage(session, plc, "tia_delete_tag_table", Staging.Kinds.Delete, "", i =>
                 {
                     i.Targets = new List<string> { name };
                     i.XmlKind = "tagtable";
+                    i.AllowInUse = allowInUse;
                     i.Summary = "delete tag table " + name + " (" + count + (count == 1 ? " tag)" : " tags)") + " · " + uses;
                 }));
             Backups.Entry backup;

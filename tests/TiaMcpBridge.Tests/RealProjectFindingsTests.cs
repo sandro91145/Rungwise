@@ -463,7 +463,7 @@ namespace TiaMcpBridge.Tests
             Staging.Forced = true;
             try
             {
-                var staged = Call("tia_delete_block", new JsonObject { ["name"] = "ZZ_T" })!.ToJsonString();                 // the delete check's known uses
+                var staged = Call("tia_delete_block", new JsonObject { ["name"] = "ZZ_T", ["allow_in_use"] = true })!.ToJsonString();                 // the delete check's known uses
                 Assert.Contains("ZZ_New_Fc", staged);
                 Assert.DoesNotContain("ZZ_Old_Fc", staged);
             }

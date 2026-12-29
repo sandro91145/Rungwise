@@ -99,18 +99,15 @@ namespace TiaMcpBridge.Tests
             Call("tia_write_tags", new JsonObject { ["table"] = "ZZ_Io", ["tags"] = new JsonArray(new JsonObject { ["name"] = "DI_PumpFault", ["data_type"] = "Bool", ["address"] = "%I0.0" }) });
             Call("tia_write_tags", new JsonObject { ["table"] = "ZZ_Spare", ["tags"] = new JsonArray(new JsonObject { ["name"] = "ZZ_Unused", ["data_type"] = "Bool", ["address"] = "%M0.0" }) });
 
-            // the index is not built: it is not built now either (a minute on a big project)
+            // the index is not built yet: it is built for this (until 2026-12-29 the answer only said "uses not checked")
             var spare = Call("tia_delete_block", new JsonObject { ["name"] = "Spare" })!;
-            Assert.StartsWith("uses not checked", spare["uses"]!.GetValue<string>());
-            Assert.Contains("tia_find_references", spare["uses"]!.GetValue<string>());
-            Assert.Empty(Directory.Exists(XrefIndex.Root) ? Directory.GetFiles(XrefIndex.Root, "*.json", SearchOption.AllDirectories) : new string[0]);
+            Assert.StartsWith("no known uses (cross-reference index, brought up to date ", spare["uses"]!.GetValue<string>());
+            Assert.NotEmpty(Directory.GetFiles(XrefIndex.Root, "*.json", SearchOption.AllDirectories));
 
-            Call("tia_find_references", new JsonObject { ["operand"] = "Alarms" });                    // builds the index
-
-            var alarms = Call("tia_delete_block", new JsonObject { ["name"] = "Alarms" })!["uses"]!.GetValue<string>();
-            Assert.StartsWith("known uses: Motor, Pump (cross-reference index, brought up to date ", alarms); // members ("Alarms".Active) count
+            var alarms = Call("tia_delete_block", new JsonObject { ["name"] = "Alarms", ["allow_in_use"] = true })!["uses"]!.GetValue<string>();
+            Assert.StartsWith("STILL USED, deleting it anyway was asked for; known uses: Motor, Pump (cross-reference index, brought up to date ", alarms); // members ("Alarms".Active) count
             Assert.Contains("tia_restore_backup", alarms);
-            Assert.StartsWith("known uses: Pump ", Call("tia_delete_tag_table", new JsonObject { ["table"] = "ZZ_Io" })!["uses"]!.GetValue<string>());
+            Assert.Contains("known uses: Pump ", Call("tia_delete_tag_table", new JsonObject { ["table"] = "ZZ_Io", ["allow_in_use"] = true })!["uses"]!.GetValue<string>());
             Assert.StartsWith("no known uses (cross-reference index, brought up to date ", Call("tia_delete_tag_table", new JsonObject { ["table"] = "ZZ_Spare" })!["uses"]!.GetValue<string>());
 
             // review mode: the note is in the staged change, so the user sees it before Apply
@@ -147,9 +144,9 @@ namespace TiaMcpBridge.Tests
             JobProgress.Seen = t => { if (t != null) seen.Add(t); };
             Siemens.Engineering.FakeHooks.Changing = what => { if (what.StartsWith("delete ")) atDelete = JobProgress.Current ?? ""; };
             string uses;
-            try { uses = Call("tia_delete_block", new JsonObject { ["name"] = "ZZ_Kn_Target" })!["uses"]!.GetValue<string>(); }
+            try { uses = Call("tia_delete_block", new JsonObject { ["name"] = "ZZ_Kn_Target", ["allow_in_use"] = true })!["uses"]!.GetValue<string>(); }
             finally { JobProgress.Seen = null; Siemens.Engineering.FakeHooks.Changing = null; }
-            Assert.StartsWith("known uses: ZZ_Kn_User (cross-reference index, brought up to date ", uses);
+            Assert.Contains("known uses: ZZ_Kn_User (cross-reference index, brought up to date ", uses);
             Assert.Contains(seen, t => t.StartsWith("Bringing the cross-reference index up to date: listing "));
             Assert.Contains(seen, t => System.Text.RegularExpressions.Regex.IsMatch(t, @"^Bringing the cross-reference index up to date: \d+ objects, comparing"));
             Assert.Contains(seen, t => System.Text.RegularExpressions.Regex.IsMatch(t, @"^Bringing the cross-reference index up to date: reading 1 of 1 new or changed objects"));
@@ -254,9 +251,9 @@ namespace TiaMcpBridge.Tests
             Call("tia_add_device", new JsonObject { ["type_identifier"] = "OrderNumber:6ES7 516-3AN02-0AB0/V2.9", ["name"] = "PLC_1" });
             Call("tia_write_source", new JsonObject { ["source"] = "DATA_BLOCK \"Alarms\"\nBEGIN\nEND_DATA_BLOCK\n" });
             var uses = Call("tia_delete_block", new JsonObject { ["name"] = "Alarms" })!["uses"]!.GetValue<string>();
-            Assert.StartsWith("uses not checked (the cross-reference index of this project", uses);   // not "known uses: Motor"
+            Assert.StartsWith("no known uses (", uses);   // built for this copy; Motor uses it only in the other one
 
-            Call("tia_find_references", new JsonObject { ["operand"] = "Alarms" });                    // rebuilt for this copy
+            Call("tia_find_references", new JsonObject { ["operand"] = "Alarms" });
             Call("tia_write_source", new JsonObject { ["source"] = "DATA_BLOCK \"Alarms2\"\nBEGIN\nEND_DATA_BLOCK\n" });
             Assert.StartsWith("no known uses (", Call("tia_delete_block", new JsonObject { ["name"] = "Alarms2" })!["uses"]!.GetValue<string>());
         }

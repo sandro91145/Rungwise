@@ -597,32 +597,47 @@ namespace TiaMcpBridge.Tia
             return answer;
         }
 
-        /// <summary>The users of some names, from an index that is already built (brought up to date, never built here).</summary>
+        /// <summary>The users of some names, from the index brought up to date (or built) for it.</summary>
         internal sealed class KnownUses
         {
             public DateTime Built;
             public bool Refreshed;   // brought up to date just now (else: as it was when last built)
             public List<string> UsedBy = new List<string>();
+            /// <summary>Of these, the instance DBs that are there only because the block is an FB: "Motor_DB" of Motor.</summary>
+            public List<string> Instances = new List<string>();
+            /// <summary>What could not be read, so a use in it is not seen (know-how protected, not compiled ...).</summary>
+            public List<string> NotRead = new List<string>();
         }
 
         /// <summary>
         /// The blocks, DBs, data types and tag tables that use any of these names (a block, DB or tag; also their members), as
-        /// the index of this PLC knows them after re-reading what changed since it was built; null when it was never built (it is not built here: that
-        /// takes a minute on a big project). Uses in <paramref name="self"/> (a block name, or "tag table " and its name) itself and of locals (#name) are left out.
+        /// the index of this PLC knows them after re-reading what changed since it was built, or building it (about a minute for 1000 objects; the
+        /// progress text says so). When that fails: what an earlier index knew, or null. Uses in <paramref name="self"/> (a block name, or "tag table " and its name) itself and of locals (#name) are left out.
         /// </summary>
         public static KnownUses Known(TiaSession session, PlcRef plc, IEnumerable<string> names, string self)
         {
-            var index = Load(FilePath(Backups.ProjectName(session), plc.Label));
-            if (index == null || index.Format != CurrentFormat) return null;
-            // built from another project with this name (a copy, or the other TIA Portal version's upgrade): not this project's uses
-            if (!Staging.SameProject(index.Project, index.ProjectPath, Backups.ProjectName(session), plc.ProjectPath)) return null;
+            PlcIndex index = null;
+            var notRead = new List<string>();
             // blocks changed since it was built: a call added a minute ago must be named too (reviewer, 2026-12-07). Only the
             // changed ones are read again (7 s on the 500-block F-CPU copy with nothing changed); if that fails, what it knew
             var refreshed = false;
-            try { index = Update(session, plc).Index; refreshed = true; }
-            catch (Exception e) when (!(e is OutOfMemoryException)) { Log.Warn("Known uses: the index was not brought up to date: " + e.Message); }
+            try
+            {
+                var now = Update(session, plc);
+                index = now.Index;
+                refreshed = true;
+                notRead = now.Failed.Where(f => !f.StartsWith(self + ": ", StringComparison.OrdinalIgnoreCase)).ToList();
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                Log.Warn("Known uses: the index was not brought up to date: " + e.Message);
+                index = Load(FilePath(Backups.ProjectName(session), plc.Label));
+                // built from another project with this name (a copy, or the other TIA Portal version's upgrade): not this project's uses
+                if (index == null || index.Format != CurrentFormat || !Staging.SameProject(index.Project, index.ProjectPath, Backups.ProjectName(session), plc.ProjectPath)) return null;
+            }
             var wanted = new HashSet<string>(names.Where(n => !string.IsNullOrWhiteSpace(n)).Select(CrossReference.Normalize), StringComparer.Ordinal);
             var users = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+            var instances = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var u in index.Blocks.Values.SelectMany(b => b.Usages))
             {
                 if (u.Block == null) continue;
@@ -631,9 +646,10 @@ namespace TiaMcpBridge.Tia
                 if ((u.Operand ?? "").TrimStart().StartsWith("#", StringComparison.Ordinal)) continue;
                 var o = CrossReference.Normalize(u.Operand);
                 var cut = o.IndexOfAny(new[] { '.', '[' });
-                if (wanted.Contains(o) || (cut > 0 && wanted.Contains(o.Substring(0, cut)))) users.Add(user);
+                if (wanted.Contains(o) || (cut > 0 && wanted.Contains(o.Substring(0, cut)))) users.Add(user); else continue;
+                if (u.BlockType == "InstanceDB") instances.Add(user);
             }
-            return new KnownUses { Built = index.Updated, Refreshed = refreshed, UsedBy = users.ToList() };
+            return new KnownUses { Built = index.Updated, Refreshed = refreshed, UsedBy = users.ToList(), Instances = instances.ToList(), NotRead = notRead };
         }
 
         internal static TimeSpan RetryFailedAfter = TimeSpan.FromMinutes(10);

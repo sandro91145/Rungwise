@@ -24,11 +24,11 @@ Use it for the everyday tasks the bridge is for, on your own projects, in V20 an
   extended. Look at the compare in the app before you apply.
 - **Tags:** new tags in a table, an address changed (the table is backed up first), a tag table created.
 - **Undo:** restore a block or a tag table from a backup (*Activity & backups → Backups → Restore…*).
-- **Deleting:** a block or tag table you no longer need. The answer names its known uses from the cross-reference
-  index, brought up to date first: blocks changed since it was built are read again. On a project of 500 blocks and
-  1000 devices that took 7 s in a bridge that had listed them before, 37 s in a new one.
-  If the index was never built, the answer says the uses were not checked: ask Claude to search the references first
-  (`tia_find_references`), which builds it.
+- **Deleting:** a block or tag table you no longer need. As long as something still uses it, nothing is deleted and
+  the answer names who uses it; if you want it gone anyway, say so. To know this, the bridge brings its
+  cross-reference index up to date first: on a project of 500 blocks and 1000 devices that took 7 s in a bridge that
+  had listed them before, 37 s in a new one, and about a minute the very first time. What it cannot read (know-how
+  protected blocks, HMI) it says.
 - **Compiling:** `tia_compile` after a bigger change; give Claude the errors to fix.
 - **Offline:** an export folder of a PLC (TIA Portal's Version Control Interface), read without TIA Portal: "open the
   export in C:\Exports\Line A", "where is tag Y used there", "compare it with last month's export" (`offline_open`,
