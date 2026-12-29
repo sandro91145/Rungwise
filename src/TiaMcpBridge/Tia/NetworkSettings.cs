@@ -40,6 +40,8 @@ namespace TiaMcpBridge.Tia
         }
 
         const string Address = "Address", SubnetMask = "SubnetMask", Router = "RouterAddress", Name = "PnDeviceName", Automatic = "PnDeviceNameAutoGeneration", Converted = "PnDeviceNameConverted";
+        /// <summary>As the name: TIA Portal makes it out of the station's again. Brackets are in no device name.</summary>
+        const string MadeByTia = "(automatic)";
         static readonly string[] Watched = { Address, SubnetMask, Router, Name, Automatic, Converted, "UseRouter", "IpProtocolSelection", "PnDeviceNameSetDirectly" };
 
         public static object Set(TiaSession session, string station, string interfaceName, string ip, string mask, string name, bool review)
@@ -125,6 +127,7 @@ namespace TiaMcpBridge.Tia
             {
                 if (target[Name] == null) throw Refused(target.Where + " has no PROFINET device name.");
                 if (target["PnDeviceNameSetDirectly"] == "True") throw Refused("the PROFINET device name of " + target.Where + " is set at the device, not in the project.");
+                if (plan.Name == MadeByTia && target[Automatic] == null) throw Refused("the PROFINET device name of " + target.Where + " cannot be automatic.");
                 if (plan.Name.Length > 240 || plan.Name.Split('.').Any(l => l.Trim().Length == 0 || l.Length > 63)) throw Refused("'" + plan.Name + "' is not a PROFINET device name: at most 240 characters, and 1 to 63 between two dots.");
                 var taken = neighbours.FirstOrDefault(p => Same(p[Name], plan.Name) || Same(p[Converted], plan.Name));
                 if (taken != null) throw Refused("the PROFINET device name '" + plan.Name + "' is taken by " + taken.Where + " in the same subnet '" + target.Subnet + "'.");
@@ -151,7 +154,7 @@ namespace TiaMcpBridge.Tia
                 var same = all.Where(p => p != target && (target.Subnet == null || p.Subnet != target.Subnet) && Number(p[Address]) == ip).ToList();
                 if (same.Count > 0) notes.Add("The same address, but not in the same subnet of the project: " + PlcOps.FirstTen(same.Select(p => p.Where).ToList()) + ".");
             }
-            if (plan.Name != null && !System.Text.RegularExpressions.Regex.IsMatch(plan.Name, @"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")) notes.Add("The device gets the name as TIA Portal converts it: only small letters, digits, '-' and '.' stay as they are.");
+            if (plan.Name != null && plan.Name != MadeByTia && !System.Text.RegularExpressions.Regex.IsMatch(plan.Name, @"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")) notes.Add("The device gets the name as TIA Portal converts it: only small letters, digits, '-' and '.' stay as they are.");
             if (unread.Count > 0) notes.Add("Could not look everywhere for a taken address or name; not read: " + PlcOps.FirstTen(unread) + ".");
             return notes;
         }
@@ -169,7 +172,8 @@ namespace TiaMcpBridge.Tia
                 // the mask first: an address is judged with the mask it will have
                 if (plan.Mask != null && plan.Mask != target[SubnetMask]) Put(target, SubnetMask, plan.Mask);
                 if (plan.Ip != null && plan.Ip != target[Address]) Put(target, Address, plan.Ip);
-                if (plan.Name != null && plan.Name != target[Name])
+                if (plan.Name == MadeByTia) { if (target[Automatic] != "True") Put(target, Automatic, true); }
+                else if (plan.Name != null && plan.Name != target[Name])
                 {
                     if (target[Automatic] == "True") Put(target, Automatic, false);
                     Put(target, Name, plan.Name);
@@ -199,13 +203,14 @@ namespace TiaMcpBridge.Tia
                 ["changed"] = true, ["station"] = target.Station, ["interface"] = target.Interface,
                 ["change"] = changes.ToDictionary(c => c.what, c => (object)((c.old ?? "none") + " -> " + c.now)),
             };
-            if (plan.Name != null && written[Converted] is string converted && converted != plan.Name) answer["name_on_the_device"] = converted;
+            if (plan.Name != null && written[Converted] is string converted && converted != written[Name]) answer["name_on_the_device"] = converted;
             var notes = Notes(plan, target, all, unread);
             if (notes.Count > 0) answer["notes"] = notes;
             answer["other_interfaces"] = "unchanged (" + (all.Count - 1) + " read before and after)";
-            answer["undo"] = "Write the old values back" + (plan.Name != null && target[Automatic] == "True" ? "; the name was automatic before: the user can switch that on again in TIA Portal." : ".");
+            answer["undo"] = "Write the old values back" + (plan.Name != null && target[Automatic] == "True" ? "; the name was automatic before: profinet_name='" + MadeByTia + "'." : ".");
             answer["old_values"] = kept;
             answer["next"] = "Compile the hardware in TIA Portal. It reaches the PLC only when the user downloads it; a new device name must also be assigned to the real device.";
+            if (plan.Name == MadeByTia) answer["profinet_name"] = written[Name];
             return answer;
         }
 
@@ -224,7 +229,8 @@ namespace TiaMcpBridge.Tia
         {
             var written = now[before.IndexOf(target)];
             foreach (var (name, value) in new[] { (Address, plan.Ip), (SubnetMask, plan.Mask), (Name, plan.Name) })
-                if (value != null && written[name] != value) return "it reads back as '" + written[name] + "', not '" + value + "'";
+                if (value != null && value != MadeByTia && written[name] != value) return "it reads back as '" + written[name] + "', not '" + value + "'";
+            if (plan.Name == MadeByTia && written[Automatic] != "True") return "the name is still not automatic";
             // the converted name is the one the device gets: two different names can become the same
             if (plan.Name != null && written[Converted] is string converted)
             {
@@ -256,8 +262,10 @@ namespace TiaMcpBridge.Tia
             var now = Values(target);
             if (now[SubnetMask] != target[SubnetMask]) Put(target, SubnetMask, target[SubnetMask]);
             if (now[Address] != target[Address]) Put(target, Address, target[Address]);
-            if (now[Name] != target[Name] && now[Automatic] != "True") Put(target, Name, target[Name]);
-            if (now[Automatic] != target[Automatic]) Put(target, Automatic, target[Automatic] == "True");
+            // a name can only be written while it is not automatic: off before it, on after it
+            if (now[Automatic] == "True" && target[Automatic] != "True") Put(target, Automatic, false);
+            if (now[Name] != target[Name] && !(now[Automatic] == "True" && target[Automatic] == "True")) Put(target, Name, target[Name]);
+            if (now[Automatic] != "True" && target[Automatic] == "True") Put(target, Automatic, true);
         }
 
         static void Put(Port port, string attribute, object value) => Late.Call(port.Node, "SetAttribute", attribute, value);
@@ -327,7 +335,7 @@ namespace TiaMcpBridge.Tia
         // ---------------------------------------------------------------- small things
 
         static List<(string what, string old, string now)> Changes(Plan plan, Port target) =>
-            new[] { ("IP address", target[Address], plan.Ip), ("subnet mask", target[SubnetMask], plan.Mask), ("PROFINET device name", target[Name], plan.Name) }.Where(c => c.Item3 != null && c.Item2 != c.Item3).ToList();
+            new[] { ("IP address", target[Address], plan.Ip), ("subnet mask", target[SubnetMask], plan.Mask), ("PROFINET device name", plan.Name == MadeByTia && target[Automatic] == "True" ? MadeByTia : target[Name], plan.Name) }.Where(c => c.Item3 != null && c.Item2 != c.Item3).ToList();
 
         static UserError Refused(string why) => new UserError("Nothing was changed: " + why);
         static string Given(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();

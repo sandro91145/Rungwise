@@ -311,7 +311,7 @@ Rules:
                         .Str("interface", "E.g. X1; needed if it has several.")
                         .Str("ip", null)
                         .Str("mask", null)
-                        .Str("profinet_name", null)
+                        .Str("profinet_name", "'(automatic)': TIA Portal's own.")
                         .Build(),
                     Handler = a => NetworkSettings.Set(s, a.Str("station", true), a.Str("interface"), a.Str("ip"), a.Str("mask"), a.Str("profinet_name"), Staging.ReviewMode),
                 },

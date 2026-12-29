@@ -58,6 +58,24 @@ static class UndoProbe
         return 0;
     }
 
+    /// <summary>The hardware of one station, also one in "ungrouped devices"; only in a _Test project, never saved here.</summary>
+    internal static int CompileStation(int pid, string version, string station)
+    {
+        Load(version);
+        dynamic process = ((IEnumerable)ApiType("Siemens.Engineering.TiaPortal").GetMethod("GetProcesses", Type.EmptyTypes).Invoke(null, null)).Cast<object>().FirstOrDefault(p => ((dynamic)p).Id == pid)
+            ?? throw new InvalidOperationException("No TIA Portal " + version + " process " + pid + ".");
+        using (IDisposable attached = process.Attach())
+        {
+            dynamic project = ((IEnumerable)((dynamic)attached).Projects).Cast<object>().First();
+            string path = project.Path.FullName;
+            if (path.IndexOf("_Test", StringComparison.OrdinalIgnoreCase) < 0) throw new InvalidOperationException("Refused: only projects whose path contains _Test.");
+            var device = ((IEnumerable)project.Devices).Cast<object>().Concat(((IEnumerable)project.UngroupedDevicesGroup.Devices).Cast<object>()).FirstOrDefault(d => ((dynamic)d).Name == station)
+                ?? throw new InvalidOperationException("No station '" + station + "'.");
+            Compile(device, station);
+        }
+        return 0;
+    }
+
     internal static Type ApiType(string name) => Api.Select(a => a.GetType(name, false)).FirstOrDefault(t => t != null) ?? throw new InvalidOperationException("No type " + name + ".");
 
     static void Compile(object device, string when)

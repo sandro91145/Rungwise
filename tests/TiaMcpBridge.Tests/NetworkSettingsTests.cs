@@ -109,7 +109,7 @@ namespace TiaMcpBridge.Tests
             Assert.Equal("192.168.0.2 -> 192.168.0.20", done["change"]!["IP address"]!.GetValue<string>());
             Assert.Equal("et_1 -> Conveyor_1", done["change"]!["PROFINET device name"]!.GetValue<string>());
             Assert.Equal("conveyorxb1", done["name_on_the_device"]!.GetValue<string>());
-            Assert.Contains("automatic before", done["undo"]!.GetValue<string>());
+            Assert.Contains("automatic before: profinet_name='(automatic)'", done["undo"]!.GetValue<string>());
             Assert.Contains("3 read before and after", done["other_interfaces"]!.GetValue<string>());
             Assert.Contains("only when the user downloads", done["next"]!.GetValue<string>());
             var kept = JsonNode.Parse(File.ReadAllLines(done["old_values"]!.GetValue<string>()).Single())!;
@@ -202,6 +202,22 @@ namespace TiaMcpBridge.Tests
             var again = Set(Args("ET_1", ip: "192.168.0.21"));
             Call("tia_apply_pending_change", new JsonObject { ["id"] = again["pending_change"]!["id"]!.GetValue<string>() });
             Assert.Equal("192.168.0.21", et1.Attributes["Address"]);
+        }
+
+        [Fact]
+        public void An_automatic_name_comes_back_completely()
+        {
+            var before = All();
+            Refused("has these settings already", Args("ET_1", name: "(automatic)"));
+            Set(Args("ET_1", ip: "192.168.0.20", name: "Conveyor_1"));
+            var back = Set(Args("ET_1", ip: "192.168.0.2", name: "(automatic)"));
+            Assert.Equal(before, All());
+            Assert.Equal("et_1", back["profinet_name"]!.GetValue<string>());
+            Assert.Equal("Conveyor_1 -> (automatic)", back["change"]!["PROFINET device name"]!.GetValue<string>());
+            Assert.Null(back["notes"]);
+            Set(Args("ET_1", name: "conveyor-1"));
+            et1.Attributes["Automatic name (tests)"] = "et_2";                                      // what TIA Portal would make is taken: seen after writing
+            Refused("it is the name of 'ET_2' X1", Args("ET_1", name: "(automatic)"));
         }
 
         [Fact]
