@@ -14,6 +14,8 @@ namespace TiaMcpBridge.Viewer
         /// <summary>What is plugged in beside the head, by slot.</summary>
         public List<ModulePicture> Modules = new List<ModulePicture>();
         public List<PortPicture> Ports = new List<PortPicture>();
+        /// <summary>What the drawing leaves out, in words; null when nothing.</summary>
+        public string Note;
     }
 
     internal sealed class ModulePicture
@@ -31,13 +33,16 @@ namespace TiaMcpBridge.Viewer
         /// <summary>"Switch_1 P3", or null when nothing is connected.</summary>
         public string Partner;
         public bool Off, Check;
+        /// <summary>Only for an IO-Link port (item 40): the master it is on, and what it is set to. It has no partner.</summary>
+        public string Master, SetTo;
+        public bool IoLink => Master != null;
         /// <summary>For the settings beside the drawing: "X1, P1R (Port_1)", where the partner is, what to check, and each setting in words.</summary>
         public string Title, PartnerKey, PartnerDevice;
         public List<string> Checks = new List<string>();
         public readonly List<(string name, string value)> Settings = new List<(string, string)>();
 
         /// <summary>For a screen reader and the tip: everything the picture says, in words.</summary>
-        public string InWords => "Port " + Label + (Partner == null ? ", free" : ", connected to " + Partner) + (Off ? ", off" : "") + (Check ? ", worth a look" : "");
+        public string InWords => IoLink ? "Port " + Label + ", set to " + SetTo : "Port " + Label + (Partner == null ? ", free" : ", connected to " + Partner) + (Off ? ", off" : "") + (Check ? ", worth a look" : "");
     }
 
     /// <summary>
@@ -71,7 +76,7 @@ namespace TiaMcpBridge.Viewer
         public string Says => Spots == null ? "General shape: on the real device the ports may be in other places." : "Drawn after the manual of " + Words + ", " + (With ?? Article) + ".";
 
         bool Fits(DevicePicture d) => d.Article != null && d.Article.StartsWith(Article, StringComparison.OrdinalIgnoreCase) &&
-            (With == null || d.Modules.Any(m => Is(m, With))) && (Spots == null || d.Ports.Count == Spots.Count && Spots.All(s => d.Ports.Count(s.Is) == 1));
+            (With == null || d.Modules.Any(m => Is(m, With))) && (Spots == null || d.Ports.Count(p => !p.IoLink) == Spots.Count && Spots.All(s => d.Ports.Count(s.Is) == 1));
 
         internal static bool Is(ModulePicture module, string article) => (module.Article ?? "").IndexOf(article, StringComparison.OrdinalIgnoreCase) >= 0;
 
@@ -171,6 +176,8 @@ namespace TiaMcpBridge.Viewer
         public readonly List<Box> Rails = new List<Box>();
         public readonly List<(ModulePicture module, Box box)> Modules = new List<(ModulePicture, Box)>();
         public readonly List<(PortPicture port, Box box)> Ports = new List<(PortPicture, Box)>();
+        /// <summary>One body per IO-Link master, below the device: where its sockets are on the real one is not known.</summary>
+        public readonly List<(string name, Box box)> Masters = new List<(string, Box)>();
         public float Width, Height;
         /// <summary>The device's name: on the general shapes in the head, under a drawn article, whose front has no room for it.</summary>
         public Box Title;
@@ -182,7 +189,8 @@ namespace TiaMcpBridge.Viewer
         {
             var shape = DeviceShape.For(device);
             var layout = new DeviceLayout { Device = device, Shape = shape };
-            var count = device.Ports.Count;
+            var network = device.Ports.Where(p => !p.IoLink).ToList();
+            var count = network.Count;
             var perRow = Math.Max(1, count > 16 ? Math.Max(8, shape.PortsPerRow) : count > 8 ? Math.Max(6, shape.PortsPerRow) : shape.PortsPerRow);
             var rows = (count + perRow - 1) / perRow;
             var inRow = Math.Min(perRow, Math.Max(count, 1));
@@ -196,7 +204,7 @@ namespace TiaMcpBridge.Viewer
             if (shape.Spots != null)
             {
                 layout.Head = new Box(Margin, top, width = shape.Width, height = shape.Height);
-                foreach (var spot in shape.Spots) layout.Ports.Add((device.Ports.First(spot.Is), layout.OnFront(spot.Box)));
+                foreach (var spot in shape.Spots) layout.Ports.Add((network.First(spot.Is), layout.OnFront(spot.Box)));
                 count = 0;
             }
 
@@ -205,7 +213,7 @@ namespace TiaMcpBridge.Viewer
             {
                 var row = i / perRow;
                 var left = Margin + (width - (inRow * PortW + (inRow - 1) * Gap)) / 2;
-                layout.Ports.Add((device.Ports[i], new Box(left + (i - row * perRow) * (PortW + Gap), top + height - Pad - (rows - row) * (PortH + Gap) + Gap, PortW, PortH)));
+                layout.Ports.Add((network[i], new Box(left + (i - row * perRow) * (PortW + Gap), top + height - Pad - (rows - row) * (PortH + Gap) + Gap, PortW, PortH)));
             }
 
             var front = shape.With == null ? null : device.Modules.First(m => DeviceShape.Is(m, shape.With));
@@ -218,13 +226,35 @@ namespace TiaMcpBridge.Viewer
                 layout.Rail(modules.Skip(i).Take(ModulesPerRail), Margin, y, ModuleH);
                 y += ModuleH + RailGap;
             }
-            var bodies = layout.Rails.Concat(new[] { layout.Head }).ToList();
+            layout.BelowTheDevice(device.Ports.Where(p => p.IoLink).ToList(), y);
+            var bodies = layout.Rails.Concat(layout.Masters.Select(m => m.box)).Concat(new[] { layout.Head }).ToList();
             layout.Width = bodies.Max(b => b.Right) + Depth + Margin;
             layout.Height = bodies.Max(b => b.Bottom) + Margin;
             if (shape.Spots == null) return layout;
             layout.Title = new Box(Margin, layout.Head.Bottom + 8, layout.Width - 2 * Margin, 22);
             layout.Height = Math.Max(layout.Height, layout.Title.Bottom + Margin);
             return layout;
+        }
+
+        const int SocketsPerRow = 8;
+        const float MasterTop = 34, MasterW = 190, MastersW = 760;
+
+        void BelowTheDevice(List<PortPicture> ports, float y)
+        {
+            float x = Margin, tallest = 0;
+            foreach (var master in ports.GroupBy(p => p.Master))
+            {
+                var all = master.ToList();
+                var inRow = Math.Min(all.Count, SocketsPerRow);
+                var w = Math.Max(MasterW, 2 * Pad + inRow * PortW + (inRow - 1) * Gap);
+                var h = MasterTop + (all.Count + SocketsPerRow - 1) / SocketsPerRow * (PortH + Gap) + 4;
+                if (x > Margin && x + w > Margin + MastersW) { x = Margin; y += tallest + RailGap; tallest = 0; }
+                Masters.Add((master.Key, new Box(x, y, w, h)));
+                for (var i = 0; i < all.Count; i++)
+                    Ports.Add((all[i], new Box(x + Pad + i % SocketsPerRow * (PortW + Gap), y + MasterTop + i / SocketsPerRow * (PortH + Gap), PortW, PortH)));
+                x += w + Depth + Gap;
+                tallest = Math.Max(tallest, h);
+            }
         }
 
         void Rail(IEnumerable<ModulePicture> modules, float x, float y, float height)

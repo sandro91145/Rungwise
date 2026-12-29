@@ -37,7 +37,7 @@ namespace TiaMcpBridge.Tia
 
         public static Dictionary<string, object> List(TiaSession session, string station, bool onlyToCheck, int? from, int? limit)
         {
-            var answer = new Dictionary<string, object> { ["note"] = "From the project, not the real cables: no online values, no diagnostics. IO-Link ports are left out." };
+            var answer = new Dictionary<string, object> { ["note"] = "From the project, not the real cables: no online values, no diagnostics." };
             if (OpennessRuntime.FindType(OpennessNames.NetworkPort) == null)
             {
                 answer["ports"] = Hardware.NotAvailable + ": this TIA Portal version does not offer ports to programs";
@@ -48,6 +48,8 @@ namespace TiaMcpBridge.Tia
             var ports = new List<Port>();
             var without = new List<string>();
             var notRead = new List<string>();
+            var masters = new List<(string station, IoLink.Master master)>();
+            var unread = new List<string>();
             var before = JobProgress.Current;
             try
             {
@@ -56,7 +58,10 @@ namespace TiaMcpBridge.Tia
                     var name = Late.Str(device, "Name");
                     var row = new Dictionary<string, object>();
                     var found = new List<Port>();
-                    Hardware.Guarded(row, () => found = Of(device));
+                    var links = new IoLink.Found();
+                    Hardware.Guarded(row, () => { found = Of(device); links = IoLink.Of(device); });
+                    masters.AddRange(links.Masters.Select(m => (name, m)));
+                    unread.AddRange(links.Unread.Select(u => name + ", " + u));
                     if (row.TryGetValue("not_read", out var why)) notRead.Add(name + ": " + why);
                     else if (found.Count == 0) without.Add(name);
                     ports.AddRange(found);
@@ -89,7 +94,13 @@ namespace TiaMcpBridge.Tia
             var full = !whole || all.Count == 1;
             answer["ports"] = shown.Select(p => Describe(p, full)).ToList();
             if (rows.Count > 0) Hardware.LeftOut(answer, "ports", first, shown.Count, rows.Count);
-            if (!full && shown.Count > 0) answer["more"] = "station='<name>' gives every setting of that station's ports.";
+            if (!onlyToCheck && masters.Count > 0)
+            {
+                answer["io_link"] = masters.Select(m => IoLink.Describe(m.station, m.master, full)).ToList();
+                answer["io_link_note"] = "sub_slot is TIA Portal's number; the number printed at the socket can differ.";
+            }
+            if (!onlyToCheck && unread.Count > 0) answer["io_link_not_read"] = unread;
+            if (!full && shown.Count > 0) answer["more"] = "station='<name>' gives every setting of that station's ports, IO-Link too.";
             return answer;
         }
 

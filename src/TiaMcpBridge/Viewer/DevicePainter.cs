@@ -65,8 +65,15 @@ namespace TiaMcpBridge.Viewer
                             for (var i = 0; i < 3; i++) g.DrawLine(text, screen.X + 14, screen.Y + 24 + i * 22, screen.X + 14 + screen.W * new[] { .45f, .3f, .38f }[i], screen.Y + 24 + i * 22);
                     }
 
+                    foreach (var (master, box) in layout.Masters)
+                    {
+                        Body(g, box, front, top, side, line);
+                        g.DrawString("IO-Link: " + master, small, inkBrush, Rect(box.X + 12, box.Y + 10, box.W - 20, 18), left);
+                    }
+
                     foreach (var (port, box) in layout.Ports)
                     {
+                        if (port.IoLink) { Round(g, port, box, p, port == selected, focused, ink, label, centre); continue; }
                         var spot = layout.Shape.Spots?.Find(s => s.Is(port));
                         if (spot == null) Port(g, port, box, p, port == selected, focused, ink, label, centre);
                         else PortOnFront(g, port, box, layout.OnFront(spot.Socket), spot.Printed, p, port == selected, focused, ink, plate, edge, label, small, centre);
@@ -90,6 +97,27 @@ namespace TiaMcpBridge.Viewer
                 g.DrawPolygon(line, wall);
             }
             g.DrawRectangle(line, b.X, b.Y, b.W, b.H);
+        }
+
+        /// <summary>An IO-Link port: a round M12 socket, blue where the network ports are green, "off" in words.</summary>
+        static void Round(Graphics g, PortPicture port, Box box, Palette p, bool selected, bool focused, Color ink, Font font, StringFormat centre)
+        {
+            if (selected)
+            {
+                using (var path = Theme.RoundedRect(Rect(box.X + 2, box.Y + 2, box.W - 4, box.H - 4), 8))
+                {
+                    using (var fill = new SolidBrush(p.Surface)) g.FillPath(fill, path);
+                    using (var ring = new Pen(focused ? p.Accent : ink, focused ? 4 : 3)) g.DrawPath(ring, path);
+                }
+                ink = p.Text;
+            }
+            float cx = box.X + box.W / 2, cy = box.Y + 30;
+            using (var rim = new SolidBrush(port.Off ? C(0x66727B) : C(0x2F6FB5))) g.FillEllipse(rim, cx - 22, cy - 22, 44, 44);
+            using (var dark = new SolidBrush(C(0x20262B))) g.FillEllipse(dark, cx - 17, cy - 17, 34, 34);
+            using (var white = new SolidBrush(Color.White))
+                if (port.Off) g.DrawString("off", font, white, Rect(cx - 22, cy - 12, 44, 24), centre);
+                else foreach (var (x, y) in new[] { (-7, -7), (7, -7), (-7, 7), (7, 7), (0, 0) }) g.FillEllipse(white, cx + x - 2, cy + y - 2, 4, 4);
+            using (var brush = new SolidBrush(ink)) g.DrawString(port.Label.Replace("IO-Link ", ""), font, brush, Rect(box.X + 2, box.Y + 55, box.W - 4, 20), centre);
         }
 
         static void Port(Graphics g, PortPicture port, Box box, Palette p, bool selected, bool focused, Color ink, Font font, StringFormat centre)

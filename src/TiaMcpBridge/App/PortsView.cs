@@ -206,9 +206,9 @@ namespace TiaMcpBridge.App
             var picture = pictures[current];
             Canvas.Show(picture, picture != null ? null : problems[current] ?? "Reading " + names[current] + "...");
             if (picture == null) return;
-            shape.Text = Canvas.Says;
+            shape.Text = (picture.Note == null ? "" : picture.Note + " ") + Canvas.Says;
             filling = true;
-            foreach (var port in picture.Ports) PortList.Items.Add(new ListViewItem(new[] { port.Label + (port.Off ? " (off)" : ""), port.Partner ?? "nothing", port.Check ? "check" : "" }));
+            foreach (var port in picture.Ports) PortList.Items.Add(new ListViewItem(new[] { port.Label + (port.Off ? " (off)" : ""), port.SetTo ?? port.Partner ?? "nothing", port.Check ? "check" : "" }));
             filling = false;
             if (picture.Ports.Count == 0) { title.Text = "No ports in this device"; return; }
             var wanted = picture.Ports.FirstOrDefault(p => p.Key == wantedPort) ?? picture.Ports.FirstOrDefault(p => p.Check) ?? picture.Ports[0];
@@ -229,7 +229,7 @@ namespace TiaMcpBridge.App
             FitChecks();
             Settings.BeginUpdate();
             Settings.Items.Clear();
-            Settings.Items.Add(new ListViewItem(new[] { "Connected to", port.Partner ?? "Nothing in the topology" }));
+            if (!port.IoLink) Settings.Items.Add(new ListViewItem(new[] { "Connected to", port.Partner ?? "Nothing in the topology" }));
             foreach (var (name, value) in port.Settings) Settings.Items.Add(new ListViewItem(new[] { name, value }));
             Settings.EndUpdate();
             go.Enabled = Partner(port) >= 0;
@@ -272,7 +272,7 @@ namespace TiaMcpBridge.App
         float zoom = 1f;
 
         public event Action<PortPicture> PortPicked;
-        internal string Says => layout?.Shape.Says ?? "";
+        internal string Says => layout == null ? "" : layout.Shape.Says + (layout.Masters.Count == 0 ? "" : " The IO-Link ports are below it, by slot and sub-slot: where they are on the real device is not known.");
 
         public DeviceCanvas()
         {

@@ -36,7 +36,10 @@ namespace TiaMcpBridge.Tia
                 Modules = modules.Where(m => m != head && !(m.Slot ?? "").Contains(".") && !IsRail(m) && !IsPortOnly(m)).Select(m => new ModulePicture { Slot = m.Slot, Name = Late.Str(m.Item, "Name"), Article = Hardware.OrderNumber(m.Item).order, FailSafe = FailSafe(m) }).ToList(),
                 Ports = ports.Select(p => Picture(p, several)).ToList(),
             };
+            var links = IoLink.Of(device);
+            if (links.Unread.Count > 0) picture.Note = "IO-Link ports that are not shown: " + string.Join("; ", links.Unread) + ".";
             picture.Kind = KindOf(head != null && Late.Str(head.Item, "Classification") == "CPU", picture.Article, picture.Modules.Count, picture.Ports.Count);
+            foreach (var master in links.Masters) picture.Ports.AddRange(master.Ports.Select(p => Picture(master, p)));
             return picture;
         }
 
@@ -69,6 +72,22 @@ namespace TiaMcpBridge.Tia
                 return Hardware.Addresses(module, failSafeOnly: true).Count < Hardware.Addresses(module).Count ? "F part" : "F";
             }
             catch (Exception) { return "F ?"; }
+        }
+
+        static PortPicture Picture(IoLink.Master master, IoLink.Port port)
+        {
+            var at = master.Slot + "." + (port.SubSlot ?? "?");
+            var picture = new PortPicture
+            {
+                Key = "IO-Link " + at + " " + port.Name, Label = "IO-Link " + at, Title = "IO-Link " + at + " (" + master.Name + ")",
+                Master = master.Name + ", slot " + master.Slot, SetTo = port.Set, Off = port.Off,
+            };
+            picture.Settings.Add(("Set to", port.Set));
+            picture.Settings.Add(("Addresses", port.Addresses.Count == 0 ? "None of its own" : string.Join(", ", port.Addresses)));
+            picture.Settings.Add(("Fail-safe", port.FailSafe == null ? Hardware.NotAvailable : port.FailSafe.Value ? "Yes" : "No"));
+            picture.Settings.Add(("Master", picture.Master));
+            picture.Settings.Add(("Sub-slot", (port.SubSlot ?? Hardware.NotAvailable) + " (the number printed at the socket can differ)"));
+            return picture;
         }
 
         static PortPicture Picture(Ports.Port port, bool several)

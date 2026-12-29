@@ -265,6 +265,8 @@ namespace TiaMcpBridge.Tia
                     if (!builtInto)
                     {
                         var slot = Convert.ToString(Late.TryGet(item, "PositionNumber"), CultureInfo.InvariantCulture);
+                        // a plugged submodule of a GSD device stands beside its module and counts from 0 again: "0" would be the head's slot (bug 175)
+                        if (inside == null && IoLink.IsSubmodule(item)) slot = IoLink.SlotOf(item) ?? slot;
                         at = new Module { Item = item, IsRack = IsRack(item), Slot = inside == null || inside.IsRack ? slot : inside.Slot + "." + slot };
                         found.Add(at);
                     }

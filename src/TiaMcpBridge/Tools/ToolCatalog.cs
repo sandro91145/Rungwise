@@ -249,8 +249,8 @@ Rules:
                 new Tool
                 {
                     Name = "tia_list_ports",
-                    Title = "List PROFINET ports",
-                    Description = "Lists the PROFINET ports in the project: on or off, speed, partner in the topology, and what is worth a look (off but " +
+                    Title = "List ports",
+                    Description = "Lists the PROFINET and IO-Link ports: on or off, speed, partner in the topology, and what is worth a look (off but " +
                                   "connected, speeds that differ). Not online.",
                     InputSchema = new Schema()
                         .Str("station", "As for tia_list_hardware; gives every setting.")

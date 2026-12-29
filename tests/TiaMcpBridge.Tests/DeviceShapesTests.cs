@@ -180,6 +180,30 @@ namespace TiaMcpBridge.Tests
                     }
         }
 
+        [Fact]
+        public void IO_Link_ports_are_painted_below_a_drawn_article_and_do_not_change_its_front()
+        {
+            var device = Terminal(5);
+            var front = DeviceLayout.Of(device).Ports.Select(p => p.box).ToList();
+            foreach (var (master, ports) in new[] { ("CTEL-2-LK 8_1, slot 4", 2), ("Device_1, slot 1", 9), ("X6 IO-Link, slot 5", 1) })
+                for (var i = 1; i <= ports; i++)
+                    device.Ports.Add(new PortPicture { Key = master + i, Label = "IO-Link " + master.Last() + "." + i, Master = master, SetTo = i % 4 == 0 ? "Deactivated" : "IO-Link 2/2", Off = i % 4 == 0 });
+            var layout = DeviceLayout.Of(device);
+            Assert.NotNull(layout.Shape.Spots);
+            Assert.Equal(front, layout.Ports.Take(2).Select(p => p.box));
+            var link = layout.Ports[2];
+            foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                using (var plain = Draw(layout, palette, 2f, null))
+                using (var chosen = Draw(layout, palette, 2f, link.port))
+                {
+                    int px = (int)((link.box.X + 6) * 2), py = (int)((link.box.Y + link.box.H / 2) * 2);
+                    Assert.NotEqual(plain.GetPixel(px, py).ToArgb(), chosen.GetPixel(px, py).ToArgb());
+                    for (var x = 0; x < plain.Width; x += 3) Assert.Equal(palette.Window.ToArgb(), plain.GetPixel(x, plain.Height - 1).ToArgb());
+                    var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+                    if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "io-link" + (palette.Dark ? "-dark" : "") + ".png"));
+                }
+        }
+
         static System.Drawing.Bitmap Draw(DeviceLayout layout, TiaMcpBridge.App.Palette palette, float scale, PortPicture? selected)
         {
             var bitmap = new System.Drawing.Bitmap((int)Math.Ceiling(layout.Width * scale), (int)Math.Ceiling(layout.Height * scale));

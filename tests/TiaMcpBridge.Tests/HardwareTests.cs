@@ -454,6 +454,76 @@ namespace TiaMcpBridge.Tests
             Assert.Contains(port.PartnerDevice, stations.Select(s => s.name));
         }
 
+        /// <summary>A device as seen on V20 (tools/HwProbe find, 2026-12-29): the ports stand beside their masters, the numbers begin again in each.</summary>
+        static Device Links()
+        {
+            const string gsd = "GSD:GSDML-LINKS.XML/";
+            DeviceItem Sub(string type, int position, int subSlot, DeviceItem master) =>
+                Item(type + "_" + position, gsd + "SM/" + type, position).With("TypeName", type).With("PnSubslotNumber", subSlot).With("Container", master);
+            var device = new Device { Name = "Links_1", TypeIdentifier = gsd + "D" };
+            device.Add(Item("Rack", gsd + "R/1", 0));
+            var head = device.Add(Item("Links_1", gsd + "DAP/1", 0).With("TypeName", "DI6 IOL2"));
+            var web = head.Add(Item("Options_1", gsd + "M/9", 9, true).With("TypeName", "Options"));
+            var a = head.Add(Item("Device_1", gsd + "M/1", 1, true).With("TypeName", "Device"));
+            var b = device.Add(Item("X6 IO-Link", gsd + "M/4", 4).With("TypeName", "X6 IO-Link"));
+            device.Add(Sub("Deactivated", 2, 10, a));
+            device.Add(Sub("Standard digital input", 1, 3, a));
+            device.Add(Sub("IO-Link 2/2", 0, 2, a).At("Input", 6016, 16).At("Output", 6016, 16));
+            device.Add(Sub("Web server", 0, 1, web));
+            device.Add(Sub("IOL_I_SI", 0, 1, b).At("Input", 4414, 16));
+            return device;
+        }
+
+        [Fact]
+        public void IO_Link_ports_belong_to_their_master_and_come_by_sub_slot()
+        {
+            var found = TiaMcpBridge.Tia.IoLink.Of(Links());
+            Assert.Equal(new[] { "Device_1 1: 2 3 10", "X6 IO-Link 4: 1" }, found.Masters.Select(m => m.Name + " " + m.Slot + ": " + string.Join(" ", m.Ports.Select(p => p.SubSlot))));
+            Assert.Equal(new[] { "IO-Link 2/2", "Standard digital input", "Deactivated" }, found.Masters[0].Ports.Select(p => p.Set));
+            Assert.Equal(new[] { false, false, true }, found.Masters[0].Ports.Select(p => p.Off));
+            Assert.Equal(new[] { "%I6016…6017", "%Q6016…6017" }, found.Masters[0].Ports[0].Addresses);
+            Assert.Empty(found.Unread);
+        }
+
+        [Fact]
+        public void IO_Link_ports_that_cannot_be_read_are_said_and_a_power_supply_is_no_master()
+        {
+            var device = new Device { Name = "Rack_1" };
+            device.Add(Item("Master_1", "OrderNumber:6ES7 137-6BD00-0BA0/V2.2", 3).With("TypeName", "CM 4xIO-Link"));
+            device.Add(Item("Supply_1", "GSD:GSDML-POWER.XML/M/1", 4).With("TypeName", "PS/3AC/24DC/40/IOL"));
+            var lost = device.Add(Item("Lost_1", "GSD:GSDML-LINKS.XML/SM/1", 0).With("TypeName", "IOL_I_SI"));
+            var found = TiaMcpBridge.Tia.IoLink.Of(device);
+            Assert.Empty(found.Masters);
+            Assert.Equal(2, found.Unread.Count);
+            Assert.Contains(found.Unread, u => u.StartsWith("Master_1:"));
+            Assert.Contains(found.Unread, u => u.StartsWith("IOL_I_SI:"));
+            Assert.StartsWith("IO-Link ports that are not shown: ", TiaMcpBridge.Tia.PortPictures.Read(device).Note);
+        }
+
+        [Fact]
+        public void The_drawing_has_IO_Link_ports_as_ports_and_not_as_modules()
+        {
+            var picture = TiaMcpBridge.Tia.PortPictures.Read(Links());
+            Assert.Equal(new[] { "X6 IO-Link" }, picture.Modules.Select(m => m.Name));
+            Assert.Equal(new[] { "IO-Link 1.2", "IO-Link 1.3", "IO-Link 1.10", "IO-Link 4.1" }, picture.Ports.Select(p => p.Label));
+            Assert.Contains(("Set to", "IO-Link 2/2"), picture.Ports[0].Settings);
+            Assert.Equal("Port IO-Link 1.2, set to IO-Link 2/2", picture.Ports[0].InWords);
+            Assert.Null(picture.Note);
+            var layout = TiaMcpBridge.Viewer.DeviceLayout.Of(picture);
+            Assert.Equal(new[] { "Device_1, slot 1", "X6 IO-Link, slot 4" }, layout.Masters.Select(m => m.name));
+            var boxes = layout.Ports.Select(p => p.box).ToList();
+            Assert.All(boxes, x => Assert.True(x.Bottom < layout.Height && x.Right < layout.Width && !x.Overlaps(layout.Head)));
+            Assert.All(boxes, x => Assert.Single(boxes, y => y.Overlaps(x)));
+            Assert.All(boxes, x => Assert.Single(layout.Masters, m => x.Inside(m.box)));
+        }
+
+        [Fact]
+        public void A_plugged_submodule_has_the_slot_of_its_module()
+        {
+            var slots = TiaMcpBridge.Tia.Hardware.ModulesOf(Links()).Where(m => !m.IsRack).Select(m => m.Slot).ToList();
+            Assert.Equal(new[] { "0", "1.10", "1.3", "1.2", "4", "4.1", "9.1" }, slots);
+        }
+
         [Fact]
         public void The_rail_is_not_drawn_as_a_module()
         {
