@@ -23,7 +23,7 @@ Connects **Claude** (Claude Desktop, Claude Code or any MCP client) to **Siemens
 
 > **Latest version: see [Releases](https://github.com/sandro91145/Rungwise/releases).** Download `TiaMcpBridge.mcpb` (Claude Desktop extension) or `TiaMcpBridge-win-x64.zip` (program with setup).
 >
-> **Now: release candidate [0.15.0-rc.2](https://github.com/sandro91145/Rungwise/releases/tag/v0.15.0-rc.2)** (pre-release). Start with **Read-only mode** on (see [Review only](#review-only-claude-reads-never-changes)). The files are not code-signed, so Windows may warn when you install them. This page describes the newest code on `main`; what each version brought is in [CHANGELOG.md](CHANGELOG.md).
+> **Now: release candidate [0.15.0-rc.3](https://github.com/sandro91145/Rungwise/releases/tag/v0.15.0-rc.3)** (pre-release). Start with **Read-only mode** on (see [Review only](#review-only-claude-reads-never-changes)). The files are not code-signed, so Windows may warn when you install them. This page describes the newest code on `main`; what each version brought is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -507,6 +507,7 @@ Send the end of `bridge.log` (see [Where files are](#where-files-are)) together 
 
 | Version | Changes |
 |---|---|
+| **0.15.0-rc.3** | Third release candidate. **Safety:** Claude can no longer change a tag or constant that the safety program uses, the PROFIsafe modules of a PN/PN coupler count as fail-safe, and reading never compiles a safety block. **New:** lists of the hardware and the PROFINET ports, a *Ports* drawing in the app, adding a standard module, changing a few lines of an SCL block, user constants, comments in several languages, project archives. **Offline:** a change history of your exports and more checks. What is still used is no longer deleted by mistake. See [CHANGELOG.md](CHANGELOG.md) |
 | **0.15.0-rc.2** | Second release candidate. **Safer writing:** a tool that changes the project refuses an argument it does not know, and you are told before an import loses texts in another language. **Offline:** a short compare table to paste into a ticket, and *Worth a look* as a short list with fixed safety interlocks first (`offline_check what=interlocks`). **The app** can be used with the keyboard and at 125 % to 200 % Windows scaling. Many answers that were wrong or incomplete on real projects are right now. See [CHANGELOG.md](CHANGELOG.md) |
 | **0.15.0-rc.1** | Release candidate. **Offline mode:** seven read-only tools that read, search and compare a folder TIA Portal exported, without TIA Portal, and an export tree and two-folder compare in the app. **TIA Portal V21** next to V20. About a hundred fixes from a week of testing on real V20 and V21 projects, among them a 1000-device project with a safety program: clearer refusals that say what to do next, every replace backed up first, safer behaviour with two bridges at once and after an update. See [CHANGELOG.md](CHANGELOG.md) |
 | **0.14.2** | More unattended testing on TIA Portal V20, now with the project's safety program: every write tool refuses safety (F) blocks and tags on fail-safe I/O, and refuses when it cannot tell ("could not be checked") instead of letting the change through; `tia_write_tags` and tag-table imports refuse tags TIA Portal stores but rejects at the first use (an Int at `%M1.3`, a Bool without address, an LReal at `%MB520`) and names that exist in another table, and then write nothing; `tia_find_references` lists operands used as array indexes and the pointer of an STL indirect address as reads, and `#name` finds only locals; copies staged in a row get different block numbers; a big GRAPH block is read as its steps and transitions instead of 250 KB of XML; clearer answers for UDT and DB type changes |
@@ -628,12 +629,10 @@ tests/
 
 ## Roadmap
 
-**Now:** release candidate 0.15.0-rc.2, and the features being built next:
-- **Hardware, read only:** modules, addresses, firmware, IP addresses and PROFINET names in one list; later also adding a module and setting addresses.
-- **Ports:** every PROFINET port with its partner and settings, checks for typical mistakes, and a drawing of each device in the app where you click the ports; changing settings comes last.
-- **Change history, office side:** file each export a plant sends out by PLC and date, and show what changed since the
-  previous one, safety blocks first. Nothing runs on the plant network or a factory PC.
-- More checks for typical mistakes, SCL changes in one region instead of the whole source, and tag constants and comments in every language.
+**Now:** release candidate 0.15.0-rc.3, and the features being built next:
+- **Hardware:** the lists and adding a standard module are in; next come IP addresses, device names and the IO system.
+- **Ports:** the list, the checks and the drawing are in; next come exact drawings for more device types, and changing settings last.
+- Fewer false alarms among the open inputs, and a clean-up button for old backups.
 
 There is no fixed goal such as a 1.0: a new version comes when enough useful work is finished and tested.
 

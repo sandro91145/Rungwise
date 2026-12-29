@@ -60,6 +60,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Not in it:* The tag and the release. Never make them yourself.
   **Bug 167, serious, came up after the run (item 39).** Fixed on `main`, build dcf1453. Repeated on V20 with that build: one round of changes in review mode and all refusals, now with the coupler, 58 rows, none bad; the hardware lists of Line1, Project A and B. Both full suites pass.
   The refusals ran on V21 too, on the F-CPU copy: 14 of 14 refused (item 39). Nothing known is in the way of the tag any more.
+  **Reviewer, 2026-12-29:** README, changelog and checklist are written. The owner tags the commit that adds this line; until `v0.15.0-rc.3` exists, push nothing in `src/`.
   **Result of the run: ready, with one thing not shown: the refusals for safety blocks and fail-safe I/O ran on V20 only,** because the V21 copy with an F-CPU asks for the owner's log on.
   *Everything run, 0.15.0-rc.3, `main` at `dd74d64` (2026-12-29), the review build:* **V20, a fresh copy of Line1 (the F-CPU):** (1) start, open, read, hardware, ports: ok. (2) write, apply, undo: ok, two rounds with *Review first* and two with direct writing. (3) refusals: ok, all
   of them, nothing staged, nothing changed; also a module into the F-CPU's station and behind a server module. (4) save, new project, CPU, app, dashboard, disconnect: ok. (5) offline tools with filing and change history: ok, the same 19 uses offline and in TIA Portal. (6) long

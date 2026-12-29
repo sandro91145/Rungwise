@@ -1,4 +1,4 @@
-# 0.15.0-rc.3 (release candidate, being checked)
+# 0.15.0-rc.3 (release candidate, 2026-12-29)
 
 The third release candidate. The most important part is safety: Claude can no longer change a tag or constant that the safety program uses, and reading never compiles a
 safety block. New are lists of the hardware and the PROFINET ports, adding a standard module, changing a few lines of an SCL block, and a change history of your exports.
