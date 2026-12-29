@@ -197,3 +197,4 @@ Commits before 2026-12-20 are in the older, private repository.
 | 170 | 2026-12-29 | open | serious | owner | new | The module list marks a module as fail-safe as a whole when only one part of it is: a valve terminal's ordinary coil outputs look fail-safe too (the safety guard goes by part and is not affected) |  |
 | 171 | 2026-12-29 | open | serious | owner | new | The port list gives an unconnected fibre port the cable "FO_Standard_Cable_9", while TIA Portal shows no cable name there |  |
 | 172 | 2026-12-29 | 2026-12-29 | annoying | owner | new | The ports of plug-in modules came last, out of order (P4, P3, P1, P2 after P16) and without their interface's name, in the Ports drawing and in the port list | 290104f |
+| 173 | 2026-12-29 | 2026-12-29 | small | owner | new | The Ports drawing showed the plug-in ports of a switch twice: as ports, and as modules 1 to 4 beside it | cc35fe3 |
