@@ -1022,6 +1022,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 19:20 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 2d6b934 (v0.15.0-rc.3-39-g2d6b934)
 - 2026-12-29 19:32 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 6d190fe (v0.15.0-rc.3-42-g6d190fe)
 - 2026-12-29 19:41 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit c0a4afc (v0.15.0-rc.3-44-gc0a4afc)
+- 2026-12-29 19:54 UTC · V20 Whitelist added · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge2\TiaMcpBridge.exe` · commit 4ca5c0a (v0.15.0-rc.3-46-g4ca5c0a)
 
 ## Questions for the reviewer
 
@@ -1063,7 +1064,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   what it said. The session then reads which licence is in use and starts step 1.
 - [x] **The first device drawing, 1 minute** (done 2026-12-29: the style is right; always look at pictures first, see item 33) (2026-12-29, item 33): the session sent you two pictures of it, light and dark. Is the style right for all the others? Say yes, or what to change.
 - [x] **The safety refusals on V21, before the tag of 0.15.0-rc.3: log on once, 2 minutes** (done 2026-12-29: all refused) (2026-12-29, items 37 and 39) They are shown on V20 only, and item 39 (bug 167) asks for V21 as well. Open the V21 `_Test` copy with the F-CPU under `C:\Projects`, log on (2 minutes), leave it open and tell the session.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-dcf1453` (`.mcpb` and `.zip`; new in it: the fix for bug 167, a standard module added to a station, a few lines of an SCL block changed). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-4ca5c0a` (`.mcpb` and `.zip`; new in it: IO-Link ports, the drawing of the CPX terminal, the button that cleans up old backups, fail-safe addresses of valve terminals, fewer false alarms about open inputs). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.
