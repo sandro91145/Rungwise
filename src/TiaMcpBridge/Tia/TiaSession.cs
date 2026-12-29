@@ -115,9 +115,10 @@ namespace TiaMcpBridge.Tia
             var id = processId;
             var key = portalKey;
             Disconnect();
+            lostId = id ?? 0;
             lost = "The TIA Portal this bridge was attached to (process " + id + (file != null ? ", " + Path.GetFileName(file) : "") +
                    ") has closed: it crashed or was closed. Changes that were not saved there are lost." +
-                   (file != null ? " Open the project again with tia_open_project path='" + file + "'." : "") +
+                   (openAgain = file != null ? " Open the project again with tia_open_project path='" + file + "'." : "") +
                    Staging.WaitAgainAfter(key, "TIA Portal closed before the project was saved", _ => true);
         }
 
@@ -159,7 +160,8 @@ namespace TiaMcpBridge.Tia
         }
 
         /// <summary>Why the last connection ended, if it ended by TIA Portal going away (shown until the next connection).</summary>
-        string lost;
+        string lost, openAgain = "";
+        int lostId;
 
         public string ConnectionDescription =>
             portal == null ? (lost != null ? "not connected. " + lost : "not connected")
@@ -435,8 +437,9 @@ namespace TiaMcpBridge.Tia
                     Connect("attach", null, true);
                     return portal;
                 }
-                if (processes.Count == 0 && lost == null && OtherVersionRuns(OpennessRuntime.Loaded?.Major) == null && NotOfferedYet() is string busy)
-                    throw new UserError(busy);
+                if (processes.Count == 0 && OtherVersionRuns(OpennessRuntime.Loaded?.Major) == null && NotOfferedYet(lost == null ? 0 : lostId) is string busy)
+                    // the one it was attached to is gone and the user is starting another: "open the project again" named the old one (V20, 2026-12-29)
+                    throw new UserError(lost == null ? "Not connected. " + busy : (openAgain.Length > 0 ? lost.Replace(openAgain, "") : lost) + " Another one runs now: " + busy);
                 if (processes.Count == 0)
                     throw new UserError(lost ?? ("Not connected and no TIA Portal" + (OtherVersionRuns(OpennessRuntime.Loaded?.Major) != null ? VersionLabel() : "") + " is running. " + (OtherVersionRuns(OpennessRuntime.Loaded?.Major) ?? "Start TIA Portal, or call tia_connect with mode='start'.")));
                 throw new UserError("Not connected. Several TIA Portal instances are running; call tia_list_processes and then tia_connect with process_id.",
@@ -448,13 +451,14 @@ namespace TiaMcpBridge.Tia
         /// A TIA Portal runs, but Openness does not list it: it waits for its own log on, or is still starting (V21, 2026-12-29: every
         /// tool then said "no TIA Portal is running. Start TIA Portal", which starts a second one). Null when none runs.
         /// </summary>
-        static string NotOfferedYet()
+        /// <param name="gone">One that just ended: its helper program stays a few seconds and is no TIA Portal (0: none).</param>
+        static string NotOfferedYet(int gone)
         {
             int[] running;
-            try { running = PortalWindowsProcesses().ToArray(); }
+            try { running = PortalWindowsProcesses().Where(id => gone == 0 || (id != gone && OpennessLocator.ParentProcessId(id) != gone)).ToArray(); }
             catch { return null; }
             if (running.Length == 0) return null;
-            return "Not connected. " + (OpennessPrompt.Hint() ?? "TIA Portal (process " + string.Join(", ", running) + ") is running but does not answer programs yet: it is still " +
+            return (OpennessPrompt.Hint() ?? "TIA Portal (process " + string.Join(", ", running) + ") is running but does not answer programs yet: it is still " +
                    "starting, or a window in it waits for an answer. Ask the user to look at it.") + " Do not start another TIA Portal; once the project is open there, call tia_connect.";
         }
 

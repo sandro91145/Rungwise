@@ -368,6 +368,24 @@ namespace TiaMcpBridge.Tests
             Assert.True(failed);
             Assert.StartsWith("The TIA Portal this bridge was attached to (process ", why);
             Assert.Contains("Open the project again with tia_open_project path='" + file + "'. What this call was writing was not saved", why);
+
+            // the user starts TIA Portal with another project meanwhile: not "open the old one again" (V20, 2026-12-29)
+            var (windows, parentOf, prompts) = (TiaSession.PortalWindowsProcesses, OpennessLocator.ParentProcessId, OpennessPrompt.OpenWindows);
+            var gone = int.Parse(System.Text.RegularExpressions.Regex.Match(why, @"\(process (\d+)").Groups[1].Value);
+            try
+            {
+                OpennessPrompt.OpenWindows = () => new System.Collections.Generic.List<(int, string)>();
+                TiaSession.PortalWindowsProcesses = () => new[] { 4712 };
+                OpennessLocator.ParentProcessId = _ => gone;                                   // a helper of the one that ended
+                var (_, said) = CallRaw("tia_list_plcs", new JsonObject());
+                Assert.Contains("Open the project again with tia_open_project", said);
+                OpennessLocator.ParentProcessId = _ => 1;
+                (_, said) = CallRaw("tia_list_plcs", new JsonObject());
+                Assert.Contains("has closed: it crashed or was closed.", said);
+                Assert.Contains("Another one runs now: TIA Portal (process 4712) is running but does not answer programs yet", said);
+                Assert.DoesNotContain("Open the project again", said);
+            }
+            finally { (TiaSession.PortalWindowsProcesses, OpennessLocator.ParentProcessId, OpennessPrompt.OpenWindows) = (windows, parentOf, prompts); }
             Assert.DoesNotContain("disposed", why);
             Assert.DoesNotContain("Fix the source", why);
             Assert.StartsWith("not connected. The TIA Portal", Call("tia_status", new JsonObject())!["connection"]!.GetValue<string>());
