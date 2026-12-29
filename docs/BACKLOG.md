@@ -753,6 +753,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 09:42 UTC · V20 Whitelist **removed** Entry (18) (hash bwAhncHW...), V21 AllowList **removed** Entry (6) (hash bwAhncHW...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvM\TiaMcpBridge\TiaMcpBridge.exe`
 - 2026-12-29 09:42 UTC · V20 Whitelist **removed** Entry (14) (hash ga0EuZbv...), V21 AllowList **removed** Entry (4) (hash ga0EuZbv...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvD\TiaMcpBridge\TiaMcpBridge.exe`
 - 2026-12-29 09:46 UTC · V20 Whitelist **removed** Entry (hash btyHD5F3...), V21 AllowList **removed** Entry (hash btyHD5F3...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\ap\ArchiveProbe.exe`
+- 2026-12-29 10:22 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvO\TiaMcpBridge\TiaMcpBridge.exe` · commit bf7f44d (v0.15.0-rc.2-98-gbf7f44d)
+- 2026-12-29 10:22 UTC · V20 Whitelist **removed** Entry (19) (hash LF7GcfWP...), V21 AllowList **removed** Entry (7) (hash LF7GcfWP...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvN\TiaMcpBridge\TiaMcpBridge.exe`
 
 ## Questions for the reviewer
 

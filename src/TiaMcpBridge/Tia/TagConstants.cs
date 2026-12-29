@@ -140,11 +140,12 @@ namespace TiaMcpBridge.Tia
         /// <summary>
         /// What changes and who uses it, e.g. "MAX_PUMPS 5 -> 6; used by Counts (...)"; null when nothing changes. Refuses when the safety
         /// program uses one of them, also through a data type: its value is compiled into the safety program, so changing it changes that.
-        /// A safety block that cannot be read counts as a user, except those TIA Portal makes itself (the F-OB holds no constant of the user's).
+        /// A safety block that cannot be read counts as a user, except the F-OB, known by its role: TIA Portal makes and protects it, and it only calls the main safety block.
         /// </summary>
         public static string Guard(TiaSession session, PlcRef plc, string table, List<(Constant old, Constant now)> changes, string what)
         {
             if (changes.Count == 0) return null;
+            Safety.RuntimeGroupBlocks(plc);      // refuses when the groups of a safety program cannot be read
             var names = changes.Select(c => c.old.Name).ToList();
             var said = PlcOps.FirstTen(changes.Select(c => c.old.Name + (c.now == null ? " (" + c.old.Value + ") is removed"
                 : " " + c.old.Value + " -> " + (string.IsNullOrWhiteSpace(c.now.Value) ? c.old.Value : c.now.Value.Trim()) +
@@ -163,7 +164,8 @@ namespace TiaMcpBridge.Tia
             var all = new HashSet<string>(known.UsedBy, Names);
             for (var next = known.UsedBy; next.Count > 0;)
             {
-                var types = next.Where(u => PlcOps.FindBlockOrType(plc, u)?.IsType == true).ToList();
+                // a data type or DB with the constant in it (Array[0.."MAX"]) changes for whoever uses that
+                var types = next.Where(u => PlcOps.FindBlockOrType(plc, u) is PlcOps.Found f && (f.IsType || f.Item.GetType().Name.EndsWith("DB", StringComparison.Ordinal))).ToList();
                 next = types.Count == 0 ? new List<string>() : known.UsersOf(types).Where(all.Add).ToList();
             }
             foreach (var user in all)
@@ -172,7 +174,7 @@ namespace TiaMcpBridge.Tia
                                         ". A constant's value is compiled into the safety program, and the bridge never " + what + " one of those: that needs the safety password and a new " +
                                         "acceptance. Ask the user to make this change in TIA Portal.");
             foreach (var unread in known.NotRead.Select(f => f.Split(new[] { ": " }, 2, StringSplitOptions.None)[0]))
-                if (SafetyBlock(plc, unread) && Safety.GeneratedUnreadable(plc, unread) == null)
+                if (SafetyBlock(plc, unread) && Safety.RoleOf(plc, unread)?.StartsWith("F-OB of ", StringComparison.Ordinal) != true)
                     throw new UserError("Nothing was changed: the safety block '" + unread + "' cannot be read, so it may use " + list + ", and the bridge never " + what +
                                         " a constant of the safety program. Ask the user to make this change in TIA Portal.");
             return said + (known.UsedBy.Count == 0 ? "; no known uses" : "; used by " + PlcOps.FirstTen(known.UsedBy)) +

@@ -476,6 +476,9 @@ namespace TiaMcpBridge.Viewer
             var constant = Kid(access, "Constant");
             if (constant != null)
             {
+                // a constant by its name: <Constant Name="MAX" />. Seen on V21 (2026-12-29) and 310 times in real exports: it was read as
+                // an empty operand, so no search and no guard saw a user constant used in LAD, FBD or STL
+                if ((string)constant.Attribute("Name") is string named && named.Length > 0) return scope == "LocalConstant" ? "#" + named : "\"" + named + "\"";
                 var value = KidText(constant, "ConstantValue") ?? constant.Value;
                 return value?.Trim();
             }

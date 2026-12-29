@@ -939,6 +939,48 @@ namespace TiaMcpBridge.Tests
             Refused("tia_write_tags", Write("ZZ_FREE", "8"), "the safety block 'F_Closed' cannot be read");
         }
 
+        /// <summary>Every way a tag table is written or deleted: staged and applied, and direct; the reader becomes a safety block in between.</summary>
+        [Fact]
+        public void A_constant_of_the_safety_program_is_safe_on_every_way_in_and_again_when_applied()
+        {
+            SafetyProgram();
+            JsonObject Write(string value) => new JsonObject { ["table"] = "ZZ_Limits", ["constants"] = new JsonArray(new JsonObject { ["name"] = "ZZ_USED", ["data_type"] = "Int", ["value"] = value }) };
+            Call("tia_write_tags", Write("5"));
+            var id = Call("tia_write_tags", Write("6"))!["backup"]!["id"]!.GetValue<string>();              // the backup has 5
+            var now = Call("tia_export_xml", new JsonObject { ["kind"] = "tagtable", ["name"] = "ZZ_Limits" })!["content"]!.GetValue<string>();
+            // only through a DB: the safety block never names the constant
+            Call("tia_write_source", new JsonObject { ["source"] = "DATA_BLOCK \"ZZ_Store\"\nVAR\n  a : Array[0..\"ZZ_USED\"] of Int;\nEND_VAR\nBEGIN\nEND_DATA_BLOCK\n" });
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"F_Reader\" : Void\nBEGIN\n#n := \"ZZ_Store\".a[1];\nEND_FUNCTION\n" });
+            Call("tia_find_references", new JsonObject { ["operand"] = "ZZ_USED" });
+            var ways = new (string tool, JsonObject args)[]
+            {
+                ("tia_write_tags", Write("7")),
+                ("tia_import_xml", new JsonObject { ["kind"] = "tagtable", ["xml"] = now.Replace("<Value>6</Value>", "<Value>7</Value>") }),
+                ("tia_import_xml", new JsonObject { ["kind"] = "tagtable", ["xml"] = now.Replace("<Name>ZZ_USED</Name>", "<Name>ZZ_RENAMED</Name>") }),
+                ("tia_restore_backup", new JsonObject { ["id"] = id }),
+                ("tia_delete_tag_table", new JsonObject { ["table"] = "ZZ_Limits", ["allow_in_use"] = true }),
+            };
+            Staging.Forced = true;
+            var staged = ways.Select(w => Call(w.tool, (JsonObject)w.args.DeepClone())!["pending_change"]!["id"]!.GetValue<string>()).ToList();
+            var language = Item("F_Reader").GetType().GetProperty("ProgrammingLanguage")!;
+            language.SetValue(Item("F_Reader"), Enum.Parse(language.PropertyType, "F_LAD"));
+            foreach (var w in ways) Refused(w.tool, (JsonObject)w.args.DeepClone(), "the safety block 'F_Reader' uses");
+            Staging.Forced = false;
+            foreach (var change in staged) Refused("tia_apply_pending_change", new JsonObject { ["id"] = change }, "the safety block 'F_Reader' uses");
+            foreach (var w in ways) Refused(w.tool, (JsonObject)w.args.DeepClone(), "the safety block 'F_Reader' uses");
+            Call("tia_import_xml", new JsonObject { ["kind"] = "tagtable", ["xml"] = now });                 // unchanged: nothing to refuse
+        }
+
+        [Fact]
+        public void A_constant_is_not_changed_when_the_runtime_groups_cannot_be_read()
+        {
+            SafetyProgram();
+            JsonObject Write(string value) => new JsonObject { ["table"] = "ZZ_Limits", ["constants"] = new JsonArray(new JsonObject { ["name"] = "ZZ_FREE", ["data_type"] = "Int", ["value"] = value }) };
+            Call("tia_write_tags", Write("5"));
+            Late.Set(Plc.Software, "SafetyUnreadable", true);
+            Refused("tia_write_tags", Write("6"), "could not be read");
+        }
+
         [Fact]
         public void A_longer_array_through_a_constant_does_not_reach_the_fail_safe_io()
         {

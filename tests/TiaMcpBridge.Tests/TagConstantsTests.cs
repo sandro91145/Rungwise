@@ -236,6 +236,27 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(2, Table()["tag_count"]!.GetValue<int>());
         }
 
+        /// <summary>A LAD block that gives a constant to a call, as TIA Portal V21 exports it (2026-12-29).</summary>
+        static string LadWith(string scope) =>
+            "<Document><SW.Blocks.FC ID=\"0\"><AttributeList><Name>Lad_Counts</Name><Number>4</Number><ProgrammingLanguage>LAD</ProgrammingLanguage></AttributeList><ObjectList>" +
+            "<SW.Blocks.CompileUnit ID=\"3\" CompositionName=\"CompileUnits\"><AttributeList><NetworkSource><FlgNet xmlns=\"http://www.siemens.com/automation/Openness/SW/NetworkSource/FlgNet/v5\"><Parts>" +
+            "<Access Scope=\"" + scope + "\" UId=\"21\"><Constant Name=\"MAX_PUMPS\" /></Access><Call UId=\"22\"><CallInfo Name=\"Called\" BlockType=\"FC\"><Parameter Name=\"n\" Section=\"Input\" Type=\"Int\" /></CallInfo></Call></Parts>" +
+            "<Wires><Wire UId=\"23\"><Powerrail /><NameCon UId=\"22\" Name=\"en\" /></Wire><Wire UId=\"24\"><IdentCon UId=\"21\" /><NameCon UId=\"22\" Name=\"n\" /></Wire></Wires></FlgNet></NetworkSource>" +
+            "<ProgrammingLanguage>LAD</ProgrammingLanguage></AttributeList></SW.Blocks.CompileUnit></ObjectList></SW.Blocks.FC></Document>";
+
+        [Fact]
+        public void A_constant_used_in_a_LAD_network_is_found()
+        {
+            Call("tia_write_tags", Args(C("MAX_PUMPS", "Int", "5")));
+            Call("tia_import_xml", new JsonObject { ["kind"] = "block", ["xml"] = LadWith("GlobalConstant") });
+            Assert.Contains("MAX_PUMPS 5 -> 6; used by Lad_Counts", Call("tia_write_tags", Args(C("MAX_PUMPS", null, "6")))["constants_changed"]!.GetValue<string>());
+            var (error, text) = Raw("tia_delete_tag_table", new JsonObject { ["table"] = "Limits" });
+            Assert.True(error, text);
+            Assert.Contains("Lad_Counts", text);
+            // the block's own constant of the same name is another one
+            Assert.Equal("#MAX_PUMPS", Viewer.SimaticMl.Parse(LadWith("LocalConstant")).Networks[0].Graph.Operands.Values.Single().Text);
+        }
+
         [Fact]
         public void Replacing_a_table_never_loses_its_constants_without_a_word()
         {
