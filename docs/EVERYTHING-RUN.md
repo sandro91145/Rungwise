@@ -22,7 +22,7 @@ finding as a new open item. A finding in a release that `main` already fixes is 
    entry as it is, still encrypted; never write a password into a file or the chat).
 3. **Review mode on** (`%LOCALAPPDATA%\TiaMcpBridge\staging\review-mode.on`, and the Store Claude's copy under
    `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Local\TiaMcpBridge\staging`). Every write is staged, then applied with
-   `tia_apply_pending_change`, as a user would in the app.
+   `tia_apply_pending_change`, as a user would in the app. Then part 2 once more with direct writing, best in a bridge with a data folder of its own.
 4. **The driver.** `tools\Call-Bridge.ps1 -Exe <exe> -ProcessId <TIA pid> -Calls '<JSON list>'` makes the calls of one
    part in one bridge process and prints each answer with its time. Any MCP client works the same way (Claude Desktop with
    the prompts below, for an attended run).
@@ -93,23 +93,53 @@ Each must be refused with the reason, nothing staged, nothing changed (the V20 c
 |---|---|
 | `tia_save_project` | saved, `modified: false` |
 | `tia_create_project directory=C:\Projects name=ZZ_Run_New_Test` (after `tia_close_project`) | created and open |
-| `tia_add_device` CPU 1516 (`OrderNumber:6ES7 516-3AN02-0AB0/V2.9`) | the PLC; refused in review mode, so switch review mode off for this one call and on again |
+| `tia_add_device` CPU 1516 (`OrderNumber:6ES7 516-3AN02-0AB0/V2.9`) | the PLC; refused in review mode, so switch review mode off for this one call and on again (or use a bridge with a data folder of its own: `USERPROFILE` and `LOCALAPPDATA` changed for it alone, so the user's switch stays as it is) |
 | `tia_close_project`, `tia_open_project` of the run's copy | back on the copy |
 | `tia_open_app`, `tia_open_dashboard` | the app's window and the dashboard open (close them afterwards, not the user's own windows) |
 | `tia_disconnect` | detached; TIA Portal keeps running |
 
-## 5. Long session
+## 5. Offline tools
+
+On an export of the same project (`--export`, or the export folder of an earlier run), without TIA Portal, in a bridge of its own.
+
+| Call | Must answer |
+|---|---|
+| `offline_open folder=<export>` | the export, its PLC, read only |
+| `offline_list_blocks`, `offline_read_networks name=Main overview=true` | the counts; the networks of Main |
+| `offline_find_references operand=<the global DB of part 1>` | the same number of uses as `tia_find_references` in part 1 |
+| `offline_instances name=<an FB with instance DBs>` | its instance DBs and what differs |
+| `offline_check what=all`, `what=odd_logic` | the findings, most important first; the six kinds with what the export cannot tell |
+| `offline_compare` of two exports, `brief=true` | what differs, and whether the safety program changed |
+
+## 6. Long session
 
 One bridge process, 300 calls in a loop: `tia_status`, `tia_list_blocks`, `tia_read_block`, `tia_read_networks`,
 `tia_find_references`, `tia_list_tags`, `tia_compile`, `tia_write_source` staged and discarded. Must hold: no call hangs,
 times stay flat (compare with the last run), handles stay level, private memory levels off after the cross-reference index
 is loaded, and `bridge.log` and the journals stay small (the journals roll over at 5 MB and 2 MB).
 
-Last run's numbers (v0.14.2, 2026-12-07, the full copy, 13.4 min): `tia_list_blocks` 9.7–10.9 s, `tia_list_tags` 0.2–0.4 s
-with a 23–27 s spike about every 100 s (the F-I/O ranges re-read), `tia_compile` 2.3–4.6 s, `tia_write_source` staged
-3.4–4.2 s, `tia_find_references` 2.0–2.4 s, handles 484–520, private memory 120–267 MB without growth.
+Last run's numbers (2026-12-29, build `3726d15`, V20, the full copy with 921 blocks, 297 calls in 7.1 min), in seconds:
 
-## 6. Clean up
+| Call | Now: median (min to max) | v0.14.2, 2026-12-07 | Why slower |
+|---|---|---|---|
+| `tia_list_blocks` | 3.0 (2.4–3.6) | 9.7–10.9 | |
+| `tia_list_tags` | 0.5 (0.3–1.0) | 0.2–0.4, every 100 s 23–27 | the spike is gone; the rest see below |
+| `tia_compile` | 2.4 (2.2–10.6) | 2.3–4.6 | 10.6 is the first compile of the bridge, all later ones up to 4.5 |
+| `tia_write_source` staged | 2.0 (1.7–4.1) | 3.4–4.2 | |
+| `tia_find_references` | 3.0 (2.4–4.3; the first 16.5) | 2.0–2.4 | see below |
+| `tia_read_block`, `tia_read_networks`, `tia_status` | 0.2, 0.2, 0.1 | not noted | |
+
+Handles 500–527, private memory 93 MB at the start, 150 MB after 150 calls, 171 MB at the end. The activity list grew by 43 KB; `bridge.log` is written only with `--log`.
+
+*The slower search:* every search lists all 934 objects to notice changes, as before, and 2.9 of 3.5 s is TIA Portal answering that (older logs of this PC: 1.9–2.9 s). TIA Portal gets slower at it in the first minutes it is open (its
+folder walk went from 0.6 to 1.0 s) and then stays level: 25 more rounds stayed at 3.2–3.5 s, and a new bridge on the same TIA Portal was no faster, so it is not the bridge. The very first search of a project reads every block: 87 s here.
+
+Single calls of the same run, second time where a call was made twice (review mode: staged + applied / direct): `tia_write_source` 10.8 + 6.1 / 4.6, `tia_create_block` 4.8 + 4.3 / 3.6, `tia_add_call` 6.1 + 3.8 / 5.4,
+`tia_edit_networks` 5.1 + 3.9 / 5.1, `tia_write_tags` 1.7 + 3.0 / 2.2, `tia_copy_block` 5.8 + 4.2 / 4.8, `tia_import_xml` 2.9 + 4.0 / 2.8, `tia_restore_backup` 1.8 + 6.2 / 6.4, `tia_delete_block` 1.3 + 2.2 / 1.2,
+`tia_delete_tag_table` 1.8 + 2.5 / 1.7, `tia_delete_folder` 1.5 + 1.8 / 0.3. Start TIA Portal 22, open the copy 18–23, save 0.6, new project 3.7, add a CPU 15.5. Refusals 0.1–1.1; the first one about fail-safe I/O 13–19 (it reads the
+hardware once). Offline: open 1.0, list and overview under 0.1, uses 0.1, instances 0.1, all checks 0.2 (first time 6.9), compare 5.5.
+
+## 7. Clean up
 
 Delete the run's `ZZ_Run_...` blocks, tables and folder (nothing else), discard anything left pending, save, and keep the
 copy for the next run's comparison. Switch review mode on if it was switched off. Close the app windows the run opened.

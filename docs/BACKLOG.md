@@ -236,7 +236,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* Time limits that count the sleeping time and fire at once after waking; an apply reported as failed that did go in; a second apply of the same change; a lock file that looks abandoned; the clock jumping forward.
   - *Done when:* For each moment the result in the project is compared with what the answer said, and nothing was applied twice. What only a real sleep does (network drives gone, TIA Portal asleep too) is listed here.
   - *Not in it:* Putting the VM itself to sleep: the loop needs it.
-- [ ] **12. The everything run on today's main** `tests`: `docs/EVERYTHING-RUN.md` from start to end on V20 with the build that has items 1 to 3, both modes. Its last numbers there are from v0.14.2: replace them, and explain every
+- [x] **12. The everything run on today's main** (done 2026-12-29) `tests`: `docs/EVERYTHING-RUN.md` from start to end on V20 with the build that has items 1 to 3, both modes. Its last numbers there are from v0.14.2: replace them, and explain every
   time that got worse. Then a review build for the owner in `C:\TIA-MCP-builds`.
   - *What it gives:* One full pass over every tool shows that the many small changes since v0.14.2 work together, and how fast it is now.
   - *Today:* The numbers in `docs/EVERYTHING-RUN.md` are old, and several tools are newer than the page.
@@ -244,6 +244,10 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* Do not run anything heavy beside it: the times would be worthless. Only `_Test` copies. *Review first* goes back on at the end.
   - *Done when:* Every row has a result and a time from this run, every slower time has a reason or a bug, and the review build is in `C:\TIA-MCP-builds` with its name under *Needs the owner*.
   - *Not in it:* A version number, a tag or a release.
+  *Everything run, `main` at `3726d15` (2026-12-29), TIA Portal V20, a fresh copy of Line1, the review build:* (1) start, open, read: ok. (2) write, apply, undo: ok, two rounds with *Review first* and two with direct writing. (3) refusals:
+  ok, all of them, nothing staged, nothing changed. (4) save, new project, CPU, app, dashboard, disconnect: ok. (5) offline tools, new on the page: ok, the same 19 uses offline and in TIA Portal. (6) long session: ok, 297 calls, no failure.
+  No bug found. All times are in `docs/EVERYTHING-RUN.md`; slower than v0.14.2 are only the search and the tag list, by TIA Portal's own answers (reason there).
+  *Noted:* on this PC (12 GB) the first long session was stopped from outside for lack of memory; TIA Portal had grown to 4.3 GB after the parts before it. It was run again on a freshly started TIA Portal: 3.2 GB, the bridge at most 192 MB.
 
 - [x] **13. Setup must not leave two bridges in Claude Desktop** (done 2026-12-29) `app` (reviewer, 2026-12-29; log it in BUGS.md under the next free number: annoying, reviewer, old): `SetupActions.Install` writes the `tia-portal` entry into
   `claude_desktop_config.json` also when the extension is installed (`ExtensionDirs()` knows), so Claude Desktop starts two bridges, perhaps of two versions; it happened on the VM. When the extension is there: do not
@@ -285,7 +289,7 @@ They were written from the desk: where the project or TIA Portal shows something
   | (e) limits overlap | 0 | 0 | |
   | (f) timer called twice | 2 rows / 2 timers | 0 | |
 
-  (a), (b) and (e) had no hit on real code: for them only the planted faults and the tests speak. (b) names outputs (`%Q`) only. *Line1 was not counted:* there is no export of it; it follows with item 12, when a copy is open.
+  (a), (b) and (e) had no hit on real code: for them only the planted faults and the tests speak. (b) names outputs (`%Q`) only. Counted: Project A, Project B and Line1. *Project C was not:* there is no export of it, and opening it needs the owner's log on.
   Planted faults again: 14 of 20 named (8 before), nothing said about the block without a fault. Look-alikes: more than the 5 asked for, in `OfflineOddLogicTests`, all silent. `what='all'` on two real exports: 4.1 to 4.5 s and 3.0 to 3.3 s,
   8 to 10 % slower.
 
@@ -657,6 +661,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 04:18 UTC · V20 Whitelist **removed** Entry (14) (hash 8lpoQG+r...), V21 AllowList **removed** Entry (4) (hash 8lpoQG+r...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvB\TiaMcpBridge.exe`
 - 2026-12-29 04:18 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvC\TiaMcpBridge.exe` · commit cd01512 (v0.15.0-rc.2-55-gcd01512)
 - 2026-12-29 04:38 UTC · V20 Whitelist **removed** Entry (14) (hash DSQaclKO...), V21 AllowList **removed** Entry (4) (hash DSQaclKO...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvC\TiaMcpBridge.exe`
+- 2026-12-29 04:40 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvD\TiaMcpBridge\TiaMcpBridge.exe` · commit 3726d15 (v0.15.0-rc.2-56-g3726d15)
 
 ## Questions for the reviewer
 
@@ -679,7 +684,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   *Finished 2026-12-29:* after the next restart of Windows `C:\Projects\ZZ_Small_Test.vhdx` can be deleted (detaching it before needs an administrator). Until then `T:` holds only the test's own files.
   `'create vdisk file=C:\Projects\ZZ_Small_Test.vhdx maximum=64 type=fixed','select vdisk file=C:\Projects\ZZ_Small_Test.vhdx','attach vdisk','create partition primary','format fs=ntfs quick label=ZZ_Small','assign letter=T' | Set-Content $env:TEMP\zz-small.txt -Encoding ascii; diskpart /s $env:TEMP\zz-small.txt`
   The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-3955051` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-3726d15` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.
