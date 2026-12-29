@@ -639,6 +639,19 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* PLCs that are not a normal CPU: software controllers, a CPU in an ET 200SP, two CPUs in one station, a PC station. Leaving one out is worse than being slow, because the bridge would then choose the other one by itself.
   - *Done when:* The same list as the full walk on all `_Test` copies, times before and after (fresh and warm) are here, and a doubt falls back to the full walk.
   - *Not in it:* Remembering a PLC from an earlier day without checking it.
+  - *Measured (2026-12-29, V20, `tools/HwProbe` at `f99541c`):* batch 3 already took it out of plain reading: the first block list asks 78 items, 0.4 to 0.6 s. The full walk is left for the first write of a bridge, for `tia_list_plcs` and for `tia_project_info`: 9 to 15 s this morning on the
+    F-CPU copy, 26 s with TIA Portal just started. About half of it is listing the items, which stays. The other half, asking each item for its PLC software, can be replaced by its `Classification` (second run each, seconds):
+
+    | `_Test` copy | asking every item | reading the Classification | the same PLCs |
+    |---|---|---|---|
+    | Line1 (1,005 items) | 4.3 | 1.0 | yes |
+    | Project A | 8.2 | 2.1 | yes |
+    | Project B | 4.7 | 1.2 | yes |
+
+    In an empty scratch project (never saved) 16 kinds of station, one after the other: S7-1500, S7-1200, S7-300, S7-400, ET 200SP with and without a CPU, ET 200pro, drive controller, redundant R and H, three software controllers, an open controller, a panel: every item with a PLC program is classified CPU.
+    Three of the entries the catalogue gave for software and open controllers were fail-safe variants; the stations were taken out again, nothing was compiled or saved.
+  - *Built (local branch `item30-find-plc`, not pushed before the owner's tag of rc.3):* only items classified CPU are asked; an unknown or missing answer counts as CPU; when no PLC is found at all, every item is asked as before. The tests it touches pass on both targets. **Left after the tag:** both full suites, then the
+    times and the same list of PLCs with a build from `main` on the V20 and V21 `_Test` copies.
 - [ ] **31. Tags beyond the CPU's own memory** `changes` `safety guard` (from *Tag checks for the other types*, 2026-12-06): a Bool at `%M20000.0` is
   stored and then fails where used with "The entered address is not within the valid address range" on the V20 test
   CPU. The bridge refuses only byte addresses above 65535; checking against the CPU's real %M/%I/%Q sizes needs those
@@ -861,6 +874,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 13:47 UTC · V20 Whitelist **removed** Entry (26) (hash jDEyOZsR...), V21 AllowList **removed** Entry (14) (hash jDEyOZsR...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvU\TiaMcpBridge\TiaMcpBridge.exe`
 - 2026-12-29 13:51 UTC · V20 Whitelist **removed** Entry (hash zg9Ygm4i...), V21 AllowList **removed** Entry (hash zg9Ygm4i...) · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe`
 - 2026-12-29 14:44 UTC · V20 Whitelist added · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit d7e0d7a (v0.15.0-rc.2-133-gd7e0d7a)
+- 2026-12-29 14:49 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit f99541c (v0.15.0-rc.2-134-gf99541c)
+- 2026-12-29 14:52 UTC · V20 Whitelist **removed** Entry (hash gY87ICGB...) · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe`
 
 ## Questions for the reviewer
 
