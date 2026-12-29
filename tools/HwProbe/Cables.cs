@@ -56,7 +56,7 @@ static class CablesProbe
                         holder.PlugNew(module, "ZZ_Port", int.Parse(slot));
                     }
                     foreach (var (item, port) in Ports(device.DeviceItems)) Console.WriteLine(name + " " + item.Name + ": " + Says(port));
-                    ports.Add(Ports(device.DeviceItems).Select(p => p.port).OrderByDescending(p => Value(p, "CableName") != null).First());
+                    ports.Add(Ports(device.DeviceItems).Select(p => p.port).OrderByDescending(p => "" + Value(p, "MediumAttachmentType") == "FiberOptic").First());
                 }
                 var a = ports[0];
                 void Step(string what, Action act)
