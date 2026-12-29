@@ -11,7 +11,7 @@ archive repository.
 
 ## Open
 
-- [ ] **39. Fail-safe modules without an F-address are recognised too** `changes` `safety guard` (bug 167, serious; found by the session on 2026-12-29 while preparing item 32) **Before anything else. It holds up 0.15.0-rc.3: the owner makes no tag until this is fixed.**
+- [x] **39. Fail-safe modules without an F-address are recognised too** `changes` `safety guard` (bug 167, serious; found by the session on 2026-12-29 while preparing item 32) **Before anything else. It holds up 0.15.0-rc.3: the owner makes no tag until this is fixed.**
   - *What it gives:* Every fail-safe module is protected, also one that has no F-address in TIA Portal.
   - *Today:* `Safety.IsFModule` only asks for `Failsafe_FDestinationAddress` and `Failsafe_FSourceAddress`. The PROFIsafe modules of a PN/PN coupler (`PROFIsafe IN/OUT 6 Byte / 12 Byte` and the other way round) have neither, so their addresses count as standard I/O. They are in all three projects read so far. The same check decides in
     `tia_add_module`, in the hardware list and in the ports drawing. A tag that a safety block uses is refused on its own (item 35), but a new tag on such an address, or one that no safety block uses, is not.
@@ -27,7 +27,8 @@ archive repository.
   - *What marks them (read with `HwProbe show` on V20 and `HwProbe coupler` on V21, the same on both):* `TypeName` and `ShortDesignation` say `PROFIsafe IN/OUT 6 Byte / 12 Byte`, also when the module has another name. `TypeIdentifier` and `GsdId` say only `GETV4_6 Bytes Input / 12 Bytes Output`, and the normal modules begin with `GETV4_` too. No attribute starts with `Failsafe_`.
   - *The list of (4), V20, build dcf1453:* newly marked: 2 modules on Line1, 2 in Project A, 8 in Project B, all PROFIsafe modules of a coupler; nothing lost its mark. What sounds fail-safe by type and stays standard in A and B: heads of I/O blocks and the part `X0...X3 FDI/FDO` (no I/O bytes of their own; the station's part with the safety bytes is marked);
     the head of the KP32F panel (its bytes are the normal keys and lamps, the F part is marked); ET 200SP modules with `HF`, which means High Feature. *Not recognised:* a maker's module without F-parameters that does not write PROFIsafe in its type, and a plain transfer area. The README says the second.
-  - *Left:* the refusals on V21. The V21 copy with an F-CPU needs the owner's log on (*Needs the owner*).
+  - *Result (V21, 2026-12-29 16:27 UTC, build dcf1453, the owner logged on; review mode, nothing applied, project unmodified):* 14 of 14 refused: replacing, deleting and copying a safety block, a DB with the F-runtime group's name, the safety folder, tags on an F module's input and output, and for the coupler's bytes a new tag on the first and last ones,
+    one that reaches into them, a moved tag, an import, and a module for that station. Two ordinary tags (`%M`, and the byte just before the coupler's) were staged as they should be, then discarded. *Only in the tests, on both versions:* changing, restoring and deleting a tag that already is on such a byte.
   - *Reviewer, 2026-12-29:* this fix goes to `main` although `src/` waits for the tag; items 30, 31, 33 and the rest of 32 keep waiting on their branches.
 
 - [x] **35. The safety program's constants and tags are not changed through a tag table** (bug 158, serious: before anything else, also before the writing part of item 23) `safety guard`
@@ -58,7 +59,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Done when:* The entry "Everything run, 0.15.0-rc.3" is written with the commit it ran, no serious bug is open, and this item is ticked with one plain sentence: ready, or what is in the way.
   - *Not in it:* The tag and the release. Never make them yourself.
   **Bug 167, serious, came up after the run (item 39).** Fixed on `main`, build dcf1453. Repeated on V20 with that build: one round of changes in review mode and all refusals, now with the coupler, 58 rows, none bad; the hardware lists of Line1, Project A and B. Both full suites pass.
-  Still open before the tag: the refusals on V21, which need the owner's log on (item 39 asks for V21 too).
+  The refusals ran on V21 too, on the F-CPU copy: 14 of 14 refused (item 39). Nothing known is in the way of the tag any more.
   **Result of the run: ready, with one thing not shown: the refusals for safety blocks and fail-safe I/O ran on V20 only,** because the V21 copy with an F-CPU asks for the owner's log on.
   *Everything run, 0.15.0-rc.3, `main` at `dd74d64` (2026-12-29), the review build:* **V20, a fresh copy of Line1 (the F-CPU):** (1) start, open, read, hardware, ports: ok. (2) write, apply, undo: ok, two rounds with *Review first* and two with direct writing. (3) refusals: ok, all
   of them, nothing staged, nothing changed; also a module into the F-CPU's station and behind a server module. (4) save, new project, CPU, app, dashboard, disconnect: ok. (5) offline tools with filing and change history: ok, the same 19 uses offline and in TIA Portal. (6) long
@@ -976,7 +977,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 - [ ] **Start one simulated PLC, 1 minute** (2026-12-29, item 27): in the window of PLCSIM Advanced leave the online access on *PLCSIM* (Softbus), type the name `ZZ_Sim`, press *Start*, and leave it running. If a window asks about a licence, the answer is yours (a trial lasts 21 days); tell the session
   what it said. The session then reads which licence is in use and starts step 1.
 - [ ] **The first device drawing, 1 minute** (2026-12-29, item 33): the session sent you two pictures of it, light and dark. Is the style right for all the others? Say yes, or what to change.
-- [ ] **The safety refusals on V21, before the tag of 0.15.0-rc.3: log on once, 2 minutes** (2026-12-29, items 37 and 39) They are shown on V20 only, and item 39 (bug 167) asks for V21 as well. Open the V21 `_Test` copy with the F-CPU under `C:\Projects`, log on (2 minutes), leave it open and tell the session.
+- [x] **The safety refusals on V21, before the tag of 0.15.0-rc.3: log on once, 2 minutes** (done 2026-12-29: all refused) (2026-12-29, items 37 and 39) They are shown on V20 only, and item 39 (bug 167) asks for V21 as well. Open the V21 `_Test` copy with the F-CPU under `C:\Projects`, log on (2 minutes), leave it open and tell the session.
 - **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-dcf1453` (`.mcpb` and `.zip`; new in it: the fix for bug 167, a standard module added to a station, a few lines of an SCL block changed). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
