@@ -341,25 +341,123 @@ namespace TiaMcpBridge.Tia
         /// (Failsafe_FDestinationAddress, the PROFIsafe address); its addresses and those of its submodules count.
         /// Openness gives Address.Length in bits.
         /// </summary>
-        /// <param name="listing">Only marks tags in a list: what was found up to 15 minutes ago will do. A change never passes this.</param>
-        public static List<FRange> FIoRanges(TiaSession session, PlcRef plc, bool listing = false)
+        public static List<FRange> FIoRanges(TiaSession session, PlcRef plc)
         {
             if (session?.Project == null || plc == null) return new List<FRange>();
             var key = plc.Label ?? "";
             var perProject = Cached.GetValue(session.Project, _ => new Dictionary<string, (DateTime, List<FRange>)>());
             lock (perProject)
-                if (perProject.TryGetValue(key, out var hit) && DateTime.UtcNow - hit.at < (listing ? ListingCacheTime : CacheTime)) return hit.ranges;
-            List<FRange> found;
+                if (perProject.TryGetValue(key, out var hit) && DateTime.UtcNow - hit.at < CacheTime) return hit.ranges;
+            // a change waits for a walk of its own, to its end: never for what a list has found so far
+            var walk = new IoWalk(session, plc);
             var progressBefore = JobProgress.Current;
-            try { found = WalkIo(session, plc); }
+            try { walk.Go(null); }
             catch (Exception e)
             {
                 Log.Warn("F-I/O of " + plc.Label + " not readable: " + Inner(e).Message);
                 return null;                                    // unknown: the callers fail closed (not kept)
             }
             finally { JobProgress.Restore(progressBefore); }   // the call goes on with something else
-            lock (perProject) perProject[key] = (DateTime.UtcNow, found);
-            return found;
+            if (going != null && going.For(session, plc)) going = null;                        // this one is newer
+            return walk.Keep(DateTime.UtcNow);
+        }
+
+        /// <summary>
+        /// For marking tags in a list: what was found up to 15 minutes ago will do. Without that the list waits for the hardware only
+        /// ListWait; then <paramref name="pending"/> says how far it is, what is found so far is returned, and the walk goes on between
+        /// the calls (IdleWork). A change never uses this. null: not readable.
+        /// </summary>
+        public static List<FRange> FIoRangesForList(TiaSession session, PlcRef plc, out string pending)
+        {
+            pending = null;
+            if (session?.Project == null || plc == null) return new List<FRange>();
+            var perProject = Cached.GetValue(session.Project, _ => new Dictionary<string, (DateTime, List<FRange>)>());
+            lock (perProject)
+                if (perProject.TryGetValue(plc.Label ?? "", out var hit) && DateTime.UtcNow - hit.at < ListingCacheTime) return hit.ranges;
+            if (going == null || !going.For(session, plc) || DateTime.UtcNow - going.Started > ListingCacheTime) going = new IoWalk(session, plc);
+            var walk = going;
+            var progressBefore = JobProgress.Current;
+            try
+            {
+                if (walk.Go(ListWait)) { going = null; return walk.Keep(); }
+            }
+            catch (Exception e)
+            {
+                going = null;
+                Log.Warn("F-I/O of " + plc.Label + " not readable: " + Inner(e).Message);
+                return null;
+            }
+            finally { JobProgress.Restore(progressBefore); }
+            pending = walk.Where;
+            IdleWork.Next = () => GoOn(walk);
+            return walk.Ranges.ToList();
+        }
+
+        /// <summary>One device of the walk a list has begun, on the TIA thread while no call waits. False: nothing left to do.</summary>
+        static bool GoOn(IoWalk walk)
+        {
+            if (going != walk) return false;                                                    // a change was quicker, the hardware changed, or another list began anew
+            try
+            {
+                if (!walk.StillOpen) { going = null; return false; }
+                if (!walk.Go(TimeSpan.Zero)) return true;
+                walk.Keep();
+            }
+            catch (Exception e) { Log.Info("F-I/O of " + walk.Plc.Label + ": the walk between the calls ended (" + Inner(e).Message + "); the next list begins anew"); }
+            going = null;
+            return false;
+        }
+
+        /// <summary>The walk a list has begun and not finished. Only used on the thread that talks to TIA Portal.</summary>
+        static IoWalk going;
+        /// <summary>How long a list waits for the hardware before it answers without the whole mark (tests set it).</summary>
+        internal static TimeSpan ListWait = TimeSpan.FromSeconds(3);
+
+        /// <summary>A walk through the hardware, one device at a time.</summary>
+        sealed class IoWalk
+        {
+            readonly TiaSession session;
+            readonly object project;
+            readonly IEnumerator<(int done, int of)> steps;
+            public readonly PlcRef Plc;
+            /// <summary>Its result is as old as its beginning: a module added meanwhile may lie behind it.</summary>
+            public readonly DateTime Started = DateTime.UtcNow;
+            public readonly List<FRange> Ranges = new List<FRange>();
+            public string Where = "";
+
+            public IoWalk(TiaSession session, PlcRef plc)
+            {
+                (this.session, project, Plc) = (session, session.Project, plc);
+                steps = WalkIo(project, plc, Ranges).GetEnumerator();
+            }
+
+            public bool StillOpen => ReferenceEquals(session.Project, project);
+            public bool For(TiaSession s, PlcRef plc) => ReferenceEquals(s.Project, project) && string.Equals(plc.Label, Plc.Label, StringComparison.Ordinal);
+
+            /// <summary>Goes on for this long, at least one device (null: to the end). True when it is through.</summary>
+            public bool Go(TimeSpan? time)
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var said = TimeSpan.Zero;
+                if (time != TimeSpan.Zero) JobProgress.Set(Checking + " (looks through the hardware of every station; with much hardware this takes a while)");
+                while (steps.MoveNext())
+                {
+                    var (done, of) = steps.Current;
+                    Where = done + " of " + of + " devices so far";
+                    if (time.HasValue && watch.Elapsed >= time.Value) return false;
+                    if (watch.Elapsed - said < TiaSession.PlcProgressEvery) continue;
+                    said = watch.Elapsed;
+                    JobProgress.Set(Checking + ": device " + (done + 1) + " of " + of);
+                }
+                return true;
+            }
+
+            public List<FRange> Keep(DateTime? at = null)
+            {
+                var perProject = Cached.GetValue(project, _ => new Dictionary<string, (DateTime, List<FRange>)>());
+                lock (perProject) perProject[Plc.Label ?? ""] = (at ?? Started, Ranges);
+                return Ranges;
+            }
         }
 
         // a list followed by a write would walk the hardware twice (about 20 s each on V20 with ~30 stations); a minute is
@@ -382,32 +480,27 @@ namespace TiaMcpBridge.Tia
         /// <summary>Forgets the F-I/O ranges found for this project (after a hardware change).</summary>
         public static void ForgetIo(object project)
         {
+            going = null;
             if (project != null && Cached.TryGetValue(project, out var perProject)) lock (perProject) perProject.Clear();
         }
 
         public static bool IsIoAddress(string address) => !string.IsNullOrWhiteSpace(address) && TagAddress.IsMatch(address.Trim());
 
-        static List<FRange> WalkIo(TiaSession session, PlcRef plc)
+        // 12-19 s of the first tag list on V20 (1005 device items), after finding the PLCs (2026-12-14): say what it waits for
+        const string Checking = "Checking which I/O addresses are fail-safe";
+
+        /// <summary>Adds the ranges to the list; answers after each device how many are done.</summary>
+        static IEnumerable<(int done, int of)> WalkIo(object project, PlcRef plc, List<FRange> ranges)
         {
-            var ranges = new List<FRange>();
             var watch = System.Diagnostics.Stopwatch.StartNew();
             int items = 0, fModules = 0, otherPlc = 0;
             // the controller may be the CPU or one of its items (its PROFINET interface)
             var own = new[] { plc.DeviceItem }.Concat(Items(Read(plc.DeviceItem, "DeviceItems"))).Where(x => x != null).ToList();
             var ownPaths = new HashSet<string>(own.Select(PathOf), StringComparer.Ordinal);
-            // 12-19 s of the first tag list on V20 (1005 device items), after finding the PLCs (2026-12-14): say what it waits for
-            const string checking = "Checking which I/O addresses are fail-safe";
-            JobProgress.Set(checking + " (looks through the hardware of every station; with much hardware this takes a while, and lists in the next 15 minutes do not wait for it again)");
-            var devices = Phases.Timed("F-I/O: devices", () => TiaSession.AllDevicesOf(session.Project).ToList());
-            var said = watch.Elapsed;
+            var devices = Phases.Timed("F-I/O: devices", () => TiaSession.AllDevicesOf(project).ToList());
             for (var i = 0; i < devices.Count; i++)
             {
                 var device = devices[i];
-                if (watch.Elapsed - said >= TiaSession.PlcProgressEvery)
-                {
-                    said = watch.Elapsed;
-                    JobProgress.Set(checking + ": device " + (i + 1) + " of " + devices.Count);
-                }
                 foreach (var item in Phases.Timed("F-I/O: device items", () => Items(Read(device, "DeviceItems")).ToList()))
                 {
                     items++;
@@ -433,10 +526,10 @@ namespace TiaMcpBridge.Tia
                                                     Module = Late.Str(device, "Name") + "/" + Late.Str(item, "Name") });
                         }
                 }
+                if (i < devices.Count - 1) yield return (i + 1, devices.Count);
             }
             Log.Info("F-I/O of " + plc.Label + ": " + items + " device items, " + fModules + " F modules, " + ranges.Count + " ranges" +
                      (otherPlc > 0 ? ", " + otherPlc + " addressed by another PLC" : "") + " (" + watch.ElapsedMilliseconds + " ms)");
-            return ranges;
         }
 
         /// <summary>Names from the device down to this item, to recognise the same item behind two Openness objects.</summary>

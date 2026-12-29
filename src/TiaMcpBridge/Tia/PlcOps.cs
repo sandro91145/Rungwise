@@ -2094,12 +2094,13 @@ namespace TiaMcpBridge.Tia
 
         public static object ListTags(PlcRef plc, string table, bool includeTags, TiaSession session = null, bool whole = false, int? from = null)
         {
-            // the hardware walk takes seconds on big projects (about 20 s on V20 with ~30 stations): only for I/O addresses
+            // the hardware walk takes seconds on big projects (about 20 s on V20 with ~30 stations): only for I/O addresses, and the list waits for a part of it only
+            string pending = null;
             var walk = new System.Diagnostics.Stopwatch();
             var ranges = new Lazy<List<Safety.FRange>>(() =>
             {
                 walk.Start();
-                try { return Safety.FIoRanges(session, plc, listing: true); }
+                try { return Safety.FIoRangesForList(session, plc, out pending); }
                 finally { walk.Stop(); }
             });
             var tagSizes = new Lazy<TypeSizes>(() => TypeSizes.For(plc));
@@ -2144,6 +2145,7 @@ namespace TiaMcpBridge.Tia
                             d[sizeUnknown ? "safety_io_possible" : "safety_io"] = sizeUnknown
                                 ? "size of " + d["data_type"] + " not known: may reach " + f + "; changing it is refused"
                                 : f.ToString();
+                        else if (pending != null && Safety.IsIoAddress((string)d["address"])) d["safety_io_possible"] = "not checked yet";
                         return d;
                     }).ToList();
                     if (!whole)
@@ -2169,8 +2171,11 @@ namespace TiaMcpBridge.Tia
             if (!string.IsNullOrEmpty(table) && tables.Count == 0) throw new UserError("Tag table '" + table + "' not found in " + plc.Label + ". tia_list_tags without 'table' lists the tag tables.");
             var answer = new Dictionary<string, object> { ["plc"] = plc.Label, ["tables"] = tables };
             if (tagsLeftOut != null) answer["tags_left_out"] = tagsLeftOut;
+            if (pending != null)
+                answer["safety_io_pending"] = "Which I/O addresses are fail-safe is still being read from the hardware (" + pending + "), so a tag marked 'not checked yet' may be fail-safe. " +
+                                              "It goes on between the calls: call this again in a moment. A change of an I/O tag waits for the whole check.";
             // the guard fails closed: say so here, where nothing is changed (reading stays possible)
-            if (ranges.IsValueCreated && (ranges.Value == null || ranges.Value.Count == 0))
+            if (pending == null && ranges.IsValueCreated && (ranges.Value == null || ranges.Value.Count == 0))
             {
                 string note = null;
                 try { if (Safety.HasSafetyProgram(plc)) note = Safety.UncheckedIo(plc, ranges.Value); }

@@ -166,6 +166,24 @@ namespace TiaMcpBridge
         }
     }
 
+    /// <summary>
+    /// Work in small steps for the thread that talks to TIA Portal, done only while no call waits for it (Openness is not thread-safe, so
+    /// there is no second thread for it). A step answers whether there is more. Set and run on that thread only.
+    /// </summary>
+    internal static class IdleWork
+    {
+        internal static Func<bool> Next;
+
+        /// <summary>One step; an error ends the work.</summary>
+        public static void Step()
+        {
+            var step = Next;
+            var more = false;
+            try { more = step != null && step(); }
+            finally { if (!more && Next == step) Next = null; }
+        }
+    }
+
     /// <summary>What a long action is doing right now (shown by tia_status while it runs).</summary>
     internal static class JobProgress
     {

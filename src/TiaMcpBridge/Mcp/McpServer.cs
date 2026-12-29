@@ -579,7 +579,13 @@ namespace TiaMcpBridge.Mcp
         {
             thread = new Thread(() =>
             {
-                foreach (var job in queue.GetConsumingEnumerable()) RunGuarded(job);
+                while (true)
+                {
+                    if (queue.TryTake(out var job)) RunGuarded(job);
+                    else if (queue.IsCompleted) return;
+                    else if (IdleWork.Next != null) RunGuarded(IdleWork.Step);          // a call that comes now waits for one small step
+                    else if (queue.TryTake(out job, Timeout.Infinite)) RunGuarded(job);
+                }
             }) { IsBackground = true, Name = "TIA Openness" };
             if (OpennessLocator.IsWindows) thread.SetApartmentState(ApartmentState.STA);
             thread.Start();

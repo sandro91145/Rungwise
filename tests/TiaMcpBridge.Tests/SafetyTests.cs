@@ -481,6 +481,113 @@ namespace TiaMcpBridge.Tests
             Assert.Null(Listed()["took_long"]);
         }
 
+        /// <summary>A first list that waits for no more than one device (the PLC), so the fail-safe station behind it is not read yet.</summary>
+        JsonNode ListedBeforeTheHardware(string table = "Door_Box")
+        {
+            var wait = TiaMcpBridge.Tia.Safety.ListWait;
+            TiaMcpBridge.Tia.Safety.ListWait = TimeSpan.Zero;
+            try { return Call("tia_list_tags", new JsonObject { ["table"] = table })!; }
+            finally { TiaMcpBridge.Tia.Safety.ListWait = wait; }
+        }
+
+        static JsonNode Named(JsonNode list, string tag) => list["tables"]![0]!["tags"]!.AsArray().Single(t => t!["name"]!.GetValue<string>() == tag)!;
+
+        [Fact]
+        public void A_change_waits_for_the_fail_safe_io_that_a_list_did_not_wait_for()
+        {
+            FailsafeIo();
+            var early = ListedBeforeTheHardware();
+            Assert.Null(Named(early, "010DEV001_PI_F")["safety_io"]);
+            Assert.Equal("not checked yet", Named(early, "010DEV001_PI_F")["safety_io_possible"]!.GetValue<string>());
+            Assert.Contains("may be fail-safe", early["safety_io_pending"]!.GetValue<string>());
+            Assert.Contains("1 of 2", early["safety_io_pending"]!.GetValue<string>());
+            Assert.Null(early["safety_io_note"]);
+
+            // nothing is written on what the list has found so far, neither directly nor staged
+            foreach (var staged in new[] { false, true })
+            {
+                TiaMcpBridge.Tia.Safety.ForgetIo(session.Project);
+                ListedBeforeTheHardware();
+                Staging.Forced = staged;
+                Assert.Contains("fail-safe I/O %I4010", Refused("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(Tag("New_F_Bit", "Bool", "%I4012.3")) }));
+                Assert.Empty(Staging.List(pendingOnly: true));
+                TiaMcpBridge.Tia.Safety.ForgetIo(session.Project);
+                ListedBeforeTheHardware();
+                Refused("tia_delete_tag_table", new JsonObject { ["table"] = "Door_Box" });
+            }
+            // the change read all of it, so the next list has the mark and the begun walk is not gone on with
+            Assert.NotNull(Named(ListedBeforeTheHardware(), "010DEV001_PI_F")["safety_io"]);
+            IdleWork.Step();
+            Assert.Null(IdleWork.Next);
+        }
+
+        [Fact]
+        public void The_mark_is_there_after_the_steps_between_the_calls()
+        {
+            FailsafeIo();
+            ListedBeforeTheHardware();
+            for (var i = 0; IdleWork.Next != null; i++) { Assert.True(i < 10); IdleWork.Step(); }
+            var list = ListedBeforeTheHardware();
+            Assert.Null(list["safety_io_pending"]);
+            Assert.Contains("ET200SP_F/F-DI_1", Named(list, "010DEV001_PI_F")["safety_io"]!.GetValue<string>());
+            Assert.Null(Named(list, "010DEV001-Errorword")["safety_io_possible"]);
+        }
+
+        [Fact]
+        public void A_walk_between_the_calls_ends_when_the_hardware_or_the_project_changes()
+        {
+            FailsafeIo();
+            ListedBeforeTheHardware();
+            Call("tia_add_device", new JsonObject { ["type_identifier"] = "OrderNumber:6ES7 516-3AN02-0AB0/V2.9", ["name"] = "PLC_2" });
+            IdleWork.Step();
+            Assert.Null(IdleWork.Next);                                                                      // it knew the hardware from before
+            Assert.NotNull(Call("tia_list_tags", new JsonObject { ["plc"] = "PLC_1", ["table"] = "Door_Box" })!["tables"]);
+
+            TiaMcpBridge.Tia.Safety.ForgetIo(session.Project);
+            var wait = TiaMcpBridge.Tia.Safety.ListWait;
+            TiaMcpBridge.Tia.Safety.ListWait = TimeSpan.Zero;
+            try { Assert.NotNull(Call("tia_list_tags", new JsonObject { ["plc"] = "PLC_1", ["table"] = "Door_Box" })!["safety_io_pending"]); }
+            finally { TiaMcpBridge.Tia.Safety.ListWait = wait; }
+            Call("tia_close_project", new JsonObject { ["save"] = false });
+            IdleWork.Step();
+            Assert.Null(IdleWork.Next);
+        }
+
+        [Fact]
+        public void The_thread_for_TIA_Portal_does_the_idle_work_only_between_the_calls()
+        {
+            var order = new List<string>();
+            using (var done = new System.Threading.ManualResetEventSlim())
+            using (var thread = new TiaThread())
+            {
+                thread.Post(() =>
+                {
+                    var step = 0;
+                    IdleWork.Next = () =>
+                    {
+                        lock (order) order.Add("step " + ++step);
+                        if (step == 1) thread.Post(() => { lock (order) order.Add("call"); });
+                        if (step == 3) done.Set();
+                        return step < 3;
+                    };
+                    thread.Post(() => { lock (order) order.Add("waiting call"); });
+                });
+                Assert.True(done.Wait(TimeSpan.FromSeconds(20)));
+                using (var after = new System.Threading.ManualResetEventSlim())
+                {
+                    thread.Post(() => { IdleWork.Next = () => throw new InvalidOperationException("the project is gone"); });
+                    thread.Post(after.Set);
+                    Assert.True(after.Wait(TimeSpan.FromSeconds(20)));
+                    for (var i = 0; i < 200 && IdleWork.Next != null; i++) System.Threading.Thread.Sleep(10);
+                    Assert.Null(IdleWork.Next);                                                              // an error ends the work, not the thread
+                    after.Reset();
+                    thread.Post(after.Set);
+                    Assert.True(after.Wait(TimeSpan.FromSeconds(20)));
+                }
+            }
+            Assert.Equal(new[] { "waiting call", "step 1", "call", "step 2", "step 3" }, order);
+        }
+
         [Fact]
         public void An_f_module_whose_attributes_cannot_be_read_directly_is_still_found()
         {
