@@ -1308,6 +1308,7 @@ namespace TiaMcpBridge.Tests
             Assert.Contains("like %C5", Refused("Mine", Tag("Bad", "Counter", "%T5")));
             Assert.Contains("is a timer address", Refused("Mine", Tag("Bad", "Word", "%T6")));
             Assert.Contains("beyond any CPU's address range", Refused("Mine", Tag("Bad", "Word", "%MW70000")));
+            Assert.Contains("%M20000.0 is beyond the memory of this CPU (6ES7 516-3AN02-0AB0): its bit memory ends at byte 16383", Refused("Mine", Tag("Bad", "Bool", "%M20000.0")));
             // seen on V20 (2026-12-14): stored as well, then "The entered address does not match the data type Bool." where used
             Assert.Contains("abc is not an address for a PLC tag", Refused("Mine", Tag("Bad", "Bool", "abc")));
             Refused("Mine", Tag("Bad", "Bool", "%Z1.0"));
@@ -1335,6 +1336,25 @@ namespace TiaMcpBridge.Tests
             Assert.True(error, text);
             Assert.Contains("use %MW602", text);
         }
+        [Fact]
+        public void A_tag_already_beyond_the_CPUs_memory_can_be_changed_and_an_unknown_CPU_gets_a_note()
+        {
+            ProjectWithPlc();
+            var plc = session.ResolvePlc(null);
+            JsonObject Write(string name, string type, string address) => new JsonObject { ["table"] = "Mine", ["tags"] = new JsonArray(new JsonObject { ["name"] = name, ["data_type"] = type, ["address"] = address }) };
+            Assert.Null(Call("tia_write_tags", Write("Old", "Byte", "%MB10"))!["not_checked"]);
+            var old = ((Siemens.Engineering.SW.PlcSoftware)plc.Software).TagTableGroup.TagTables.Single(t => t.Name == "Mine").Tags.Single(t => t.Name == "Old");
+            old.LogicalAddress = "%MB20000";                                                                  // made in TIA Portal, which stores it
+            Assert.False(CallRaw("tia_write_tags", Write("Old", "USInt", "%MB20000")).error);
+            Assert.True(CallRaw("tia_write_tags", Write("Old", "USInt", "%MB20001")).error);
+
+            var cpu = (Siemens.Engineering.HW.DeviceItem)plc.DeviceItem;
+            cpu.TypeIdentifier = "OrderNumber:6ES7 999-1XX00-0AB0/V1.0";
+            Assert.Contains("not known here", Call("tia_write_tags", Write("Far", "Bool", "%M20001.0"))!["not_checked"]!.GetValue<string>());
+            var staged = (System.Collections.Generic.Dictionary<string, object>)PlcOps.WriteTags(session, plc, "Mine", Write("Far2", "Bool", "%M20002.0")["tags"]!.AsArray(), review: true);
+            Assert.Contains("not known here", (string)staged["not_checked"]);
+        }
+
         [Fact]
         public void A_block_without_any_backup_is_only_deleted_when_allowed()
         {

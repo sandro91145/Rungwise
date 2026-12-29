@@ -2362,7 +2362,7 @@ namespace TiaMcpBridge.Tia
             RefuseSafetyTags(session, plc, tags.OfType<JsonObject>().Select(o => (o["name"]?.ToString(), o["address"]?.ToString(), o["data_type"]?.ToString())),
                              null, "changes or moves", TagConstants.Values(newConstants));
             Phases.Mark("safety");
-            CheckTags(plc, table, tags.OfType<JsonObject>().Select(o => (o["name"]?.ToString(), o["address"]?.ToString(), o["data_type"]?.ToString())),
+            var addressNote = CheckTags(plc, table, tags.OfType<JsonObject>().Select(o => (o["name"]?.ToString(), o["address"]?.ToString(), o["data_type"]?.ToString())),
                       constants: TagConstants.All(plc).Select(c => c.Name));
             string constantsChanged = null;
             if (constants.Count > 0)
@@ -2379,13 +2379,15 @@ namespace TiaMcpBridge.Tia
                 var stagedTable = string.IsNullOrWhiteSpace(table)
                     ? Walk(TagRoot(plc), "TagTables", "").Select(x => x.item).Where(t => Late.TryGet(t, "IsDefault") is bool d && d).Select(t => Late.Str(t, "Name")).FirstOrDefault() ?? "Default tag table"
                     : table;
-                return Staging.Staged(Staging.Stage(session, plc, "tia_write_tags", Staging.Kinds.Tags,
+                var staged = Staging.Staged(Staging.Stage(session, plc, "tia_write_tags", Staging.Kinds.Tags,
                     constants.Count == 0 ? tags.ToJsonString() : "{\"tags\":" + tags.ToJsonString() + ",\"constants\":" + constants.ToJsonString() + "}", i =>
                 {
                     i.Targets = new List<string> { stagedTable };
                     i.Table = string.IsNullOrWhiteSpace(table) ? null : table;
                     i.Summary = counted + " in " + stagedTable + (constantsChanged == null ? "" : " · " + constantsChanged);
                 }));
+                if (addressNote != null) staged["not_checked"] = addressNote;
+                return staged;
             }
 
             var root = TagRoot(plc);
@@ -2508,6 +2510,7 @@ namespace TiaMcpBridge.Tia
                 ["tags"] = tags.Count == 0 ? null : results.Skip(constants.Count).ToList(),
                 ["constants"] = constants.Count == 0 ? null : results.Take(constants.Count).ToList(),
                 ["constants_changed"] = constantsChanged,
+                ["not_checked"] = addressNote,
                 ["backup"] = backup?.Describe(),
             };
         }
@@ -2616,7 +2619,8 @@ namespace TiaMcpBridge.Tia
             });
 
         /// <param name="addresses">False when a backup is restored: it puts back what TIA Portal had, also an address no block can use.</param>
-        static void CheckTags(PlcRef plc, string table, IEnumerable<(string name, string address, string type)> tags, bool addresses = true, IEnumerable<string> constants = null)
+        /// <returns>What the person should know about addresses that could not be checked, or null.</returns>
+        static string CheckTags(PlcRef plc, string table, IEnumerable<(string name, string address, string type)> tags, bool addresses = true, IEnumerable<string> constants = null)
         {
             var constantNames = new HashSet<string>(constants ?? new string[0], StringComparer.OrdinalIgnoreCase);
             var existing = new Dictionary<string, (string table, object tag)>(StringComparer.OrdinalIgnoreCase);
@@ -2636,6 +2640,8 @@ namespace TiaMcpBridge.Tia
             // the whole run, 2026-12-10: a tag with an empty name and address was staged in review mode (and only an error row
             // of the answer directly): every tag is checked here, before anything is staged or written
             var number = 0;
+            string order = null;
+            var notes = new List<string>();
             foreach (var (name, givenAddress, givenType) in tags)
             {
                 number++;
@@ -2661,13 +2667,38 @@ namespace TiaMcpBridge.Tia
                 else if (string.IsNullOrWhiteSpace(type)) { problems.Add("'" + name + "' is a new tag: 'data_type' is required"); continue; }
                 var problem = TagAddressProblem(type, address) ??
                               (string.IsNullOrWhiteSpace(address) ? "a PLC tag needs an address (e.g. %M10.0, %MW10)" : null);
+                // a tag that is there already keeps the address it has, also one its CPU does not have (a table imported again, a new type)
+                if (problem == null && !(have.tag != null && SameAddress(address, Late.Str(have.tag, "LogicalAddress"))) && AddressEnd(type, address) is (char area, long first, int length))
+                {
+                    var (beyond, note) = CpuMemory.Check(order = order ?? Hardware.OrderNumber(plc.DeviceItem).order ?? "", area, first, length, address.Trim());
+                    problem = beyond;
+                    if (note != null) notes.Add("'" + name + "' " + note);
+                }
                 if (problem != null) problems.Add("'" + name + "': " + problem);
             }
             if (problems.Count > 0)
                 throw new UserError("Nothing was written: " + string.Join("; ", problems) + ".");
+            return notes.Count == 0 ? null : string.Join("; ", notes.Take(3)) + (notes.Count > 3 ? "; and " + (notes.Count - 3) + " more" : "") + ".";
         }
 
         static readonly Regex TagAddressPattern = new Regex(@"^%?(?<area>I|E|Q|A|M)(?<size>X|B|W|D|L)?\s*(?<byte>\d+)(?:\.(?<bit>\d+))?(?::P)?$", RegexOptions.IgnoreCase);
+
+        static bool SameAddress(string a, string b)
+        {
+            string Plain(string s) => (s ?? "").Trim().TrimStart('%').Replace(" ", "").ToUpperInvariant().Replace('E', 'I').Replace('A', 'Q');
+            return Plain(a) == Plain(b);
+        }
+
+        /// <summary>The area, the first byte and how many bytes a tag at this address takes; null for a timer or counter. Of a PLC data type only the start is known.</summary>
+        internal static (char area, long first, int length)? AddressEnd(string dataType, string address)
+        {
+            var m = TagAddressPattern.Match((address ?? "").Trim());
+            if (!m.Success || !long.TryParse(m.Groups["byte"].Value, out var first)) return null;
+            var type = (dataType ?? "").Trim().ToLowerInvariant();
+            var size = m.Groups["size"].Success ? char.ToUpperInvariant(m.Groups["size"].Value[0]) : 'X';
+            var length = size == 'W' ? 2 : size == 'D' ? 4 : size == 'L' || type == "lword" || type == "lint" || type == "ulint" || type == "lreal" || type == "ltime" || type == "ltod" || type == "ldt" ? 8 : 1;
+            return (m.Groups["area"].Value[0], first, length);
+        }
 
         static readonly Regex TimerCounterAddress = new Regex(@"^%?(?<area>T|C|Z)\s*(?<number>\d+)$", RegexOptions.IgnoreCase);
 
