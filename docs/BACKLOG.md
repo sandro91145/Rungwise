@@ -392,7 +392,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What to build:* `tia_list_ports` on top of item 15's walk, filtered by device or by "only with something to check". Values in words ("100 Mbit/s full duplex"), with TIA Portal's own value beside it when a word is not known.
   - *What can go wrong:* A port with several possible partners (tool changer), a partner in another project part, ports of a switch that belongs to no IO system, a PC station. "Automatic" on both sides is fine, a fixed speed against automatic is worth a line.
   - *Done when:* The rows of three devices match TIA Portal's properties window; per check the counts "real / false" on Project A, B and C stand here; a device without any port attributes gives a clear line.
-  - *Not in it:* IO-Link ports, live link status, cable faults.
+  - *Not in it:* IO-Link ports (item 40), live link status, cable faults.
   *Result (2026-12-29, V20):* `tia_list_ports`. Three devices of Line1 (a small switch, a robot by GSD, a big switch with fibre): 168 settings and all partners the same as `HwProbe show` read, what a port lacks under `not_available`.
   Whole project: 20 s for 225 ports, one station about 1 s. The checks, counted on three projects (772 ports):
 
@@ -786,6 +786,17 @@ They were written from the desk: where the project or TIA Portal shows something
     *The four waiting branches together* (items 30, 31, 33, 34; local trial on main 2fcc240, 2026-12-29): they merge without a conflict and the net48 build passes. In both full suites one test failed, a missing "not on Linux" line in a new test of item 34; fixed on its branch, and it passes. The suites run again after the tag, branch by branch.
     *Left after the tag:* both full suites, the changelog, and one click through the real window.
   - *Not in it:* Deleting by itself, and deleting changes in `staging\` (item 18 only moves them).
+- [ ] **40. IO-Link ports in the port list and the drawing** `hardware` `only reads` (the owner, 2026-12-29, looking at the *Ports* tab: "some modules with io link are not being shown the ports"). After bugs 170 and 171, before the many drawings of item 33: a master needs these ports in its drawing.
+  - *What it gives:* You see an IO-Link master with all its ports, what is set for each one, and its addresses, not only its two network sockets.
+  - *Today:* Left out on purpose (item 28): `NetworkPort` covers PROFINET ports only. The app does not say so on the drawing, so it looks as if the ports were missing; Claude's list says it in its note.
+  - *What to build:* **First look, read only (`tools/HwProbe`, the `_Test` copies):** list every IO-Link master of the four projects by order number, and what Openness gives for its ports. Two kinds are expected: Siemens masters (ET 200SP, ET 200eco PN), whose ports are channels or items labelled `C/Q1`, `C/Q2` ... (so named in the
+    AML export, Openness manual 11/2023, 6.5.11) with attributes such as the port type; and GSD devices of other makers, where a port is a submodule in a sub-slot ("IO-Link 8 bytes in / 8 bytes out", "digital input"), with its own addresses. Write down what was found before building.
+    Then one row per port: number, what is set (IO-Link with its size, digital input or output, off, empty), addresses, fail-safe or not. In `tia_list_ports` as a kind of its own, apart from the network ports, and in the *Ports* tab as round M12 sockets with their own colour, to be clicked like the others.
+    At once, whatever the look shows: when a device has IO-Link ports that cannot be read, the tab says so in words.
+  - *What can go wrong:* A submodule taken for a port that is none (a status or diagnostics part), port numbers that do not follow the sub-slot numbers, one submodule for several ports, ports set up in S7-PCT, whose devices TIA Portal does not know (say "set up in S7-PCT", guess nothing). Unknown stays unknown.
+  - *Done when:* For one Siemens master and one of another maker, port by port the same as in TIA Portal's device view; the network ports are listed as before; the owner has looked at one.
+  - *Not in it:* Parameters inside the sensor or valve on the port (they are in S7-PCT or the maker's tool), changing anything, online values.
+
 ## Openness allow-list log
 
 Every whitelist entry the session adds, refreshes or removes in the VM: date (UTC from 2026-12-21 15:15; the lines before are
