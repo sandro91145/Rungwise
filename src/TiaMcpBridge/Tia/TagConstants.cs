@@ -138,47 +138,89 @@ namespace TiaMcpBridge.Tia
             written.Where(c => !string.IsNullOrWhiteSpace(c.Name) && !string.IsNullOrWhiteSpace(c.Value)).Select(c => new KeyValuePair<string, string>(c.Name.Trim(), c.Value.Trim())).ToList();
 
         /// <summary>
-        /// What changes and who uses it, e.g. "MAX_PUMPS 5 -> 6; used by Counts (...)"; null when nothing changes. Refuses when the safety
-        /// program uses one of them, also through a data type: its value is compiled into the safety program, so changing it changes that.
-        /// A safety block that cannot be read counts as a user, except the F-OB, known by its role: TIA Portal makes and protects it, and it only calls the main safety block.
+        /// The tags whose address or data type is another one in what is written, or that are gone from the table it replaces (bug 163).
+        /// Compared as TIA Portal reads them: E 1.0 is %I1.0, and a name is the same in any case.
         /// </summary>
-        public static string Guard(TiaSession session, PlcRef plc, string table, List<(Constant old, Constant now)> changes, string what)
+        public static List<(string table, string name)> TagChanges(PlcRef plc, string replacedTable, IEnumerable<(string name, string address, string type)> written)
         {
-            if (changes.Count == 0) return null;
+            string Address(string a) => Viewer.CrossReference.AbsoluteAddress(a) ?? (a ?? "").Trim();
+            var now = written.Where(t => !string.IsNullOrWhiteSpace(t.name)).GroupBy(t => t.name.Trim(), Names).ToDictionary(g => g.Key, g => g.ToList(), Names);
+            var changes = new List<(string, string)>();
+            foreach (var (table, _, tag, name) in PlcOps.AllTags(plc))
+            {
+                if (name == null) continue;
+                var replaced = replacedTable != null && Names.Equals(table, replacedTable.Trim());
+                if (!now.TryGetValue(name, out var given)) { if (replaced) changes.Add((table, name)); continue; }
+                bool Other(string text, string there) => string.IsNullOrWhiteSpace(text) ? replacedTable != null && !string.IsNullOrWhiteSpace(there) : !Names.Equals(text.Trim(), (there ?? "").Trim());
+                if (given.Any(t => Other(t.address == null ? null : Address(t.address), Address(Late.Str(tag, "LogicalAddress"))) || Other(t.type, Late.Str(tag, "DataTypeName")))) changes.Add((table, name));
+            }
+            return changes;
+        }
+
+        /// <summary>
+        /// What changes of the constants and who uses them, e.g. "MAX_PUMPS 5 -> 6; used by Counts (...)"; null when none changes. Refuses
+        /// when the safety program uses one of the constants or tags, also through a data type, a DB or a tag's type: a value, an address
+        /// and a data type are compiled into the safety program, so another one changes it. A safety block that cannot be read counts as
+        /// a user, except the F-OB, known by its role: TIA Portal makes and protects it, and it only calls the main safety block.
+        /// Tags cost nothing on a PLC without safety blocks, nor when none of them changes.
+        /// </summary>
+        public static string Guard(TiaSession session, PlcRef plc, List<(Constant old, Constant now)> changes, List<(string table, string name)> tags, string what)
+        {
+            if (changes.Count == 0 && tags.Count == 0) return null;
             Safety.RuntimeGroupBlocks(plc);      // refuses when the groups of a safety program cannot be read
-            var names = changes.Select(c => c.old.Name).ToList();
+            if (tags.Count > 0 && !Safety.MayHaveSafetyBlocks(plc)) tags = new List<(string table, string name)>();
+            if (changes.Count == 0 && tags.Count == 0) return null;
+            var constantNames = changes.Select(c => c.old.Name).ToList();
+            var tagNames = tags.Select(t => t.name).ToList();
+            string List(List<string> names) => PlcOps.FirstTen(names.Select(n => "'" + n + "'").ToList());
+            var kinds = new[] { (names: constantNames, one: "constant"), (names: tagNames, one: "tag") }.Where(k => k.names.Count > 0).ToList();
             var said = PlcOps.FirstTen(changes.Select(c => c.old.Name + (c.now == null ? " (" + c.old.Value + ") is removed"
                 : " " + c.old.Value + " -> " + (string.IsNullOrWhiteSpace(c.now.Value) ? c.old.Value : c.now.Value.Trim()) +
                   (string.IsNullOrWhiteSpace(c.now.Type) || Names.Equals(c.now.Type.Trim(), c.old.Type) ? "" : " as " + c.now.Type.Trim()))).ToList());
-            var list = PlcOps.FirstTen(names.Select(n => "'" + n + "'").ToList());
+            var self = "tag table " + (changes.Count > 0 ? changes[0].old.Table : tags[0].table);
             XrefIndex.KnownUses known;
-            try { known = XrefIndex.Known(session, plc, names, "tag table " + changes[0].old.Table); }
-            catch (Exception e) when (!(e is OutOfMemoryException)) { Log.Warn("Uses of the constants not read: " + e.Message); known = null; }
+            try { known = XrefIndex.Known(session, plc, constantNames.Concat(tagNames), self); }
+            catch (Exception e) when (!(e is OutOfMemoryException)) { Log.Warn("Uses of the constants and tags not read: " + e.Message); known = null; }
             if (known == null || !known.Refreshed)
             {
-                if (Safety.HasSafetyProgram(plc))
-                    throw new UserError("Nothing was changed: the bridge could not check whether the safety program uses " + list + ", and it never " + what + " a constant of the safety program. " +
+                if (Safety.MayHaveSafetyBlocks(plc))
+                    throw new UserError("Nothing was changed: the bridge could not check whether the safety program uses " + List(kinds[0].names) + ", and it never " + what + " a " + kinds[0].one + " of the safety program. " +
                                         "Look at tia_status and try again, or ask the user to make this change in TIA Portal.");
-                return said + "; uses not checked";
+                return changes.Count == 0 ? null : said + "; uses not checked";
             }
-            var all = new HashSet<string>(known.UsedBy, Names);
-            for (var next = known.UsedBy; next.Count > 0;)
-            {
-                // a data type or DB with the constant in it (Array[0.."MAX"]) changes for whoever uses that
-                var types = next.Where(u => PlcOps.FindBlockOrType(plc, u) is PlcOps.Found f && (f.IsType || f.Item.GetType().Name.EndsWith("DB", StringComparison.Ordinal))).ToList();
-                next = types.Count == 0 ? new List<string>() : known.UsersOf(types).Where(all.Add).ToList();
-            }
-            foreach (var user in all)
-                if (SafetyBlock(plc, user))
-                    throw new UserError("Nothing was changed: the safety block '" + user + "' uses " + (names.Count == 1 ? "the constant " + list : "one of the constants " + list) +
-                                        ". A constant's value is compiled into the safety program, and the bridge never " + what + " one of those: that needs the safety password and a new " +
-                                        "acceptance. Ask the user to make this change in TIA Portal.");
+            foreach (var (names, one) in kinds)
+                foreach (var user in Reached(plc, known, names, constants: one == "constant"))
+                    if (SafetyBlock(plc, user))
+                        throw new UserError("Nothing was changed: the safety block '" + user + "' uses " + (names.Count == 1 ? "the " + one + " " + List(names) : "one of the " + one + "s " + List(names)) +
+                                            (one == "constant" ? ". A constant's value is" : ". A tag's address and data type are") + " compiled into the safety program, and the bridge never " + what +
+                                            " one of those: that needs the safety password and a new acceptance. Ask the user to make this change in TIA Portal.");
             foreach (var unread in known.NotRead.Select(f => f.Split(new[] { ": " }, 2, StringSplitOptions.None)[0]))
                 if (SafetyBlock(plc, unread) && Safety.RoleOf(plc, unread)?.StartsWith("F-OB of ", StringComparison.Ordinal) != true)
-                    throw new UserError("Nothing was changed: the safety block '" + unread + "' cannot be read, so it may use " + list + ", and the bridge never " + what +
-                                        " a constant of the safety program. Ask the user to make this change in TIA Portal.");
-            return said + (known.UsedBy.Count == 0 ? "; no known uses" : "; used by " + PlcOps.FirstTen(known.UsedBy)) +
+                    throw new UserError("Nothing was changed: the safety block '" + unread + "' cannot be read, so it may use " + List(kinds[0].names) + ", and the bridge never " + what +
+                                        " a " + kinds[0].one + " of the safety program. Ask the user to make this change in TIA Portal.");
+            if (changes.Count == 0) return null;
+            var usedBy = known.UsersOf(constantNames).Where(u => !Names.Equals(u, self)).ToList();
+            return said + (usedBy.Count == 0 ? "; no known uses" : "; used by " + PlcOps.FirstTen(usedBy)) +
                    (known.NotRead.Count == 0 ? "" : ", could not look everywhere: " + string.Join("; ", XrefIndex.NotIndexed(known.NotRead)));
+        }
+
+        /// <summary>Who uses these names, also through a data type, a DB or a tag that has one of them in its type (Array[0.."MAX"]).</summary>
+        static HashSet<string> Reached(PlcRef plc, XrefIndex.KnownUses known, List<string> names, bool constants)
+        {
+            var all = new HashSet<string>(Names);
+            var seen = new HashSet<string>(names, Names);
+            var types = new Lazy<List<(string name, string type)>>(() => PlcOps.AllTags(plc).Where(t => t.name != null)
+                .Select(t => (t.name, type: Late.Str(t.tag, "DataTypeName") ?? "")).Where(t => t.type.IndexOf('"') >= 0).ToList());
+            var inTypes = constants ? names : new List<string>();     // names that can stand in a tag's type
+            for (var next = names; next.Count > 0;)
+            {
+                var users = known.UsersOf(next).Where(all.Add).ToList();
+                var tags = inTypes.Count == 0 ? new List<string>()
+                    : types.Value.Where(t => inTypes.Any(n => t.type.IndexOf("\"" + n + "\"", StringComparison.OrdinalIgnoreCase) >= 0)).Select(t => t.name).ToList();
+                inTypes = users.Where(u => PlcOps.FindBlockOrType(plc, u) is PlcOps.Found f && (f.IsType || f.Item.GetType().Name.EndsWith("DB", StringComparison.Ordinal))).ToList();
+                next = inTypes.Concat(tags).Where(seen.Add).ToList();
+            }
+            return all;
         }
 
         static bool SafetyBlock(PlcRef plc, string name) => PlcOps.FindBlockOrType(plc, name) is PlcOps.Found found && Safety.Why(plc, found.Item) != null;

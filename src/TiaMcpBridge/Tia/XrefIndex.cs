@@ -643,7 +643,12 @@ namespace TiaMcpBridge.Tia
 
         static (List<string> users, List<string> instances) Users(PlcIndex index, IEnumerable<string> names, string self)
         {
-            var wanted = new HashSet<string>(names.Where(n => !string.IsNullOrWhiteSpace(n)).Select(CrossReference.Normalize), StringComparer.Ordinal);
+            var wanted = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var n in names.Where(n => !string.IsNullOrWhiteSpace(n)))
+            {
+                wanted.Add(CrossReference.Normalize(n));
+                wanted.Add(CrossReference.Normalize("\"" + n.Trim().Trim('"') + "\""));      // a tag may be called M10: not the address %M10
+            }
             var users = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
             var instances = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var u in index.Blocks.Values.SelectMany(b => b.Usages))
@@ -654,7 +659,9 @@ namespace TiaMcpBridge.Tia
                 if ((u.Operand ?? "").TrimStart().StartsWith("#", StringComparison.Ordinal)) continue;
                 var o = CrossReference.Normalize(u.Operand);
                 var cut = o.IndexOfAny(new[] { '.', '[' });
-                if (wanted.Contains(o) || (cut > 0 && wanted.Contains(o.Substring(0, cut)))) users.Add(user); else continue;
+                // "Line.Start".x: the name itself has a dot
+                var quoted = System.Text.RegularExpressions.Regex.Match(u.Operand ?? "", "^\\s*\"([^\"]+)\"");
+                if (wanted.Contains(o) || (cut > 0 && wanted.Contains(o.Substring(0, cut))) || (quoted.Success && wanted.Contains(quoted.Groups[1].Value.Trim().ToLowerInvariant()))) users.Add(user); else continue;
                 if (u.BlockType == "InstanceDB") instances.Add(user);
             }
             return (users.ToList(), instances.ToList());

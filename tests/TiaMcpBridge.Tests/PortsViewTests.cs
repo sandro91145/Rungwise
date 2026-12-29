@@ -81,7 +81,10 @@ namespace TiaMcpBridge.Tests
                         var view = plant.View();
                         view.Dock = DockStyle.Fill;
                         TiaMcpBridge.App.Theme.ScaleToScreen(view);
-                        form.Controls.Add(view);
+                        // as high as asked for on any screen: Windows Forms keeps a window within the screen, and at 200 % the test failed on a small one (2026-12-29)
+                        var room = new Panel { Dock = DockStyle.Top, Height = (int)(620 * scaling) };
+                        form.Controls.Add(room);
+                        room.Controls.Add(view);
                         TiaMcpBridge.App.Theme.Apply(view);
                         form.Show();
                         Application.DoEvents();

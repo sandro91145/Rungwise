@@ -1799,7 +1799,7 @@ namespace TiaMcpBridge.Tia
             var constants = Late.Items(Late.TryGet(target, "UserConstants"));   // blocks use them as well (V21, 2026-12-29)
             var constantsText = constants.Count == 0 ? "" : constants.Count == 1 ? ", 1 constant" : ", " + constants.Count + " constants";
             RefuseSafetyTags(session, plc, Enumerable.Empty<(string, string, string)>(), name, "deletes");
-            TagConstants.Guard(session, plc, name, TagConstants.Changes(plc, name, new List<TagConstants.Constant>(), replaces: true), "deletes");
+            TagConstants.Guard(session, plc, TagConstants.Changes(plc, name, new List<TagConstants.Constant>(), replaces: true), TagConstants.TagChanges(plc, name, Enumerable.Empty<(string, string, string)>()), "deletes");
             var uses = RefuseInUse(session, plc, "tag table '" + name + "'", "tag table " + name,
                                    Late.Items(Late.TryGet(target, "Tags")).Concat(constants).Select(t => Late.Str(t, "Name")).ToList(), allowInUse, review, applying);
             if (review)
@@ -1920,7 +1920,8 @@ namespace TiaMcpBridge.Tia
                 var restoredXml = File.ReadAllText(entry.XmlPath);
                 RefuseSafetyTags(session, plc, TagsInXml(restoredXml), entry.Block, "restores", TagConstants.Values(TagConstants.InXml(restoredXml)));
                 CheckTags(plc, entry.Block, TagsInXml(restoredXml), addresses: false);   // before it waits for review, too
-                if (review) constantsChanged = TagConstants.Guard(session, plc, entry.Block, TagConstants.Changes(plc, entry.Block, TagConstants.InXml(restoredXml), replaces: true), "changes");
+                if (review) constantsChanged = TagConstants.Guard(session, plc, TagConstants.Changes(plc, entry.Block, TagConstants.InXml(restoredXml), replaces: true),
+                                                                         TagConstants.TagChanges(plc, entry.Block, TagsInXml(restoredXml)), "changes");
             }
             if (review && !allowWithoutBackup && entry.Kind != "tagtable" && FindBlockOrType(plc, entry.Block) is Found replacedNow &&
                 BackupFailure(session, plc, replacedNow) is string noBackupNow)
@@ -2365,8 +2366,9 @@ namespace TiaMcpBridge.Tia
             if (constants.Count > 0)
             {
                 TagConstants.Check(plc, table, constants, tags.OfType<JsonObject>().Select(o => o["name"]?.ToString()));
-                constantsChanged = TagConstants.Guard(session, plc, table, TagConstants.Changes(plc, table, newConstants, replaces: false), "changes");
             }
+            constantsChanged = TagConstants.Guard(session, plc, TagConstants.Changes(plc, table, newConstants, replaces: false),
+                TagConstants.TagChanges(plc, null, tags.OfType<JsonObject>().Select(o => (o["name"]?.ToString(), o["address"]?.ToString(), o["data_type"]?.ToString()))), "changes");
             var counted = (tags.Count == 0 ? "" : tags.Count + (tags.Count == 1 ? " tag" : " tags")) + (tags.Count > 0 && constants.Count > 0 ? " and " : "") +
                           (constants.Count == 0 ? "" : constants.Count + (constants.Count == 1 ? " constant" : " constants"));
             Phases.Mark("tag checks");
@@ -2847,7 +2849,7 @@ namespace TiaMcpBridge.Tia
                     if (wrong.Count > 0) throw new UserError("Nothing was imported: " + string.Join("; ", wrong.Take(10)) + (wrong.Count > 10 ? "; and " + (wrong.Count - 10) + " more" : "") + ". TIA Portal would store it without a word.");
                 }
                 // seen on V21 (2026-12-29): an import without a table's constants removes them without a word
-                if (TableNameInXml(xml) is string tableInXml) constantsChanged = TagConstants.Guard(session, plc, tableInXml, TagConstants.Changes(plc, tableInXml, written, replaces: true), "changes");
+                if (TableNameInXml(xml) is string tableInXml) constantsChanged = TagConstants.Guard(session, plc, TagConstants.Changes(plc, tableInXml, written, replaces: true), TagConstants.TagChanges(plc, tableInXml, TagsInXml(xml)), "changes");
             }
             Phases.Mark("import: safety");
             string fitted = null;

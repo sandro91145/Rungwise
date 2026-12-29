@@ -971,6 +971,97 @@ namespace TiaMcpBridge.Tests
             Call("tia_import_xml", new JsonObject { ["kind"] = "tagtable", ["xml"] = now });                 // unchanged: nothing to refuse
         }
 
+        void MakeFailSafe(string block)
+        {
+            var language = Item(block).GetType().GetProperty("ProgrammingLanguage")!;
+            language.SetValue(Item(block), Enum.Parse(language.PropertyType, "F_LAD"));
+        }
+
+        void Reader(string name, string body)
+        {
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"" + name + "\" : Void\nBEGIN\n" + body + "\nEND_FUNCTION\n" });
+            Call("tia_find_references", new JsonObject { ["operand"] = "ZZ_Any" });                          // read while the simulation still gives its text
+        }
+
+        JsonObject Tags(params JsonObject[] tags) => new JsonObject { ["table"] = "ZZ_Tags", ["tags"] = new JsonArray(tags) };
+
+        /// <summary>Bug 163: the guard only looked at tags on fail-safe I/O. A tag that a safety block uses is not moved, retyped, renamed or removed, on any way in.</summary>
+        [Fact]
+        public void A_tag_of_the_safety_program_is_safe_on_every_way_in_and_again_when_applied()
+        {
+            SafetyProgram();
+            Call("tia_write_tags", Tags(Tag("ZZ_Bit", "Bool", "%M900.0"), Tag("ZZ_Free", "Bool", "%M901.0")));
+            var id = Call("tia_write_tags", Tags(Tag("ZZ_Bit", "Bool", "%M900.1")))!["backup"]!["id"]!.GetValue<string>();
+            var now = Call("tia_export_xml", new JsonObject { ["kind"] = "tagtable", ["name"] = "ZZ_Tags" })!["content"]!.GetValue<string>();
+            Reader("F_Reader", "#n := \"ZZ_Bit\";");
+            JsonObject Xml(string from, string to) { Assert.Contains(from, now); return new JsonObject { ["kind"] = "tagtable", ["xml"] = now.Replace(from, to) }; }
+            var ways = new (string tool, JsonObject args)[]
+            {
+                ("tia_write_tags", Tags(new JsonObject { ["name"] = "zz_bit", ["address"] = "%M900.2" })),
+                ("tia_write_tags", Tags(new JsonObject { ["name"] = "ZZ_Bit", ["data_type"] = "Byte", ["address"] = "%MB900" })),
+                ("tia_import_xml", Xml("%M900.1", "%M900.3")),
+                ("tia_import_xml", Xml("<Name>ZZ_Bit</Name>", "<Name>ZZ_Renamed</Name>")),
+                ("tia_restore_backup", new JsonObject { ["id"] = id }),
+                ("tia_delete_tag_table", new JsonObject { ["table"] = "ZZ_Tags", ["allow_in_use"] = true }),
+            };
+            Staging.Forced = true;
+            var staged = ways.Select(w => Call(w.tool, (JsonObject)w.args.DeepClone())!["pending_change"]!["id"]!.GetValue<string>()).ToList();
+            MakeFailSafe("F_Reader");
+            foreach (var w in ways) Refused(w.tool, (JsonObject)w.args.DeepClone(), "the safety block 'F_Reader' uses");
+            Staging.Forced = false;
+            foreach (var change in staged) Refused("tia_apply_pending_change", new JsonObject { ["id"] = change }, "the safety block 'F_Reader' uses");
+            foreach (var w in ways) Refused(w.tool, (JsonObject)w.args.DeepClone(), "the safety block 'F_Reader' uses");
+
+            // what changes nothing for it stays free
+            Call("tia_import_xml", new JsonObject { ["kind"] = "tagtable", ["xml"] = now });
+            Call("tia_write_tags", Tags(Tag("ZZ_Bit", "bool", " M 900.1", "a comment")));
+            Call("tia_write_tags", Tags(Tag("ZZ_Free", "Bool", "%M901.5"), Tag("ZZ_New", "Bool", "%M902.0")));
+
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"F_Closed\" : Void\nBEGIN\nEND_FUNCTION\n" });
+            MakeFailSafe("F_Closed");
+            Late.Set(Item("F_Closed"), "IsKnowHowProtected", true);
+            Refused("tia_write_tags", Tags(Tag("ZZ_Free", "Bool", "%M901.6")), "the safety block 'F_Closed' cannot be read");
+            Call("tia_write_tags", Tags(Tag("ZZ_Newer", "Bool", "%M903.0")));                                // a new tag nobody can use yet
+        }
+
+        [Theory]
+        [InlineData("M10", "\"M10\"")]
+        [InlineData("Line.Start", "\"Line.Start\"")]
+        [InlineData("DB5", "\"DB5\"")]
+        public void A_name_that_looks_like_an_address_is_found_as_a_name(string tag, string operand)
+        {
+            SafetyProgram();
+            Call("tia_write_tags", Tags(Tag(tag, "Bool", "%M900.0")));
+            Reader("F_Reader", "#n := " + operand + ";");
+            Refused("tia_delete_tag_table", new JsonObject { ["table"] = "ZZ_Tags" }, "is still used by F_Reader");
+            MakeFailSafe("F_Reader");
+            Refused("tia_write_tags", Tags(Tag(tag, "Bool", "%M900.1")), "the safety block 'F_Reader' uses the tag '" + tag + "'");
+        }
+
+        [Fact]
+        public void A_constant_in_the_type_of_a_tag_that_a_safety_block_uses_is_not_changed()
+        {
+            SafetyProgram();
+            JsonObject Last(string value) => new JsonObject { ["table"] = "ZZ_Tags", ["constants"] = new JsonArray(new JsonObject { ["name"] = "ZZ_LAST", ["data_type"] = "Int", ["value"] = value }) };
+            Call("tia_write_tags", Last("3"));
+            Call("tia_write_tags", Tags(Tag("ZZ_List", "Array[0..\"ZZ_LAST\"] of Byte", "%M900.0")));
+            Reader("F_Reader", "#n := \"ZZ_List\"[1];");
+            MakeFailSafe("F_Reader");
+            Refused("tia_write_tags", Last("4"), "the safety block 'F_Reader' uses the constant 'ZZ_LAST'");
+        }
+
+        [Fact]
+        public void Without_a_safety_program_a_tag_is_changed_without_reading_all_blocks()
+        {
+            Call("tia_write_tags", Tags(Tag("ZZ_Bit", "Bool", "%M900.0")));
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"ZZ_Reader\" : Void\nBEGIN\n#n := \"ZZ_Bit\";\nEND_FUNCTION\n" });
+            var read = 0;
+            Siemens.Engineering.FakeHooks.Exporting = () => read++;
+            try { Call("tia_write_tags", Tags(Tag("ZZ_Bit", "Bool", "%M900.1"))); }
+            finally { Siemens.Engineering.FakeHooks.Exporting = null; }
+            Assert.Equal(0, read);
+        }
+
         /// <summary>Written past the guard before (reviewer, 2026-12-29): the name was looked up as given, but written without the space; the table's name was read as "A &amp;amp; B".</summary>
         [Fact]
         public void A_space_or_an_ampersand_does_not_lead_past_the_guard_of_the_constants()

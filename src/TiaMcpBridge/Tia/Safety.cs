@@ -51,6 +51,13 @@ namespace TiaMcpBridge.Tia
             return problem != null && HasFBlocks(plc);
         }
 
+        /// <summary>Whether a block of this PLC can belong to a safety program. Without the safety administration (a standard CPU) none can, and no block is asked.</summary>
+        internal static bool MayHaveSafetyBlocks(PlcRef plc)
+        {
+            var groups = ReadGroups(plc, out var admin, out var problem);
+            return groups.Count > 0 || ((admin != null || problem != null) && HasFBlocks(plc));
+        }
+
         static Dictionary<string, string> ReadGroups(PlcRef plc, out object admin, out string problem)
         {
             var blocks = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
