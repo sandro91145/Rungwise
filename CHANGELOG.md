@@ -1,5 +1,8 @@
 # Unreleased
 
+**A button that cleans up old backups.** *Clean up old backups...* in the dashboard's *Backups* tab shows how many backups and how much space would go and stay, and deletes only after you say yes; the default is *No*. Everything of the
+last 30 days stays, of the older ones the newest 20 of each block, and always the newest one. Nothing is ever deleted by itself, and Claude cannot do it.
+
 **The hardware list says which addresses are fail-safe.** A valve terminal with a safety part was marked fail-safe as a whole, its ordinary coils too. Now `tia_list_hardware` names the fail-safe addresses of such a
 module beside all its addresses, and the *Ports* drawing marks it *F part*. What could not be read is marked *F ?*, not left out.
 
