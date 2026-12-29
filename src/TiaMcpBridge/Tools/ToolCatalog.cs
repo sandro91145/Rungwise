@@ -334,9 +334,9 @@ Rules:
                         .Str("source", "The complete source text.", true)
                         .Str("plc", PlcArg)
                         .Str("source_type", "File type TIA Portal parses it as: scl (default; may contain TYPE, DATA_BLOCK and code blocks), db, udt or awl (STL).", false, "scl", "db", "udt", "awl")
-                        .Str("source_name", "Name of the external source in the project (default: generated).")
-                        .Bool("keep_source", "Keep the external source file in the project after generating.", false)
-                        .Bool("compile", "Compile the generated blocks afterwards and return errors.", true)
+                        .Str("source_name", "Name of the external source (default: generated).")
+                        .Bool("keep_source", "Keep the external source in the project.", false)
+                        .Bool("compile", "Compile the written blocks.", true)
                         .Bool("compile_all", "Compile the whole PLC software (slower; also checks callers).", false)
                         .Str("folder", "Folder for the written blocks, e.g. 'Tests' (created if missing). A replaced block in another folder is moved there once it compiles. " +
                              "Default: new blocks go into the root, replaced ones stay where they are.")
@@ -445,7 +445,7 @@ Rules:
                 {
                     Name = "tia_write_tags",
                     Title = "Create / update PLC tags",
-                    Description = "Creates PLC tags or updates existing ones (matched by name) in a tag table (created if missing; without 'table' the default " +
+                    Description = "Creates PLC tags and user constants or updates existing ones (matched by name) in a tag table (created if missing; without 'table' the default " +
                                   "one); the table is backed up before an existing tag changes. Refused, and nothing written: an address that does not fit the " +
                                   "data type, String/DTL (declare those in a DB), a name used in another table, tags on fail-safe I/O addresses.",
                     Writes = true,
@@ -462,15 +462,21 @@ Rules:
                                     ["name"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string" },
                                     ["data_type"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["description"] = "e.g. Bool, Int, Real, Word" },
                                     ["address"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["description"] = "e.g. %I0.0, %Q4.1, %MW10, %IW64" },
-                                    ["comment"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string" },
+                                    ["comment"] = new System.Text.Json.Nodes.JsonObject { ["description"] = "Text, or per language: {\"de-DE\": \"...\"}" },
                                 },
                                 ["required"] = new System.Text.Json.Nodes.JsonArray("name"),
                             },
-                        }, true)
+                        }, false)
+                        .Add("constants", new System.Text.Json.Nodes.JsonObject
+                        {
+                            ["type"] = "array",
+                            ["description"] = "User constants: {name, data_type, value, comment}.",
+                            ["items"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "object" },
+                        }, false)
                         .Str("plc", PlcArg)
                         .Str("table", "Tag table name.")
                         .Build(),
-                    Handler = a => PlcOps.WriteTags(s, s.ResolvePlc(a.Str("plc")), a.Str("table"), a.Array("tags", true), Staging.ReviewMode),
+                    Handler = a => PlcOps.WriteTags(s, s.ResolvePlc(a.Str("plc")), a.Str("table"), a.Array("tags"), Staging.ReviewMode, a.Array("constants")),
                 },
 
                 // ------------------------------------------------------------ XML

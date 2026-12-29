@@ -607,6 +607,8 @@ namespace TiaMcpBridge.Tia
             public List<string> Instances = new List<string>();
             /// <summary>What could not be read, so a use in it is not seen (know-how protected, not compiled ...).</summary>
             public List<string> NotRead = new List<string>();
+            /// <summary>The users of other names, from the same index.</summary>
+            public Func<List<string>, List<string>> UsersOf = _ => new List<string>();
         }
 
         /// <summary>
@@ -635,6 +637,12 @@ namespace TiaMcpBridge.Tia
                 // built from another project with this name (a copy, or the other TIA Portal version's upgrade): not this project's uses
                 if (index == null || index.Format != CurrentFormat || !Staging.SameProject(index.Project, index.ProjectPath, Backups.ProjectName(session), plc.ProjectPath)) return null;
             }
+            var (users, instances) = Users(index, names, self);
+            return new KnownUses { Built = index.Updated, Refreshed = refreshed, UsedBy = users, Instances = instances, NotRead = notRead, UsersOf = of => Users(index, of, null).users };
+        }
+
+        static (List<string> users, List<string> instances) Users(PlcIndex index, IEnumerable<string> names, string self)
+        {
             var wanted = new HashSet<string>(names.Where(n => !string.IsNullOrWhiteSpace(n)).Select(CrossReference.Normalize), StringComparer.Ordinal);
             var users = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
             var instances = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -649,7 +657,7 @@ namespace TiaMcpBridge.Tia
                 if (wanted.Contains(o) || (cut > 0 && wanted.Contains(o.Substring(0, cut)))) users.Add(user); else continue;
                 if (u.BlockType == "InstanceDB") instances.Add(user);
             }
-            return new KnownUses { Built = index.Updated, Refreshed = refreshed, UsedBy = users.ToList(), Instances = instances.ToList(), NotRead = notRead };
+            return (users.ToList(), instances.ToList());
         }
 
         internal static TimeSpan RetryFailedAfter = TimeSpan.FromMinutes(10);

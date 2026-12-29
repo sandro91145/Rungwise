@@ -40,13 +40,14 @@ namespace TiaMcpBridge.Tia
         /// every kind of edit, and a wrong size could miss fail-safe I/O. The export took 0.14-0.26 s per tag list on the F-CPU copy;
         /// finding the types was the slow part (see <see cref="PlcOps.FindType"/>).
         /// </summary>
-        public static TypeSizes For(PlcRef plc) => new TypeSizes(name =>
+        /// <param name="newValues">Constants about to be written: their new values count, not the ones TIA Portal has now.</param>
+        public static TypeSizes For(PlcRef plc, List<KeyValuePair<string, string>> newValues = null) => new TypeSizes(name =>
         {
             var found = Phases.Timed("tags: type lookup", () => PlcOps.FindType(plc, name));   // not through the blocks: a tag list on a big PLC took 6 s for this
             if (found == null) return null;
             System.Threading.Interlocked.Increment(ref exports);
             return Phases.Timed("tags: type export", () => PlcOps.ExportXml(found.Item, false));
-        }, () => Phases.Timed("tags: user constants", () => UserConstants(plc)));
+        }, () => Phases.Timed("tags: user constants", () => (newValues ?? new List<KeyValuePair<string, string>>()).Concat(UserConstants(plc)).ToList()));
 
         /// <summary>The user constants of all tag tables (reviewer, 2026-12-14: an Array[0.."MAX_X"] in front of fail-safe I/O was refused as unknown).</summary>
         static List<KeyValuePair<string, string>> UserConstants(PlcRef plc) =>

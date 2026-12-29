@@ -1673,7 +1673,7 @@ namespace TiaMcpBridge.Tia
 
         static string At(XrefIndex.KnownUses known) => known.Built.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
-        static string FirstTen(List<string> names) => string.Join(", ", names.Take(10)) + (names.Count > 10 ? " and " + (names.Count - 10) + " more" : "");
+        internal static string FirstTen(List<string> names) => string.Join(", ", names.Take(10)) + (names.Count > 10 ? " and " + (names.Count - 10) + " more" : "");
 
         /// <summary>
         /// Deletes a block or type after a backup: an XML export, or, when TIA Portal cannot export it (a block that does not compile),
@@ -1728,6 +1728,7 @@ namespace TiaMcpBridge.Tia
             var constants = Late.Items(Late.TryGet(target, "UserConstants"));   // blocks use them as well (V21, 2026-12-29)
             var constantsText = constants.Count == 0 ? "" : constants.Count == 1 ? ", 1 constant" : ", " + constants.Count + " constants";
             RefuseSafetyTags(session, plc, Enumerable.Empty<(string, string, string)>(), name, "deletes");
+            TagConstants.Guard(session, plc, name, TagConstants.Changes(plc, name, new List<TagConstants.Constant>(), replaces: true), "deletes");
             var uses = RefuseInUse(session, plc, "tag table '" + name + "'", "tag table " + name,
                                    Late.Items(Late.TryGet(target, "Tags")).Concat(constants).Select(t => Late.Str(t, "Name")).ToList(), allowInUse, review, applying);
             if (review)
@@ -1840,12 +1841,15 @@ namespace TiaMcpBridge.Tia
                 throw new UserError("Nothing was restored: backup '" + id + "' was taken in PLC '" + entry.Plc + "', not in '" + plc.Label + "'. Leave 'plc' out to restore it " +
                                     "where it came from; pass allow_other_project=true only if the user wants it in '" + plc.Label + "'.");
             Safety.RefuseExisting(plc, entry.Block, "restores");
+            string constantsChanged = null;
             if (entry.Kind != "tagtable") RefuseKnowHowProtected(FindBlockOrType(plc, entry.Block), "replaces");
             if (!entry.IsSource && entry.Kind != "tagtable") Safety.RefuseXml(plc, File.ReadAllText(entry.XmlPath), entry.Block);
             if (entry.Kind == "tagtable")
             {
-                RefuseSafetyTags(session, plc, TagsInXml(File.ReadAllText(entry.XmlPath)), entry.Block, "restores");
-                CheckTags(plc, entry.Block, TagsInXml(File.ReadAllText(entry.XmlPath)), addresses: false);   // before it waits for review, too
+                var restoredXml = File.ReadAllText(entry.XmlPath);
+                RefuseSafetyTags(session, plc, TagsInXml(restoredXml), entry.Block, "restores", TagConstants.Values(TagConstants.InXml(restoredXml)));
+                CheckTags(plc, entry.Block, TagsInXml(restoredXml), addresses: false);   // before it waits for review, too
+                if (review) constantsChanged = TagConstants.Guard(session, plc, entry.Block, TagConstants.Changes(plc, entry.Block, TagConstants.InXml(restoredXml), replaces: true), "changes");
             }
             if (review && !allowWithoutBackup && entry.Kind != "tagtable" && FindBlockOrType(plc, entry.Block) is Found replacedNow &&
                 BackupFailure(session, plc, replacedNow) is string noBackupNow)
@@ -1859,7 +1863,7 @@ namespace TiaMcpBridge.Tia
                     i.AllowOtherProject = allowOtherProject;
                     i.XmlKind = entry.Kind;
                     if (entry.IsSource) i.SourceType = entry.Format;
-                    i.Summary = "restore " + entry.Block + " from the backup of " + entry.Created.ToString("yyyy-MM-dd HH:mm");
+                    i.Summary = "restore " + entry.Block + " from the backup of " + entry.Created.ToString("yyyy-MM-dd HH:mm") + (constantsChanged == null ? "" : " · constants: " + constantsChanged);
                 }));
 
             if (entry.IsSource)
@@ -2083,11 +2087,11 @@ namespace TiaMcpBridge.Tia
         /// that is on one now (moved or retyped), and (replacedTable) any F tag in a table that is replaced or deleted.
         /// </summary>
         static void RefuseSafetyTags(TiaSession session, PlcRef plc, IEnumerable<(string name, string address, string type)> incoming,
-                                     string replacedTable, string what)
+                                     string replacedTable, string what, List<KeyValuePair<string, string>> newConstants = null)
         {
             // the hardware walk takes seconds on big projects: only when an I/O address is involved
             var ranges = new Lazy<List<Safety.FRange>>(() => Safety.FIoRanges(session, plc));
-            var sizes = new Lazy<TypeSizes>(() => TypeSizes.For(plc));
+            var sizes = new Lazy<TypeSizes>(() => TypeSizes.For(plc, newConstants));
             void Check(string name, string address, string type)
             {
                 if (!Safety.IsIoAddress(address)) return;
@@ -2104,6 +2108,15 @@ namespace TiaMcpBridge.Tia
                 var whole = replacedTable != null && string.Equals(tableName, replacedTable, StringComparison.OrdinalIgnoreCase);
                 if (!whole && !names.Contains(name ?? "")) continue;
                 Check(name, Late.Str(tag, "LogicalAddress"), Late.Str(tag, "DataTypeName"));
+            }
+            // a constant with a new value changes the size of the tags whose type names it (Array[0.."MAX_X"], or a data type with one)
+            if (newConstants == null || newConstants.Count == 0) return;
+            var sizesNow = new Lazy<TypeSizes>(() => TypeSizes.For(plc));
+            foreach (var (_, _, tag, name) in AllTags(plc))
+            {
+                var type = Late.Str(tag, "DataTypeName") ?? "";
+                var address = Late.Str(tag, "LogicalAddress");
+                if (type.IndexOf('"') >= 0 && Safety.IsIoAddress(address) && sizes.Value.Bytes(type) != sizesNow.Value.Bytes(type)) Check(name, address, type);
             }
         }
 
@@ -2247,34 +2260,48 @@ namespace TiaMcpBridge.Tia
             return answer;
         }
 
-        public static object WriteTags(TiaSession session, PlcRef plc, string table, JsonArray tags, bool review = false)
+        public static object WriteTags(TiaSession session, PlcRef plc, string table, JsonArray tags, bool review = false, JsonArray constants = null)
         {
-            if (tags == null || tags.Count == 0) throw new UserError("'tags' must contain at least one tag.");
+            tags = tags ?? new JsonArray();
+            constants = constants ?? new JsonArray();
+            if (tags.Count == 0 && constants.Count == 0) throw new UserError("Nothing was written: 'tags' or 'constants' must contain at least one entry.");
             // a tag that is no object was skipped by the checks and staged as it was (reviewer, 2026-12-14)
             for (var i = 0; i < tags.Count; i++)
                 if (!(tags[i] is JsonObject))
                     throw new UserError("Nothing was written: tag " + (i + 1) + " must be an object ({\"name\", \"data_type\", \"address\", \"comment\"}), not " +
                                         (tags[i] is JsonArray ? "a list" : "the value " + (tags[i]?.ToJsonString() ?? "null")) + ".");
             // noticed only at the tag itself, after the table was made and the tags before it were written (reviewer, 2026-12-14)
-            for (var i = 0; i < tags.Count; i++)
-                foreach (var key in new[] { "name", "data_type", "address", "comment" })
-                    if (tags[i][key] is JsonNode value && !(value is JsonValue text && text.TryGetValue<string>(out _)))
-                        throw new UserError("Nothing was written: '" + key + "' of tag " + (i + 1) + " must be text, not " + value.ToJsonString() + ".");
+            for (var i = 0; i < tags.Count; i++) RefuseWrongValues((JsonObject)tags[i], "tag " + (i + 1), "address");
+            for (var i = 0; i < constants.Count; i++)
+                if (constants[i] is JsonObject one) RefuseWrongValues(one, "constant " + (i + 1), "value");
+                else throw new UserError("Nothing was written: constant " + (i + 1) + " must be an object ({\"name\", \"data_type\", \"value\", \"comment\"}), not " + (constants[i]?.ToJsonString() ?? "null") + ".");
+            RefuseOtherLanguages(session, tags.Concat(constants));
+            var newConstants = TagConstants.Written(constants);
             RefuseSafetyTags(session, plc, tags.OfType<JsonObject>().Select(o => (o["name"]?.ToString(), o["address"]?.ToString(), o["data_type"]?.ToString())),
-                             null, "changes or moves");
+                             null, "changes or moves", TagConstants.Values(newConstants));
             Phases.Mark("safety");
-            CheckTags(plc, table, tags.OfType<JsonObject>().Select(o => (o["name"]?.ToString(), o["address"]?.ToString(), o["data_type"]?.ToString())));
+            CheckTags(plc, table, tags.OfType<JsonObject>().Select(o => (o["name"]?.ToString(), o["address"]?.ToString(), o["data_type"]?.ToString())),
+                      constants: TagConstants.All(plc).Select(c => c.Name));
+            string constantsChanged = null;
+            if (constants.Count > 0)
+            {
+                TagConstants.Check(plc, table, constants, tags.OfType<JsonObject>().Select(o => o["name"]?.ToString()));
+                constantsChanged = TagConstants.Guard(session, plc, table, TagConstants.Changes(plc, table, newConstants, replaces: false), "changes");
+            }
+            var counted = (tags.Count == 0 ? "" : tags.Count + (tags.Count == 1 ? " tag" : " tags")) + (tags.Count > 0 && constants.Count > 0 ? " and " : "") +
+                          (constants.Count == 0 ? "" : constants.Count + (constants.Count == 1 ? " constant" : " constants"));
             Phases.Mark("tag checks");
             if (review)
             {
                 var stagedTable = string.IsNullOrWhiteSpace(table)
                     ? Walk(TagRoot(plc), "TagTables", "").Select(x => x.item).Where(t => Late.TryGet(t, "IsDefault") is bool d && d).Select(t => Late.Str(t, "Name")).FirstOrDefault() ?? "Default tag table"
                     : table;
-                return Staging.Staged(Staging.Stage(session, plc, "tia_write_tags", Staging.Kinds.Tags, tags.ToJsonString(), i =>
+                return Staging.Staged(Staging.Stage(session, plc, "tia_write_tags", Staging.Kinds.Tags,
+                    constants.Count == 0 ? tags.ToJsonString() : "{\"tags\":" + tags.ToJsonString() + ",\"constants\":" + constants.ToJsonString() + "}", i =>
                 {
                     i.Targets = new List<string> { stagedTable };
                     i.Table = string.IsNullOrWhiteSpace(table) ? null : table;
-                    i.Summary = tags.Count + (tags.Count == 1 ? " tag" : " tags") + " in " + stagedTable;
+                    i.Summary = counted + " in " + stagedTable + (constantsChanged == null ? "" : " · " + constantsChanged);
                 }));
             }
 
@@ -2301,6 +2328,7 @@ namespace TiaMcpBridge.Tia
             try { culture = session.EditingCulture(); } catch { /* optional */ }
 
             var composition = Late.Get(target, "Tags");
+            var constantsThere = constants.Count == 0 ? null : Late.Get(target, "UserConstants");
             var tableName = Late.Str(target, "Name");
             var kind = created ? ChangeLog.Kinds.Created : ChangeLog.Kinds.Tags;
 
@@ -2308,7 +2336,7 @@ namespace TiaMcpBridge.Tia
             // alone need no backup. The change log says "started" before the first write, so a write cut off half way (the
             // bridge killed) still shows in the app with the table as it was before.
             Backups.Entry backup = null;
-            if (!created && tags.OfType<JsonObject>().Any(o => o["name"]?.ToString() is string n && !string.IsNullOrWhiteSpace(n) && Late.TryFind(composition, n) != null))
+            if (!created && (tags.OfType<JsonObject>().Any(o => o["name"]?.ToString() is string n && !string.IsNullOrWhiteSpace(n) && Late.TryFind(composition, n) != null) || newConstants.Any(c => Late.TryFind(constantsThere, c.Name) != null)))
             {
                 try { backup = Backups.CreateFromXml(session, plc, tableName, "tagtable", "TagTable", FindTagTable(plc, tableName).folder, ExportXml(target, withDefaults: false), "before tia_write_tags"); }
                 catch (Exception e) when (!(e is LateBindingException))
@@ -2319,6 +2347,13 @@ namespace TiaMcpBridge.Tia
 
             var results = new List<Dictionary<string, object>>();
             var touched = 0;
+            // first the constants: a tag of this call may have a type with one of them
+            foreach (var o in constants.OfType<JsonObject>())
+            {
+                var row = new Dictionary<string, object> { ["name"] = o["name"].ToString() };
+                results.Add(row);
+                if (WriteConstant(constantsThere, o, row, culture)) touched++;
+            }
             foreach (var node in tags)
             {
                 var o = node as JsonObject;
@@ -2332,7 +2367,7 @@ namespace TiaMcpBridge.Tia
                     if (string.IsNullOrWhiteSpace(name)) throw new UserError("Every tag needs a 'name'. This one was not written.");
                     var dataType = o["data_type"]?.GetValue<string>();
                     var address = o["address"]?.GetValue<string>();
-                    var comment = o["comment"]?.GetValue<string>();
+                    var comment = o["comment"];
 
                     var tag = Late.TryFind(composition, name);
                     before = TagState(tag);
@@ -2373,7 +2408,8 @@ namespace TiaMcpBridge.Tia
             var reasons = string.Join("; ", refused.Take(5).Select(r => "'" + r["name"] + "' (" + LastLine(r["error"] as string) + ")" +
                                                                   (r.TryGetValue("done_before_the_error", out var part) ? ", but " + part : ""))) +
                           (refused.Count > 5 ? "; and " + (refused.Count - 5) + " more" : "");
-            if (refused.Count > 0) Log.Warn("tia_write_tags " + tableName + ": TIA Portal refused " + refused.Count + " of " + results.Count + " tags: " + reasons);
+            var things = constants.Count == 0 ? " tags" : tags.Count == 0 ? " constants" : " tags and constants";
+            if (refused.Count > 0) Log.Warn("tia_write_tags " + tableName + ": TIA Portal refused " + refused.Count + " of " + results.Count + things + ": " + reasons);
             if (touched == 0)
                 throw new UserError((created ? "No tag was written" : "Nothing was written") + ": TIA Portal refused " + reasons + "." +
                                     (created ? " The new tag table '" + tableName + "' was created and is empty." : ""),
@@ -2381,14 +2417,70 @@ namespace TiaMcpBridge.Tia
             return new Dictionary<string, object>
             {
                 ["message"] = refused.Count == 0 ? null
-                    : "TIA Portal refused " + refused.Count + " of " + results.Count + " tags: " + reasons + "." +
+                    : "TIA Portal refused " + refused.Count + " of " + results.Count + things + ": " + reasons + "." +
                       (refused.Count == results.Count ? "" : " Written: " + string.Join(", ", results.Where(r => !refused.Contains(r)).Select(r => "'" + r["name"] + "'")) + "."),
                 ["plc"] = plc.Label,
                 ["table"] = tableName,
                 ["table_created"] = created ? true : (object)null,
-                ["tags"] = results,
+                ["tags"] = tags.Count == 0 ? null : results.Skip(constants.Count).ToList(),
+                ["constants"] = constants.Count == 0 ? null : results.Take(constants.Count).ToList(),
+                ["constants_changed"] = constantsChanged,
                 ["backup"] = backup?.Describe(),
             };
+        }
+
+        /// <summary>Writes one constant and says in its row what happened; true when something was changed in TIA Portal.</summary>
+        static bool WriteConstant(object constants, JsonObject o, Dictionary<string, object> row, string culture)
+        {
+            string Given(string key) => string.IsNullOrWhiteSpace(o[key]?.ToString()) ? null : o[key].ToString().Trim();
+            var done = new List<string>();
+            try
+            {
+                var constant = Late.TryFind(constants, Given("name"));
+                if (constant == null)
+                {
+                    constant = Late.Call(constants, "Create", Given("name"), Given("data_type"), Given("value"));
+                    done.Add("the constant was created");
+                    row["status"] = "created";
+                }
+                else
+                {
+                    if (Given("data_type") is string type && type != Late.Str(constant, "DataTypeName")) { Late.Set(constant, "DataTypeName", type); done.Add("its data type was set"); }
+                    if (Given("value") is string value) { Late.Set(constant, "Value", value); done.Add("its value was set"); }
+                    row["status"] = "updated";
+                }
+                if (o["comment"] is JsonNode comment) { WriteComment(Late.TryGet(constant, "Comment"), comment, culture); done.Add("its comment was set"); }
+                row["value"] = Late.Str(constant, "Value");
+            }
+            catch (Exception e) when (!(e is LateBindingException))
+            {
+                row["status"] = "error";
+                row["error"] = Offline.PlainWords.Said(e);
+                if (done.Count > 0) row["done_before_the_error"] = string.Join(", ", done);
+            }
+            return done.Count > 0;
+        }
+
+        /// <summary>Everything is text; a comment can also be one text per language ({"de-DE": "...", "en-US": "..."}).</summary>
+        static void RefuseWrongValues(JsonObject o, string which, string fourth)
+        {
+            bool Text(JsonNode node) => node is JsonValue v && v.TryGetValue<string>(out _);
+            foreach (var key in new[] { "name", "data_type", fourth, "comment" })
+                if (o[key] is JsonNode value && !Text(value) && !(key == "comment" && value is JsonObject by && by.Count > 0 && by.All(l => Text(l.Value))))
+                    throw new UserError("Nothing was written: '" + key + "' of " + which + " must be text, not " + value.ToJsonString() + "." + (key == "comment" ? " A comment can also be one text per language: {\"de-DE\": \"...\"}." : ""));
+        }
+
+        /// <summary>A comment in a language the project does not have is refused before anything is written, with those it has.</summary>
+        static void RefuseOtherLanguages(TiaSession session, IEnumerable<JsonNode> entries)
+        {
+            var wanted = entries.Select(e => e["comment"]).OfType<JsonObject>().SelectMany(c => c.Select(l => l.Key)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (wanted.Count == 0) return;
+            var has = session.ProjectCultures();
+            if (has.Count == 0) return;      // not told: TIA Portal's own list at the comment decides
+            var not = wanted.Where(w => !has.Contains(w, StringComparer.OrdinalIgnoreCase)).ToList();
+            if (not.Count > 0)
+                throw new UserError("Nothing was written: the project has no language " + string.Join(", ", not) + " for the comments. It has " + string.Join(", ", has) +
+                                    "; another one is added in TIA Portal under Languages & resources > Project languages.");
         }
 
         /// <summary>A tag as it is now, with its comment in every language, to see after an error whether it changed (null: no such tag).</summary>
@@ -2441,8 +2533,9 @@ namespace TiaMcpBridge.Tia
             });
 
         /// <param name="addresses">False when a backup is restored: it puts back what TIA Portal had, also an address no block can use.</param>
-        static void CheckTags(PlcRef plc, string table, IEnumerable<(string name, string address, string type)> tags, bool addresses = true)
+        static void CheckTags(PlcRef plc, string table, IEnumerable<(string name, string address, string type)> tags, bool addresses = true, IEnumerable<string> constants = null)
         {
+            var constantNames = new HashSet<string>(constants ?? new string[0], StringComparer.OrdinalIgnoreCase);
             var existing = new Dictionary<string, (string table, object tag)>(StringComparer.OrdinalIgnoreCase);
             foreach (var (tableName, isDefault, tag, n) in AllTags(plc))
             {
@@ -2465,6 +2558,7 @@ namespace TiaMcpBridge.Tia
                 number++;
                 if (string.IsNullOrWhiteSpace(name)) { problems.Add("tag " + number + " has no name (every tag needs a 'name')"); continue; }
                 if (LongNameProblem(name, "tag") is string tooLong) { problems.Add("'" + Shown(name.Trim()) + "' " + tooLong); continue; }
+                if (constantNames.Contains(name)) { problems.Add("'" + name + "' is already a user constant: choose another name"); continue; }
                 existing.TryGetValue(name, out var have);
                 if (have.table != null)
                 {
@@ -2581,6 +2675,19 @@ namespace TiaMcpBridge.Tia
             return all.Values.All(t => (string)t == "") ? null : all;
         }
 
+        /// <summary>One text (in the editing language), or a text per language: languages not named stay as they are.</summary>
+        static void WriteComment(object multilingualText, JsonNode comment, string culture)
+        {
+            if (!(comment is JsonObject byLanguage)) { WriteComment(multilingualText, comment.GetValue<string>(), culture); return; }
+            var items = Late.Items(Late.TryGet(multilingualText, "Items"));
+            foreach (var language in byLanguage)
+            {
+                var item = items.FirstOrDefault(i => string.Equals(Late.TryGet(Late.TryGet(i, "Language"), "Culture")?.ToString(), language.Key, StringComparison.OrdinalIgnoreCase))
+                           ?? throw new UserError("The project has no language " + language.Key + " for this comment.");
+                Late.Set(item, "Text", language.Value.GetValue<string>());
+            }
+        }
+
         static void WriteComment(object multilingualText, string text, string culture)
         {
             var items = Late.Items(Late.TryGet(multilingualText, "Items"));
@@ -2648,11 +2755,20 @@ namespace TiaMcpBridge.Tia
             // checked now, not only when the user applies it in review mode
             try { System.Xml.Linq.XDocument.Parse(xml); }
             catch (System.Xml.XmlException e) { throw new UserError("The XML is not valid: " + e.Message); }
+            string constantsChanged = null;
             if (kind != "tagtable") Safety.RefuseXml(plc, xml, null);
             else
             {
-                RefuseSafetyTags(session, plc, TagsInXml(xml), TableNameInXml(xml), "changes or replaces");
+                var written = TagConstants.InXml(xml);
+                RefuseSafetyTags(session, plc, TagsInXml(xml), TableNameInXml(xml), "changes or replaces", TagConstants.Values(written));
                 CheckTags(plc, TableNameInXml(xml), TagsInXml(xml), addresses: !restoring);                                      // seen on V20: imported as is
+                if (!restoring)
+                {
+                    var wrong = written.Select(c => (c.Name, problem: TagConstants.ValueProblem(c.Type, c.Value))).Where(c => c.problem != null).Select(c => "'" + c.Name + "': " + c.problem).ToList();
+                    if (wrong.Count > 0) throw new UserError("Nothing was imported: " + string.Join("; ", wrong.Take(10)) + (wrong.Count > 10 ? "; and " + (wrong.Count - 10) + " more" : "") + ". TIA Portal would store it without a word.");
+                }
+                // seen on V21 (2026-12-29): an import without a table's constants removes them without a word
+                if (TableNameInXml(xml) is string tableInXml) constantsChanged = TagConstants.Guard(session, plc, tableInXml, TagConstants.Changes(plc, tableInXml, written, replaces: true), "changes");
             }
             Phases.Mark("import: safety");
             string fitted = null;
@@ -2686,8 +2802,10 @@ namespace TiaMcpBridge.Tia
                     i.XmlKind = kind;
                     i.Folder = string.IsNullOrEmpty(folder) ? null : folder;
                     i.Summary = reviewSummary ?? name + ((kind == "tagtable" ? FindTagTable(plc, name).item != null : FindBlockOrType(plc, name) != null) ? " (replaces the existing one)" : " (new)") + (languagesGone == null ? "" : " · " + languagesGone);
+                    if (constantsChanged != null) i.Summary += " · constants: " + constantsChanged;
                 }));
                 Phases.Mark("import: staged");
+                if (constantsChanged != null) stagedResult["constants_changed"] = constantsChanged;
                 if (languagesGone != null) stagedResult["other_languages_lost"] = languagesGone;
                 if (fitted != null) stagedResult["fitted"] = fitted;
                 return stagedResult;
@@ -2790,6 +2908,7 @@ namespace TiaMcpBridge.Tia
                 };
                 if (fitted != null) done["fitted"] = fitted;
                 if (languagesLost != null) done["other_languages_lost"] = languagesLost;
+                if (constantsChanged != null) done["constants_changed"] = constantsChanged;
                 return done;
             }
             }

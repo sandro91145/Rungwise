@@ -67,12 +67,20 @@ namespace TiaMcpBridge.App
                     }
                     case Staging.Kinds.Tags:
                     {
-                        var proposed = (JsonNode.Parse(payload) as JsonArray ?? new JsonArray()).OfType<JsonObject>().ToList();
+                        var parts = JsonNode.Parse(payload);
+                        var constants = ((parts as JsonObject)?["constants"] as JsonArray ?? new JsonArray()).OfType<JsonObject>().ToList();
+                        var proposed = (parts as JsonArray ?? (parts as JsonObject)?["tags"] as JsonArray ?? new JsonArray()).OfType<JsonObject>().ToList();
+                        // a comment per language is shown with its languages
+                        string Comment(JsonNode c) => c is JsonObject by ? string.Join(" | ", by.Select(l => l.Key + ": " + l.Value)) : c?.ToString();
                         var names = new HashSet<string>(proposed.Select(t => t["name"]?.GetValue<string>() ?? ""), StringComparer.OrdinalIgnoreCase);
                         var current = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
+                        var currentConstants = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
                         try
                         {
                             var list = (Dictionary<string, object>)PlcOps.ListTags(plc, item.Targets.FirstOrDefault(), includeTags: true, whole: true);
+                            foreach (var table in (IEnumerable<Dictionary<string, object>>)list["tables"])
+                                if (table.TryGetValue("constants", out var there))
+                                    foreach (var c in (IEnumerable<Dictionary<string, object>>)there) currentConstants[(string)c["name"]] = c;
                             foreach (var table in (IEnumerable<Dictionary<string, object>>)list["tables"])
                                 if (table.TryGetValue("tags", out var tags))
                                     foreach (var tag in (IEnumerable<Dictionary<string, object>>)tags)
@@ -87,9 +95,19 @@ namespace TiaMcpBridge.App
                         {
                             var n = t["name"]?.GetValue<string>();
                             current.TryGetValue(n ?? "", out var old);
-                            return Line(n, t["data_type"]?.GetValue<string>() ?? old?["data_type"], t["address"]?.GetValue<string>() ?? old?["address"], t["comment"]?.GetValue<string>() ?? old?["comment"]);
+                            return Line(n, t["data_type"]?.GetValue<string>() ?? old?["data_type"], t["address"]?.GetValue<string>() ?? old?["address"], Comment(t["comment"]) ?? old?["comment"]);
                         }));
-                        p.BeforeLabel = current.Count == 0 ? "new tags" : "current tags";
+                        string ConstantLine(string name, object type, object value, object comment) =>
+                            "constant " + name + "  :  " + type + "  = " + value + (string.IsNullOrEmpty(comment as string) ? "" : "   // " + comment);
+                        string Joined(string a, string b) => a.Length == 0 ? b : b.Length == 0 ? a : a + "\n" + b;
+                        p.BeforeText = Joined(string.Join("\n", constants.Select(c => c["name"]?.ToString()).Where(n => n != null && currentConstants.ContainsKey(n))
+                            .Select(n => ConstantLine(n, currentConstants[n]["data_type"], currentConstants[n]["value"], currentConstants[n]["comment"]))), p.BeforeText);
+                        p.AfterText = Joined(string.Join("\n", constants.Select(c =>
+                        {
+                            currentConstants.TryGetValue(c["name"]?.ToString() ?? "", out var old);
+                            return ConstantLine(c["name"]?.ToString(), c["data_type"]?.ToString() ?? old?["data_type"], c["value"]?.ToString() ?? old?["value"], Comment(c["comment"]) ?? old?["comment"]);
+                        })), p.AfterText);
+                        p.BeforeLabel = current.Count + currentConstants.Count(c => constants.Any(n => string.Equals(n["name"]?.ToString(), c.Key, StringComparison.OrdinalIgnoreCase))) == 0 ? "new tags" : "current tags";
                         p.Title = item.Summary;
                         break;
                     }

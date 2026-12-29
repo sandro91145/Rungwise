@@ -22,7 +22,8 @@ Use it for the everyday tasks the bridge is for, on your own projects, in V20 an
   with `tia_add_call`; a DB or a UDT.
 - **Changes to existing blocks:** a network added or changed in a big LAD/FBD block (`tia_edit_networks`), an SCL block
   extended. Look at the compare in the app before you apply.
-- **Tags:** new tags in a table, an address changed (the table is backed up first), a tag table created.
+- **Tags:** new tags in a table, an address changed (the table is backed up first), a tag table created. User constants
+  too: for a new value the answer names the blocks that use the constant. Comments can be written in several languages at once.
 - **Undo:** restore a block or a tag table from a backup (*Activity & backups → Backups → Restore…*).
 - **Deleting:** a block or tag table you no longer need. As long as something still uses it, nothing is deleted and
   the answer names who uses it; if you want it gone anyway, say so. To know this, the bridge brings its

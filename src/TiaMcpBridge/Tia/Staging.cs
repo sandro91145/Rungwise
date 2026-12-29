@@ -795,7 +795,8 @@ namespace TiaMcpBridge.Tia
                         result = PlcOps.ImportXml(session, plc, item.XmlKind, payload, item.Folder, tool: item.Tool ?? "tia_import_xml", allowWithoutBackup: item.AllowWithoutBackup);
                         break;
                     case Kinds.Tags:
-                        result = PlcOps.WriteTags(session, plc, item.Table, JsonNode.Parse(payload) as JsonArray);
+                        var parts = JsonNode.Parse(payload);      // the tags, or since 2026-12-29 the tags and the constants
+                        result = PlcOps.WriteTags(session, plc, item.Table, parts as JsonArray ?? parts["tags"] as JsonArray, constants: (parts as JsonObject)?["constants"] as JsonArray);
                         break;
                     case Kinds.Delete:
                         result = item.XmlKind == "tagtable" ? PlcOps.DeleteTagTable(session, plc, item.Targets.FirstOrDefault(), allowInUse: InUseAllowed(item), applying: true)

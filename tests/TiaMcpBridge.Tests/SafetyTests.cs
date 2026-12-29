@@ -912,6 +912,46 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_constant_that_the_safety_program_uses_is_never_changed_or_removed()
+        {
+            SafetyProgram();
+            JsonObject Write(string name, string value) => new JsonObject { ["table"] = "ZZ_Limits", ["constants"] = new JsonArray(new JsonObject { ["name"] = name, ["data_type"] = "Int", ["value"] = value }) };
+            Call("tia_write_tags", Write("ZZ_USED", "5"));
+            Call("tia_write_tags", Write("ZZ_FREE", "5"));
+            var backup = Call("tia_export_xml", new JsonObject { ["kind"] = "tagtable", ["name"] = "ZZ_Limits" })!["content"]!.GetValue<string>();
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"F_Reader\" : Void\nBEGIN\n#n := \"ZZ_USED\";\nEND_FUNCTION\n" });
+            Call("tia_find_references", new JsonObject { ["operand"] = "ZZ_USED" });                        // read while the simulation still gives its text
+            var language = Item("F_Reader").GetType().GetProperty("ProgrammingLanguage")!;
+            language.SetValue(Item("F_Reader"), Enum.Parse(language.PropertyType, "F_LAD"));
+
+            Refused("tia_write_tags", Write("ZZ_USED", "6"), "the safety block 'F_Reader' uses the constant 'ZZ_USED'");
+            Refused("tia_import_xml", new JsonObject { ["kind"] = "tagtable", ["xml"] = backup.Replace("<Value>5</Value>", "<Value>7</Value>") }, "the safety block 'F_Reader' uses");
+            Refused("tia_delete_tag_table", new JsonObject { ["table"] = "ZZ_Limits", ["allow_in_use"] = true }, "the safety block 'F_Reader' uses");
+            Call("tia_write_tags", Write("ZZ_USED", "5"));                                                   // the same value: nothing changes
+            Call("tia_write_tags", Write("ZZ_FREE", "6"));
+
+            // a safety block that cannot be read may use any of them; the F-OB, which TIA Portal protects itself, does not count
+            Late.Set(Item("FOB_RTG1"), "IsKnowHowProtected", true);
+            Call("tia_write_tags", Write("ZZ_FREE", "7"));
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"F_Closed\" : Void\nBEGIN\nEND_FUNCTION\n" });
+            language.SetValue(Item("F_Closed"), Enum.Parse(language.PropertyType, "F_LAD"));
+            Late.Set(Item("F_Closed"), "IsKnowHowProtected", true);
+            Refused("tia_write_tags", Write("ZZ_FREE", "8"), "the safety block 'F_Closed' cannot be read");
+        }
+
+        [Fact]
+        public void A_longer_array_through_a_constant_does_not_reach_the_fail_safe_io()
+        {
+            FailsafeIo();
+            SafetyProgram();
+            JsonObject Last(string value) => new JsonObject { ["table"] = "Door_Box", ["constants"] = new JsonArray(new JsonObject { ["name"] = "ZZ_LAST", ["data_type"] = "Int", ["value"] = value }) };
+            Call("tia_write_tags", Last("8"));
+            Call("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(Tag("ZZ_Ten", "Array[0..\"ZZ_LAST\"] of Byte", "%I4000.0")) });
+            Call("tia_write_tags", Last("9"));                                                               // %I4000..4009
+            Refused("tia_write_tags", Last("10"), "fail-safe I/O %I4010");
+        }
+
+        [Fact]
         public void Array_bounds_from_a_user_constant_are_measured_against_the_fail_safe_io()
         {
             // reviewer, 2026-12-14: Array[0.."MAX_X"] counted as unknown, so it was refused in front of fail-safe I/O however short
