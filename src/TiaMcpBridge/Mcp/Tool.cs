@@ -15,6 +15,11 @@ namespace TiaMcpBridge.Mcp
 
         /// <summary>Changes the TIA project. Hidden in --read-only mode.</summary>
         public bool Writes { get; set; }
+        /// <summary>
+        /// Changes no code, but TIA Portal marks the project as changed (a compile). Hidden in --read-only mode too (reviewer, 2026-12-29);
+        /// not Writes: its errors must not say that nothing was changed or point to a backup.
+        /// </summary>
+        public bool MarksProject { get; set; }
         public bool Destructive { get; set; }
         public Func<ToolArgs, object> Handler { get; set; }
 
@@ -27,7 +32,7 @@ namespace TiaMcpBridge.Mcp
             ["annotations"] = new JsonObject
             {
                 ["title"] = Title,
-                ["readOnlyHint"] = !Writes,
+                ["readOnlyHint"] = !Writes && !MarksProject,
                 ["destructiveHint"] = Destructive,
                 ["openWorldHint"] = false,
             },

@@ -370,7 +370,7 @@ namespace TiaMcpBridge.Tia
             if (kind != "FB" && !kind.EndsWith("DB", StringComparison.Ordinal)) return null;
             // Said, not left out: without it a missing list looked like "no member is retentive" (seen on a real TIA Portal
             // after applying a staged source, which is generated without compiling).
-            if (Late.TryGet(found.Item, "IsConsistent") is bool c && !c) return "unknown: the block is not compiled; compile it (tia_compile) and read it again";
+            if (Late.TryGet(found.Item, "IsConsistent") is bool c && !c) return "unknown: the block is not compiled; compile it (" + (Switches.ReadOnly ? "in TIA Portal; the bridge is read-only" : "tia_compile") + ") and read it again";
             try
             {
                 return RetainOf(System.Xml.Linq.XDocument.Parse(ExportOnce(found.Item, false)));

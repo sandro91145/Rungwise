@@ -79,8 +79,8 @@ adds that review mode has no effect. The app's header button reads *Read-only*.
 **What counts as a serious bug** when you only review (it stops the two weeks):
 
 - **Anything changed:** a block, tag, table or setting in TIA Portal differs after a session that only read, or the
-  project asks to be saved when you close it although Claude did not compile (`tia_compile` changes no code, but TIA
-  Portal then marks the project as changed).
+  project asks to be saved when you close it although nobody compiled or edited it (Claude cannot compile with read-only
+  on; for a project that Claude opened itself on V20 see the README, *"Save changes?"*).
 - **A write offered or done:** Claude is offered a tool that writes, the app applies a pending change, or the dashboard
   restores a backup.
 - **A wrong answer you would rely on:** a use that TIA Portal's own cross-reference list shows but

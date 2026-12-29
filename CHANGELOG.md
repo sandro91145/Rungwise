@@ -25,6 +25,9 @@ several blocks write that name, the answer lists them. A bit wired to an in/out 
 **A project that is not compiled, for example just upgraded.** The first search compiles each block it could not read otherwise; every later search then compiled and read some of them again (26 blocks, 90 s each time, on a real
 project in V21). Now a block is read again only when it changed, and the progress text says how many had to be compiled.
 
+**Read-only no longer offers `tia_compile`.** A compile changes no code, but TIA Portal then marks the project as changed, and read-only promises that nothing is. Claude says to compile in TIA Portal instead; the app's
+*Compile* button says the same.
+
 **Reading never compiles a safety block, and with read-only on it compiles nothing.** TIA Portal gives out only compiled LAD, FBD and GRAPH blocks, so the bridge compiled a block before it read it. The first search on a project just upgraded did that to 250
 blocks, safety blocks among them, also in read-only mode. Now those blocks stay unread, and the answer says how many and what to compile in TIA Portal.
 

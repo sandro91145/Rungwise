@@ -322,7 +322,8 @@ END_FUNCTION_BLOCK
 
             var readOnly = ToolCatalog.Build(session, readOnly: true).Select(t => t.Name).ToList();
             Assert.Contains("tia_read_block", readOnly);
-            Assert.Contains("tia_compile", readOnly);
+            Assert.DoesNotContain("tia_compile", readOnly);   // it marks the project as changed (reviewer, 2026-12-29)
+            Assert.False(tools.Single(t => t!["name"]!.GetValue<string>() == "tia_compile")!["annotations"]!["readOnlyHint"]!.GetValue<bool>());
             Assert.DoesNotContain("tia_write_source", readOnly);
             Assert.DoesNotContain("tia_save_project", readOnly);
             Assert.DoesNotContain("tia_delete_block", readOnly);
@@ -676,6 +677,15 @@ END_FUNCTION_BLOCK
             Call("tia_write_source", new JsonObject { ["source"] = "DATA_BLOCK \"ZZ_D\"\n// MAKE_INCONSISTENT\nBEGIN\nEND_DATA_BLOCK\n", ["compile"] = false });
             var read = Call("tia_read_block", new JsonObject { ["name"] = "ZZ_D" })!;
             Assert.Contains("not compiled", read["retain"]!.GetValue<string>());
+            Assert.Contains("(tia_compile)", read["retain"]!.GetValue<string>());
+            Switches.ReadOnly = true;   // a tool that is not offered is not named
+            try
+            {
+                var retain = Call("tia_read_block", new JsonObject { ["name"] = "ZZ_D" })!["retain"]!.GetValue<string>();
+                Assert.Contains("compile it (in TIA Portal", retain);
+                Assert.DoesNotContain("tia_compile", retain);
+            }
+            finally { Switches.ReadOnly = false; }
 
             Call("tia_write_source", new JsonObject { ["source"] = "DATA_BLOCK \"ZZ_E\"\n// MAKE_INCONSISTENT UNDEFINED_VAR\nBEGIN\nEND_DATA_BLOCK\n", ["compile"] = false });
             var (isError, text) = CallRaw("tia_read_block", new JsonObject { ["name"] = "ZZ_E", ["format"] = "xml" });

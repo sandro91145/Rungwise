@@ -11,8 +11,8 @@ namespace TiaMcpBridge.Tools
     {
         /// <summary>The instructions for a read-only bridge: what it is, first, so the workflow below is read as reading only.</summary>
         public static string InstructionsFor(bool readOnly) => readOnly
-            ? "READ-ONLY: this bridge offers only tools that read. It does not write, delete, save, apply pending changes or restore " +
-              "backups, and review mode has no effect; the steps below that change the project do not apply. If the user wants a " +
+            ? "READ-ONLY: this bridge offers only tools that read. It does not write, delete, compile, save, apply pending changes or " +
+              "restore backups, and review mode has no effect; the steps below that change the project do not apply. If the user wants a " +
               "change, tell them read-only is on (tia_status says why) and describe the change for them to make in TIA Portal.\n\n" + Instructions
             : Instructions;
 
@@ -328,6 +328,7 @@ Rules:
                 {
                     Name = "tia_compile",
                     Title = "Compile",
+                    MarksProject = true,
                     Description = "Compiles the PLC software (or a single block) and returns errors and warnings with their location.",
                     InputSchema = new Schema()
                         .Str("plc", PlcArg)
@@ -866,8 +867,8 @@ Rules:
                     }
                 };
             }
-            HiddenWhenReadOnly = new HashSet<string>(all.Where(t => t.Writes).Select(t => t.Name));
-            return readOnly ? all.Where(t => !t.Writes).ToList() : all;
+            HiddenWhenReadOnly = new HashSet<string>(all.Where(t => t.Writes || t.MarksProject).Select(t => t.Name));
+            return readOnly ? all.Where(t => !HiddenWhenReadOnly.Contains(t.Name)).ToList() : all;
         }
 
         /// <summary>The tools read-only mode does not offer: a direct call to one is answered with why (V20, 2026-12-10: "Unknown tool").</summary>

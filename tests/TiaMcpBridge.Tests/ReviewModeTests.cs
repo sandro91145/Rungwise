@@ -196,6 +196,10 @@ namespace TiaMcpBridge.Tests
                     Assert.DoesNotContain("eview", message);
                     Assert.Contains(Switches.HowToSwitchReadOnlyOff, message);
                 }
+                var compile = Raw("tools/call", new JsonObject { ["name"] = "tia_compile", ["arguments"] = new JsonObject() })["error"]!["message"]!.GetValue<string>();
+                Assert.Contains("tia_compile is not offered: the bridge is read-only (the extension's setting (TIA_MCP_READ_ONLY=true))", compile);
+                Assert.Contains("compile in TIA Portal", compile);
+                Assert.Contains(Switches.HowToSwitchReadOnlyOff, compile);
                 var app = Assert.Throws<UserError>(() => Staging.Apply(session, pending)).Message;
                 Assert.StartsWith("The bridge is read-only (the extension's setting (TIA_MCP_READ_ONLY=true)): pending changes are not applied.", app);
                 Assert.DoesNotContain("eview", app);

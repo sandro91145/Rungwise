@@ -835,6 +835,9 @@ namespace TiaMcpBridge.App
         }
 
         /// <summary>Read-only, said once: it wins over review mode (both on: one statement, not two).</summary>
+        internal static string NoCompileText =>
+            "Read-only (" + Switches.ReadOnlyBecause + "): not compiled. A compile changes no code, but TIA Portal then marks the project as changed. Compile in TIA Portal.";
+
         static string ReadOnlyText =>
             "Read-only (" + Switches.ReadOnlyBecause + "): Claude only reads; pending changes are shown but not applied, and backups are not " +
             "restored here. Review first has no effect while read-only is on.";
@@ -1384,6 +1387,7 @@ namespace TiaMcpBridge.App
 
         void Compile(string plc)
         {
+            if (Switches.ReadOnly) { SetStatus(NoCompileText); return; }   // it would mark the project as changed (reviewer, 2026-12-29)
             if (!connected || plc == null) return;
             compileList.Items.Clear();
             bottomTabs.Selected = compilePage;

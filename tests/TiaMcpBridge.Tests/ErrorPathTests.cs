@@ -354,7 +354,7 @@ namespace TiaMcpBridge.Tests
             Assert.Contains(hint, text);
             Assert.DoesNotContain("  ", text);                 // no gap where a version or name is missing
             Assert.DoesNotContain("\"exception\"", text);      // a message, not Openness' exception
-            if (ToolCatalog.HiddenWhenReadOnly.Contains(tool))                // a write path says whether the project changed (reviewer, 2026-12-14)
+            if (ToolCatalog.Build(session, readOnly: false).Any(t => t.Name == tool && t.Writes))                // a write path says whether the project changed (reviewer, 2026-12-14)
                 Assert.True(WhatChanged.IsSaid(text), tool + " " + args + " does not say whether anything changed: " + text);
         }
     }

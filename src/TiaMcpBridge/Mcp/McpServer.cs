@@ -443,7 +443,9 @@ namespace TiaMcpBridge.Mcp
             if (!byName.TryGetValue(name, out var tool))
                 throw new RpcError(-32602, Switches.ReadOnly && global::TiaMcpBridge.Tools.ToolCatalog.HiddenWhenReadOnly.Contains(name)
                     ? name + " is not offered: the bridge is read-only (" + Switches.ReadOnlyBecause + "), so tools that change the project are left " +
-                      "out. Nothing was changed in TIA Portal. To change the project, ask the user to " + Switches.HowToSwitchReadOnlyOff + "."
+                      "out. Nothing was changed in TIA Portal. " +
+                      (name == "tia_compile" ? "A compile changes no code, but TIA Portal then marks the project as changed: ask the user to compile in TIA Portal and to " +
+                                               "tell you its errors. To let Claude compile, ask the user to " : "To change the project, ask the user to ") + Switches.HowToSwitchReadOnlyOff + "."
                     : "Unknown tool: " + name);
 
             var rawArgs = p["arguments"];
@@ -468,7 +470,7 @@ namespace TiaMcpBridge.Mcp
                 Tia.CallMemo.Start();
                 Offline.OfflineExports.StartCall();
                 object value;
-                Tia.TiaSession.OnlyReads = !tool.Writes && name != "tia_compile";   // a compile changes the project too
+                Tia.TiaSession.OnlyReads = !tool.Writes && !tool.MarksProject;
                 Tia.TiaSession.NotAllLookedAt = null;
                 try { value = tool.Handler(toolArgs); }
                 finally { Tia.TiaSession.OnlyReads = false; Tia.CallMemo.Finish(); Phases.Finish(); }

@@ -190,6 +190,8 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
   *Progress (2026-12-29, V20, three small test projects with the same block names, build `6327ad3`):* rounds 1 to 9 with one bridge, back to back: 69 checks, no answer from an earlier project; every staged change
   of another project was refused with both files named; my nine staged changes discarded. Found: bug 138. *Still to do:* round 10 (the script stopped because my own TIA Portal stood open without a project), and bug
   138's new wording on a real TIA Portal. Not a whole day: it does not show what many hours do to the bridge.
+- [x] **`tia_compile` out of read-only mode** `only reads` (the reviewer's answer, 2026-12-29; done 2026-12-29): not offered any more (26 tools), a call by name gets the read-only refusal with the hint to compile in TIA Portal, and an answer
+  that needs a compiled block says so without naming the tool. The app's *Compile* button follows the same rule. `tia_compile` is also no longer announced to Claude as a tool that only reads.
 - [ ] **10. No room on the disk** `tests`: a small virtual disk or a folder with a quota, never the VM's own disk filled up. Backup before a replace, an export, the saved index, the staged change: when the space ends in the
   middle, the write into the project must not happen without its backup, no half file may pass for a good one, and the message says what to do.
 - [ ] **11. The PC sleeps in the middle** `tests`: suspend the bridge's process for some minutes instead of the VM (the loop needs it), during a read, a search, a compile and an apply. Afterwards it goes on or says clearly what
@@ -464,11 +466,6 @@ questions it can answer here instead of under *Needs the owner* ("is this fix th
 "which message is clearer?"), then go on with the next item. The reviewer answers below each question; read this section
 before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
 (releases, money, their projects) still go under *Needs the owner*.
-
-- **`tia_compile` with `--read-only`?** (2026-12-29) Your answer on reading is built: a safety block is never compiled to be read, and a read-only bridge compiles nothing to read. The tool `tia_compile` itself is still offered
-  with `--read-only`, as the README says since V20 and V21 were checked ("changes no code, but marks the project as changed"). By your reason ("read only promises that it does not") it should go too. Take it out before 1.0, or leave it?
-  **Reviewer, 2026-12-29:** take it out. Compiling marks the project as changed, and read only promises that nothing is. Hide it like the other changing tools; a call by name gets the usual read-only
-  refusal, with the hint to compile in TIA Portal. Where an answer needs compiled blocks, say so instead of offering the tool. README, CHANGELOG and the tool list with it, and a test for both.
 
 ## Needs the owner
 

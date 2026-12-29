@@ -84,6 +84,25 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void With_read_only_on_the_app_does_not_compile_and_says_why()
+        {
+            // reviewer, 2026-12-29: a compile marks the project as changed, and read-only promises that nothing is
+            Switches.ReadOnly = true; Switches.ReadOnlyBecause = "test";
+            try
+            {
+                OnUi(form =>
+                {
+                    var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                    typeof(AppForm).GetField("connected", flags)!.SetValue(form, true);
+                    typeof(AppForm).GetMethod("Compile", flags)!.Invoke(form, new object[] { "PLC_1" });
+                    Assert.Contains(All(form).OfType<Label>(), l => l.Text == AppForm.NoCompileText);
+                    Assert.DoesNotContain(All(form).OfType<Label>(), l => l.Text.StartsWith("Compiling"));
+                });
+            }
+            finally { Switches.ReadOnly = false; Switches.ReadOnlyBecause = null; }
+        }
+
+        [Fact]
         public void Enter_and_Space_press_a_button_and_Ctrl_F_reaches_the_search_box()
         {
             OnUi(form =>
