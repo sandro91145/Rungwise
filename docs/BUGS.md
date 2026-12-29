@@ -187,4 +187,5 @@ Commits before 2026-12-20 are in the older, private repository.
 | 160 | 2026-12-29 | 2026-12-29 | serious | VM | old | A user constant used in a LAD, FBD or STL network was not found: a search said no uses, and a tag table with it was deleted with "no known uses" | 1454ce6 |
 | 161 | 2026-12-29 | 2026-12-29 | serious | reviewer | old | A tag table with & in its name was not recognised when it was imported: its constants and fail-safe tags could be changed or removed past the safety guard | 8f76073 |
 | 162 | 2026-12-29 | 2026-12-29 | serious | reviewer | new | A constant's name given with a space in front or behind was changed past the safety guard, without naming its uses and without a backup | 8f76073 |
-| 163 | 2026-12-29 | open | serious | reviewer | old | A tag that a safety block uses can get another address or data type, or be removed: the safety guard only looks at tags on fail-safe I/O | |
+| 163 | 2026-12-29 | 2026-12-29 | serious | reviewer | old | A tag that a safety block uses can get another address or data type, or be removed: the safety guard only looks at tags on fail-safe I/O | 888b464 |
+| 164 | 2026-12-29 | 2026-12-29 | serious | VM | old | A tag whose name looks like an address (M10) or has a dot in it was not found by the check before deleting: its tag table was deleted with "no known uses" | 888b464 |
