@@ -173,7 +173,7 @@ Open it with **Start → TIA MCP Bridge**, by double-clicking `TiaMcpBridge.exe`
 ### Dashboard (Activity & backups)
 Open it from **Activity** in the app, **Start → TIA MCP Bridge Dashboard**, or by asking Claude *"open the dashboard"*.
 - **Activity:** every action Claude takes in TIA Portal, live: result, duration and errors.
-- **Backups:** every block backup, with preview, **View** (as a diagram), **Restore…**, **Show file** and **Delete**, and how many there are and how much space they take.
+- **Backups:** every block backup, with preview, **View** (as a diagram), **Restore…**, **Show file** and **Delete**, how many there are and how much space they take, and **Clean up old backups…** (see [Safety](#safety)).
 - **Log:** the bridge log, live.
 
 ---
@@ -336,6 +336,7 @@ machine without TIA Portal*.
   - A restored tag table has exactly the tags of the backup: tags added since are gone (they are in the backup of the current table). Addresses come back as they were, also one the bridge would refuse for a new tag, like `%M1.8`.
   - An inconsistent block is compiled first so that it can be backed up. Backups are never deleted automatically.
   - **How big they get:** a typical block backup is 1–40 KB, a large LAD/FBD block up to about 1 MB. Three days of heavy testing made 55 backups, 10 MB. A large block changed 20 times a day for a year would add up to about 6 GB, a 20 KB block about 150 MB. The dashboard's **Backups** tab shows the count and the folder's size.
+  - **Cleaning up old ones:** in the dashboard's **Backups** tab click **Clean up old backups…**. For each block of each project and PLC, everything of the last 30 days stays, and of the older backups the newest 20, also when the block no longer exists. What a pending change or an undo still needs stays too. You see the list and the space first, and nothing goes until you click **Delete**; that cannot be undone. Only you can do this: Claude has no tool for it, and it never happens by itself. It also works in read-only mode, because it changes no project.
   - **Deleting old ones by hand:** select a backup in the dashboard and click **Delete backup…** (one at a time), or delete files in the folder above (one folder per project and PLC): each backup is a `.json` with an `.xml` (or a source file such as `.scl`) of the same name; delete both. Leave the `last-imported` folders alone: the bridge uses them to back up a block that no longer compiles.
   - **Review mode keeps its changes too:** every pending change, also after it was applied or discarded, stays in `%LOCALAPPDATA%\TiaMcpBridge\staging` (about 50 KB each; 150 changes in three days of testing made 8.5 MB). To delete old ones, first close the app and Claude Desktop (or stop the bridge), then delete the `.json` and the `.payload` of the same name. Never delete a change that is still pending: open the `.json` and check that its `status` is `applied` or `discarded` (a `failed` one can still be applied after a fix).
   - **Applied is not saved:** an applied change is in TIA Portal, and in the project file only when someone saves there. Until then the list says *not saved in TIA Portal yet*; if TIA Portal crashes or the project is closed without saving, the change waits again, with the reason. It is never applied by itself.
@@ -584,6 +585,7 @@ src/TiaMcpBridge/
   Tia/ProjectLogon.cs      protected projects (UMAC delegate / Authentication event), saved logons
   Tia/PlcOps.cs            blocks, sources, compile, tags, XML, safeguard
   Tia/Backups.cs           XML backups before blocks are replaced or deleted
+  Tia/BackupCleanup.cs     which old backups may go (the dashboard's clean-up button)
   Tia/ChangeLog.cs         changes.jsonl: which blocks Claude created, changed, deleted, restored
   Tia/Staging.cs           review mode: pending changes, apply / discard
   Tia/NetworkEdit.cs       big blocks: read single networks, merge changed networks into the block

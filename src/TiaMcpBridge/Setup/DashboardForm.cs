@@ -32,6 +32,7 @@ namespace TiaMcpBridge.Setup
         readonly TextBox activityDetails, backupPreview, backupFilter, logBox;
         readonly Label backupCount;
         readonly List<Button> backupButtons = new List<Button>();
+        readonly Button cleanUp;
         readonly System.Windows.Forms.Timer timer;
         readonly Dictionary<string, string> fileStamps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         List<ActivityJournal.Entry> activity = new List<ActivityJournal.Entry>();
@@ -108,6 +109,7 @@ namespace TiaMcpBridge.Setup
             var backupBar = Buttons(
                 new Label { Text = "Block:", AutoSize = true, Margin = new Padding(3, 11, 0, 3) },
                 backupFilter, view, restore, openFolder, delete,
+                cleanUp = MakeButton("Clean up old backups...", (s, e) => CleanUp()),
                 MakeButton("Refresh", (s, e) => LoadBackups(force: true)),
                 backupCount);
             var backupHint = new Label
@@ -302,6 +304,7 @@ namespace TiaMcpBridge.Setup
         {
             var has = SelectedBackup() != null;
             foreach (var b in backupButtons) b.Enabled = has && !busy;
+            cleanUp.Enabled = !busy;
         }
 
         void ShowBackupPreview()
@@ -387,6 +390,54 @@ namespace TiaMcpBridge.Setup
             try { Backups.Delete(b); }
             catch (Exception e) { MessageBox.Show(this, "Could not delete it: " + Offline.PlainWords.Said(e), "Delete backup"); }
             LoadBackups(force: true);
+        }
+
+        /// <summary>Shows what the rule would delete, asks (No is the default), and deletes exactly that. Also with read-only on: it changes no project.</summary>
+        void CleanUp()
+        {
+            if (busy) return;
+            InBackground(() => BackupCleanup.Make(), plan =>
+            {
+                if (plan.Go.Count == 0)
+                {
+                    MessageBox.Show(this, CleanupForm.NothingToDo(plan), "Clean up old backups", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                using (var form = new CleanupForm(plan))
+                    if (form.ShowDialog(this) != DialogResult.Yes) return;
+                InBackground(() => BackupCleanup.Delete(plan), result =>
+                {
+                    LoadBackups(force: true);
+                    MessageBox.Show(this, CleanupForm.Words(result), "Clean up old backups", MessageBoxButtons.OK, result.Skipped.Count == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                });
+            });
+        }
+
+        /// <summary>Thousands of files take a while: the window stays usable meanwhile.</summary>
+        void InBackground<T>(Func<T> work, Action<T> then)
+        {
+            busy = true;
+            UpdateBackupButtons();
+            Cursor = Cursors.AppStarting;
+            var thread = new Thread(() =>
+            {
+                var result = default(T);
+                Exception failed = null;
+                try { result = work(); } catch (Exception e) { failed = e; }
+                try
+                {
+                    BeginInvoke(new Action(() =>
+                    {
+                        busy = false;
+                        Cursor = Cursors.Default;
+                        UpdateBackupButtons();
+                        if (failed != null) MessageBox.Show(this, Offline.PlainWords.Said(failed), "Clean up old backups", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        else then(result);
+                    }));
+                }
+                catch (InvalidOperationException) { /* the window was closed meanwhile */ }
+            }) { IsBackground = false };                                                     // closing the window does not cut a deletion in half
+            thread.Start();
         }
 
         /// <summary>Opens the backup in the app window, drawn like the live block (LAD/FBD as diagrams).</summary>
