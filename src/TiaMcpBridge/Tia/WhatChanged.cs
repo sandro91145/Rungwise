@@ -36,14 +36,14 @@ namespace TiaMcpBridge.Tia
         /// </summary>
         static readonly HashSet<string> LeavesProject = new HashSet<string>(StringComparer.Ordinal)
         {
-            "CanPlugNew", "GetPlugLocations", "Find", "Export", "GetAttribute", "GetAttributes", "GetAttributeInfos", "GenerateSource", "GetService", "GetProcesses", "ToString",
+            "CanPlugNew", "CanPlugMove", "GetPlugLocations", "Find", "Export", "GetAttribute", "GetAttributes", "GetAttributeInfos", "GenerateSource", "GetService", "GetProcesses", "ToString",
             "Attach", "Open", "SetPassword",
         };
 
         /// <summary>Openness methods that change a project or its file. Only for the test that every method the bridge calls is on one of the lists.</summary>
         static readonly HashSet<string> ChangesProject = new HashSet<string>(StringComparer.Ordinal)
         {
-            "PlugNew", "SetAttribute", "Create", "CreateWithItem", "CreateFromFile", "GenerateBlocksFromSource", "Import", "Delete", "OpenWithUpgrade", "Compile", "Save", "Close",
+            "PlugNew", "PlugMove", "SetAttribute", "Create", "CreateWithItem", "CreateFromFile", "GenerateBlocksFromSource", "Import", "Delete", "OpenWithUpgrade", "Compile", "Save", "Close",
         };
 
         internal static bool IsListed(string method) => LeavesProject.Contains(method) || ChangesProject.Contains(method);

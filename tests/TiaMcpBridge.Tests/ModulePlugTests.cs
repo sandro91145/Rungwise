@@ -260,7 +260,7 @@ namespace TiaMcpBridge.Tests
             Add(Args(Module, station: "ET_2"));
             Add(Args(Module, station: "ET_2"));
             var before = Modules(rack);
-            Refused("the server module in slot 3 of 'ET_2' closes the station", Args(Module, station: "ET_2"));
+            Refused("Slot 3 itself is possible", Args(Module, slot: 5, station: "ET_2"));
             Refused("does not fit into any free slot", Args(station: "ET_2"));                      // another system: that is the reason to give
             Assert.Equal(before, Modules(rack));
 
@@ -271,6 +271,113 @@ namespace TiaMcpBridge.Tests
             Refused("the server module in slot 1 of 'ET_3'", Args(Module, slot: 3, station: "ET_3"));   // the one waiting counts
             other.Add(new DeviceItem { Name = "Server", TypeIdentifier = "OrderNumber:6ES7 193-6PA00-0AA0/V1.1", PositionNumber = 1 });
             Refused("closes the station", new JsonObject { ["id"] = behind["pending_change"]!["id"]!.GetValue<string>() }, "tia_apply_pending_change");
+        }
+
+        (Device station, DeviceItem rack, DeviceItem server) Closed(int slots = 6)
+        {
+            var station = Station("ET_9");
+            var rack = station.Add(new DeviceItem { Name = "Rack_0", TypeIdentifier = "System:Rack.ET200SP", Slots = Enumerable.Range(1, slots).Concat(new[] { 300 }).ToArray() });
+            station.Add(new DeviceItem { Name = "IM_9", TypeIdentifier = "OrderNumber:6ES7 155-6AU01-0BN0/V4.2", Classification = "HM" });
+            rack.Add(new DeviceItem { Name = "First", TypeIdentifier = "OrderNumber:6ES7 131-6BH01-0BA0/V0.0", PositionNumber = 1 }.At("Input", 4, 16));
+            var f = rack.Add(new DeviceItem { Name = "F_2", TypeIdentifier = "OrderNumber:F", PositionNumber = 2 }.With("Failsafe_FDestinationAddress", 7));
+            return (station, rack, rack.Add(new DeviceItem { Name = "Server", TypeIdentifier = "OrderNumber:6ES7 193-6PA00-0AA0/V1.1", PositionNumber = 3 }));
+        }
+
+        const string Sp = "6ES7 131-6BH01-0BA0";
+
+        [Fact]
+        public void The_server_module_makes_room_and_no_other_module_moves()
+        {
+            var (_, rack, _) = Closed();
+            var done = Add(Args(Sp, station: "ET_9"));
+            Assert.Equal("1 First, 2 F_2, 3 DI 16x24VDC ST_1, 4 Server", Modules(rack));
+            Assert.StartsWith("moved from slot 3 to 4", done["server_module"]!.GetValue<string>());
+            Assert.Contains("move the server module from slot 4 back to 3", done["undo"]!.GetValue<string>());
+            Assert.Contains("nothing changed", done["safety"]!.GetValue<string>());
+            Add(Args(Sp, slot: 4, station: "ET_9"));                                                // its own slot, asked for
+            Assert.Equal("1 First, 2 F_2, 3 DI 16x24VDC ST_1, 4 DI 16x24VDC ST_2, 5 Server", Modules(rack));
+        }
+
+        [Fact]
+        public void A_slot_asked_for_is_never_swapped_for_the_server_modules()
+        {
+            var (_, rack, _) = Closed();
+            rack.DeviceItems.First(i => i.Name == "F_2").Delete();                                  // slot 2 is free
+            rack.Slots = new[] { 1, 2, 3, 4, 5, 6 };
+            rack.Refuses = 2;
+            var before = Modules(rack);
+            Refused("does not fit into slot 2", Args(Sp, slot: 2, station: "ET_9"));
+            Assert.Equal(before, Modules(rack));
+        }
+
+        [Fact]
+        public void Without_a_slot_behind_it_or_with_two_server_modules_nothing_moves()
+        {
+            var (_, rack, server) = Closed(slots: 3);
+            rack.Moved = (_, _) => Assert.Fail("nothing may move");
+            var before = Modules(rack);
+            Assert.True(Raw("tia_add_module", Args(Sp, station: "ET_9")).error);
+            rack.Slots = new[] { 1, 2, 3, 4, 5, 6 };
+            var second = rack.Add(new DeviceItem { Name = "Server_2", TypeIdentifier = "OrderNumber:6ES7 193-6PA00-0AA0/V1.1", PositionNumber = 6 });
+            Refused("closes the station", Args(Sp, station: "ET_9"));                                // not certainly the last module
+            second.Delete();
+            Assert.Equal(before, Modules(rack));
+        }
+
+        [Fact]
+        public void When_something_is_wrong_after_the_move_both_are_put_back()
+        {
+            var (_, rack, server) = Closed();
+            var before = Modules(rack);
+            var first = rack.DeviceItems.First(i => i.Name == "First");
+            var f = rack.DeviceItems.First(i => i.Name == "F_2");
+            void Back(string expected)
+            {
+                var (error, text) = Raw("tia_add_module", Args(Sp, station: "ET_9"));
+                Assert.True(error, text);
+                Assert.Contains(expected, text);
+                Assert.DoesNotContain("without saving", text);
+                Assert.Equal(before, Modules(rack));
+            }
+            rack.Plugged = m => { f.With("Failsafe_FDestinationAddress", 8); m.Removed = () => f.With("Failsafe_FDestinationAddress", 7); };
+            Back("the module was taken out again and the server module put back, because it changed fail-safe values".Substring(1));
+            rack.Plugged = m => { first.Move(20); m.Removed = () => first.Move(4); };
+            Back("it moved the addresses of 'First'");
+            server.At("Input", 8, 8);                                                               // the server module's own address counts too
+            rack.Plugged = m => { server.Move(30); m.Removed = () => server.Move(8); };
+            Back("it moved the addresses of 'Server'");
+            rack.Plugged = m => throw new InvalidOperationException("busy");
+            var (_, text2) = Raw("tia_add_module", Args(Sp, station: "ET_9"));                      // plugged, then an error: the slot is not free for the server module
+            Assert.Contains("from slot 4 to 3", text2);
+            Assert.Contains("close the project without saving", text2);
+            rack.DeviceItems.First(i => i.PositionNumber == 3).Delete();
+            server.PositionNumber = 3;
+            rack.Plugged = null;
+            rack.Moved = (_, old) => { if (old == 3) throw new InvalidOperationException("busy"); };
+            Back("the server module could not be moved");
+        }
+
+        [Fact]
+        public void In_review_the_move_is_shown_and_the_next_one_counts_with_it()
+        {
+            var (_, rack, server) = Closed();
+            Staging.Forced = true;
+            var before = Modules(rack);
+            var one = Add(Args(Sp, station: "ET_9"));
+            var two = Add(Args(Sp, station: "ET_9"));
+            Assert.Equal(before, Modules(rack));
+            Assert.Contains("; the server module moves from slot 3 to 4", one["pending_change"]!["summary"]!.GetValue<string>());
+            Assert.Contains("; the server module moves from slot 4 to 5", two["pending_change"]!["summary"]!.GetValue<string>());
+            JsonObject Id(JsonNode waits) => new JsonObject { ["id"] = waits["pending_change"]!["id"]!.GetValue<string>() };
+            var page = ModulePlug.Preview(session, ModulePlug.Plan.Read(Staging.Payload(Staging.List(pendingOnly: true).Single(i => i.Id == Id(one)["id"]!.GetValue<string>()))));
+            var lines = page.after.Split('\n');
+            Assert.StartsWith("slot 3  :  DI 16x24VDC ST_1", lines.Single(l => l.Contains("ST_1")));
+            Assert.StartsWith("slot 4  :  Server", lines.Single(l => l.Contains("Server  :")));
+            Assert.Contains("The server module moves from slot 3 to 4 to make room", page.after);
+            Assert.True(Raw("tia_apply_pending_change", Id(two)).error, "the first one is not applied yet");
+            Assert.Equal(before, Modules(rack));
+            Call("tia_apply_pending_change", Id(one));
+            Assert.Equal("1 First, 2 F_2, 3 DI 16x24VDC ST_1, 4 Server", Modules(rack));
         }
 
         [Fact]

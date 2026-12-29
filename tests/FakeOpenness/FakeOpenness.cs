@@ -434,8 +434,25 @@ namespace Siemens.Engineering.HW
         public IList<Siemens.Engineering.HW.Extensions.PlugLocation> GetPlugLocations() =>
             Slots.Where(s => DeviceItems.List.All(i => i.PositionNumber != s)).Select(s => new Siemens.Engineering.HW.Extensions.PlugLocation { PositionNumber = s, Label = s.ToString() }).ToList();
 
+        /// <summary>Tests: a slot that is free but takes no new module.</summary>
+        public int? Refuses { get; set; }
+
         public bool CanPlugNew(string typeIdentifier, string name, int positionNumber) =>
-            GetPlugLocations().Any(l => l.PositionNumber == positionNumber) && HardwareCatalog.HardwareCatalog.Entries.Any(e => e.TypeIdentifier == typeIdentifier && e.Takes(TypeIdentifier, positionNumber));
+            positionNumber != Refuses && GetPlugLocations().Any(l => l.PositionNumber == positionNumber) && HardwareCatalog.HardwareCatalog.Entries.Any(e => e.TypeIdentifier == typeIdentifier && e.Takes(TypeIdentifier, positionNumber));
+
+        /// <summary>Tests: called after an item was moved in this rack (item, old slot).</summary>
+        public Action<DeviceItem, int> Moved { get; set; }
+
+        // as seen on V20 (tools/HwProbe fbeside compile, 2026-12-29): the server module of an ET 200SP goes one slot on
+        public bool CanPlugMove(DeviceItem deviceItem, int positionNumber) => DeviceItems.List.Contains(deviceItem) && GetPlugLocations().Any(l => l.PositionNumber == positionNumber);
+        public DeviceItem PlugMove(DeviceItem deviceItem, int positionNumber)
+        {
+            if (!CanPlugMove(deviceItem, positionNumber)) throw new EngineeringTargetInvocationException("Could not move the device item.");
+            var old = deviceItem.PositionNumber;
+            deviceItem.PositionNumber = positionNumber;
+            Moved?.Invoke(deviceItem, old);
+            return deviceItem;
+        }
 
         public DeviceItem PlugNew(string typeIdentifier, string name, int positionNumber)
         {

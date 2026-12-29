@@ -111,7 +111,7 @@ All 49 tools:
 | Connection | `tia_status`, `tia_list_processes`, `tia_connect`, `tia_disconnect`, `tia_open_app`, `tia_open_dashboard` |
 | Review mode | `tia_pending_changes`, `tia_apply_pending_change`, `tia_discard_pending_change` |
 | Project | `tia_open_project`, `tia_create_project`, `tia_project_info`, `tia_save_project`, `tia_close_project` |
-| Hardware | `tia_list_plcs`, `tia_list_hardware`, `tia_list_ports`, `tia_add_device`, `tia_add_module` (a standard module into a free slot), `tia_set_network` (IP address, subnet mask, PROFINET device name) |
+| Hardware | `tia_list_plcs`, `tia_list_hardware`, `tia_list_ports`, `tia_add_device`, `tia_add_module` (a standard module into a free slot; an ET 200SP's server module makes room), `tia_set_network` (IP address, subnet mask, PROFINET device name) |
 | Program | `tia_list_blocks` (with counts per type and language), `tia_read_block`, `tia_write_source` (SCL/DB/UDT/STL → blocks into a folder of your choice, then compiles those blocks), `tia_edit_source` (a few lines of an SCL block), `tia_compile`, `tia_find_references` |
 | Big blocks | `tia_read_networks` (overview, then single networks), `tia_edit_networks` (replace / insert / delete networks by number), `tia_copy_block` (copy under a new name and number), `tia_add_call` (a network calling an FB/FC, built from its interface, instance DB created), `tia_create_block` (a new LAD/FBD FC/FB with interface) |
 | Deleting | `tia_delete_block`, `tia_delete_tag_table`, `tia_delete_folder` (empty folders only); everything deleted is backed up first |

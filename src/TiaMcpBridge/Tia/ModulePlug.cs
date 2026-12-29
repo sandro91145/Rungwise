@@ -26,13 +26,15 @@ namespace TiaMcpBridge.Tia
             public int Slot;
             /// <summary>Empty slots in front of it: TIA Portal does not compile the hardware with them.</summary>
             public string Gap;
+            /// <summary>The new module goes into the slot of the server module, which moves here first (step 1c, the owner, 2026-12-29).</summary>
+            public int? ServerTo;
 
-            public string Json() => new JsonObject { ["station"] = Station, ["type_identifier"] = Type, ["slot"] = Slot, ["name"] = Name, ["what"] = What, ["gap"] = Gap }.ToJsonString();
+            public string Json() => new JsonObject { ["station"] = Station, ["type_identifier"] = Type, ["slot"] = Slot, ["name"] = Name, ["what"] = What, ["gap"] = Gap, ["server_to"] = ServerTo }.ToJsonString();
 
             public static Plan Read(string json)
             {
                 var o = JsonNode.Parse(json).AsObject();
-                return new Plan { Station = o["station"].GetValue<string>(), Type = o["type_identifier"].GetValue<string>(), Slot = o["slot"].GetValue<int>(), Name = o["name"].GetValue<string>(), What = o["what"]?.GetValue<string>(), Gap = o["gap"]?.GetValue<string>() };
+                return new Plan { Station = o["station"].GetValue<string>(), Type = o["type_identifier"].GetValue<string>(), Slot = o["slot"].GetValue<int>(), Name = o["name"].GetValue<string>(), What = o["what"]?.GetValue<string>(), Gap = o["gap"]?.GetValue<string>(), ServerTo = o["server_to"]?.GetValue<int>() };
             }
         }
 
@@ -50,7 +52,12 @@ namespace TiaMcpBridge.Tia
             var racks = Racks(device);
             if (racks.Count == 0) throw new UserError("Nothing was added: '" + stationName + "' has no rack to plug a module into.");
             var free = racks.SelectMany(r => Free(r)).Distinct().Where(s => waiting.All(p => p.Slot != s)).OrderBy(s => s).ToList();
-            if (slot is int asked)
+            var server = ServerSlot(modules, waiting);
+            // the server module's own slot is free for the new one when the server module can go one on; one that only waits for review cannot be moved
+            var closing = ServerItem(modules);
+            var next = server + 1;
+            var makesRoom = closing != null && server != null && waiting.All(p => p.Slot != next) && racks.Any(r => CanMove(r, closing, next.Value));
+            if (slot is int asked && !(makesRoom && asked == server))
             {
                 var there = modules.FirstOrDefault(m => !m.IsRack && m.Slot == asked.ToString(CultureInfo.InvariantCulture));
                 var pending = waiting.FirstOrDefault(p => p.Slot == asked);
@@ -59,8 +66,7 @@ namespace TiaMcpBridge.Tia
                                         (pending != null ? "is taken by '" + pending.Name + "', which waits for review" : there != null ? "is taken by '" + Late.Str(there.Item, "Name") + "'" : "is not free or does not exist") +
                                         ". Free: " + Slots(free) + ".");
             }
-            var server = ServerSlot(modules, waiting);
-            if (slot is int behind && Behind(behind, server)) throw new UserError(BehindServer(stationName, server.Value));
+            if (slot is int behind && Behind(behind, server)) throw new UserError(BehindServer(stationName, server.Value, makesRoom));
             var after = int.TryParse(Hardware.Head(modules.Where(m => !m.IsRack).ToList())?.Slot, out var h) ? h : 0;
             // behind the CPU or interface module first; a power supply in front of it only when nothing else fits
             var order = slot != null ? new List<int> { slot.Value } : free.Where(s => s > after).Concat(free.Where(s => s <= after)).ToList();
@@ -78,25 +84,28 @@ namespace TiaMcpBridge.Tia
                 var type = Late.Str(entry, "TypeIdentifier");
                 var called = name;
                 for (var n = 1; called == null || (name == null && names.Contains(called)); n++) called = Late.Str(entry, "TypeName") + "_" + n;
-                foreach (var s in order)
+                // last of all the server module's slot; it is taken until the server module has moved, so the slot behind it says whether the module fits
+                foreach (var s in slot == null && makesRoom && !order.Contains(server.Value) ? order.Concat(new[] { server.Value }) : order)
                 {
-                    if (!racks.Any(r => Fits(r, type, called, s))) continue;
-                    var plan = new Plan { Station = stationName, Type = type, Slot = s, Name = called, What = Late.Str(entry, "TypeName") };
+                    var moves = makesRoom && s == server;
+                    if (!racks.Any(r => Fits(r, type, called, moves ? next.Value : s))) continue;
+                    var plan = new Plan { Station = stationName, Type = type, Slot = s, Name = called, What = Late.Str(entry, "TypeName"), ServerTo = moves ? next : null };
                     var empty = s < Special ? free.Where(x => x > after && x < s).ToList() : new List<int>();
                     if (empty.Count > 0) plan.Gap = Slots(empty);
                     if (!review) return Plug(session, plan);
                     var staged = Staging.Staged(Staging.Stage(session, null, "tia_add_module", Staging.Kinds.Module, plan.Json(), i =>
                     {
                         i.Targets = new List<string> { called };
-                        i.Summary = stationName + ": " + plan.What + " (" + type.Substring(Prefix.Length) + ") into slot " + s + " as '" + called + "'" + (plan.Gap == null ? "" : ", leaves a gap: " + plan.Gap) + (safety == null ? "" : ". The station has a safety side: " + safety);
+                        i.Summary = stationName + ": " + plan.What + " (" + type.Substring(Prefix.Length) + ") into slot " + s + " as '" + called + "'" + (plan.Gap == null ? "" : ", leaves a gap: " + plan.Gap) + (plan.ServerTo == null ? "" : "; the server module moves from slot " + s + " to " + plan.ServerTo) + (safety == null ? "" : ". The station has a safety side: " + safety);
                     }));
                     staged["module"] = Described(plan);
                     if (plan.Gap != null) staged["gap"] = Gap(plan);
+                    if (plan.ServerTo != null) staged["server_module"] = "moves from slot " + s + " to " + plan.ServerTo + ". Tell the user.";
                     if (safety != null) staged["safety"] = WillCompare(safety);
                     return staged;
                 }
             }
-            if (closed.Count > 0 && entries.Any(e => racks.Any(r => closed.Any(s => Fits(r, Late.Str(e, "TypeIdentifier"), "ZZ_fits", s))))) throw new UserError(BehindServer(stationName, server.Value));
+            if (closed.Count > 0 && entries.Any(e => racks.Any(r => closed.Any(s => Fits(r, Late.Str(e, "TypeIdentifier"), "ZZ_fits", s))))) throw new UserError(BehindServer(stationName, server.Value, makesRoom));
             throw new UserError("Nothing was added: '" + orderNumber.Trim() + "'" + (firmware == null ? "" : " " + firmware) + " does not fit " + (slot == null ? "into any free slot" : "into slot " + slot) + " of '" + stationName +
                                 "' (" + (Hardware.Head(modules.Where(m => !m.IsRack).ToList()) is Hardware.Module head ? Hardware.Text(head.Item, "TypeName") ?? "?" : "?") + "). It may belong to another system, or the slot is for another kind of module.");
         }
@@ -110,27 +119,42 @@ namespace TiaMcpBridge.Tia
             var firmware = plan.Type.Split('/').Skip(1).FirstOrDefault();
             Entries(session, plan.Type, ref firmware);                                     // refuses a fail-safe one here too
             var server = ServerSlot(Hardware.ModulesOf(device), new List<Plan>());
-            if (Behind(plan.Slot, server)) throw new UserError(BehindServer(plan.Station, server.Value));
+            if (Behind(plan.Slot, server)) throw new UserError(BehindServer(plan.Station, server.Value, false));
+            var closing = plan.ServerTo == null ? null : ServerItem(Hardware.ModulesOf(device));
+            if (plan.ServerTo is int to && (closing == null || server != plan.Slot || !Racks(device).Any(r => CanMove(r, closing, to))))
+                throw new UserError("Nothing was added: the server module of '" + plan.Station + "' cannot go from slot " + plan.Slot + " to " + to + " any more" + (server == null ? "; there is none." : "; it is in slot " + server + "."));
             var before = Addresses(device);
             Dictionary<string, string> safeBefore = null;
             if (safety != null)
                 try { safeBefore = SafeValues(device, null); }
                 catch (Exception e) when (!(e is LateBindingException) && !(e is OperationCanceledException))
                 { throw new UserError("Nothing was added: '" + plan.Station + "' has a safety side (" + safety + "), and its fail-safe values could not be read to compare them afterwards (" + Offline.PlainWords.Said(e) + "). Ask the user to add the module in TIA Portal."); }
-            var rack = Racks(device).FirstOrDefault(r => Fits(r, plan.Type, plan.Name, plan.Slot)) ??
-                throw new UserError("Nothing was added: slot " + plan.Slot + " of '" + plan.Station + "' does not take " + plan.What + " (" + plan.Type.Substring(Prefix.Length) + ") any more. Free: " + Slots(Racks(device).SelectMany(Free).Distinct().OrderBy(s => s).ToList()) + ".");
-            object module;
-            try { module = Late.Call(rack, "PlugNew", plan.Type, plan.Name, plan.Slot); }
-            catch (Exception e) when (!(e is LateBindingException) && !(e is OperationCanceledException))
-            { throw new UserError("Nothing was added: TIA Portal did not take the module: " + Offline.PlainWords.Said(e)); }
             string wrong = null;
-            try
+            object module = null;
+            if (plan.ServerTo is int target)
+                try { Late.Call(Racks(device).First(r => CanMove(r, closing, target)), "PlugMove", closing, target); }
+                catch (Exception e) { wrong = "the server module could not be moved: " + Offline.PlainWords.Said(e); }
+            var rack = wrong != null ? null : Racks(device).FirstOrDefault(r => Fits(r, plan.Type, plan.Name, plan.Slot));
+            if (wrong == null && rack == null && plan.ServerTo != null) wrong = "slot " + plan.Slot + " does not take " + plan.What;
+            if (wrong == null && rack == null)
+                throw new UserError("Nothing was added: slot " + plan.Slot + " of '" + plan.Station + "' does not take " + plan.What + " (" + plan.Type.Substring(Prefix.Length) + ") any more. Free: " + Slots(Racks(device).SelectMany(Free).Distinct().OrderBy(s => s).ToList()) + ".");
+            if (wrong == null)
+                try { module = Late.Call(rack, "PlugNew", plan.Type, plan.Name, plan.Slot); }
+                catch (Exception e) when (plan.ServerTo != null || !(e is LateBindingException) && !(e is OperationCanceledException))
+                {
+                    wrong = "TIA Portal did not take the module: " + Offline.PlainWords.Said(e);
+                    if (plan.ServerTo == null) throw new UserError("Nothing was added: " + wrong);
+                }
+            if (wrong == null) try
             {
                 if (Parts(module).Any(Safety.IsFModule)) wrong = "it is a fail-safe module";
                 else
                 {
                     var now = Addresses(device);
-                    var moved = before.Where(b => !now.TryGetValue(b.Key, out var a) || a != b.Value).Select(b => "'" + b.Key.name + "' from " + b.Value + " to " + (now.TryGetValue(b.Key, out var a) ? a : "nothing")).ToList();
+                    // the server module has another slot now, on purpose; it is looked for there
+                    if (plan.ServerTo != null && ServerSlot(Hardware.ModulesOf(device), new List<Plan>()) != plan.ServerTo) wrong = "the server module is not in slot " + plan.ServerTo;
+                    (string slot, string name) Now((string slot, string name) k) => closing != null && k.slot == plan.Slot.ToString(CultureInfo.InvariantCulture) ? (plan.ServerTo.Value.ToString(CultureInfo.InvariantCulture), k.name) : k;
+                    var moved = before.Where(b => !now.TryGetValue(Now(b.Key), out var a) || a != b.Value).Select(b => "'" + b.Key.name + "' from " + b.Value + " to " + (now.TryGetValue(Now(b.Key), out var a) ? a : "nothing")).ToList();
                     if (moved.Count > 0) wrong = "it moved the addresses of " + PlcOps.FirstTen(moved) + ", and tags would no longer fit";
                     if (wrong == null && safety != null)
                     {
@@ -143,11 +167,30 @@ namespace TiaMcpBridge.Tia
             catch (Exception e) { wrong = "the station could not be read back (" + Offline.PlainWords.Said(e) + ")"; }
             if (wrong != null)
             {
-                try { Late.Call(module, "Delete"); }
+                try { if (module != null) Late.Call(module, "Delete"); }
                 catch (Exception e)
                 {
                     WhatChanged.Object(plan.Name, true);
-                    throw new UserError("The module '" + plan.Name + "' is in slot " + plan.Slot + " of '" + plan.Station + "', but " + wrong + ", and it could not be taken out again (" + Offline.PlainWords.Said(e) + "). Ask the user to delete it in TIA Portal.");
+                    throw new UserError("The module '" + plan.Name + "' is in slot " + plan.Slot + " of '" + plan.Station + "', but " + wrong + ", and it could not be taken out again (" + Offline.PlainWords.Said(e) + "). Ask the user to " + (plan.ServerTo == null ? "delete it in TIA Portal." : "close the project without saving, or to delete it in TIA Portal and move the server module from slot " + plan.ServerTo + " back to " + plan.Slot + "."));
+                }
+                var done = module == null ? "everything was put back" : "the module was taken out again";
+                if (plan.ServerTo != null)
+                {
+                    string stuck = null;
+                    try
+                    {
+                        var at = ServerSlot(Hardware.ModulesOf(device), new List<Plan>());
+                        if (at != plan.Slot) Late.Call(Racks(device).First(r => CanMove(r, ServerItem(Hardware.ModulesOf(device)), plan.Slot)), "PlugMove", ServerItem(Hardware.ModulesOf(device)), plan.Slot);
+                        var now = Addresses(device);
+                        if (ServerSlot(Hardware.ModulesOf(device), new List<Plan>()) != plan.Slot || now.Count != before.Count || before.Any(b => !now.TryGetValue(b.Key, out var a) || a != b.Value)) stuck = "the station does not read as before";
+                    }
+                    catch (Exception e) { stuck = Offline.PlainWords.Said(e); }
+                    if (stuck != null)
+                    {
+                        WhatChanged.Object(plan.Station, true);
+                        throw new UserError("The module was not added, because " + wrong + ". But the server module of '" + plan.Station + "' could not be put back for certain from slot " + plan.ServerTo + " to " + plan.Slot + " (" + stuck + "). Tell the user to close the project without saving, or to check both slots in TIA Portal.");
+                    }
+                    done += module == null ? "" : " and the server module put back";
                 }
                 if (safety != null)
                 {
@@ -158,10 +201,10 @@ namespace TiaMcpBridge.Tia
                     if (left != null)
                     {
                         WhatChanged.Object(plan.Station, true);
-                        throw new UserError("The module was taken out again, because " + wrong + ". But the fail-safe values of '" + plan.Station + "' " + left + ". Tell the user to close the project without saving, or to check these values in TIA Portal.");
+                        throw new UserError(char.ToUpperInvariant(done[0]) + done.Substring(1) + ", because " + wrong + ". But the fail-safe values of '" + plan.Station + "' " + left + ". Tell the user to close the project without saving, or to check these values in TIA Portal.");
                     }
                 }
-                throw new UserError("Nothing was added: the module was taken out again, because " + wrong + ". Ask the user to add it in TIA Portal.");
+                throw new UserError("Nothing was added: " + done + ", because " + wrong + ". Ask the user to add it in TIA Portal.");
             }
             WhatChanged.Object(plan.Name, true);
             Safety.ForgetIo(project);
@@ -172,7 +215,8 @@ namespace TiaMcpBridge.Tia
             answer["other_modules"] = "unchanged, with their addresses";
             if (plan.Gap != null) answer["gap"] = Gap(plan);
             if (safety != null) answer["safety"] = "This station has a safety side: " + safety + ". Its " + safeBefore.Count + " fail-safe values and all its I/O addresses were read before and after: nothing changed. " + Check;
-            answer["undo"] = "Delete the module in slot " + plan.Slot + " in TIA Portal's device view.";
+            if (plan.ServerTo != null) answer["server_module"] = "moved from slot " + plan.Slot + " to " + plan.ServerTo + ". Tell the user: on the real station it has to be moved too.";
+            answer["undo"] = "Delete the module in slot " + plan.Slot + (plan.ServerTo == null ? "" : " and move the server module from slot " + plan.ServerTo + " back to " + plan.Slot) + " in TIA Portal's device view.";
             answer["next"] = "The hardware has to be compiled in TIA Portal, and it reaches the PLC only when the user downloads it.";
             return answer;
         }
@@ -187,10 +231,11 @@ namespace TiaMcpBridge.Tia
                 return (slot: m.Slot ?? "", line: Line(m.Slot, Late.Str(m.Item, "Name"), Hardware.Text(m.Item, "TypeName"), number, firmware, string.Join(" ", Hardware.Addresses(m))));
             }).ToList();
             var type = plan.Type.Substring(Prefix.Length).Split('/');
-            var at = rows.TakeWhile(r => !int.TryParse(r.slot.Split('.')[0], out var s) || s <= plan.Slot).Count();
+            var at = rows.TakeWhile(r => !int.TryParse(r.slot.Split('.')[0], out var s) || (plan.ServerTo == null ? s <= plan.Slot : s < plan.Slot)).Count();
             var before = rows.Select(r => r.line).ToList();
-            var after = before.ToList();
+            var after = rows.Select(r => plan.ServerTo != null && r.slot == plan.Slot.ToString(CultureInfo.InvariantCulture) ? "slot " + plan.ServerTo + r.line.Substring(("slot " + r.slot).Length) : r.line).ToList();
             after.Insert(at, Line(plan.Slot.ToString(CultureInfo.InvariantCulture), plan.Name, plan.What, type[0], type.Length > 1 ? type[1] : null, ""));
+            if (plan.ServerTo != null) after.AddRange(new[] { "", "The server module moves from slot " + plan.Slot + " to " + plan.ServerTo + " to make room; no other module moves. If something is wrong afterwards, both are put back." });
             if (SafetySide(device, plan.Station) is string safety) after.AddRange(new[] { "", WillCompare(safety) });
             return (string.Join("\n", before), string.Join("\n", after));
         }
@@ -201,12 +246,23 @@ namespace TiaMcpBridge.Tia
         /// <summary>The slot of an ET 200SP's server module, by its order number. It closes the station; TIA Portal still takes a module behind it.</summary>
         static int? ServerSlot(List<Hardware.Module> modules, List<Plan> waiting) =>
             modules.Where(m => IsServer(Hardware.OrderNumber(m.Item).Item1)).Select(m => int.TryParse(m.Slot, out var s) ? (int?)s : null)
-                .Concat(waiting.Where(p => IsServer(p.Type.Substring(Prefix.Length))).Select(p => (int?)p.Slot)).Where(s => s != null).Min();
+                .Concat(waiting.Where(p => IsServer(p.Type.Substring(Prefix.Length))).Select(p => (int?)p.Slot)).Where(s => s != null).Min() is int now
+                // where the changes that wait will have moved it to
+                ? waiting.Select(p => p.ServerTo).Where(s => s != null).Concat(new[] { (int?)now }).Max() : null;
+
+        /// <summary>The one server module that is plugged; null when there is none, or more than one.</summary>
+        static object ServerItem(List<Hardware.Module> modules)
+        {
+            var found = modules.Where(m => IsServer(Hardware.OrderNumber(m.Item).Item1)).ToList();
+            return found.Count == 1 ? found[0].Item : null;
+        }
+
+        static bool CanMove(object rack, object item, int slot) => slot < Special && Late.Call(rack, "CanPlugMove", item, slot) is bool can && can;
 
         static bool IsServer(string number) => Key(number).StartsWith("6ES7193-6PA", StringComparison.Ordinal);
         static bool Behind(int slot, int? server) => slot < Special && slot > server;
-        static string BehindServer(string station, int server) => "Nothing was added: the server module in slot " + server + " of '" + station +
-            "' closes the station, so no module can go behind it. Ask the user to move the server module further along in TIA Portal's device view; then the slot in front of it is free.";
+        static string BehindServer(string station, int server, bool makesRoom) => "Nothing was added: the server module in slot " + server + " of '" + station +
+            "' closes the station, so no module can go behind it. " + (makesRoom ? "Slot " + server + " itself is possible: the bridge then moves the server module one slot on." : "Ask the user to move the server module further along in TIA Portal's device view; then the slot in front of it is free.");
         static string Gap(Plan plan) => "In front of it these slots are empty: " + plan.Gap + ". TIA Portal does not compile the hardware with a gap in the rack: fill them, or use the first free slot. Tell the user.";
 
         static string Line(string slot, string name, string type, string number, string firmware, string addresses) =>

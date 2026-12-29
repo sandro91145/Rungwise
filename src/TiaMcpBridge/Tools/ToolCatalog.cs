@@ -288,7 +288,7 @@ Rules:
                 {
                     Name = "tia_add_module",
                     Title = "Add a module",
-                    Description = "Plugs one module into a free slot of a station; nothing there is replaced or moved. Fail-safe modules are refused. Tell the user what 'safety' says.",
+                    Description = "Plugs one module into a free slot of a station; only a server module moves, one slot on, to make room. Fail-safe modules are refused. Tell the user what 'safety' says.",
                     Writes = true,
                     InputSchema = new Schema()
                         .Str("station", "Station or CPU name.", true)
