@@ -781,6 +781,14 @@ They were written from the desk: where the project or TIA Portal shows something
     Keep a table here, by order number only: maker, sources with the day, what agreed, state (drawn, compared, shown to the owner, no reliable source). A port that is part of the device is drawn on it, never as a module beside it (bug 173).
   - **The order (the owner, 2026-12-29): "Port devices first".** The devices with network ports of their own (31 lines in the local list, the CPU among them), most used first; the modules without ports after them. Those of Project C join when it has been read.
     Show the owner the first drawing before you make the others, so that the style is settled once.
+
+    | Order number | Maker | Sources, looked at on | What is known | State |
+    |---|---|---|---|---|
+    | TN 197330 with 8110370 | Festo | manual fig. 1, data sheet, two photos from the owner; 2026-12-29 | all | drawn, compared, shown |
+    | 55516 | Murrelektronik | the maker's product PDF (`shop.murrelektronik.com`, *outputSpecSheet*): photo and dimension drawing of this number; 2026-12-29 | 225 x 63 x 42 mm; from one end: two small push-pull sockets side by side (network, XF1 and XF2), two large ones (power, XD1 and XD2), a band of lamps, eight M12 in two rows of four (X0 to X7; X6 and X7 IO-Link) | waits: which socket is XF1, and the order of X0 to X7 (*Needs the owner*) |
+    | 6GT2 811-6CA10-0AA0 | Siemens | Getting Started C79000-G8976-C376 (`cache.industry.siemens.com`, 109478568), data sheet at a distributor; 2026-12-29 | connectors in one row: 12-pin M12, 8-pin M12 (power), two 4-pin M12 (network) | sources found, front view and size still to be read |
+
+    Mouser's document server and the pages of Murrelektronik's shop refuse automated visits; the shop's product PDFs do not.
   - Look up each order number in a browser, in the maker's own catalogue, and use its picture and dimension drawing as the model for our drawing. The page must show exactly that order number; write its address and the day into the drawing's data.
   - One drawing per order number, with the version where the ports differ. Variants that look the same share one, named in a list. The app chooses: this order number, else the general shape, and says which of the two it shows. Never a similar variant without saying so.
   - Only the bare order number goes to a website: never a project, station, plant or person's name. The app itself never goes online.
@@ -1033,6 +1041,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 20:15 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit cbb1824 (v0.15.0-rc.3-50-gcbb1824)
 - 2026-12-29 20:23 UTC · V20 Whitelist refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge2\TiaMcpBridge.exe` · commit 2ee066e (v0.15.0-rc.3-51-g2ee066e)
 - 2026-12-29 20:23 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 2ee066e (v0.15.0-rc.3-51-g2ee066e)
+- 2026-12-29 20:30 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 2810dd2 (v0.15.0-rc.3-53-g2810dd2)
 
 ## Questions for the reviewer
 
@@ -1047,6 +1056,16 @@ before each item, act on the answers and delete answered questions once done. Cl
   **Reviewer, 2026-12-29, 16:10 UTC: you need not wait for the release for these facts.** Reading them changes nothing in `src/`; do it after item 38, with a probe in `tools/`.
   **Reviewer, 2026-12-29:** it stays refused in rc.3. It loosens a safety guard, so the owner decides, and they need facts first. After the release, on the F-CPU `_Test` copy, never saved, with a standard module next to F modules: do the F-addresses, the I/O addresses, the attributes of
   every F module and the safety program's signature read the same before, with the module and after taking it out? Do not compile the safety program for it. Write the result here; then I put the question to the owner.
+  **VM, 2026-12-29, 20:40 UTC: the facts** (V20, F-CPU 1517F `_Test` copy, `tools/HwProbe fbeside`, commit 2810dd2, closed without saving, nothing compiled). Read each time: all 2,309 attributes of the 62 fail-safe items (the F-addresses among them), 788 I/O addresses of all 69 stations,
+  the offline signature, consistency and dates of all 108 safety blocks, and the attributes of the Safety Administration: 3,316 values. Read twice with nothing done: 0 differences.
+
+  | Standard module | plugged | taken out again |
+  |---|---|---|
+  | DI 16 (6ES7 521-1BH00) in slot 2 of the F-CPU's own station (no F module in it) | 0 differences | 0 differences |
+  | DI 8 (6ES7 131-6BF01) in an ET 200SP with 8 fail-safe items, slot 11 | 0 differences | 0 differences |
+
+  *What this does not show:* (1) the signature of a safety block is a stored value, renewed by compiling, which was not done; so "the same" means that plugging does not touch it, not that the next compilation gives the same one. (2) Openness gives only the signature of each block, not the collective F-signature
+  or one of the hardware. (3) In the ET 200SP only a slot behind the server module was free, a place the tool refuses (bug 166); between two modules it was not tried. (4) V20 only.
 
 ## Needs the owner
 
@@ -1061,6 +1080,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   Open https://www.festo.com/se/en/a/8110370 (or a photo of a real one in a plant, without names or addresses in it) and save the picture as `C:\dev\rungwise-local\pictures\8110370.png` or `.jpg`; that folder is not in the repository.
 - [ ] **IO-Link ports, 2 minutes** (2026-12-29, item 40): with the newest build of `main` below, open *Ports*, pick a device with IO-Link: are the round sockets below the device, their numbers ("4.2" = slot 4, sub-slot 2; "P1" where TIA Portal knows the printed one) and what each is set to clear?
 - [ ] **The drawing of the CPX terminal, 1 minute** (2026-12-29, item 33): in the same tab, a terminal with bus node 8110370, or the picture sent in the session. Is anything wrong in it? Nothing waits for this.
+- [ ] **One installation guide, 2 minutes** (2026-12-29, item 33): for the drawing of 55516 the printed socket names are missing. On https://shop.murrelektronik.com/55516/ under downloads: the installation guide (`55516_ina_...`) or the user manual (`55516_hdb_...`); save it in `C:\dev\rungwise-local\pictures`. A photo from above in which XF1, XF2 and X0 to X7 can be read does as well.
 - [ ] **The clean-up button, 1 minute** (2026-12-29, item 34): with the newest build of `main` below, open the dashboard, tab *Backups*, press *Clean up old backups...*, read the numbers, and press Enter (that is *No*; nothing goes). Is it clear what would go and what stays?
 - [x] **Log on to Line1 once, 1 minute** (done 2026-12-29 19:16 UTC, in another way: Claude Desktop from the Store keeps its own `logons.json` under `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Local\TiaMcpBridge`, and Line1 opened there without a question. The owner copied that file to `%LOCALAPPDATA%\TiaMcpBridge`, where the session's bridge looks. Try Line1 first; if a *Log on* window still comes, stop and write it here as a new item. Only `_Test` copies, as always. The owner was asked to close Line1 and V20: look whether V20 is closed before the short try on V21) (2026-12-29, items 30, 31 and bug 170): the remembered log ons are gone from the VM (`logons.json` was there on 2026-12-28; only *Forget saved logons* or a person deletes it, *Uninstall* does not).
   Open the Line1 `_Clean_Test` copy in TIA Portal V20 through Claude or the app, log on and tick *Remember*, if you want the session to open it by itself again; if you removed them on purpose, say so and it stays that way. It is needed for the border of the tag addresses on the F-CPU and for the times of item 30. The session goes on with Project A and B meanwhile.
