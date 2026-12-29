@@ -101,7 +101,7 @@ Tested in the test VM: uninstall, then install again, came back with the same Cl
 | "Export FB14 as XML." · "Import this LAD block." | `tia_export_xml`, `tia_import_xml` |
 | "Open the dashboard / the app." · "What is the TIA Portal status?" | `tia_open_dashboard`, `tia_open_app`, `tia_status` |
 
-All 44 tools:
+All 46 tools:
 
 | Area | Tools |
 |---|---|
@@ -115,7 +115,7 @@ All 44 tools:
 | Backups | `tia_list_backups`, `tia_restore_backup` |
 | Tags | `tia_list_tags`, `tia_write_tags` |
 | XML (LAD/FBD/GRAPH) | `tia_export_xml`, `tia_import_xml` |
-| Offline (an export folder, no TIA Portal) | `offline_open`, `offline_list_blocks`, `offline_read_networks`, `offline_find_references`, `offline_compare`, `offline_instances`, `offline_check` (`what=`: `written_twice`, `never_used`, `timers_and_limits`, `graph`, `why_off`, `call_tree`, `safety`, `interlocks`, `odd_logic`, `all`); see `docs/OFFLINE-MODE.md` |
+| Offline (an export folder, no TIA Portal) | `offline_open`, `offline_list_blocks`, `offline_read_networks`, `offline_find_references`, `offline_compare`, `offline_instances`, `offline_file_export` and `offline_history` (the change history of a PLC), `offline_check` (`what=`: `written_twice`, `never_used`, `timers_and_limits`, `graph`, `why_off`, `call_tree`, `safety`, `interlocks`, `odd_logic`, `all`); see `docs/OFFLINE-MODE.md` |
 
 **Not possible yet:** downloading to a PLC or going online (watch values, forcing); free LAD/FBD logic such as contacts and coils (Claude can create a LAD/FBD block and add networks that call an FB or FC, writes other new logic in SCL, and asks before it would turn an existing LAD/FBD block into SCL); changing GRAPH steps and transitions; changing the safety program (see [Safety](#safety)); HMI screens. See the [roadmap](#roadmap).
 
@@ -226,9 +226,9 @@ When TIA Portal refuses only some tags of a list, the answer names the tags that
 
 For someone who only looks at a project, for example to review it: switch on **Read-only mode** in Claude Desktop → Settings → Extensions → TIA Portal (with setup: *2. Choose settings*, then *Install / Update*; by hand: `--read-only`), then restart Claude Desktop.
 
-Claude is then offered these 28 tools, and no other:
+Claude is then offered these 30 tools, and no other:
 
-`tia_status`, `tia_open_dashboard`, `tia_open_app`, `tia_list_processes`, `tia_connect`, `tia_disconnect`, `tia_open_project`, `tia_project_info`, `tia_close_project`, `tia_list_plcs`, `tia_list_hardware`, `tia_list_ports`, `tia_list_blocks`, `tia_read_block`, `tia_list_backups`, `tia_find_references`, `tia_list_tags`, `tia_export_xml`, `tia_read_networks`, `tia_pending_changes`, `tia_discard_pending_change`, `offline_open`, `offline_list_blocks`, `offline_read_networks`, `offline_find_references`, `offline_compare`, `offline_instances`, `offline_check`
+`tia_status`, `tia_open_dashboard`, `tia_open_app`, `tia_list_processes`, `tia_connect`, `tia_disconnect`, `tia_open_project`, `tia_project_info`, `tia_close_project`, `tia_list_plcs`, `tia_list_hardware`, `tia_list_ports`, `tia_list_blocks`, `tia_read_block`, `tia_list_backups`, `tia_find_references`, `tia_list_tags`, `tia_export_xml`, `tia_read_networks`, `tia_pending_changes`, `tia_discard_pending_change`, `offline_open`, `offline_list_blocks`, `offline_read_networks`, `offline_find_references`, `offline_compare`, `offline_file_export`, `offline_history`, `offline_instances`, `offline_check`
 
 - **Refused, with the reason:** every tool that changes the project (writing, deleting, compiling, saving, applying a pending change, restoring a backup) is not offered at all; if Claude calls one anyway, the answer says the bridge is read-only, why, and that nothing was changed. Opening with `upgrade=true` and closing with `save` are refused too.
 - **The app and the dashboard** opened from that bridge follow it: they do not apply pending changes or restore backups, and say so.
@@ -259,7 +259,23 @@ tool answers and what it cannot see: [docs/OFFLINE-MODE.md](docs/OFFLINE-MODE.md
 | `offline_find_references` | Where a tag, block or member is used; library blocks through their callers and instance DBs |
 | `offline_compare` | Two exports, or two PLCs of one: what is the same, changed, only on one side; safety blocks listed first. `format=markdown` gives a table to paste into a ticket |
 | `offline_instances` | Every instance DB of one function block, and which one is set unlike the others (start values that differ from the rest) |
+| `offline_file_export` | Keeps a checked copy of an export in a history folder you name, by PLC and date, and says what changed since the one before |
+| `offline_history` | What changed in each filed export, since when a block is as it is, and the report of one export for a ticket |
 | `offline_check` | What in the whole export is worth a look: written twice, GRAPH, never used, timers and limits; also *why is this output off*. A list to check, not a verdict |
+
+### A change history on the office PC
+
+*"File this export in D:\Exports\History"*, then *"what changed on this PLC since the last export?"* and *"when did Conveyor_Ctrl last change?"*
+
+- **Nothing runs on the plant.** No service, no connection and no installation there. Export with TIA Portal's own menu, bring the export out the way
+  your company already allows for project backups (approved USB stick, file transfer, project server), and file it on an office PC.
+- **The export is only read.** The history gets a copy that is checked against it. The history is a folder of its own, with a folder per PLC and export,
+  each openable like any export; there is no database and nothing runs in the background.
+- **What Claude reads leaves the company.** Filing itself stays on your PC, but Claude answers with block names, changed values and comments, and those go
+  to Anthropic's cloud. Check your company's rules before you use it on production projects.
+- An export that lost files on the way is kept and named as incomplete; what is not in it counts as missing, not as deleted.
+
+How dates, incomplete exports and two PLCs of the same name are handled: [docs/OFFLINE-MODE.md](docs/OFFLINE-MODE.md#the-change-history).
 
 In the app, the *Open an export folder* button shows an export as a tree with what is worth a look, and *Compare two export folders* lists what was added, removed and changed. Measured on
 a real export of about 1,500 objects: a compare in about 3 to 5 seconds; the first one after opening took up to 25 seconds with TIA Portal busy on the same PC.

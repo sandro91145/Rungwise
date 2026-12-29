@@ -112,6 +112,7 @@ On an export of the same project (`--export`, or the export folder of an earlier
 | `offline_instances name=<an FB with instance DBs>` | its instance DBs and what differs |
 | `offline_check what=all`, `what=odd_logic` | the findings, most important first; the six kinds with what the export cannot tell |
 | `offline_compare` of two exports, `brief=true` | what differs, and whether the safety program changed |
+| `offline_file_export` of both into an empty folder, then `offline_history` with `export='latest'` and with `block='*'` | filed, the same report, and when each object last changed; the export folders as before |
 
 ## 6. Long session
 

@@ -361,7 +361,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Result (2026-12-29, V20, build 369ef19):* in the real app on a copy of Line1 all 69 devices opened, none with an error; the tab is there after 1 s, all devices are read after about 55 s in the background (62 MB, 555 handles).
     Seen on the first real pictures and fixed: the mark "to check" was out of view in a narrow window, and the mounting rail was drawn as a module. Every port can be reached with the keyboard (tests, 100 to 200 %). A station without
     a partner is not marked here: that check needs the whole project, `tia_list_ports` has it.
-- [ ] **16. Change history, office side** `review` `only reads` Offline and local only. The history lives in a folder of its own that the user names, never in the export folder.
+- [x] **16. Change history, office side** `review` `only reads` Offline and local only. The history lives in a folder of its own that the user names, never in the export folder.
   - **Change history, office side only** (the owner, 2026-12-19): plants like the owner's are strict on
     cybersecurity, so **nothing runs on the plant network or a factory PC**: no service, no connection, no install there.
     Exports leave the plant the way project backups already do (the approved USB stick, file transfer or project server),
@@ -378,6 +378,10 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* The same export filed twice, an export of another PLC with the same name, an incomplete export (blocks missing is not "deleted"), dates from the files against the date of filing, two people filing at once, a history folder on a slow network drive.
   - *Done when:* Five exports of a made-up PLC give the right history per block, an incomplete one is named as such, the export folder is unchanged (compared before and after), and the README explains the way of the files and what Claude's cloud sees.
   - *Not in it:* Fetching exports from the plant, a service that runs by itself, and any connection to a PLC.
+  - *Result (2026-12-29):* `offline_file_export` and `offline_history`; how it works is in [OFFLINE-MODE.md](OFFLINE-MODE.md#the-change-history). Tested with five exports of the made-up PLC (one of them
+    incomplete), the export folder compared before and after, three filings at once, another PLC of the same name, a wrong or older date. On five real exports of Project A (1,556 files, 83 MB each, nothing else
+    open but the long-open bridge of item 9): filing takes 49 to 69 s, the list and "when did each block last change" come at once, a report takes 10 s; the export folders are unchanged. Each filed export takes its full size on the disk.
+    Found by the tests and fixed: a PLC put back to an older state was taken for that older export filed twice; a comment in SCL code counted as a change. Not tried: a real network drive.
 - [ ] **17. The last two checks from the planted faults** `review` `only reads` Read only. The same rule as item 14: count false alarms first, then decide.
   - **More checks the planted faults suggest** (2026-12-28, [PLANTED-FAULTS.md](PLANTED-FAULTS.md); six of them are item 14): interlock inputs left open also in `what='all'`; the tag's comment (its unit) next to a limit. Each needs a count of false alarms on a real PLC first.
   - *What it gives:* Two more kinds of mistake are pointed out: an interlock input that nobody connected, and a limit in the wrong unit.

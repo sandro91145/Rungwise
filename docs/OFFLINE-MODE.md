@@ -48,6 +48,8 @@ ticket: [DAILY-USE.md](DAILY-USE.md#at-the-machine-without-tia-portal-what-chang
 | `offline_find_references` | `tia_find_references` | every use of a tag, DB member, local, address, block or data type: block, network / line / GRAPH step or transition, read or written, instruction; counts by block when the list is cut; with `other_plc` or `other_export`: two lines side by side, per block the uses on both and each use only one side has |
 | `offline_compare` | the app's *Compare with before* | two exports, or two PLCs of one: same, changed (a one-line summary each), only comments or titles changed, only on one side; with `name`, one object's differences; `rename='L1_=L2_'` (several with `;`) for mirror lines whose names differ only by a part: the left side's names are read with that part replaced, in object names and inside the files, so mirror objects, tags and operands pair up and only real differences show |
 | `offline_instances` | (none) | every instance DB of one FB or library block, per DB the start values that differ from the most common value: the odd one out first |
+| `offline_file_export` | (none) | keeps a checked copy of one PLC's export in the history folder, by PLC and date: [The change history](#the-change-history) |
+| `offline_history` | (none) | the filed exports with what changed in each; `export='latest'` or a date: the report against the one before; `block`: when it changed, `'*'` the last change of each |
 | `offline_check` | (none) | `what='written_twice'`: outputs, memory and global data written in more than one place (set/reset pairs, IF/ELSE in one SCL block, one GRAPH block and locals left out; word moves, GRAPH `:=` copies and elements written through a variable index counted, `include_values=true` lists them; a bit cleared first (`CLR`, `= x`, `:= FALSE`), a bit each place ORs into (`A x`, `O …`, `= x`) and a FILL or MOVE_BLK over an array are counted too, and single bits of one word (`"DB".flags.3`) are told apart); `what='never_used'`: tags, blocks (OBs apart), DBs and data types the program does not use, counted, safety ones apart (the HMI and hardware are not in an export); `what='timers_and_limits'`: every timer preset, GRAPH step time someone set and constant a value is compared against (`< 1000`, `>= T#5S`) per block, state checks (`= 2`, `<> 0`) counted apart, a line found in 5 or more blocks said once with its count; with `other_plc` or `other_export` the same values of a second PLC side by side; `what='graph'`: GRAPH steps no transition leads to, steps with no way out, transitions always true, always false or empty, steps with no actions (supervision messages are not in an export); `what='why_off'` with `operand`: the networks that write an output or memory bit, their conditions in words (LAD/FBD, SCL with the IF around it, STL logic before the `=`), and where each condition is written in turn, 3 levels deep; an FB output names its instance and the tags on its inputs, and a condition no block writes says what it is: an input (also part of a structured input tag), a value set inside an FB (its instance DB), a memory bit perhaps the CPU's system or clock memory, or a DB not in the export; an input is named as from the plant; no live values; `what='call_tree'`: which OB calls which FB or FC down to the last block, with instance DBs (multi-instances by their type), library and safety blocks, the safety program from its main block and GRAPH extension blocks; cycles, blocks called from more than one OB and blocks not reached; paged with `from`; `what='safety'`: the safety program at a glance, for review only: safety blocks and F-DBs, what the safety OB and main block call, the ESTOP1, FDBACK, ACK, muting, two-hand and 1oo2 boxes with the tags on their pins, and where each acknowledgement comes from (an input, a block, or nowhere in the program); `what='interlocks'`: each call whose Bool input looks like an interlock, release, enable or bypass (by its name or comment, English or German) and is always TRUE or FALSE, also through a bit such as `AlwaysTRUE` or inverted at the input, safety blocks first; a bypass that is always FALSE is switched off and only counted, inputs left open are counted per block and input; `what='odd_logic'`: six kinds of code worth a look, each of which can be on purpose: a timer whose time is the constant 0; an output (`%Q`) that is set and that nothing in the export resets (memory bits, DB members, and outputs written as part of a word or handed to a call are only counted: the export cannot tell); a coil that asks one bit both on and off in series; an output assigned twice in one SCL block where both lines always run and nothing reads the first; on and off limits that overlap; one timer or counter instance called in two places; `what='all'`: written twice, interlocks, GRAPH, odd logic, never used, timers and limits in one answer of at most about 40 lines, most important first, each with "and N more" |
 
 `offline_open` takes the folder. The other tools take `export` (the folder's name or path; only needed when several
@@ -135,6 +137,30 @@ a difference of the projects, so it is listed. FBD, STL, DBs, data types and tag
 
 A real PLC of 936 objects, exported from V20 and from its copy upgraded to V21 (2026-12-20), compares as 936 the same. 101 of its
 122 code blocks with an author, family or version had none in the V21 export; the files do not say why.
+
+## The change history
+
+For an office PC, away from the plant network. The way of the files: export the PLC with TIA Portal's own menu, bring the export out as project
+backups are brought out, open it on the office PC and ask Claude to file it. Nothing of the bridge is needed on the plant.
+
+`offline_file_export` copies the export into `<history>/<PLC>/<date>_<time>`, compares every file with the export (SHA-256), and writes a small record
+next to it (`<date>_<time>.json`: dates, number of files, what changed, the names of the objects). The record comes last: a copy without one was cut
+off, does not count, and is named as not finished. The export itself is only read. `offline_history` answers from these copies.
+
+- **The history is a folder of its own:** new, empty, or a history already. Not inside the export, and not a folder with other files in it.
+- **The date** is that of the PLC's newest file, so the day of the export and not of the filing. Some ways of copying change the files' dates: then say
+  the day (`date`). An export filed later than a newer one goes to its place by its date.
+- **"Between 5 and 12 December":** the history sees the exports, not the moment of a change, so it names the two exports a change lies between.
+- **The same export twice** is filed once. When the PLC was put back to an older state, its files are those of that older export again: that is filed, and the
+  answer says which export it equals.
+- **Not complete:** files that cannot be read, no blocks, or more than a quarter of the objects gone (it looks like a part of the PLC). What is not in such
+  an export is missing, not deleted, and so is a block that the code still names. When it is there again, it is compared with where it was seen last.
+  If those objects really were deleted, say so (`complete=true`).
+- **Another PLC of the same name:** when fewer than a quarter of the objects are the same, nothing is filed and Claude asks. `as` gives a PLC its own name.
+- **Two people at once:** the second waits up to 30 seconds for the first. A network drive works too; filing reads each file about three times, so it
+  takes longer there.
+- **A moved block** did not change: the history goes by the name. The report lists it as removed and added, as `offline_compare` does.
+- To take an export out of the history, delete its folder and its `.json` file. The bridge never deletes one.
 
 ## What it cannot see
 

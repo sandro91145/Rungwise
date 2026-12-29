@@ -20,6 +20,8 @@ namespace TiaMcpBridge.Mcp
         /// not Writes: its errors must not say that nothing was changed or point to a backup.
         /// </summary>
         public bool MarksProject { get; set; }
+        /// <summary>Writes files into a folder the user names and nothing into a project: still there with --read-only, but not marked as read-only.</summary>
+        public bool WritesFiles { get; set; }
         public bool Destructive { get; set; }
         public Func<ToolArgs, object> Handler { get; set; }
 
@@ -32,7 +34,7 @@ namespace TiaMcpBridge.Mcp
             ["annotations"] = new JsonObject
             {
                 ["title"] = Title,
-                ["readOnlyHint"] = !Writes && !MarksProject,
+                ["readOnlyHint"] = !Writes && !MarksProject && !WritesFiles,
                 ["destructiveHint"] = Destructive,
                 ["openWorldHint"] = false,
             },

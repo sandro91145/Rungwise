@@ -155,11 +155,14 @@ namespace TiaMcpBridge.Offline
         /// <summary>Blocks and data types the code names that are not in the export, or null. A deleted block leaves the same trace.</summary>
         internal static string Missing(OfflineExport export, string plc) => Missing(export, plc, out _);
 
-        /// <param name="onlySafety">Every one of them has an F-DB as its instance: a complete export straight from TIA Portal lacked
-        /// 11 such library blocks (2026-12-24), so "export again" alone would send people round in circles.</param>
-        static string Missing(OfflineExport export, string plc, out bool onlySafety)
+        internal static bool HasUnreadable(OfflineExport export, string plc) => UnreadableIn(export, plc).Any();
+
+        /// <summary>The names of the blocks and data types <see cref="Missing(OfflineExport, string)"/> speaks of.</summary>
+        internal static IEnumerable<string> NamedButNotThere(OfflineExport export, string plc) => Gone(export, plc).Keys;
+
+        /// <summary>Each block or data type the code names that is not in the export, with the blocks that name it.</summary>
+        static Dictionary<string, List<string>> Gone(OfflineExport export, string plc)
         {
-            onlySafety = false;
             var there = new HashSet<string>(export.Items.Where(i => i.Plc == plc && !i.IsTagTable).Select(i => i.Name), StringComparer.OrdinalIgnoreCase);
             foreach (var u in UnreadableIn(export, plc)) there.Add(Path.GetFileNameWithoutExtension(u.Key.TrimEnd('/')));       // counted as unreadable already
             var gone = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
@@ -177,6 +180,15 @@ namespace TiaMcpBridge.Offline
                 if (!gone.TryGetValue(name, out var by)) gone[name] = by = new List<string>();
                 if (u.Block != null && !by.Contains(u.Block, StringComparer.OrdinalIgnoreCase)) by.Add(u.Block);
             }
+            return gone;
+        }
+
+        /// <param name="onlySafety">Every one of them has an F-DB as its instance: a complete export straight from TIA Portal lacked
+        /// 11 such library blocks (2026-12-24), so "export again" alone would send people round in circles.</param>
+        static string Missing(OfflineExport export, string plc, out bool onlySafety)
+        {
+            onlySafety = false;
+            var gone = Gone(export, plc);
             if (gone.Count == 0) return null;
             var safety = new HashSet<string>(export.Items.Where(i => i.Plc == plc && i.IsSafety && i.InstanceOf != null).Select(i => i.InstanceOf), StringComparer.OrdinalIgnoreCase);
             onlySafety = gone.Keys.All(safety.Contains);

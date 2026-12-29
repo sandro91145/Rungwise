@@ -595,6 +595,15 @@ namespace TiaMcpBridge.Offline
 
         internal static void CloseAll() { lock (sync) open.Clear(); }
 
+        /// <summary>Work that opens exports of its own (the history's copies): the user's list is as before afterwards.</summary>
+        internal static T KeepingOpen<T>(Func<T> work)
+        {
+            List<OfflineExport> before;
+            lock (sync) before = open.ToList();
+            try { return work(); }
+            finally { lock (sync) open.RemoveAll(e => !before.Any(b => string.Equals(b.Folder, e.Folder, StringComparison.OrdinalIgnoreCase))); }
+        }
+
         /// <summary>The open export folders, for tia_status (online and offline side by side, reviewer 2026-12-18).</summary>
         internal static List<Dictionary<string, object>> Opened()
         {

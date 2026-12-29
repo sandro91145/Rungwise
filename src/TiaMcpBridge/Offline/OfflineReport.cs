@@ -214,6 +214,7 @@ namespace TiaMcpBridge.Offline
         {
             var export = OfflineExports.FindOrOpen(exportOrFolder);
             var plc = label.Substring(export.Name.Length + 1);
+            if (OfflineHistory.ExportedOn(export.Folder) is DateTime filed) return filed;      // from the history: the files may have lost their dates
             var newest = DateTime.MinValue;
             foreach (var path in export.Items.Where(i => i.Plc == plc).Select(i => i.FullPath).Where(p => p != null).Distinct())
                 try { var t = File.GetLastWriteTime(OfflineExport.Io(path)); if (t > newest) newest = t; }

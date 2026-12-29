@@ -34,6 +34,9 @@ differ, a station left out of the topology, monitoring on for only some ports. O
 **The ports of a device, to press on.** The app has a *Ports* button: pick a device, press a port on its drawing, and its settings and what is worth a look stand next to it; *Go to the partner* follows the
 cable. The drawings are general shapes, not pictures of the product. It reads the devices one after the other in the background, can be stopped, and changes nothing.
 
+**A change history on the office PC, offline.** `offline_file_export` keeps a checked copy of each export in a folder you name, by PLC and date; `offline_history` says what changed since the one before,
+since when a block is as it is, and gives the report for a ticket. Nothing runs on the plant, the export is only read, and what an incomplete export lacks counts as missing, not as deleted.
+
 **Six more things worth a look, offline.** `offline_check` with `what='odd_logic'`, and `what='all'` and *Worth a look* with it, name a timer with time 0, an output that is set and nowhere reset, an output that can never be
 on because one bit is asked both on and off, an output assigned twice in one SCL block, on and off limits that overlap, and one timer called in two places. It is a list to check: each can be on purpose.
 

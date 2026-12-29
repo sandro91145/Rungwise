@@ -357,6 +357,13 @@ namespace TiaMcpBridge.Offline
 
         const string OtherLanguage = "only comments or titles in a language the project is not edited in differ";
 
+        /// <summary>Two versions of one object: null when they are the same, "texts only" (also a comment in SCL or STL code) or "changed", and the change.</summary>
+        internal static (string state, string change) Difference(OfflineItem x, OfflineItem y)
+        {
+            var (kind, summary) = CompareSafely(x, y, true);
+            return kind == Kind.Same ? (null, null) : kind == Kind.TextsOnly ? ("texts only", null) : ("changed", (x.IsLibraryLink || y.IsLibraryLink ? null : FirstChange(x, y, true)) ?? summary);
+        }
+
         static (Kind kind, string summary) CompareSafely(OfflineItem x, OfflineItem y, bool codeOnly)
         {
             try { return CompareItems(x, y, codeOnly); }
