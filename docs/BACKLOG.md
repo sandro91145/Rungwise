@@ -609,10 +609,15 @@ They were written from the desk: where the project or TIA Portal shows something
   Then one drawing after another that looks like the real device type, with its ports in the right places, beginning with the types the
   owner uses most: count them in Project A, B and C with `tia_list_hardware` and let the owner choose the order from that list. Our own
   drawings only, no product photos or logos. The owner looks at each one before it counts as done. A device without one keeps its general shape.
+  **The owner, 2026-12-29:** "use browser and check for images using the references so you always have the matching module, since there are many variations". So the **order number** decides, not the type:
+  - Look up each order number in a browser, in the maker's own catalogue, and use its picture and dimension drawing as the model for our drawing. The page must show exactly that order number; write its address and the day into the drawing's data.
+  - One drawing per order number, with the version where the ports differ. Variants that look the same share one, named in a list. The app chooses: this order number, else the general shape, and says which of the two it shows. Never a similar variant without saying so.
+  - Only the bare order number goes to a website: never a project, station, plant or person's name. The app itself never goes online.
+  - Pictures are a model only: kept outside the repository, never committed or shipped. When a site refuses automated visits, do not get around it: list the order numbers under *Needs the owner*, and the owner saves the pictures by hand.
   - *What it gives:* The devices you really use look like the real ones, so you find the port you are standing in front of.
   - *Today:* Nothing yet; item 29 brings general shapes.
-  - *What to build:* First the count per device type, then the owner's order. Per type: size and proportions from the maker's public dimension drawing, our own drawing as data, port labels as printed on the device. A picture for the owner, then the next.
-  - *What can go wrong:* Two versions of a device with ports in other places (choose by order number and version), a wrong picture is worse than a general one.
+  - *What to build:* First the count per order number, then the owner's order. Per order number: size and proportions from the maker's public dimension drawing, our own drawing as data, port labels as printed on the device. A picture for the owner, then the next.
+  - *What can go wrong:* Two versions of a device with ports in other places (choose by order number and version), a wrong picture is worse than a general one. An order number with no page, or an old one whose page shows its successor.
   - *Done when:* Per type: the owner has said yes, the labels match the project's port names, and it is readable in both themes. The list of types with their state is kept here.
   - *Not in it:* Product photos, logos, and pictures from TIA Portal or GSD files.
 - [ ] **34. A button in the app that cleans up old backups** `app` `deletes only backups` (the owner, 2026-12-29: "Add clean-up button"). Never automatic, and not a tool for Claude: only a person's click in the app deletes.
