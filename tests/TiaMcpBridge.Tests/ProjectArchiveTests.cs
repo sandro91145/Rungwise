@@ -169,7 +169,56 @@ namespace TiaMcpBridge.Tests
             Connect();
             var text = Refused(Zap(project: ProjectFile + "protected:Project:Maria:secret\n"), Path.Combine(workDir, "Out"));
             Assert.Contains("is protected", text);
-            Assert.Contains("incomplete project", text);
+            var project = Path.Combine(workDir, "Out", "Line1", "Line1.ap19");
+            Assert.Contains("unpacked completely: next time open " + project, text);                         // everything is there, only nobody logged on
+            Assert.DoesNotContain("Delete it", text);
+        }
+
+        [Fact]
+        public void After_a_wrong_password_the_unpacked_project_is_opened_and_not_unpacked_again()
+        {
+            var store = LogonStore.FilePath;
+            LogonStore.FilePath = Path.Combine(workDir, "logons.json");
+            try
+            {
+                Connect();
+                var asked = 0;
+                session.LogonProvider = _ => new ProjectLogon { UserName = "Maria", Password = ProjectLogon.Secure(++asked == 1 ? "wrong" : "secret"), UserType = "local" };
+                var to = Path.Combine(workDir, "Out");
+                var (error, text) = Open(Zap(project: ProjectFile + "protected:Project:Maria:secret\n"), to);
+                Assert.False(error, text);
+                Assert.Equal(2, asked);
+                Assert.Equal(Path.Combine(to, "Line1", "Line1.ap19"), JsonNode.Parse(text)!["path"]!.GetValue<string>());
+                Assert.Single(Directory.GetDirectories(to));
+            }
+            finally { session.LogonProvider = null; LogonStore.FilePath = store; }
+        }
+
+        [Fact]
+        public void An_archive_with_changed_bytes_is_refused_because_TIA_Portal_would_open_it()
+        {
+            // V20, 2026-12-29: 400 changed bytes in PEData.plf, and TIA Portal opened the project
+            Connect();
+            var zap = Path.Combine(workDir, "Bits.zap19");
+            using (var stream = File.Create(zap))
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+                foreach (var (file, text) in new[] { ("Line1.ap19", ProjectFile), ("System/PEData.plf", new string('x', 5000)) })
+                    using (var writer = new StreamWriter(zip.CreateEntry(file, CompressionLevel.NoCompression).Open())) writer.Write(text);
+            var bytes = File.ReadAllBytes(zap);
+            bytes[bytes.Length / 2] ^= 0x5A;
+            File.WriteAllBytes(zap, bytes);
+            var to = Path.Combine(workDir, "Out");
+            Assert.Contains("'System/PEData.plf' in it is not as it was archived", Refused(zap, to));
+            Assert.False(Directory.Exists(to));
+        }
+
+        [Fact]
+        public void An_archive_without_compression_is_a_folder_and_the_answer_says_what_to_do()
+        {
+            Connect();
+            var folder = Path.Combine(workDir, "Line1.zap19");
+            Directory.CreateDirectory(folder);
+            Assert.Contains("open the project file (.ap19) in the copy", Refused(folder, Path.Combine(workDir, "Out")));
         }
 
         [Fact]

@@ -532,6 +532,10 @@ namespace TiaMcpBridge.Tia
         public object OpenProject(string path, bool upgrade, string user = null, string userType = null, string retrieveTo = null)
         {
             var file = new FileInfo(path);
+            // TIA Portal's archive "without compression" is a folder named like the archive (V20, 2026-12-29)
+            if (Directory.Exists(path) && ProjectArchive.Is(file.Name))
+                throw new UserError("'" + file.Name + "' is a folder: an archive made without compression, that is a plain copy of the project. Nothing was opened. Copy that folder, so that the archive stays as it is, " +
+                                    "and open the project file (.ap" + ProjectArchive.MajorOf(file.Name) + ") in the copy.");
             if (!file.Exists) throw new UserError("Project file not found: " + file.FullName + ". Give the full path of the project file (.ap17 ... .ap21), e.g. C:\\Projects\\Line1\\Line1.ap20.");
             // seen on V20 (2026-12-07): Openness answered "The specified path ... is invalid." for an archive given to Open
             var archive = ProjectArchive.Is(file.Name) ? new ProjectArchive(file, retrieveTo) : null;
@@ -572,6 +576,7 @@ namespace TiaMcpBridge.Tia
             var opener = new ProjectOpener(Portal, file, LogonProvider, user, userType, archive);
             if (archive != null)
             {
+                archive.Verify();
                 JobProgress.Set("TIA Portal is unpacking " + file.Name + " into " + archive.Target.FullName + " (big projects take a few minutes)");
                 archive.Target.Create();
                 SetProject(opener.Open(projects, upgrade ? "RetrieveWithUpgrade" : "Retrieve"));

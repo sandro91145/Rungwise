@@ -250,10 +250,10 @@ namespace TiaMcpBridge.Tia
     internal sealed class ProjectOpener
     {
         readonly object portal;
-        readonly FileInfo file;
+        FileInfo file;
         readonly Func<ProjectLogonRequest, ProjectLogon> provider;
         readonly string presetUser, presetType;
-        readonly ProjectArchive archive;     // null: a project file
+        ProjectArchive archive;              // null: a project file
 
         ProjectLogon current;
         string lastError;
@@ -287,7 +287,8 @@ namespace TiaMcpBridge.Tia
                     if (Asked && current != null)
                     {
                         Log.Info("Logged on to project " + file.Name + " (" + current.UserType + " user)");   // not who: the log is sent with a problem report
-                        LogonStore.Put(file.FullName, current);
+                        // of an archive: for the unpacked project, which is what is opened from now on
+                        LogonStore.Put(archive != null ? TiaSession.ProjectPath(project) : file.FullName, current);
                     }
                     return project;
                 }
@@ -314,6 +315,13 @@ namespace TiaMcpBridge.Tia
                     if (usedSaved) LogonStore.ForgetPassword(file.FullName);
                     lastError = "TIA Portal did not accept the log on: " + error.Message;
                     Log.Warn("Log on to " + file.Name + " failed (attempt " + attempt + "): " + WithoutUser(error.Message));
+                    // unpacked before the log on was asked for: the next attempt opens that project instead of unpacking into a folder in use
+                    if (archive?.Unpacked() is FileInfo unpacked)
+                    {
+                        file = unpacked;
+                        archive = null;
+                        method = method == "RetrieveWithUpgrade" ? "OpenWithUpgrade" : "Open";
+                    }
                     if (attempt >= maxAttempts)
                         throw new UserError("Could not log on to project " + file.Name + " (" + WithoutUser(error.Message) + "). Check the user type, user name and password." + left);
                 }
