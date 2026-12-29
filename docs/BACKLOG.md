@@ -377,7 +377,9 @@ They were written from the desk: where the project or TIA Portal shows something
   - *The owner's look (2026-12-29, rc.3, V20, Line1):* a PLC station, a valve terminal and a robot against the device view: modules, types, first addresses and the CPU's three interface addresses agree. The pictures did not show firmware, the last addresses or the devices' own IP addresses.
   - *Left: bug 170.* TIA Portal's yellow mark is on the terminal's safety part only, not on its 24 coils; the list says `fail_safe` for the module and puts both parts' addresses under it. When a module has fail-safe and standard parts, say which addresses belong to which
     (e.g. `fail_safe_addresses` beside `addresses`), also in the app; a module that is all fail-safe stays as it is. Unknown stays unknown, never standard. Test with a made-up module of two parts, and look at such a terminal in a `_Test` copy, read only.
-- [ ] **28. Ports: list and checks, read only** `hardware` `only reads` (the owner, 2026-12-29; comes right after 15 and shares its walk through the hardware.)
+  - *Bug 170 fixed (2026-12-29, 2669367):* a module with fail-safe and standard parts names the fail-safe ones under `fail_safe_addresses`, by the rule of the safety guard (a part marked itself, or below one that is); the *Ports* drawing marks it *F part*, and *F ?* when it could not be read.
+    An F-CPU with inputs of its own says *none of these addresses*. Tests on made-up modules. **Left:** one look at a real terminal in a `_Test` copy, read only; they all ask for a log on now (*Needs the owner*).
+- [x] **28. Ports: list and checks, read only** (done 2026-12-29) `hardware` `only reads` (the owner, 2026-12-29; comes right after 15 and shares its walk through the hardware.)
   - **`tia_list_ports`:** one row per PROFINET port: device, interface, port, partner ports (`NetworkPort.ConnectedPorts`), and the
     attributes the port really has: `PortActivation`, `TransmissionRateAndDuplex`, `TransmissionRateAutoNegotiation`,
     `PortMonitoring`, `EndOfTopologyDiscovery`, `EndOfDetectionOfAccessibleDevices`, `EndOfSyncDomain`, `AlternativePartnerPorts`,
@@ -408,6 +410,8 @@ They were written from the desk: where the project or TIA Portal shows something
     Where the list has no value, TIA Portal shows the field greyed out (*End of topology discovery* and *Alternative partners* with a partner; sync domain, cable length and delay on all four). The *Ports* drawing in the app: partners, free ports and settings are right; the owner found the order wrong (bug 172, fixed in 290104f: by interface, then by number; plug-in ports carry the only interface's name, as in TIA Portal), and the plug-in ports drawn again as modules beside the switch (bug 173, fixed in cc35fe3: "it is one with many ports"). See it once on Line1's 16-port switch.
   - *Left: bug 171.* The unconnected fibre port has `CableName` = `FO_Standard_Cable_9` through Openness, but TIA Portal shows "---". Find out with `HwProbe` (read only, a `_Test` copy) when the value is real: fibre with and without a partner, before and after a cable is chosen by hand in an empty ZZ_ project.
     If it cannot be told apart from a chosen one, give the cable only for a port with a partner, else "not available"; the same in the app. Look at the other cable values in the same round.
+  - *Bug 171 fixed (2026-12-29, 2a9c5a8):* `HwProbe cables` on V20, two XF204-2 in a scratch project, never saved: an untouched fibre port answers `FO_Standard_Cable_GP_50`, and the same after connecting and after taking it apart; copper answers `None`. A default cannot be told from a choice, so the cable is given
+    only for a port with a partner, else *not available*, also in the app. Cable length and signal delay are not there at all without a chosen way to set them, so they need nothing. Not shown: what a cable chosen by hand answers (the one other cable the probe tried to write was refused by TIA Portal).
 - [x] **29. Ports: the clickable drawing in the app, read only** `hardware` `only reads` (the owner, 2026-12-29: a picture of each device type where every port can be pressed.) After 28.
   - **The owner's agreed sketch is [port-view-sketch.html](port-view-sketch.html)**, made-up devices, open it in a browser. A *Ports* tab: pick a
     device, see it drawn with depth, press a port, its settings on the right, *Connected to* jumps to the partner, a mark on
@@ -684,6 +688,7 @@ They were written from the desk: where the project or TIA Portal shows something
     Three of the entries the catalogue gave for software and open controllers were fail-safe variants; the stations were taken out again, nothing was compiled or saved.
   - *Built (local branch `item30-find-plc`, not pushed before the owner's tag of rc.3):* only items classified CPU are asked; an unknown or missing answer counts as CPU; when no PLC is found at all, every item is asked as before. The tests it touches pass on both targets. **Left after the tag:** both full suites, then the
     times and the same list of PLCs with a build from `main` on the V20 and V21 `_Test` copies.
+  - *On `main` (2026-12-29, 02dab8b):* both suites pass. **Left:** times and the same list of PLCs on the V20 and V21 `_Test` copies; they ask for a log on now (*Needs the owner*).
 - [ ] **31. Tags beyond the CPU's own memory** `changes` `safety guard` (from *Tag checks for the other types*, 2026-12-06): a Bool at `%M20000.0` is
   stored and then fails where used with "The entered address is not within the valid address range" on the V20 test
   CPU. The bridge refuses only byte addresses above 65535; checking against the CPU's real %M/%I/%Q sizes needs those
@@ -709,6 +714,8 @@ They were written from the desk: where the project or TIA Portal shows something
     Only one firmware version of each was asked, and no fail-safe CPU: the code takes the size of the series for those.
   - *Built (local branch `item31-tag-range`, not pushed before the owner's tag of rc.3):* writing a tag and importing a tag table refuse an address that ends beyond the border; a CPU that is not in the table gets a note (`not_checked`); a tag that is there already keeps its address. Tests at each border for bit, byte, word, double word
     and 64 bits. The tests it touches pass on both targets. **Left after the tag:** both full suites, one try on V20 and V21, and the border on the F-CPU `_Test` copy.
+  - *On `main` (2026-12-29, 26bf422), tried on V20* (CPU 1516-3, scratch project, review mode, nothing applied, the staged ones discarded): `%M16383.7`, `%MW16382`, `%MD16380`, `%IB32767` and `%QW32766` pass, `%M16384.0`, `%MW16383`, `%MD16381`, `%IB32768` and `%QW32767` are refused with the last byte named.
+    **Left:** the same on V21 (when the owner's V20 window is closed: one TIA Portal at a time) and the border on the F-CPU `_Test` copy (needs the log on).
 - [x] **32. I/O tags on an F-CPU without F modules** (decided 2026-12-29: not built, it stays refused) `changes` `needs the reviewer's OK` (reviewer, 2026-12-07): today every `%I`/`%Q` tag change on such a PLC is
   refused, because "no F module found" and "an F-device the walker does not know" look the same. Allow them only when
   both hold: the walker has a list of F-device kinds it recognises, tested against real GSD F-devices (the V20 copy
@@ -974,6 +981,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 15:48 UTC · V21 AllowList **removed** Entry (hash DEKzxEfu...) · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe`
 - 2026-12-29 18:40 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge\TiaMcpBridge.exe` · commit 0a678bd (v0.15.0-rc.3-23-g0a678bd)
 - 2026-12-29 18:40 UTC · V20 Whitelist added · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 0a678bd (v0.15.0-rc.3-23-g0a678bd)
+- 2026-12-29 18:58 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge\TiaMcpBridge.exe` · commit 27fbcaa (v0.15.0-rc.3-26-g27fbcaa)
+- 2026-12-29 18:58 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 27fbcaa (v0.15.0-rc.3-26-g27fbcaa)
 
 ## Questions for the reviewer
 
