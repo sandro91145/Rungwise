@@ -62,6 +62,7 @@ li.done .who{color:var(--tick);font-weight:600}
 /* now: what is open, first */
 .nowgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:20px;align-items:start}
 .card{border:1px solid var(--rule);border-radius:10px;padding:16px 18px}
+.live{margin:8px 0;padding:10px 12px;border:1px solid var(--rule);border-radius:8px;font-size:14px}.live span{color:var(--mute)}.live a{color:inherit;font-weight:600;white-space:nowrap}
 .card.you{border:2px solid var(--you)}
 .card h2{font-size:19px}
 .card .sub{font-size:13px;color:var(--mute);margin-bottom:6px}
@@ -182,10 +183,12 @@ details.fin[open] summary::before{content:"▾ "}
 <script>
 {
 /* ===== DATA: edit here when items finish. An item: [text, who ("vm" | "you"), done day or ""] ===== */
-const ASOF="29 Dec, 02:42 UTC · work now in Rungwise";
-const FIGS=[["863","tests passing"],["433","backlog items done"],["21","open for the VM"],["2","of your tasks holds up 1.0"],["865","commits since v0.14.2"]];
+const ASOF="29 Dec, 03:20 UTC · work now in Rungwise";
+const FIGS=[["863","tests passing"],["433","backlog items done"],["21","open for the VM"],["2","of your tasks holds up 1.0"],["866","commits since v0.14.2"]];
 const DAYS=[["4 Dec",48],["5 Dec",3],["6 Dec",17],["7 Dec",139],["8 Dec",23],["9 Dec",7],["10 Dec",73],["13 Dec",3],["14 Dec",95],["17 Dec",55],["18 Dec",92],["19 Dec",13],["20 Dec",21],["21 Dec",27],["22 Dec",13],["23 Dec",13],["24 Dec",16],["28 Dec",16],["29 Dec",2]];
 const OPEN=1;
+/* What the VM works on, looked up at every check, and its session: [item, when, link]. A new session after a restart has a new link. */
+const NOW=["No compiling in read-only mode (being tested), then the tenth round of closing and opening TIA Portal","03:20 UTC","https://claude.ai/code/session_01Peh7jRm5quJ5hiagbXWUYR"];
 const COLS=[
  {stop:2,t:"Stop 2: test run and fixes",sub:"All for the VM",groups:[
   ["Safety",[["Fail-safe check with nested data types","vm","22 Dec"],["TIA Portal killed in the middle of a write","vm","22 Dec"],["Applied changes lost when TIA Portal closes unsaved","vm","22 Dec"],["A lost change is still marked in the app","vm","24 Dec"],["The library-type guard against real types, V20","vm","24 Dec"],["Three project languages, the round again","vm","24 Dec"],["Backup and restore, round trip","vm","22 Dec"],["Faster writes on a big project","vm","24 Dec"],["Read-only mode changes nothing, proven","vm","22 Dec"],["Safety matrix: every write tool against every guard","vm","7 Dec"],["F-CPU without F-I/O, on V20","vm","7 Dec"],["Protected projects on V20","vm","7 Dec"],["Tag checks for the other types","vm","7 Dec"],["Nothing secret on disk","vm","7 Dec"],["Read-only means nothing changes","vm","7 Dec"],["Deleting what is still used (new)","vm","7 Dec"],["Every guard fails closed","vm","7 Dec"],["Fail closed, but no false alarms","vm","7 Dec"],["Tag table backed up before tia_write_tags (found on the way)","vm","7 Dec"]]],
@@ -233,7 +236,7 @@ const li=(t,where,you)=>`<li class="${you?'you':''}"><span class="box"></span><s
 document.getElementById('now').innerHTML=
  `<div class="card you"><h2>Your list (${YOU.length})</h2><div class="sub">Everything that waits on you. Nothing else on this page is yours.</div>`+
  Object.keys(YOU_GROUPS).map(k=>{const items=YOU.filter(y=>y[2]===k);return items.length?`<h3 class="yg">${esc(YOU_GROUPS[k])}</h3><ul>${items.map(y=>`<li class="you"><span class="box"></span><span class="txt"><b>${esc(y[0])}</b>${y[3]?`<span class="unl">lets the VM: ${esc(y[3])}</span>`:''}</span><span class="where">${esc(y[1])}</span></li>`).join('')}</ul>`:''}).join('')+(YOU.length?'':'<div class="none">Nothing right now. Next: a yes to the new release candidate, then two weeks of daily use.</div>')+`</div>`+
- `<div class="card"><h2>The VM's open list (${openVm.length})</h2><div class="sub">Worked through in order; it finishes several an hour</div><ul>${openVm.map(([t,g])=>li(t,(WAITS.find(w=>w[0]===t.replace(/ \(new\)$/,''))||['',''])[1],0)).join('')||'<div class="none">Nothing</div>'}</ul></div>`;
+ `<div class="card"><h2>The VM's open list (${openVm.length})</h2><div class="sub">Worked through in order; it finishes several an hour</div><p class="live"><b>Working on:</b> ${esc(NOW[0])} <span>(at ${esc(NOW[1])})</span> <a href="${NOW[2]}">Watch it live</a></p><ul>${openVm.map(([t,g])=>li(t,(WAITS.find(w=>w[0]===t.replace(/ \(new\)$/,''))||['',''])[1],0)).join('')||'<div class="none">Nothing</div>'}</ul></div>`;
 FIGS.forEach(f=>{if(f[1]==='open for the VM')f[0]=String(openVm.length);if(f[1].startsWith('of your tasks'))f[0]=String(YOU.length)});
 FIGS.forEach(f=>{if(f[1].startsWith('of your tasks'))f[1]='waiting on you'});
 document.getElementById('figs').innerHTML=FIGS.map(f=>`<div class="fg"><div class="num">${f[0]}</div><span>${f[1]}</span></div>`).join('');
