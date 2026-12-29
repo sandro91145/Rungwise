@@ -355,6 +355,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* A device with 24 or more ports, a station with 60 modules, very long names, 100 to 200 % scaling, dark theme, closing the project while the tab is open.
   - *Done when:* Every device of a `_Test` copy opens without an error, all ports can be reached with the keyboard, and pictures of the five general shapes are in the README, from made-up data.
   - *Not in it:* Changing a setting (item 26, fourth step) and pictures that look exactly like one product (item 33).
+  - *Progress (2026-12-29):* the first step is there: five general shapes as data (`Viewer/DeviceShapes.cs`), their drawing (`Viewer/DevicePainter.cs`), a click and the arrow keys find each port; tested with 0 to 52 ports and 0 to 60 modules, both themes, 100 and 200 %. `BRIDGE_TEST_PICTURES=<folder>` saves the test's pictures. Next: the *Ports* tab around it, then the marks from item 28, then the pictures in the README.
 - [ ] **16. Change history, office side** `review` `only reads` Offline and local only. The history lives in a folder of its own that the user names, never in the export folder.
   - **Change history, office side only** (the owner, 2026-12-19): plants like the owner's are strict on
     cybersecurity, so **nothing runs on the plant network or a factory PC**: no service, no connection, no install there.

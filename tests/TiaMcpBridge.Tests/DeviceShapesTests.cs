@@ -1,0 +1,127 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TiaMcpBridge.Viewer;
+using Xunit;
+
+namespace TiaMcpBridge.Tests
+{
+    /// <summary>The drawing of a device with its ports (backlog item 29): the shapes as data, on made-up devices; the pictures themselves on .NET Framework, where the app runs.</summary>
+    public class DeviceShapesTests
+    {
+        internal static DevicePicture Device(DeviceKind kind, int ports, int modules = 0, string? name = null) => new DevicePicture
+        {
+            Name = name ?? kind + "_1", Kind = kind,
+            Ports = Enumerable.Range(1, ports).Select(i => new PortPicture { Key = "X1/P" + i, Label = "P" + i, Partner = i % 3 == 0 ? null : "Switch_1 P" + i, Off = i == 2, Check = i == 2 }).ToList(),
+            Modules = Enumerable.Range(1, modules).Select(i => new ModulePicture { Slot = i.ToString(), Name = i % 4 == 0 ? "F-DI 8x24VDC HF_" + i : "DI 16x24VDC ST_" + i, FailSafe = i % 4 == 0 }).ToList(),
+        };
+
+        public static IEnumerable<object[]> Devices() =>
+            from kind in new[] { "Controller", "IoStation", "Switch", "Drive", "Other" }
+            from size in new[] { (0, 0), (1, 0), (2, 3), (4, 12), (8, 13), (24, 0), (52, 60) }
+            select new object[] { kind, size.Item1, size.Item2 };
+
+        [Theory]
+        [MemberData(nameof(Devices))]
+        public void Every_port_and_module_has_its_own_place_inside_the_device(string kind, int ports, int modules)
+        {
+            var layout = DeviceLayout.Of(Device((DeviceKind)Enum.Parse(typeof(DeviceKind), kind), ports, modules));
+            Assert.Equal(ports, layout.Ports.Count);
+            Assert.Equal(modules, layout.Modules.Count);
+            Assert.All(layout.Ports, p => Assert.True(p.box.Inside(layout.Head), p.port.Label + " is outside the device"));
+            Assert.All(layout.Modules, m => Assert.Contains(layout.Rails, r => m.box.Inside(r)));
+            var boxes = layout.Ports.Select(p => p.box).Concat(layout.Modules.Select(m => m.box)).ToList();
+            for (var i = 0; i < boxes.Count; i++)
+                for (var k = i + 1; k < boxes.Count; k++) Assert.False(boxes[i].Overlaps(boxes[k]), i + " and " + k + " overlap");
+            if (layout.Display is Box screen) Assert.All(layout.Ports, p => Assert.False(p.box.Overlaps(screen)));
+            Assert.All(layout.Rails.Concat(new[] { layout.Head }), b => Assert.True(b.Right + DeviceLayout.Depth <= layout.Width && b.Bottom <= layout.Height && b.Y - DeviceLayout.Rise >= 0));
+            // ports under each other stand in columns, also in a last row that is not full
+            if (ports > 0) Assert.True(layout.Ports.Select(p => p.box.X).Distinct().Count() <= layout.Ports.Count(p => p.box.Y == layout.Ports[0].box.Y));
+            // a click in the middle of a port is that port, one beside the device is none
+            Assert.All(layout.Ports, p => Assert.Same(p.port, layout.At(p.box.X + p.box.W / 2, p.box.Y + p.box.H / 2)));
+            Assert.Null(layout.At(1, 1));
+        }
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(5)]
+        [InlineData(8)]
+        [InlineData(24)]
+        [InlineData(52)]
+        public void The_arrow_keys_reach_every_port(int ports)
+        {
+            var layout = DeviceLayout.Of(Device(DeviceKind.Switch, ports));
+            var reached = new HashSet<PortPicture> { layout.Ports[0].port };
+            var open = new Queue<PortPicture>(reached);
+            while (open.Count > 0)
+            {
+                var at = open.Dequeue();
+                foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                    if (layout.Next(at, dx, dy) is PortPicture next && reached.Add(next)) open.Enqueue(next);
+            }
+            Assert.Equal(ports, reached.Count);
+        }
+
+        [Fact]
+        public void An_article_with_a_shape_of_its_own_gets_it_and_all_others_the_general_one()
+        {
+            var special = new DeviceShape { Kind = DeviceKind.Switch, Words = "Test", Article = "6GK5 208", Width = 100, Height = 100, Top = 40, PortsPerRow = 2 };
+            DeviceShape.All.Add(special);
+            try
+            {
+                Assert.Same(special, DeviceShape.For(new DevicePicture { Kind = DeviceKind.Switch, Article = "6GK5 208-0BA00-2AC2" }));
+                Assert.Null(DeviceShape.For(new DevicePicture { Kind = DeviceKind.Switch, Article = "6GK5 204-0BA00-2AF2" }).Article);
+                Assert.Null(DeviceShape.For(new DevicePicture { Kind = DeviceKind.Other }).Article);
+            }
+            finally { DeviceShape.All.Remove(special); }
+        }
+
+        [Fact]
+        public void A_port_says_in_words_all_that_the_picture_shows()
+        {
+            Assert.Equal("Port P1, free", new PortPicture { Label = "P1" }.InWords);
+            Assert.Equal("Port P2, connected to Switch_1 P3, off, worth a look", new PortPicture { Label = "P2", Partner = "Switch_1 P3", Off = true, Check = true }.InWords);
+        }
+
+#if NETFRAMEWORK
+        [Theory]
+        [MemberData(nameof(Devices))]
+        public void Each_shape_is_drawn_in_both_themes_and_the_selected_port_stands_out(string kind, int ports, int modules)
+        {
+            var layout = DeviceLayout.Of(Device((DeviceKind)Enum.Parse(typeof(DeviceKind), kind), ports, modules, ports == 2 ? "A very long station name that does not fit on the device at all" : null));
+            foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                foreach (var scale in new[] { 1f, 2f })
+                {
+                    using (var plain = Draw(layout, palette, scale, null))
+                    using (var chosen = Draw(layout, palette, scale, layout.Ports.Select(p => p.port).LastOrDefault()))
+                    {
+                        // something is drawn in the head, and nothing in the outermost pixels: not cut off
+                        Assert.NotEqual(palette.Window.ToArgb(), plain.GetPixel((int)((layout.Head.X + 4) * scale), (int)((layout.Head.Y + 4) * scale)).ToArgb());
+                        for (var x = 0; x < plain.Width; x += 3) Assert.Equal(palette.Window.ToArgb(), plain.GetPixel(x, plain.Height - 1).ToArgb());
+                        for (var y = 0; y < plain.Height; y += 3) Assert.Equal(palette.Window.ToArgb(), plain.GetPixel(plain.Width - 1, y).ToArgb());
+                        if (ports == 0) continue;
+                        var box = layout.Ports.Last().box;
+                        int px = (int)((box.X + 5) * scale), py = (int)((box.Y + box.H / 2) * scale);
+                        Assert.NotEqual(plain.GetPixel(px, py).ToArgb(), chosen.GetPixel(px, py).ToArgb());
+                    }
+                    // to look at them: set BRIDGE_TEST_PICTURES to a folder
+                    var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+                    if (string.IsNullOrEmpty(folder) || scale != 1f) continue;
+                    using (var picture = Draw(layout, palette, scale, layout.Ports.Select(p => p.port).FirstOrDefault()))
+                        picture.Save(System.IO.Path.Combine(folder, kind + "-" + ports + "-" + modules + (palette.Dark ? "-dark" : "") + ".png"));
+                }
+        }
+
+        static System.Drawing.Bitmap Draw(DeviceLayout layout, TiaMcpBridge.App.Palette palette, float scale, PortPicture? selected)
+        {
+            var bitmap = new System.Drawing.Bitmap((int)Math.Ceiling(layout.Width * scale), (int)Math.Ceiling(layout.Height * scale));
+            using (var g = System.Drawing.Graphics.FromImage(bitmap))
+            {
+                g.Clear(palette.Window);
+                DevicePainter.Paint(g, layout, palette, scale, selected, focused: true);
+            }
+            return bitmap;
+        }
+#endif
+    }
+}
