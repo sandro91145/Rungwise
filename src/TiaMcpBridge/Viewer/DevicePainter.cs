@@ -46,11 +46,11 @@ namespace TiaMcpBridge.Viewer
                         g.DrawLine(line, box.X, box.Y, box.X + DeviceLayout.Depth, box.Y - DeviceLayout.Rise);
                         g.FillRectangle(plateBrush, box.X + 5, box.Y + 8, box.W - 10, 22);
                         g.DrawString(module.Slot ?? "", small, inkBrush, Rect(box.X + 1, box.Y + 8, box.W - 2, 22), centre);
-                        g.DrawString(module.Name ?? "", small, inkBrush, Rect(box.X + 14, box.Y + 36, 18, box.H - (module.FailSafe ? 66 : 44)), upright);
+                        g.DrawString(module.Name ?? "", small, inkBrush, Rect(box.X + 14, box.Y + 36, 18, box.H - (module.FailSafe != null ? 66 : 44)), upright);
                         // fail-safe in words, not only by the yellow
-                        if (!module.FailSafe) continue;
-                        using (var yellow = new SolidBrush(C(0xF2C230))) g.FillRectangle(yellow, box.X + 8, box.Bottom - 26, box.W - 16, 18);
-                        using (var black = new SolidBrush(C(0x101214))) g.DrawString("F", small, black, Rect(box.X + 8, box.Bottom - 26, box.W - 16, 18), centre);
+                        if (module.FailSafe == null) continue;
+                        using (var yellow = new SolidBrush(C(0xF2C230))) g.FillRectangle(yellow, box.X + 4, box.Bottom - 26, box.W - 8, 18);
+                        using (var black = new SolidBrush(C(0x101214))) g.DrawString(module.FailSafe, small, black, Rect(box.X + 4, box.Bottom - 26, box.W - 8, 18), centre);
                     }
 
                     var head = layout.Head;

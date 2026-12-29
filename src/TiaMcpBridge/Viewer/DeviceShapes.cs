@@ -16,7 +16,12 @@ namespace TiaMcpBridge.Viewer
         public List<PortPicture> Ports = new List<PortPicture>();
     }
 
-    internal sealed class ModulePicture { public string Slot, Name; public bool FailSafe; }
+    internal sealed class ModulePicture
+    {
+        public string Slot, Name;
+        /// <summary>The words of the yellow mark: "F" (fail-safe), "F part" (only some of its addresses), "F ?" (could not be read). Null: standard, no mark.</summary>
+        public string FailSafe;
+    }
 
     internal sealed class PortPicture
     {

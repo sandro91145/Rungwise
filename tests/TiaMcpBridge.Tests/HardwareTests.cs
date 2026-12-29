@@ -229,6 +229,40 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(new[] { "true", null, null }, new[] { Marked("PLC_F"), Marked("PLC_Off"), Marked("PLC_S") });
         }
 
+        /// <summary>A valve terminal's safety part has the yellow mark in TIA Portal, its 24 coils do not (the owner's look, bug 170). The rule is the safety guard's.</summary>
+        [Fact]
+        public void A_module_with_a_fail_safe_part_says_which_addresses_are_fail_safe()
+        {
+            var device = new Device { Name = "Terminal", TypeIdentifier = "GSD:GSDML-VALVES.XML/D" };
+            var valves = device.Add(Item("Valves_1", "GSD:GSDML-VALVES.XML/M/1", 1));
+            valves.Add(Item("Coils", null!, 1, builtIn: true).At("Output", 100, 24));
+            valves.Add(Item("Safety", null!, 2, builtIn: true).With("Failsafe_FDestinationAddress", 7)).Add(Item("Channels", null!, 1, builtIn: true).At("Input", 200, 48).At("Output", 200, 40));
+            // marked at the top: everything in it is fail-safe, also a module plugged into it
+            var all = device.Add(Item("F-DI_1", "OrderNumber:6ES7 136-6BA01-0CA0/V1.0", 2).With("Failsafe_FSourceAddress", 1));
+            all.Add(Item("F-DI_1", null!, 1, builtIn: true).At("Input", 300, 48));
+            all.Add(Item("Plugged", "OrderNumber:6ES7 000/V1.0", 1)).Add(Item("Plugged", null!, 1, builtIn: true).At("Input", 310, 8));
+            // the CPU runs the safety program; its own inputs are standard
+            var cpu = device.Add(Item("PLC_F", "OrderNumber:6ES7 214-1AF40-0XB0/V4.6", 3).With("Failsafe_FCapabilityActivated", true));
+            cpu.Classification = "CPU";
+            cpu.Add(Item("DI 14", null!, 1, builtIn: true).At("Input", 0, 14));
+            // one part does not say whether it is fail-safe: nothing is said about the other's addresses either
+            var unsure = device.Add(Item("Unsure", "GSD:GSDML-VALVES.XML/M/2", 4));
+            unsure.Add(Item("Safety", null!, 1, builtIn: true).With("Failsafe_FDestinationAddress", 8).At("Input", 400, 48));
+            var silent = unsure.Add(Item("Coils", null!, 2, builtIn: true).At("Output", 400, 8));
+            silent.AttributesBusy = silent.AttributeInfosBusy = true;
+            project.UngroupedDevicesGroup.Devices.Add(device);
+
+            var rows = Hw("{\"station\":\"Terminal\",\"what\":\"modules\"}")["modules"]![0]!["modules"]!.AsArray();
+            Assert.Equal(new[]
+            {
+                "Valves_1|true|[%I200…205 %Q200…204]", "F-DI_1|true|", "Plugged|true|", "PLC_F|true|none of these addresses", "Unsure|\"not available\"|",
+            }, rows.Select(r => r!["name"] + "|" + r["fail_safe"]?.ToJsonString() + "|" +
+                                (r["fail_safe_addresses"] is JsonArray some ? "[" + string.Join(" ", some.Select(x => x!.GetValue<string>())) + "]" : r["fail_safe_addresses"]?.GetValue<string>())).ToArray());
+            Assert.Equal(new[] { "%Q100…102", "%I200…205", "%Q200…204" }, rows[0]!["addresses"]!.AsArray().Select(x => x!.GetValue<string>()).ToArray());
+            // the same in the app's drawing
+            Assert.Equal(new[] { "F part", "F", "F", "F ?" }, TiaMcpBridge.Tia.Hardware.ModulesOf(device).Where(m => m.Item != (object)cpu).Select(PortPictures.FailSafe).ToArray());
+        }
+
         // ---------------------------------------------------------------- tia_list_ports (item 28)
 
         JsonNode PortList(string args = "{}")

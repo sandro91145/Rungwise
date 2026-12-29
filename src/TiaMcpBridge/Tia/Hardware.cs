@@ -13,7 +13,7 @@ namespace TiaMcpBridge.Tia
     /// </summary>
     internal static class Hardware
     {
-        public const string NotAvailable = "not available";
+        public const string NotAvailable = "not available", NoneFailSafe = "none of these addresses";
         public const int MostModules = 120, MostInterfaces = 200, MostStations = 300;
 
         internal sealed class Module
@@ -23,6 +23,18 @@ namespace TiaMcpBridge.Tia
             public bool IsRack;
             /// <summary>The item itself and what is built into it.</summary>
             public readonly List<object> Parts = new List<object>();
+            /// <summary>For each part the module and the number of the part it is in (null: directly in the device).</summary>
+            public readonly List<(Module module, int part)?> Above = new List<(Module module, int part)?>();
+            readonly Dictionary<int, bool> failSafe = new Dictionary<int, bool>();
+
+            /// <summary>Whether this part is fail-safe, by the rule of the safety guard (Safety.WalkIo): marked itself, or below a part that is. Throws when it cannot be read.</summary>
+            public bool IsFailSafe(int part)
+            {
+                if (failSafe.TryGetValue(part, out var known)) return known;
+                return failSafe[part] = (Above[part] is (Module module, int above) && module.IsFailSafe(above)) || Safety.IsFModule(Parts[part]);
+            }
+
+            public bool AnyFailSafe() => Parts.Select((_, i) => i).Any(IsFailSafe);
         }
 
         public static Dictionary<string, object> List(TiaSession session, string station, string what, int? from, int? limit)
@@ -112,7 +124,16 @@ namespace TiaMcpBridge.Tia
                 ["firmware"] = firmware ?? NotAvailable,
             };
             if (addresses.Count > 0) row["addresses"] = addresses;
-            try { if (IsFCpu(module.Item) || module.Parts.Any(Safety.IsFModule)) row["fail_safe"] = true; }
+            try
+            {
+                if (IsFCpu(module.Item) || module.AnyFailSafe())
+                {
+                    // a valve terminal's coils are standard, only its safety part is not (bug 170): then say which addresses are which
+                    var safe = addresses.Count == 0 ? addresses : Addresses(module, failSafeOnly: true);
+                    row["fail_safe"] = true;
+                    if (safe.Count < addresses.Count) row["fail_safe_addresses"] = safe.Count > 0 ? (object)safe : NoneFailSafe;
+                }
+            }
             catch (Exception) { row["fail_safe"] = NotAvailable; }    // unknown is not "standard"
             return row;
         }
@@ -233,7 +254,7 @@ namespace TiaMcpBridge.Tia
         internal static List<Module> ModulesOf(object device, bool countOnly = false)
         {
             var found = new List<Module>();
-            void Walk(object items, Module inside)
+            void Walk(object items, Module inside, int above)
             {
                 foreach (var item in Late.Items(items))
                 {
@@ -248,10 +269,11 @@ namespace TiaMcpBridge.Tia
                         found.Add(at);
                     }
                     at.Parts.Add(item);
-                    Walk(Late.Get(item, "DeviceItems"), at);
+                    at.Above.Add(inside == null ? ((Module, int)?)null : (inside, above));
+                    Walk(Late.Get(item, "DeviceItems"), at, at.Parts.Count - 1);
                 }
             }
-            Walk(Late.Get(device, "DeviceItems"), null);
+            Walk(Late.Get(device, "DeviceItems"), null, 0);
             return found.OrderBy(m => m.IsRack ? 0 : 1).ThenBy(m => int.TryParse((m.Slot ?? "").Split('.')[0], out var n) ? n : int.MaxValue).ToList();
         }
 
@@ -278,10 +300,10 @@ namespace TiaMcpBridge.Tia
             return (parts[0].Trim(), parts.Length > 1 && parts[1].Trim().Length > 0 ? parts[1].Trim() : Text(item, "FirmwareVersion"));
         }
 
-        internal static List<string> Addresses(Module module)
+        internal static List<string> Addresses(Module module, bool failSafeOnly = false)
         {
             var found = new List<string>();
-            foreach (var part in module.Parts)
+            foreach (var part in module.Parts.Where((_, i) => !failSafeOnly || module.IsFailSafe(i)))
                 foreach (var address in Late.Has(part, "Addresses") ? Late.Items(Late.Get(part, "Addresses")) : new List<object>())
                 {
                     var io = Late.Str(address, "IoType");

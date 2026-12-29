@@ -60,10 +60,15 @@ namespace TiaMcpBridge.Tia
         internal static bool IsPortOnly(Hardware.Module module) =>
             module.Parts.Any(p => Late.GetService(p, OpennessNames.NetworkPort) != null) && module.Parts.All(p => Late.GetService(p, OpennessNames.NetworkInterface) == null);
 
-        static bool FailSafe(Hardware.Module module)
+        /// <summary>The mark on the drawing, as tia_list_hardware says it: all of the module, only some of its addresses, or not known.</summary>
+        internal static string FailSafe(Hardware.Module module)
         {
-            try { return module.Parts.Any(Safety.IsFModule); }
-            catch (Exception) { return false; }      // the drawing only: tia_list_hardware says "not available"
+            try
+            {
+                if (!module.AnyFailSafe()) return null;
+                return Hardware.Addresses(module, failSafeOnly: true).Count < Hardware.Addresses(module).Count ? "F part" : "F";
+            }
+            catch (Exception) { return "F ?"; }
         }
 
         static PortPicture Picture(Ports.Port port, bool several)

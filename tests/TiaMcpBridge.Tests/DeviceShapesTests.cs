@@ -13,7 +13,7 @@ namespace TiaMcpBridge.Tests
         {
             Name = name ?? kind + "_1", Kind = kind,
             Ports = Enumerable.Range(1, ports).Select(i => new PortPicture { Key = "X1/P" + i, Label = "P" + i, Partner = i % 3 == 0 ? null : "Switch_1 P" + i, Off = i == 2, Check = i == 2 }).ToList(),
-            Modules = Enumerable.Range(1, modules).Select(i => new ModulePicture { Slot = i.ToString(), Name = i % 4 == 0 ? "F-DI 8x24VDC HF_" + i : "DI 16x24VDC ST_" + i, FailSafe = i % 4 == 0 }).ToList(),
+            Modules = Enumerable.Range(1, modules).Select(i => new ModulePicture { Slot = i.ToString(), Name = i % 4 == 0 ? "F-DI 8x24VDC HF_" + i : "DI 16x24VDC ST_" + i, FailSafe = i % 4 != 0 ? null : i % 8 == 0 ? "F part" : "F" }).ToList(),
         };
 
         public static IEnumerable<object[]> Devices() =>
