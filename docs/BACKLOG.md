@@ -178,6 +178,12 @@ archive repository.
 - [ ] **12. The everything run on today's main**: `docs/EVERYTHING-RUN.md` from start to end on V20 with the build that has items 1 to 3, both modes. Its last numbers there are from v0.14.2: replace them, and explain every
   time that got worse. Then a review build for the owner in `C:\TIA-MCP-builds`.
 
+- [ ] **13. Setup must not leave two bridges in Claude Desktop** (reviewer, 2026-12-29; log it in BUGS.md under the next free number: annoying, reviewer, old): `SetupActions.Install` writes the `tia-portal` entry into
+  `claude_desktop_config.json` also when the extension is installed (`ExtensionDirs()` knows), so Claude Desktop starts two bridges, perhaps of two versions; it happened on the VM. When the extension is there: do not
+  write the entry, take an old one of ours out (only one that starts our own installed program, with the `.bak` as today), and say in the log that the extension must be updated with *Add as Claude Desktop extension*. Say the same in the
+  README under *Which bridge answers?*. A second fault next to it (its own line in BUGS.md, annoying, reviewer, old): `InstallExtension` builds from the installed program whenever there is one, so started from a **newer**
+  build it makes an extension of the older version. It must use the newer of the two, or the one that is running, and name the version in the log. Tests with a made-up profile folder; never the VM's real Claude settings.
+
 ## After 1.0 (feature freeze until then)
 
 New tools and features wait until 1.0 is released (owner's decision, 2026-12-04). Until then only fixes, tests and
@@ -398,8 +404,9 @@ before each item, act on the answers and delete answered questions once done. Cl
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
 - **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-28-5fc656f` (`.mcpb` and `.zip`). Nothing is installed by it.
-- [ ] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start 0.14.1. When it suits you: quit Claude Desktop, run
-  `TiaMcpBridge.exe` from the newest build above → *Setup* → *Install / Update*; then all use the new one. TIA Portal asks once for *Openness access*. Nothing waits for this.
+- [ ] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
+  0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
+  pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.
 - [x] **Log on to Project C once**: done 2026-12-23, about 22:35 UTC: logged on and open in TIA Portal V20 for the session.
 - [x] **A copy of your export with GRAPH networks**: done 2026-12-23: in `C:\TIA-MCP-exports\Exp_2026-12-09\Exp`, 26 files with GRAPH.
 - [x] **A VCI export of a PLC for offline mode**: done 2026-12-23: the same folder, with 267 `.liblink` and 3 `.vci` files.
