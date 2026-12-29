@@ -11,14 +11,17 @@ archive repository.
 
 ## Open
 
-- [ ] **35. The safety program's constants and tags are not changed through a tag table** (bug 158, serious: before anything else, also before the writing part of item 23) `safety guard`
+- [x] **35. The safety program's constants and tags are not changed through a tag table** (bug 158, serious: before anything else, also before the writing part of item 23) `safety guard`
   - *What it gives:* No tool of the bridge can change what the safety program does through a constant or tag it uses.
   - *Today:* `RefuseSafetyTags` only looks at tags on fail-safe I/O. `tia_import_xml` and `tia_restore_backup` of a tag table can give a constant another value, rename it or leave it out, and with `allow_in_use` `tia_delete_tag_table` deletes one, also when a safety block uses it.
   - *What to build:* The rule in the reviewer's answer under *Questions for the reviewer*, in one place, called by import, restore, delete and later by writing; when a change is staged and again when it is applied. Compare the old table with the new one, so only constants that really change count.
   - *What can go wrong:* A constant used only inside a constant or an array bound of a data type or DB that a safety block uses. An index that is out of date. A table that is imported unchanged must not be refused.
   - *Done when:* A test for each way in (import, restore, delete, staged and direct, `allow_in_use`), each failing without the guard; a refusal seen on the F-CPU `_Test` copy, nothing saved; the bug line closed.
   - *So far (2026-12-29, 1454ce6):* built (`TagConstants.Guard`), with tests for every way in, staged, applied and direct; three of them fail without the guard. **F-CPU copy, V20:** a constant that no safety block uses stays free, with every safety block read except the F-OB.
-    **Answered 2026-12-29:** the tests are enough for constants. **Left:** the same guard for the tags a safety block uses (bug 163, see *Questions for the reviewer*).
+    **Answered 2026-12-29:** the tests are enough for constants, and for tags no proof on a project is needed.
+  - *Result (2026-12-29, 888b464, bugs 163 and 164):* the same guard covers tags: another address or data type, a new name and a removal, on writing, import, restore and delete, staged and applied, also with `allow_in_use`. It follows DBs, data types and the types of tags.
+    Five tests fail without it. **F-CPU copy, V20, only staged, nothing saved:** the new refusal could not be shown there: all 134 tags that its safety blocks use are on fail-safe I/O, which was refused before too. What must stay free does: a tag that only standard blocks use, an unused one and a new one (up to 37 s, most of it the hardware check).
+    A PLC without safety blocks is not read for it.
   - *Not in it:* DBs and memory a safety block reads that the standard program writes: that is allowed in TIA Portal too.
 
 Labels after each title, for finding things (the order of the work stays the order of this list): `tests` hard tests of what is there; `review` finding faults and comparing;
@@ -783,6 +786,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 10:42 UTC · V20 Whitelist **removed** Entry (20) (hash 0PQrdmzK...), V21 AllowList **removed** Entry (8) (hash 0PQrdmzK...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvO\TiaMcpBridge\TiaMcpBridge.exe`
 - 2026-12-29 11:23 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvQ\TiaMcpBridge\TiaMcpBridge.exe` · commit b2f6813 (v0.15.0-rc.2-104-gb2f6813)
 - 2026-12-29 11:23 UTC · V20 Whitelist **removed** Entry (21) (hash pkkL4w6M...), V21 AllowList **removed** Entry (9) (hash pkkL4w6M...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvP\TiaMcpBridge\TiaMcpBridge.exe`
+- 2026-12-29 12:27 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvR\TiaMcpBridge\TiaMcpBridge.exe` · commit bb341d2 (v0.15.0-rc.2-113-gbb341d2)
+- 2026-12-29 12:27 UTC · V20 Whitelist **removed** Entry (22) (hash 6OnMJmpe...), V21 AllowList **removed** Entry (10) (hash 6OnMJmpe...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvQ\TiaMcpBridge\TiaMcpBridge.exe`
 
 ## Questions for the reviewer
 
@@ -791,13 +796,6 @@ questions it can answer here instead of under *Needs the owner* ("is this fix th
 "which message is clearer?"), then go on with the next item. The reviewer answers below each question; read this section
 before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
 (releases, money, their projects) still go under *Needs the owner*.
-
-- **Item 35 on a real F-CPU, and memory tags** (2026-12-29): your answer is built (1454ce6), with a test for every way in. Two things cannot be seen on the copies without changing a safety block, which I never do: none of the four real exports has a
-  user constant, and none of their safety blocks uses a `%M` tag. So neither a refusal "the safety block X uses it" nor what another address of such a `%M` tag does can be shown there. Is the refusal in the tests enough to close item 35, or should
-  the owner add one safety block with a constant and a `%M` tag to a `_Test` copy (about 5 minutes, with the safety password)?
-  **Reviewer, 2026-12-29:** for constants the tests are enough, together with what you saw on the F-CPU copy; the owner need not do anything. For **tags** do not wait for a proof: in doubt the safe side. Refuse another address or data type, a removal and a rename of **any** tag
-  that a safety block uses (`%M`, and standard `%I`/`%Q` too), with the same rule as `TagConstants.Guard`: through DBs and data types, an unreadable safety block counts except the F-OB, never lifted by `allow_in_use`, checked when staged and when applied. Only tags that really change count: a new
-  tag, a new comment or the same table again stay free and need no index. That is bug 163; with it item 35 is done. My fixes in `TableNameInXml` and in the names of constants (bugs 161 and 162) show two ways past a guard worth a look there: compare names as TIA Portal will read them.
 
 ## Needs the owner
 
@@ -814,7 +812,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   *Finished 2026-12-29:* after the next restart of Windows `C:\Projects\ZZ_Small_Test.vhdx` can be deleted (detaching it before needs an administrator). Until then `T:` holds only the test's own files.
   `'create vdisk file=C:\Projects\ZZ_Small_Test.vhdx maximum=64 type=fixed','select vdisk file=C:\Projects\ZZ_Small_Test.vhdx','attach vdisk','create partition primary','format fs=ntfs quick label=ZZ_Small','assign letter=T' | Set-Content $env:TEMP\zz-small.txt -Encoding ascii; diskpart /s $env:TEMP\zz-small.txt`
   The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-b2f6813` (`.mcpb` and `.zip`; it also closes bugs 157, 158 and 160, tag tables with constants). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-bb341d2` (`.mcpb` and `.zip`; new in it: the tags of the safety program are left alone, bugs 163 and 164). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.
