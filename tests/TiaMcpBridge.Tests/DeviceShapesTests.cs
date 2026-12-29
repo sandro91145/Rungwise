@@ -207,6 +207,26 @@ namespace TiaMcpBridge.Tests
                 }
         }
 
+        [Theory]
+        [InlineData("123011", "R")]
+        [InlineData("123012", "L")]
+        public void On_the_door_safety_system_PN2_is_left_of_PN1(string article, string side)
+        {
+            var device = new DevicePicture { Name = "Door_1", Article = article };
+            device.Ports.Add(new PortPicture { Key = "1", Label = "P1", Partner = "Switch_1, P3" });
+            device.Ports.Add(new PortPicture { Key = "2", Label = "P2" });
+            var layout = DeviceLayout.Of(device);
+            Assert.EndsWith("PNC-" + side, layout.Shape.Words);
+            var one = layout.Ports.Single(p => p.port.Label == "P1").box;
+            var two = layout.Ports.Single(p => p.port.Label == "P2").box;
+            Assert.True(two.X < one.X, "X3 (PN2) is left of X4 (PN1): Operating Instructions, page 20");
+            Assert.All(layout.Shape.Marks, m => Assert.True(m.Kind == MarkKind.Label || m.Kind == MarkKind.Line || layout.Ports.All(p => !p.box.Overlaps(layout.OnFront(m.Box))), m.Kind + " covers a port"));
+            var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+            foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                using (var chosen = Draw(layout, palette, 2f, device.Ports[1]))
+                    if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "mgb-" + side + (palette.Dark ? "-dark" : "") + ".png"));
+        }
+
         [Fact]
         public void IO_Link_ports_are_painted_below_a_drawn_article_and_do_not_change_its_front()
         {

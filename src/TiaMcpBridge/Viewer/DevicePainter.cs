@@ -186,6 +186,10 @@ namespace TiaMcpBridge.Viewer
                         using (var beside = new StringFormat(centre) { Alignment = mark.TextRight ? StringAlignment.Near : StringAlignment.Far, Trimming = StringTrimming.None })
                             g.DrawString(mark.Text, tiny, ink, mark.TextRight ? Rect(b.Right + 1, b.Y - 4, 30, b.H + 8) : Rect(b.X - 31, b.Y - 4, 30, b.H + 8), beside);
                         break;
+                    case MarkKind.Button:
+                        g.FillEllipse(fill, r); g.DrawEllipse(line, r);
+                        using (var words = Font(11, FontStyle.Regular)) g.DrawString(mark.Text, words, ink, r, centre);
+                        break;
                     case MarkKind.Label:
                         using (var words = Font(11, FontStyle.Regular)) g.DrawString(mark.Text, words, ink, r, centre);
                         break;

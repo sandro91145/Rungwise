@@ -80,6 +80,35 @@ namespace TiaMcpBridge.Viewer
 
         internal static bool Is(ModulePicture module, string article) => (module.Article ?? "").IndexOf(article, StringComparison.OrdinalIgnoreCase) >= 0;
 
+        /// <summary>
+        /// Euchner MGB-L2B-PNC, evaluation and bus module, 155 x 345 mm. The sockets are on the lower side of the bus module; that side is drawn below it, larger than it is, in the order of the device: PN2 is left of PN1.
+        /// The right (123011) and the left version (123012) differ in the upper half and in where the buttons are; the sockets are the same. The places of the buttons are read from the photos, about 5 mm.
+        /// </summary>
+        static DeviceShape Mgb(string article, string words, float[] buttons, float stop)
+        {
+            var shape = new DeviceShape
+            {
+                Article = article, Words = words, Kind = DeviceKind.Other, Scale = 2, Width = 155 * 2, Height = 345 * 2,
+                Source = "Euchner, product page https://www.euchner.com/en-us/a/" + article + "/ (photo of this number, dimension drawing); Operating Instructions MGB-L..B-PN.-... 2123622-06-03/24, page 20; all 2026-12-29",
+                Spots = new List<PortSpot>
+                {
+                    new PortSpot { Port = "P2", Printed = "X3 PN2", Box = new Box(78, 277, 37, 65), Socket = new Box(81.5f, 314, 30, 23) },
+                    new PortSpot { Port = "P1", Printed = "X4 PN1", Box = new Box(116, 277, 37, 65), Socket = new Box(119.5f, 314, 30, 23) },
+                },
+                Marks = new List<Mark>
+                {
+                    Mark.Screw(17.5f, 20), Mark.Screw(139, 20), Mark.Line(0, 31.7f, 155, 31.7f), Mark.Label(30, 80, 95, 12, "MGB-L2B"),
+                    Mark.Line(0, 143, 155, 143), Mark.Line(31, 143, 31, 263), Mark.Line(0, 263, 155, 263),
+                    Mark.Button(stop, 230, 12, "E-stop"),
+                    Mark.Label(2, 265, 100, 11, "lower side of the bus module:"),
+                    Mark.Label(3, 290, 35, 12, "X1 24 V"), Mark.Panel(4, 312, 33, 24), Mark.Label(40, 290, 35, 12, "X2 24 V"), Mark.Panel(41, 312, 33, 24),
+                },
+            };
+            foreach (var y in new[] { 170.5f, 175, 181, 185.5f, 190, 194.5f, 201, 205.5f }) shape.Marks.Add(Mark.Led(11, y, "", true));
+            foreach (var x in buttons) shape.Marks.Add(Mark.Button(x, 176, 11, ""));
+            return shape;
+        }
+
         public static readonly List<DeviceShape> All = new List<DeviceShape>
         {
             new DeviceShape { Kind = DeviceKind.Controller, Words = "Controller", Width = 190, Height = 300, Top = 160, Display = true, PortsPerRow = 2 },
@@ -131,6 +160,8 @@ namespace TiaMcpBridge.Viewer
                     Mark.Label(84, 280, 44, 14, "X80 24 V"), Mark.Round(106, 315, 12),                       // power, 8-pin
                 },
             },
+            Mgb("123011", "door safety system MGB-L2B-PNC-R", new[] { 65f, 100, 132 }, 113),
+            Mgb("123012", "door safety system MGB-L2B-PNC-L", new[] { 52f, 83, 114 }, 74),
         };
 
         public static DeviceShape For(DevicePicture device) =>
@@ -154,7 +185,7 @@ namespace TiaMcpBridge.Viewer
         }
     }
 
-    internal enum MarkKind { Screw, Round, Led, Panel, Switches, Line, Label }
+    internal enum MarkKind { Screw, Round, Led, Panel, Switches, Line, Label, Button }
 
     /// <summary>Something on the front that is no port, so that the person recognises the device.</summary>
     internal sealed class Mark
@@ -169,6 +200,7 @@ namespace TiaMcpBridge.Viewer
         public static Mark Screw(float x, float y) => Around(MarkKind.Screw, x, y, 2.8f);
         public static Mark Round(float x, float y, float r) => Around(MarkKind.Round, x, y, r);
         public static Mark Led(float x, float y, string text, bool right) { var m = Around(MarkKind.Led, x, y, 1.2f); m.Text = text; m.TextRight = right; return m; }
+        public static Mark Button(float x, float y, float r, string text) { var m = Around(MarkKind.Button, x, y, r); m.Text = text; return m; }
         public static Mark Label(float x, float y, float w, float h, string text) => new Mark { Kind = MarkKind.Label, Box = new Box(x, y, w, h), Text = text };
         public static Mark Panel(float x, float y, float w, float h) => new Mark { Kind = MarkKind.Panel, Box = new Box(x, y, w, h) };
         public static Mark Switches(float x, float y, float w, float h, int count) => new Mark { Kind = MarkKind.Switches, Box = new Box(x, y, w, h), Count = count };
