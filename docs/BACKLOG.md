@@ -30,7 +30,7 @@ special: `only reads`, `changes projects`, `safety guard`, ... A new item gets t
 each item (the owner, 2026-12-29: "detailed info on all the points from now on"): what it gives, today, what to build, what can go wrong, done when, not in it.
 They were written from the desk: where the project or TIA Portal shows something else, correct the point and say so.
 
-- [ ] **37. Release candidate 0.15.0-rc.3: the last checks** `tests` `the owner asked for it on 2026-12-29` **Next, before any other item.** The reviewer writes the notes, the README and the checklist; the owner makes the tag.
+- [x] **37. Release candidate 0.15.0-rc.3: the last checks** (done 2026-12-29) `tests` `the owner asked for it on 2026-12-29` **Next, before any other item.** The reviewer writes the notes, the README and the checklist; the owner makes the tag.
   - *What it gives:* The owner's Claude Desktop gets the safety guard for tags and constants and all that came since rc.2, in one tested version.
   - *Today:* rc.2 still has serious bugs that `main` has fixed, among them 158 and 163.
   - *What to build:* Nothing new. First finish what is left of step 1 of item 26 without a click (taking a module out on V21, the refusal on the F-CPU copy, the hardware compile). Then the everything run (`docs/EVERYTHING-RUN.md`) on the newest `main` with a review build: V20 with a fresh
@@ -38,6 +38,12 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* A change in `src/` after the run started: then the run no longer speaks for the version. **From the start of the run until the owner's tag, push nothing in `src/` except a fix for something the run found,** and repeat the part it touches. Keep other code on a local branch and take items without code.
   - *Done when:* The entry "Everything run, 0.15.0-rc.3" is written with the commit it ran, no serious bug is open, and this item is ticked with one plain sentence: ready, or what is in the way.
   - *Not in it:* The tag and the release. Never make them yourself.
+  **Result: ready, with one thing not shown: the refusals for safety blocks and fail-safe I/O ran on V20 only,** because the V21 copy with an F-CPU asks for the owner's log on.
+  *Everything run, 0.15.0-rc.3, `main` at `dd74d64` (2026-12-29), the review build:* **V20, a fresh copy of Line1 (the F-CPU):** (1) start, open, read, hardware, ports: ok. (2) write, apply, undo: ok, two rounds with *Review first* and two with direct writing. (3) refusals: ok, all
+  of them, nothing staged, nothing changed; also a module into the F-CPU's station and behind a server module. (4) save, new project, CPU, app, dashboard, disconnect: ok. (5) offline tools with filing and change history: ok, the same 19 uses offline and in TIA Portal. (6) long
+  session: ok, 297 calls, no failure, memory level. **V20 and V21, small projects:** an archive, texts in three languages (14 of 14 kept), `tia_edit_source`, user constants, deleting what is still used, `tia_add_module`: ok. **V21:** parts 1 to 3 on a small project, *Review first* and
+  direct, one round each: ok, without the seven refusals that need the big copy. No bug found. Both full suites passed on the same code, on .NET 8 and .NET Framework 4.8 (1,088 and 1,160 tests). No bug is open.
+  Slower than in the last run: deleting (it looks for uses first) and, by about a fifth, every answer of TIA Portal; the times are in `docs/EVERYTHING-RUN.md`.
 - [ ] **36. The list of modules in the four projects, for the owner to choose from** `hardware` `only reads` **Do this next, as soon as what you are in the middle of is pushed** (the owner, 2026-12-29; it is the first step of item 33 and was due right after item 35).
   - *What it gives:* The owner sees which modules they really have and says which are drawn first.
   - *Today:* `tia_list_hardware` reads one project; nobody has counted over the projects.

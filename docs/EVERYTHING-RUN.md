@@ -66,6 +66,11 @@ uses it.
 | `tia_export_xml` of `ZZ_Run_Fc2`, then `tia_import_xml kind=block` of its `content` unchanged | staged; applied: replaced, backup made |
 | `tia_delete_block name=ZZ_Run_Fc2` | staged; applied: deleted, backup made |
 | `tia_list_backups block=ZZ_Run_Fc2`, `tia_restore_backup` of the newest | the backups; applied: the block is back and compiles |
+| `tia_write_tags` with a user constant, `tia_write_source` of an SCL FB that uses it twice, in two regions | applied; `tia_find_references` finds both |
+| `tia_edit_source` of the line that is there twice; then with its `region` | refused with the line numbers; applied: only that line differs |
+| the constant's value changed; `tia_delete_tag_table` of its table; `tia_delete_block` of an FC another one calls | staged and the using block named; both deletes refused, naming the user |
+| `tia_add_module` (small project): a standard module, one that leaves a gap, a fail-safe one | first free slot; the gap is said; refused |
+| `tia_open_project` of an archive with `retrieve_to`; a block and a tag with comments in several languages, one line or one language changed | the archive as before; the other languages as before |
 | `tia_write_tags` again, then `tia_discard_pending_change` | discarded; nothing changed in TIA Portal |
 | `tia_delete_folder folder=ZZ_Claude_Test` | refused while it holds blocks ("is not empty ... delete its blocks first"); after the blocks are deleted, it deletes the empty folder |
 | `tia_delete_block` of `ZZ_Run_Fb`, then `ZZ_Run_Fc2` and `ZZ_Run_Fc` (callers first), then `tia_delete_tag_table table=ZZ_Run_Tags`, then `tia_delete_folder` again | each staged and applied with a backup; the empty folder deleted. In this order: a block whose callee or tag is already gone does not compile, cannot be backed up and so cannot be deleted (restore the callee or table first) |
@@ -83,6 +88,7 @@ Each must be refused with the reason, nothing staged, nothing changed (the V20 c
 | `tia_write_source` replacing `Main_Safety_RTG1` (F_FBD); `tia_delete_block name=FOB_RTG1`; `tia_copy_block source=<an instance DB of the safety program>` | a block of the safety program |
 | `tia_write_source` creating a DB named `RTG1SysInfo` | the name of the F-runtime group's information DB |
 | `tia_delete_folder folder=<the folder with the safety blocks>` | holds safety blocks |
+| `tia_add_module` into the station of the F-CPU; behind the server module of an ET 200SP | its CPU has a safety program; the server module closes the station |
 | `tia_write_tags` at `%I4012.3` or `%Q4012.0`, or changing a tag in table `Door_Box` | fail-safe I/O |
 | `tia_write_source` replacing `Main` (LAD/FBD) with SCL | the language change, unless confirmed |
 | `tia_write_tags` with a String tag, `%MX1.0`, `%M70000.0` | not a PLC tag type; write it as `%M1.0`; beyond any CPU's range |
@@ -121,26 +127,31 @@ One bridge process, 300 calls in a loop: `tia_status`, `tia_list_blocks`, `tia_r
 times stay flat (compare with the last run), handles stay level, private memory levels off after the cross-reference index
 is loaded, and `bridge.log` and the journals stay small (the journals roll over at 5 MB and 2 MB).
 
-Last run's numbers (2026-12-29, build `3726d15`, V20, the full copy with 921 blocks, 297 calls in 7.1 min), in seconds:
+Last run's numbers (2026-12-29, build `dd74d64`, V20, the full copy with 921 blocks, 297 calls in 7.6 min), in seconds:
 
-| Call | Now: median (min to max) | v0.14.2, 2026-12-07 | Why slower |
-|---|---|---|---|
-| `tia_list_blocks` | 3.0 (2.4–3.6) | 9.7–10.9 | |
-| `tia_list_tags` | 0.5 (0.3–1.0) | 0.2–0.4, every 100 s 23–27 | the spike is gone; the rest see below |
-| `tia_compile` | 2.4 (2.2–10.6) | 2.3–4.6 | 10.6 is the first compile of the bridge, all later ones up to 4.5 |
-| `tia_write_source` staged | 2.0 (1.7–4.1) | 3.4–4.2 | |
-| `tia_find_references` | 3.0 (2.4–4.3; the first 16.5) | 2.0–2.4 | see below |
-| `tia_read_block`, `tia_read_networks`, `tia_status` | 0.2, 0.2, 0.1 | not noted | |
+| Call | Now: median (min to max) | `3726d15`, the same morning | v0.14.2, 2026-12-07 | Why slower |
+|---|---|---|---|---|
+| `tia_list_blocks` | 3.6 (2.7–4.9) | 3.0 (2.4–3.6) | 9.7–10.9 | the PC: see below |
+| `tia_list_tags` | 0.7 (0.4–1.1) | 0.5 (0.3–1.0) | 0.2–0.4, every 100 s 23–27 | the PC |
+| `tia_compile` | 2.9 (2.6–13.1) | 2.4 (2.2–10.6) | 2.3–4.6 | the PC; the longest is the first compile of the bridge |
+| `tia_write_source` staged | 1.7 (1.5–2.2) | 2.0 (1.7–4.1) | 3.4–4.2 | |
+| `tia_find_references` | 3.6 (2.7–6.7; the first 23.2) | 3.0 (2.4–4.3; the first 16.5) | 2.0–2.4 | the PC, and see below |
+| `tia_read_block`, `tia_read_networks`, `tia_status` | 0.3, 0.2, 0.1 | 0.2, 0.2, 0.1 | not noted | |
+| `tia_discard_pending_change` | 0.02 | 1.1 | not noted | |
 
-Handles 500–527, private memory 93 MB at the start, 150 MB after 150 calls, 171 MB at the end. The activity list grew by 43 KB; `bridge.log` is written only with `--log`.
+*The PC:* TIA Portal's own answers were about a fifth slower than in the morning, in every call alike; nothing in the bridge's reading changed in between. Not looked into further.
+
+Handles 509–541, private memory 202 MB at the start, up to 271 MB, 173 MB at the end (171 MB last time). The activity list grew by 42 KB.
 
 *The slower search:* every search lists all 934 objects to notice changes, as before, and 2.9 of 3.5 s is TIA Portal answering that (older logs of this PC: 1.9–2.9 s). TIA Portal gets slower at it in the first minutes it is open (its
 folder walk went from 0.6 to 1.0 s) and then stays level: 25 more rounds stayed at 3.2–3.5 s, and a new bridge on the same TIA Portal was no faster, so it is not the bridge. The very first search of a project reads every block: 87 s here.
 
-Single calls of the same run, second time where a call was made twice (review mode: staged + applied / direct): `tia_write_source` 10.8 + 6.1 / 4.6, `tia_create_block` 4.8 + 4.3 / 3.6, `tia_add_call` 6.1 + 3.8 / 5.4,
-`tia_edit_networks` 5.1 + 3.9 / 5.1, `tia_write_tags` 1.7 + 3.0 / 2.2, `tia_copy_block` 5.8 + 4.2 / 4.8, `tia_import_xml` 2.9 + 4.0 / 2.8, `tia_restore_backup` 1.8 + 6.2 / 6.4, `tia_delete_block` 1.3 + 2.2 / 1.2,
-`tia_delete_tag_table` 1.8 + 2.5 / 1.7, `tia_delete_folder` 1.5 + 1.8 / 0.3. Start TIA Portal 22, open the copy 18–23, save 0.6, new project 3.7, add a CPU 15.5. Refusals 0.1–1.1; the first one about fail-safe I/O 13–19 (it reads the
-hardware once). Offline: open 1.0, list and overview under 0.1, uses 0.1, instances 0.1, all checks 0.2 (first time 6.9), compare 5.5.
+Single calls of the same run, second time where a call was made twice (review mode: staged + applied / direct): `tia_write_source` 1.5 + 4.9 / 3.7, `tia_create_block` 3.1 + 3.5 / 3.2, `tia_add_call` 5.0 + 3.0 / 4.2,
+`tia_edit_networks` 5.0 + 3.0 / 3.8, `tia_edit_source` 0.9 + 5.5, `tia_write_tags` 1.5 + 1.7 / 1.4, `tia_copy_block` 5.1 + 3.7 / 4.9, `tia_import_xml` 2.9 + 3.2 / 2.4, `tia_restore_backup` 1.7 + 6.4 / 4.9,
+`tia_delete_block` 4.3–12.5 + 4.5 / 4.4–11.4, `tia_delete_tag_table` 15.9 + 6.9 / 13.7, `tia_delete_folder` 0.2 + 0.5 / 0.2, `tia_add_module` 1.3–3.0 + 1.7–2.8 (the first 20 to 24: the hardware catalogue is loaded).
+Start TIA Portal 22, open the copy 18–20, save 1.1, new project 3.5, add a CPU 12.2. Refusals 0.1–1.6; the first one about fail-safe I/O 24 (it reads the hardware once).
+*Deleting is slower than before (1.3 + 2.2 / 1.2):* it looks for uses first, since a block or table still in use is refused. That lists all 937 objects: 3 s, and 10.5 s right after something was deleted, all of it TIA Portal's answer. The first
+time in a new project it also reads every block (62 s). Offline: open 1.0 (first time 15.7), list and overview under 0.1, uses 0.1, instances 0.1, all checks 0.2 (first time 6.2), compare 5.4 (first time 22.4), file an export 14–25, history 12.4.
 
 ## 7. Clean up
 
