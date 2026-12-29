@@ -2132,8 +2132,16 @@ namespace TiaMcpBridge.Tia
             }
         }
 
-        static string TableNameInXml(string xml) =>
-            Regex.Match(xml ?? "", @"<SW\.Tags\.PlcTagTable\b[^>]*>\s*<AttributeList>[\s\S]*?<Name>(?<n>[^<]+)</Name>") is var m && m.Success ? m.Groups["n"].Value : null;
+        /// <summary>The table's name as TIA Portal reads it. Read as text it was "Pumps &amp;amp; Valves", no table of the project, and the guards found nothing replaced (reviewer, 2026-12-29).</summary>
+        static string TableNameInXml(string xml)
+        {
+            try
+            {
+                return System.Xml.Linq.XDocument.Parse(xml ?? "").Descendants().FirstOrDefault(e => e.Name.LocalName == "SW.Tags.PlcTagTable")?
+                    .Elements().FirstOrDefault(e => e.Name.LocalName == "AttributeList")?.Elements().FirstOrDefault(e => e.Name.LocalName == "Name")?.Value.Trim() is string name && name.Length > 0 ? name : null;
+            }
+            catch (System.Xml.XmlException) { return null; }
+        }
 
         /// <summary>Above this many tags in all tables, tia_list_tags without 'table' lists the tables and their counts only (V20: 947 tags, 192 KB).</summary>
         public const int MaxListedTags = 300;

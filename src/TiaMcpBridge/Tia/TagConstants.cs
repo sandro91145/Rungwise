@@ -51,7 +51,7 @@ namespace TiaMcpBridge.Tia
             foreach (var o in constants.OfType<JsonObject>())
             {
                 number++;
-                var name = o["name"]?.ToString();
+                var name = o["name"]?.ToString().Trim();      // as it is written: with a space the constant that is there was not found, nor its uses
                 var type = o["data_type"]?.ToString();
                 var value = o["value"]?.ToString();
                 if (string.IsNullOrWhiteSpace(name)) { problems.Add("constant " + number + " has no name (every constant needs a 'name')"); continue; }
@@ -132,7 +132,7 @@ namespace TiaMcpBridge.Tia
         }
 
         public static List<Constant> Written(JsonArray constants) => (constants ?? new JsonArray()).OfType<JsonObject>()
-            .Select(o => new Constant { Name = o["name"]?.ToString(), Type = o["data_type"]?.ToString(), Value = o["value"]?.ToString() }).ToList();
+            .Select(o => new Constant { Name = o["name"]?.ToString().Trim(), Type = o["data_type"]?.ToString(), Value = o["value"]?.ToString() }).ToList();
 
         public static List<KeyValuePair<string, string>> Values(IEnumerable<Constant> written) =>
             written.Where(c => !string.IsNullOrWhiteSpace(c.Name) && !string.IsNullOrWhiteSpace(c.Value)).Select(c => new KeyValuePair<string, string>(c.Name.Trim(), c.Value.Trim())).ToList();

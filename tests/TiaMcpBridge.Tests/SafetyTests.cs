@@ -971,6 +971,23 @@ namespace TiaMcpBridge.Tests
             Call("tia_import_xml", new JsonObject { ["kind"] = "tagtable", ["xml"] = now });                 // unchanged: nothing to refuse
         }
 
+        /// <summary>Written past the guard before (reviewer, 2026-12-29): the name was looked up as given, but written without the space; the table's name was read as "A &amp;amp; B".</summary>
+        [Fact]
+        public void A_space_or_an_ampersand_does_not_lead_past_the_guard_of_the_constants()
+        {
+            SafetyProgram();
+            JsonObject Write(string name, string value) => new JsonObject { ["table"] = "Pumps & Valves", ["constants"] = new JsonArray(new JsonObject { ["name"] = name, ["data_type"] = "Int", ["value"] = value }) };
+            Call("tia_write_tags", Write("ZZ_USED", "5"));
+            Call("tia_write_source", new JsonObject { ["source"] = "FUNCTION \"F_Reader\" : Void\nBEGIN\n#n := \"ZZ_USED\";\nEND_FUNCTION\n" });
+            Call("tia_find_references", new JsonObject { ["operand"] = "ZZ_USED" });
+            var language = Item("F_Reader").GetType().GetProperty("ProgrammingLanguage")!;
+            language.SetValue(Item("F_Reader"), Enum.Parse(language.PropertyType, "F_LAD"));
+            var xml = Call("tia_export_xml", new JsonObject { ["kind"] = "tagtable", ["name"] = "Pumps & Valves" })!["content"]!.GetValue<string>();
+
+            Refused("tia_import_xml", new JsonObject { ["kind"] = "tagtable", ["xml"] = xml.Replace("<Value>5</Value>", "<Value>7</Value>") }, "the safety block 'F_Reader' uses");
+            Refused("tia_write_tags", Write(" ZZ_USED ", "6"), "the safety block 'F_Reader' uses");
+        }
+
         [Fact]
         public void A_constant_is_not_changed_when_the_runtime_groups_cannot_be_read()
         {
