@@ -67,7 +67,7 @@ They were written from the desk: where the project or TIA Portal shows something
   session: ok, 297 calls, no failure, memory level. **V20 and V21, small projects:** an archive, texts in three languages (14 of 14 kept), `tia_edit_source`, user constants, deleting what is still used, `tia_add_module`: ok. **V21:** parts 1 to 3 on a small project, *Review first* and
   direct, one round each: ok, without the seven refusals that need the big copy. No bug found. Both full suites passed on the same code, on .NET 8 and .NET Framework 4.8 (1,088 and 1,160 tests). No bug is open.
   Slower than in the last run: deleting (it looks for uses first) and, by about a fifth, every answer of TIA Portal; the times are in `docs/EVERYTHING-RUN.md`.
-- [ ] **36. The list of modules in the four projects, for the owner to choose from** `hardware` `only reads` **Do this next, as soon as what you are in the middle of is pushed** (the owner, 2026-12-29; it is the first step of item 33 and was due right after item 35).
+- [x] **36. The list of modules in the four projects, for the owner to choose from** `hardware` `only reads` **Do this next, as soon as what you are in the middle of is pushed** (the owner, 2026-12-29; it is the first step of item 33 and was due right after item 35).
   - *What it gives:* The owner sees which modules they really have and says which are drawn first.
   - *Today:* `tia_list_hardware` reads one project; nobody has counted over the projects.
   - *What to build:* No code. Read the `_Test` copies of Line1 and Project A, B and C, read only, one after the other. One line per order number and version: how often, in how many projects, kind, port names; most used first.
@@ -75,7 +75,9 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Done when:* The list is in a local file on the VM and the owner is told its path under *Needs the owner* (path and number of lines only, no plant data in the repository).
   - *Not in it:* Searching for pictures and drawing: that is item 33.
   - **So far (2026-12-29):** Line1, Project A and Project B read on V20 (their `_Test` copies, closed without saving, about 4 minutes): 1,172 modules and 772 ports, every one of them in the list; 112 lines, 31 of them devices with network ports of their own.
-    No order number and version came with two different sets of ports. The ports of a station are counted at its head device; those of a bus adapter or a plug-in are marked. **Left:** Project C, which asks for the owner's log on (*Needs the owner*).
+    No order number and version came with two different sets of ports. The ports of a station are counted at its head device; those of a bus adapter or a plug-in are marked.
+    **Result (2026-12-29, build dcf1453):** Project C read too, after the owner's log on (nothing changed, left open): 458 modules, 331 ports, nothing skipped. All four: 1,630 modules, 1,103 ports, 113 lines, still 31 with network ports of their own; Project C added one line, without ports, so the choice of drawings does not change.
+    The *Fail-safe* column now has the couplers' PROFIsafe modules (bug 167) in all four. Port checks on Project C: 3 of 113 stations have no partner.
 - **The owner is back at the PC since 2026-12-29 12:10 UTC** and does the short tests under *Needs the owner* now, with Claude Desktop, the app and their own TIA Portal window. Leave windows alone that you did not start,
   and start no second TIA Portal while memory is short. An access window or a log on can be asked for again: announce it under *Needs the owner* first, never answer it yourself.
 - **Note from the reviewer, 2026-12-28 22:00 UTC: the owner's tests with rc.2 are done, batch 3 is below.** All passed; what they found is in batch 3, items 1 to 3.
@@ -977,7 +979,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   *Finished 2026-12-29:* after the next restart of Windows `C:\Projects\ZZ_Small_Test.vhdx` can be deleted (detaching it before needs an administrator). Until then `T:` holds only the test's own files.
   `'create vdisk file=C:\Projects\ZZ_Small_Test.vhdx maximum=64 type=fixed','select vdisk file=C:\Projects\ZZ_Small_Test.vhdx','attach vdisk','create partition primary','format fs=ntfs quick label=ZZ_Small','assign letter=T' | Set-Content $env:TEMP\zz-small.txt -Encoding ascii; diskpart /s $env:TEMP\zz-small.txt`
   The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
-- [ ] **Log on to Project C, 2 minutes** (2026-12-29, item 36): open its `_Zap_Test` copy under `C:\Projects` in TIA Portal V20, log on, leave it open and tell the session. It reads modules and ports only (about 2 minutes) and adds them to the list; item 28 needs the same project.
+- [x] **Log on to Project C, 2 minutes** (done 2026-12-29, item 36): open its `_Zap_Test` copy under `C:\Projects` in TIA Portal V20, log on, leave it open and tell the session. It reads modules and ports only (about 2 minutes) and adds them to the list; item 28 needs the same project.
   The choice above need not wait for it.
 - [ ] **Start one simulated PLC, 1 minute** (2026-12-29, item 27): in the window of PLCSIM Advanced leave the online access on *PLCSIM* (Softbus), type the name `ZZ_Sim`, press *Start*, and leave it running. If a window asks about a licence, the answer is yours (a trial lasts 21 days); tell the session
   what it said. The session then reads which licence is in use and starts step 1.
