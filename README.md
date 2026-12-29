@@ -99,17 +99,18 @@ Tested in the test VM: uninstall, then install again, came back with the same Cl
 | "Add tags DI_Start %I0.0 and DO_Lamp %Q0.0 to the tag table." | `tia_write_tags` |
 | "Restore the previous version of Main." · "Which backups exist for FB14?" | `tia_list_backups`, `tia_restore_backup` |
 | "Create a new project with a CPU 1516." | `tia_create_project`, `tia_add_device` |
+| "Add a 6ES7 521-1BH00-0AB0 to the station of PLC_1." | `tia_add_module` (never a fail-safe one) |
 | "Export FB14 as XML." · "Import this LAD block." | `tia_export_xml`, `tia_import_xml` |
 | "Open the dashboard / the app." · "What is the TIA Portal status?" | `tia_open_dashboard`, `tia_open_app`, `tia_status` |
 
-All 47 tools:
+All 48 tools:
 
 | Area | Tools |
 |---|---|
 | Connection | `tia_status`, `tia_list_processes`, `tia_connect`, `tia_disconnect`, `tia_open_app`, `tia_open_dashboard` |
 | Review mode | `tia_pending_changes`, `tia_apply_pending_change`, `tia_discard_pending_change` |
 | Project | `tia_open_project`, `tia_create_project`, `tia_project_info`, `tia_save_project`, `tia_close_project` |
-| Hardware | `tia_list_plcs`, `tia_list_hardware`, `tia_list_ports`, `tia_add_device` |
+| Hardware | `tia_list_plcs`, `tia_list_hardware`, `tia_list_ports`, `tia_add_device`, `tia_add_module` (a standard module into a free slot) |
 | Program | `tia_list_blocks` (with counts per type and language), `tia_read_block`, `tia_write_source` (SCL/DB/UDT/STL → blocks into a folder of your choice, then compiles those blocks), `tia_edit_source` (a few lines of an SCL block), `tia_compile`, `tia_find_references` |
 | Big blocks | `tia_read_networks` (overview, then single networks), `tia_edit_networks` (replace / insert / delete networks by number), `tia_copy_block` (copy under a new name and number), `tia_add_call` (a network calling an FB/FC, built from its interface, instance DB created), `tia_create_block` (a new LAD/FBD FC/FB with interface) |
 | Deleting | `tia_delete_block`, `tia_delete_tag_table`, `tia_delete_folder` (empty folders only); everything deleted is backed up first |
@@ -585,6 +586,7 @@ src/TiaMcpBridge/
   Tia/ChangeLog.cs         changes.jsonl: which blocks Claude created, changed, deleted, restored
   Tia/Staging.cs           review mode: pending changes, apply / discard
   Tia/NetworkEdit.cs       big blocks: read single networks, merge changed networks into the block
+  Tia/ModulePlug.cs        tia_add_module: a standard module into a free slot of a station
   Tia/SourceEdit.cs        tia_edit_source: a few lines of an SCL block, looked up in the source as it is now
   Tia/CallNetwork.cs       tia_add_call: a network calling an FB/FC, built from its interface
   Tia/NewBlock.cs          tia_create_block: a new LAD/FBD block in the project's own export format

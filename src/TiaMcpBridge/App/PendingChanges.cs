@@ -27,6 +27,13 @@ namespace TiaMcpBridge.App
             var p = new PendingPreview { Item = item, Title = string.Join(", ", item.Targets) };
             try
             {
+                if (item.Kind == Staging.Kinds.Module)
+                {
+                    (p.BeforeText, p.AfterText) = ModulePlug.Preview(session, ModulePlug.Plan.Read(Staging.Payload(item)));
+                    p.BeforeLabel = "station now";
+                    p.Title = item.Summary;
+                    return p;
+                }
                 var plc = session.ResolvePlc(item.Plc);
                 var payload = Staging.Payload(item);
                 switch (item.Kind)
@@ -181,6 +188,7 @@ namespace TiaMcpBridge.App
                 case Staging.Kinds.Tags: return "tags";
                 case Staging.Kinds.Delete: return "delete";
                 case Staging.Kinds.Restore: return "restore";
+                case Staging.Kinds.Module: return "new module";
                 default: return item.Kind;
             }
         }

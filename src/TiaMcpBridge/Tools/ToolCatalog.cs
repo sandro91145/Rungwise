@@ -151,7 +151,7 @@ Rules:
                                   "window opens on the PC; tell the user. NEVER ask the user for the password in the chat.",
                     InputSchema = new Schema()
                         .Str("path", "Full path, e.g. C:\\Projects\\Line1\\Line1.ap19", true)
-                        .Bool("upgrade", "For a project of an older version: an upgraded copy goes to a new folder; the original stays.", false)
+                        .Bool("upgrade", "An older project: an upgraded copy goes to a new folder; the original stays.", false)
                         .Str("retrieve_to", "For an archive: new or empty folder the user names.")
                         .Str("user", "Protected projects: user name for the Log on window (never a password).", false)
                         .Str("user_type", "'local' (user of the project, default) or 'global' (UMC user).", false, "local", "global")
@@ -240,7 +240,7 @@ Rules:
                                   "fail-safe) and network (IP, PROFINET name, IO system).",
                     InputSchema = new Schema()
                         .Str("station", "Station or CPU name, or a part of it.")
-                        .Str("what", "Default: stations; with 'station' all. network: also IPs used twice.", false, "stations", "modules", "network", "all")
+                        .Str("what", "network: also IPs used twice.", false, "stations", "modules", "network", "all")
                         .Int("from", "First row, for the next page.")
                         .Int("limit", "Most rows.")
                         .Build(),
@@ -264,8 +264,8 @@ Rules:
                 {
                     Name = "tia_add_device",
                     Title = "Add device",
-                    Description = "Adds a device (e.g. a CPU) to the project by type identifier, e.g. 'OrderNumber:6ES7 516-3AN02-0AB0/V2.9' " +
-                                  "or 'OrderNumber:6ES7 214-1AG40-0XB0/V4.6'. The firmware version must be one your TIA Portal supports.",
+                    Description = "Adds a device (e.g. a CPU) to the project by type identifier, e.g. 'OrderNumber:6ES7 516-3AN02-0AB0/V2.9'. " +
+                                  "The firmware version must be one your TIA Portal supports.",
                     Writes = true,
                     InputSchema = new Schema()
                         .Str("type_identifier", "'OrderNumber:<MLFB>/<firmware>'.", true)
@@ -282,6 +282,22 @@ Rules:
                         var device = s.AddDevice(a.Str("type_identifier", true), a.Str("name", true), a.Str("device_name"));
                         return new Dictionary<string, object> { ["device"] = Late.Str(device, "Name"), ["plcs"] = DescribePlcs(s) };
                     },
+                },
+
+                new Tool
+                {
+                    Name = "tia_add_module",
+                    Title = "Add a module",
+                    Description = "Plugs one module into a free slot of a station; nothing there is replaced or moved. Refused: fail-safe modules, and stations with a fail-safe CPU or module.",
+                    Writes = true,
+                    InputSchema = new Schema()
+                        .Str("station", "Station or CPU name.", true)
+                        .Str("order_number", "E.g. 6ES7 521-1BH00-0AB0.", true)
+                        .Str("firmware", "Default: the newest that fits.")
+                        .Int("slot", "Default: the first free one.")
+                        .Str("name", "Its name.")
+                        .Build(),
+                    Handler = a => ModulePlug.Add(s, a.Str("station", true), a.Str("order_number", true), a.Str("firmware"), a.Int("slot"), a.Str("name"), Staging.ReviewMode),
                 },
 
                 // ------------------------------------------------------------ program
@@ -337,11 +353,11 @@ Rules:
                         .Str("source_name", "Name for the external source.")
                         .Bool("keep_source", "Keep it in the project.", false)
                         .Bool("compile", "Compile the written blocks.", true)
-                        .Bool("compile_all", "Compile the whole PLC (slower; also checks callers).", false)
-                        .Str("folder", "Folder, e.g. 'Tests' (created if missing); a replaced block is moved there once it compiles. Default: root for new blocks, replaced ones stay.")
+                        .Bool("compile_all", "The whole PLC (slower; also checks callers).", false)
+                        .Str("folder", "Folder (created if missing); a replaced block is moved there once it compiles.")
                         .Int("number", "Number for the one NEW block (default: the next free one).")
                         .Bool("allow_language_change", "Replace a LAD/FBD/GRAPH/STL block (its networks are lost). Only after the user explicitly confirmed it.", false)
-                        .Bool("allow_without_backup", "Replace even when no backup can be made. ONLY after the user explicitly agreed to lose its current version for good.", false)
+                        .Bool("allow_without_backup", "Replace without a backup. ONLY after the user explicitly agreed to lose the current version.", false)
                         .Build(),
                     Handler = a => PlcOps.WriteSource(s, s.ResolvePlc(a.Str("plc")), a.Str("source", true), a.Str("source_name"),
                         a.Str("source_type"), a.Bool("keep_source", false), a.Bool("compile", true), a.Bool("allow_language_change", false), Staging.ReviewMode,
@@ -401,7 +417,7 @@ Rules:
                         .Str("name", "Block or PLC data type name.", true)
                         .Str("plc", PlcArg)
                         .Bool("allow_in_use", "Delete although it is still used. ONLY when the user wants that.", false)
-                        .Bool("allow_without_backup", "Delete even when no backup can be made (e.g. a broken LAD block). ONLY after the user explicitly agreed to lose it for good.", false)
+                        .Bool("allow_without_backup", "Delete without a backup. ONLY after the user explicitly agreed to lose it for good.", false)
                         .Build(),
                     Handler = a => PlcOps.DeleteBlock(s, s.ResolvePlc(a.Str("plc")), a.Str("name", true), Staging.ReviewMode, a.Bool("allow_without_backup", false), a.Bool("allow_in_use", false)),
                 },
@@ -430,9 +446,9 @@ Rules:
                     InputSchema = new Schema()
                         .Str("id", "Backup id from tia_list_backups.", true)
                         .Str("plc", "PLC name. Default: the PLC the backup was taken in.")
-                        .Bool("allow_other_project", "Allow a backup taken in another project (also another copy of this one) or another PLC. ONLY when the user explicitly asked to bring that backup into this project or PLC.", false)
+                        .Bool("allow_other_project", "Allow a backup of another project, copy or PLC. ONLY when the user explicitly asked to bring it into this one.", false)
                         .Bool("compile", "Compile the restored block and return the result.", true)
-                        .Bool("allow_without_backup", "Replace even when no backup can be made. ONLY after the user explicitly agreed to lose its current version for good.", false)
+                        .Bool("allow_without_backup", "Replace without a backup. ONLY after the user explicitly agreed to lose the current version.", false)
                         .Build(),
                     Handler = a => PlcOps.RestoreBackup(s, PlcOps.BackupPlc(s, a.Str("id", true), a.Str("plc")), a.Str("id", true), a.Bool("allow_other_project", false), Staging.ReviewMode, a.Bool("compile", true), a.Bool("allow_without_backup", false)),
                 },
@@ -443,7 +459,7 @@ Rules:
                     Title = "Cross-references",
                     Description = "Where is an operand used? Lists every use of a tag, DB member, local (#x) or address (%I0.0, also E 0.0) in all blocks (LAD, FBD, SCL, STL, GRAPH), with block, network or SCL line, access (R, W, RW, Call) and instruction (Coil, TON.PT, block parameter); uses inside safety blocks are marked. A DB name also finds its members, a PLC data type or FB name its declarations and instance DBs. The first search reads everything (a minute or two on big projects).",
                     InputSchema = new Schema()
-                        .Str("operand", "What to look for, e.g. DI_Start, \"Motor_DB\".Speed, #Fault or %Q4.0. Quotes and # are optional; with # only locals match.", true)
+                        .Str("operand", "E.g. DI_Start, \"Motor_DB\".Speed or %Q4.0; #Fault: only locals.", true)
                         .Str("plc", "Only this PLC (default: all PLCs).")
                         .Bool("contains", "Also operands that only contain the text.", true)
                         .Int("limit", "Most usages (default 200).", 200)
@@ -535,7 +551,7 @@ Rules:
                         .Str("kind", "What the XML contains.", true, "block", "type", "tagtable")
                         .Str("folder", "Target folder (created if missing).")
                         .Str("plc", PlcArg)
-                        .Bool("allow_without_backup", "Replace even when no backup can be made. ONLY after the user explicitly agreed to lose its current version for good.", false)
+                        .Bool("allow_without_backup", "Replace without a backup. ONLY after the user explicitly agreed to lose the current version.", false)
                         .Build(),
                     Handler = a => PlcOps.ImportXml(s, s.ResolvePlc(a.Str("plc")), a.Str("kind", true), a.Str("xml", true), a.Str("folder"), review: Staging.ReviewMode, allowWithoutBackup: a.Bool("allow_without_backup", false)),
                 },
@@ -591,7 +607,7 @@ Rules:
                     .Str("plc", PlcArg)
                     .Int("from", "First network to read (1 = first).")
                     .Int("to", "Last network to read (default: from).")
-                    .Bool("overview", "With from/to: the overview rows of those networks instead of their SimaticML (for blocks with more than " + NetworkEdit.MaxOverviewRows + " networks).", false)
+                    .Bool("overview", "With from/to: overview rows instead of SimaticML.", false)
                     .Build(),
                 Handler = a => NetworkEdit.Read(s.ResolvePlc(a.Str("plc")), a.Str("name", true), a.Int("from"), a.Int("to"), a.Bool("overview", false), s),
             });
@@ -669,7 +685,7 @@ Rules:
                     .Add("parameters", new System.Text.Json.Nodes.JsonObject
                     {
                         ["type"] = "object",
-                        ["description"] = "Operand per parameter, e.g. {\"Running\": \"\\\"Motor_DB\\\".busy\", \"Hours\": \"#hours\"}.",
+                        ["description"] = "Operand per parameter, e.g. {\"Running\": \"\\\"Motor_DB\\\".busy\"}.",
                         ["additionalProperties"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string" },
                     }, false)
                     .Str("instance", "FB only: name of the instance DB (default <FB>_DB) or of the static variable.")
@@ -804,7 +820,7 @@ Rules:
                               "blocks of two PLCs offline_compare. Answered as tia_find_references does; uses inside library blocks are not in an export. With other_plc or " +
                               "other_export: one operand on two lines side by side, per block the uses on both and on one side only (a missing interlock stands out).",
                 InputSchema = new Schema()
-                    .Str("operand", "E.g. Conveyor_Run, \"Line_Data\".cycleCount, #Fault, %Q10.0 or a block name. Quotes and # are optional; with # only locals match.", true)
+                    .Str("operand", "E.g. Conveyor_Run, \"Line_Data\".cycleCount, %Q10.0 or a block name; #Fault: only locals.", true)
                     .Str("export", "Export name or path, when several are open.")
                     .Str("plc", "Only this PLC folder (default: all).")
                     .Bool("contains", "Also operands that only contain the text.", true)
@@ -873,9 +889,9 @@ Rules:
                     .Str("match", "'folder' (default): pair by folder and name; 'name': by name in any folder.", false, "folder", "name")
                     .Int("from", "First changed object, for the next page.")
                     .Int("to", "Last one (default: from + 199).")
-                    .Bool("code_only", "SCL and STL: leave out changes to comments and blank lines.", false)
+                    .Bool("code_only", "SCL and STL: no changes to comments and blank lines.", false)
                     .Bool("brief", "For the shift: at most 30 lines, most important first.", false)
-                    .Str("rename", "Mirror lines: 'L1_=L2_' (several with ';') reads that part of the left's names as the right's, so only real differences show.")
+                    .Str("rename", "Mirror lines: 'L1_=L2_' (several with ';') reads that part of the left's names as the right's.")
                     .Str("format", "'markdown': a table for a ticket.", false, "json", "markdown")
                     .Build(),
                 Handler = a =>

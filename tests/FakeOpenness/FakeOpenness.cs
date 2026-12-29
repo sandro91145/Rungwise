@@ -91,6 +91,7 @@ namespace Siemens.Engineering
         public bool Disposed { get; private set; }
 
         public TiaPortal(TiaPortalMode mode) { Mode = mode; }
+        public Siemens.Engineering.HW.HardwareCatalog.HardwareCatalog HardwareCatalog { get; } = new Siemens.Engineering.HW.HardwareCatalog.HardwareCatalog();
 
         public static IList<TiaPortalProcess> GetProcesses()
         {
@@ -420,6 +421,41 @@ namespace Siemens.Engineering.HW
         /// <summary>Tests: the item or device this one is in.</summary>
         public object Parent { get; set; }
 
+        /// <summary>Tests: the slots modules can be plugged into (a rack).</summary>
+        public int[] Slots { get; set; } = new int[0];
+        /// <summary>Tests: called after a module was plugged into this rack.</summary>
+        public Action<DeviceItem> Plugged { get; set; }
+
+        // as seen on V20 (tools/HwProbe plug, 2026-12-29)
+        public IList<Siemens.Engineering.HW.Extensions.PlugLocation> GetPlugLocations() =>
+            Slots.Where(s => DeviceItems.List.All(i => i.PositionNumber != s)).Select(s => new Siemens.Engineering.HW.Extensions.PlugLocation { PositionNumber = s, Label = s.ToString() }).ToList();
+
+        public bool CanPlugNew(string typeIdentifier, string name, int positionNumber) =>
+            GetPlugLocations().Any(l => l.PositionNumber == positionNumber) && HardwareCatalog.HardwareCatalog.Entries.Any(e => e.TypeIdentifier == typeIdentifier && e.Takes(TypeIdentifier, positionNumber));
+
+        public DeviceItem PlugNew(string typeIdentifier, string name, int positionNumber)
+        {
+            if (!CanPlugNew(typeIdentifier, name, positionNumber)) throw new EngineeringTargetInvocationException("Could not create the device item at the container.");
+            var entry = HardwareCatalog.HardwareCatalog.Entries.First(e => e.TypeIdentifier == typeIdentifier);
+            var item = new DeviceItem { Name = name, TypeIdentifier = typeIdentifier, PositionNumber = positionNumber };
+            item.With("TypeName", entry.TypeName);
+            entry.Plugged?.Invoke(item);
+            Add(item);
+            Plugged?.Invoke(item);
+            return item;
+        }
+
+        /// <summary>Tests: its addresses begin somewhere else now.</summary>
+        public void Move(int start) { foreach (var a in addresses.List) a.StartAddress = start; }
+
+        /// <summary>Tests: TIA Portal does not take it out again.</summary>
+        public bool Stays { get; set; }
+        public void Delete()
+        {
+            if (Stays) throw new EngineeringTargetInvocationException("The object is in use.");
+            ((DeviceItem)Parent).DeviceItems.List.Remove(this);
+        }
+
         /// <summary>Tests: adds an item below this one.</summary>
         public DeviceItem Add(DeviceItem item) { DeviceItems.List.Add(item); item.Parent = this; return item; }
         public DeviceItem With(string attribute, object value) { Attributes[attribute] = value; return this; }
@@ -437,6 +473,48 @@ namespace Siemens.Engineering.HW
             if (typeof(T) == typeof(SoftwareContainer) && Software != null) return new SoftwareContainer(Software) as T;
             return null;
         }
+    }
+}
+
+namespace Siemens.Engineering.HW.Extensions
+{
+    public sealed class PlugLocation { public int PositionNumber { get; set; } public string Label { get; set; } }
+}
+
+namespace Siemens.Engineering.HW.HardwareCatalog
+{
+    public sealed class CatalogEntry
+    {
+        public string TypeIdentifier => "OrderNumber:" + ArticleNumber + "/" + Version;
+        public string ArticleNumber { get; set; }
+        public string Version { get; set; }
+        public string TypeName { get; set; }
+        public string CatalogPath { get; set; }
+        public string Description { get; set; }
+        /// <summary>Tests: which rack takes it, and what it is like when plugged.</summary>
+        internal Func<string, int, bool> Takes = (rack, slot) => true;
+        internal Action<DeviceItem> Plugged;
+    }
+
+    /// <summary>Texts as in V20's catalogue. It finds a part of an order number, with or without its blanks.</summary>
+    public sealed class HardwareCatalog
+    {
+        static bool Rail(string rack, int slot) => rack == "System:Rack.Rail" && slot > 1;
+        static CatalogEntry Di(string version) => new CatalogEntry
+        {
+            ArticleNumber = "6ES7 521-1BH00-0AB0", Version = version, TypeName = "DI 16x24VDC HF", CatalogPath = @"Root\Controllers\SIMATIC S7-1500\DI\DI 16x24VDC HF\6ES7 521-1BH00-0AB0",
+            Description = "Digital input module DI16 x 24VDC; grouping 16; input delay 0.05..20ms", Takes = Rail, Plugged = i => i.At("Input", 4, 16),
+        };
+        internal static readonly List<CatalogEntry> Entries = new List<CatalogEntry>
+        {
+            Di("V1.0"), Di("V2.0"), Di("V2.10"), Di("V2.2"),
+            new CatalogEntry { ArticleNumber = "6ES7 505-0KA00-0AB0", Version = "V1.0", TypeName = "PS 25W 24VDC", CatalogPath = @"Root\Controllers\SIMATIC S7-1500\PS", Description = "System power supply", Takes = (rack, slot) => rack == "System:Rack.Rail" && slot == 0 },
+            new CatalogEntry { ArticleNumber = "6ES7 131-6BH01-0BA0", Version = "V0.0", TypeName = "DI 16x24VDC ST", CatalogPath = @"Root\Distributed I/O\ET 200SP\DI", Description = "Digital input module", Takes = (rack, slot) => rack == "System:Rack.ET200SP" },
+            new CatalogEntry { ArticleNumber = "6ES7 526-1BH00-0AB0", Version = "V1.0", TypeName = "F-DI 16x24V DC", CatalogPath = @"Root\Controllers\SIMATIC S7-1500\DI\F-DI 16x24V DC", Description = "Digital input module DI 16x24VDC, PROFIsafe V2, fail-safe", Takes = Rail },
+            new CatalogEntry { ArticleNumber = "6ES7 999-0AA00-0AA0", Version = "V1.0", TypeName = "DI 8 unlabelled", CatalogPath = "Root", Description = "Digital input module", Takes = Rail, Plugged = i => i.With("Failsafe_FDestinationAddress", 1) },
+        };
+
+        public IList<CatalogEntry> Find(string filter) => Entries.Where(e => (e.ArticleNumber + "|" + e.TypeName).Replace(" ", "").IndexOf(filter.Replace(" ", ""), StringComparison.OrdinalIgnoreCase) >= 0).ToList();
     }
 }
 

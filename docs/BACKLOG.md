@@ -554,6 +554,10 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* An IP address or device name that is taken, a slot that is taken, addresses that move because a module is plugged in between (name the tags that no longer fit), a device that belongs to an F-CPU's safety program, hardware that will not compile afterwards.
   - *Done when:* For each step: undone completely on a `_Test` copy, in V20 and V21, every fail-safe module refused, and the hardware compiles as before.
   - *Not in it:* Fail-safe modules and settings, downloading, drives, whole stations out of AML files.
+  - **Step 1, a module: how it is undone** (V20, `tools/HwProbe plug`, 2026-12-29): `DeviceItem.Delete` on the plugged module; the station is then as before. Nothing is replaced (a taken slot is refused by TIA Portal too) and no address of another
+    module moved, also with a module plugged in between, so there is nothing to save before; the review page shows the station before and after. The catalogue (`HardwareCatalog.Find`, 0.2 s) knows every firmware version, and says "fail-safe" and "PROFIsafe"
+    in its description, so a fail-safe module is refused before it is plugged. `CanPlugNew` (30 ms) says no to a taken slot, a slot that does not exist, a module of another system and an unknown firmware. `PlugNew` 0.1 s.
+    An ET 200SP module without an IO system has no address yet (-1).
 - [ ] **27. Testing with PLCSIM Advanced** `simulation` `simulated PLC only` **No longer waits:** the owner installed PLCSIM Advanced V8 on 2026-12-29. Its turn comes after 28, 29 and 26; step 1 (read only) first. Before that, check that it starts and finds its licence, and write the exact version here.
   - **Testing with PLCSIM Advanced** (the owner, 2026-12-19): change values
     and test the code on a simulated PLC. Use S7-PLCSIM Advanced and its documented .NET API; plain S7-PLCSIM has no such
@@ -800,6 +804,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 12:27 UTC · V20 Whitelist **removed** Entry (22) (hash 6OnMJmpe...), V21 AllowList **removed** Entry (10) (hash 6OnMJmpe...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvQ\TiaMcpBridge\TiaMcpBridge.exe`
 - 2026-12-29 12:51 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvS\TiaMcpBridge\TiaMcpBridge.exe` · commit 0968e2f (v0.15.0-rc.2-115-g0968e2f)
 - 2026-12-29 12:51 UTC · V20 Whitelist **removed** Entry (23) (hash /C4p6fuN...), V21 AllowList **removed** Entry (11) (hash /C4p6fuN...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvR\TiaMcpBridge\TiaMcpBridge.exe`
+- 2026-12-29 12:57 UTC · V20 Whitelist added · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 1e029d6 (v0.15.0-rc.2-117-g1e029d6)
+- 2026-12-29 12:59 UTC · V20 Whitelist **removed** Entry (hash 3mi/QV+2...) · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe`
 
 ## Questions for the reviewer
 
@@ -808,6 +814,9 @@ questions it can answer here instead of under *Needs the owner* ("is this fix th
 "which message is clearer?"), then go on with the next item. The reviewer answers below each question; read this section
 before each item, act on the answers and delete answered questions once done. Clicks, installs and the owner's decisions
 (releases, money, their projects) still go under *Needs the owner*.
+
+- **Item 26, a standard module in a station of an F-CPU** (2026-12-29): `tia_add_module` refuses every station with a fail-safe module or a CPU with a safety program, also for a standard module. That is the safe side, but it shuts
+  out most stations of the owner's projects. Is a standard module next to fail-safe ones allowed, as long as no address moves and the fail-safe modules read the same afterwards (F-addresses, I/O addresses)? Until you answer it stays refused.
 
 ## Needs the owner
 

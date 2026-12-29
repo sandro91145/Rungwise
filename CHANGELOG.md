@@ -37,6 +37,10 @@ cable. The drawings are general shapes, not pictures of the product. It reads th
 **What is still used is no longer deleted by mistake.** `tia_delete_block` and `tia_delete_tag_table` refuse and name the users, unless you want it anyway (`allow_in_use=true`; the review page then says so).
 A user that itself waits to be deleted or replaced does not count. When something cannot be read, the answer says "could not look everywhere" instead of "no known uses". The first delete in a project builds the cross-reference index (about a minute for 1000 objects).
 
+**Claude can add a standard module to a station** (`tia_add_module`): by order number, into the first free slot or the one you name. The hardware catalogue must have it, otherwise the nearest ones are named.
+It waits for review like any change, with the station's modules before and after. Nothing in the station is replaced; should an address of another module move, the new one is taken out again. Fail-safe modules, and stations
+with a fail-safe CPU or module, stay yours. Nothing reaches the PLC before you compile and download.
+
 **A few lines of an SCL block are changed without writing the whole block again** (`tia_edit_source`). The old lines must be there exactly once, if needed within one `REGION`; everything
 else stays the same to the letter, and the compare shows only those lines. Several changes to a block wait for review together. If someone changes the block in TIA Portal before you apply, the
 change is refused instead of undoing that work.

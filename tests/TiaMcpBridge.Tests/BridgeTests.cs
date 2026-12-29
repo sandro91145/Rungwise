@@ -313,7 +313,7 @@ END_FUNCTION_BLOCK
         public void Tools_have_schemas_and_read_only_mode_hides_writers()
         {
             var tools = Rpc("tools/list")["result"]!["tools"]!.AsArray();
-            Assert.Equal(47, tools.Count);
+            Assert.Equal(48, tools.Count);
             foreach (var t in tools)
             {
                 Assert.Equal("object", t!["inputSchema"]!["type"]!.GetValue<string>());

@@ -278,7 +278,7 @@ namespace TiaMcpBridge.Tia
             return (parts[0].Trim(), parts.Length > 1 && parts[1].Trim().Length > 0 ? parts[1].Trim() : Text(item, "FirmwareVersion"));
         }
 
-        static List<string> Addresses(Module module)
+        internal static List<string> Addresses(Module module)
         {
             var found = new List<string>();
             foreach (var part in module.Parts)
