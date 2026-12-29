@@ -177,10 +177,15 @@ archive repository.
   *Result (build `8fe91b4`, `--read-only`, the Line1 test copy in V20 and the same copy upgraded to V21):* 50 answers each. 25 are the same to the letter, all 16 offline ones but the version in `offline_open`; the others differ
   in version, process, file dates and sizes, and in "not compiled", as an upgraded project is. No wrong answer seen. Times V20 / V21: open 71 s / 543 s with the upgrade; first search 86 s (index partly there) / 644 s
   (nothing there, 250 blocks to compile, little free memory); later searches 5 to 23 s / 84 to 96 s (bug 137). Fixed: bugs 136 and 137 (`3423d79`), and the progress text that promised a minute.
-  *Not checked:* bug 137's fix on a real V21; it has a test, but trying it there compiles the F-blocks again: after the answer under *Questions for the reviewer*. A V21 copy has no saved log on, so it was opened
-  through `upgrade=true` from the V20 copy; the copy of 2026-12-20 is now `..._Clean_Test_V21_1220_Test`.
+  *Checked later (build `f53290f`, the V20 copy upgraded to V21 again, so nothing compiled):* with `--read-only` nothing was compiled and the project stayed unmarked; 232 standard blocks and 19 safety blocks were left
+  unread, and the answer says so by count (first search 80 s). Without it the 232 were compiled, each once (211 FBD, 20 GRAPH, 1 LAD; none is a safety block), the 19 still not; first search
+  467 s, the next two 3.2 s and 5.2 s instead of 84 to 96 s (bugs 137 and 139). Closed without saving. A V21 copy has no saved log on, so it was opened through `upgrade=true` from the V20 copy; the older copies are
+  now `..._Clean_Test_V21_1220_Test` and `..._Clean_Test_V21_0129_Test`.
 - [ ] **9. TIA Portal comes and goes**: one bridge stays open for a whole day while TIA Portal is closed, opened with another project, ended and started again. Ten rounds, with a read, a search and a
   staged change (not applied) in between, always asked for the project that is open **now**. No answer may come from the project before, no change may land in the wrong one.
+  *Progress (2026-12-29, V20, three small test projects with the same block names, build `6327ad3`):* rounds 1 to 9 with one bridge, back to back: 69 checks, no answer from an earlier project; every staged change
+  of another project was refused with both files named; my nine staged changes discarded. Found: bug 138. *Still to do:* round 10 (the script stopped because my own TIA Portal stood open without a project), and bug
+  138's new wording on a real TIA Portal. Not a whole day: it does not show what many hours do to the bridge.
 - [ ] **10. No room on the disk**: a small virtual disk or a folder with a quota, never the VM's own disk filled up. Backup before a replace, an export, the saved index, the staged change: when the space ends in the
   middle, the write into the project must not happen without its backup, no half file may pass for a good one, and the message says what to do.
 - [ ] **11. The PC sleeps in the middle**: suspend the bridge's process for some minutes instead of the VM (the loop needs it), during a read, a search, a compile and an apply. Afterwards it goes on or says clearly what
@@ -424,6 +429,9 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 00:31 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\rv8\TiaMcpBridge\TiaMcpBridge.exe` · commit 8fe91b4 (v0.15.0-rc.2-19-g8fe91b4)
 - 2026-12-29 01:45 UTC · V20 Whitelist **removed** Entry (14) (hash a6OVTIAq...), V21 AllowList **removed** Entry (4) (hash a6OVTIAq...) · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\rv8\TiaMcpBridge\TiaMcpBridge.exe`
 - 2026-12-29 01:45 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\rv9\TiaMcpBridge\TiaMcpBridge.exe` · commit 6327ad3 (v0.15.0-rc.2-23-g6327ad3)
+- 2026-12-29 02:32 UTC · V20 Whitelist **removed** Entry (14) (hash /PO4ykTz...), V21 AllowList **removed** Entry (4) (hash /PO4ykTz...) · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\rv9\TiaMcpBridge\TiaMcpBridge.exe`
+- 2026-12-29 02:32 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\rvA\TiaMcpBridge\TiaMcpBridge.exe` · commit f53290f (v0.15.0-rc.2-30-gf53290f)
+- 2026-12-29 02:50 UTC · V20 Whitelist **removed** Entry (14) (hash H0X0HpfB...), V21 AllowList **removed** Entry (4) (hash H0X0HpfB...) · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\rvA\TiaMcpBridge\TiaMcpBridge.exe`
 
 ## Questions for the reviewer
 
@@ -445,7 +453,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   the last session the owner had started was closed, as it should. Not tried yet: the OFF shortcut.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-6327ad3` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-f53290f` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [ ] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.
