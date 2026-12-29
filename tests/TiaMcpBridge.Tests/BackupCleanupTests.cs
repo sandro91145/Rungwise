@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using TiaMcpBridge.Tia;
 using Xunit;
@@ -169,6 +170,7 @@ namespace TiaMcpBridge.Tests
         [Fact]
         public void A_link_is_not_followed()
         {
+            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return;                       // mklink
             var outside = Path.Combine(dir, "outside");
             Directory.CreateDirectory(outside);
             for (var i = 0; i < 25; i++)
