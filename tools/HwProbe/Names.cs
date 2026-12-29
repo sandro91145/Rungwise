@@ -42,9 +42,12 @@ static class NamesProbe
 
                 dynamic system = null;
                 Step("IO system", () => system = First(Interfaces(made[0]), "IoControllers").CreateIoSystem("ZZ_Io"));
-                if (system != null) for (var i = 1; i < 3; i++) { var d = made[i]; Step("into the IO system", () => First(Interfaces(d), "IoConnectors").ConnectToIoSystem(system)); }
-                Console.WriteLine("== in the IO system");
-                Writes();
+                if (system != null)
+                {
+                    for (var i = 1; i < 3; i++) { var d = made[i]; Step("into the IO system", () => First(Interfaces(d), "IoConnectors").ConnectToIoSystem(system)); }
+                    Console.WriteLine("== in the IO system");
+                    Writes();
+                }
             }
             finally
             {
@@ -135,11 +138,13 @@ static class NamesProbe
     {
         dynamic device = project.Devices.CreateWithItem(type, name, name);
         made.Add(device);
-        foreach (var net in Interfaces(device)) foreach (dynamic node in (IEnumerable)net.Nodes) nodes.Add((name + "/" + node.Name, node));
+        foreach (var net in Interfaces(device)) foreach (dynamic node in (IEnumerable)net.Nodes) if (Ethernet(node)) nodes.Add((name + "/" + node.Name, node));       // not the CPU's PROFIBUS interface
     }
 
     static dynamic First(List<dynamic> interfaces, string what) =>
-        interfaces.SelectMany(n => ((IEnumerable)(what == "IoControllers" ? n.IoControllers : n.IoConnectors)).Cast<object>()).First();
+        interfaces.Where(n => ((IEnumerable)n.Nodes).Cast<object>().Any(o => Ethernet(o))).SelectMany(n => ((IEnumerable)(what == "IoControllers" ? n.IoControllers : n.IoConnectors)).Cast<object>()).First();
+
+    static bool Ethernet(dynamic node) => Convert.ToString((object)Get(node, "NodeType")) == "Ethernet";
 
     static List<dynamic> Interfaces(dynamic device)
     {

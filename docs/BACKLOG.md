@@ -649,8 +649,16 @@ They were written from the desk: where the project or TIA Portal shows something
       with `6ES7 521-1BH00-0AB0` in slot 2 of the F-CPU's rack, taken out again, with `6ES7 131-6BF01-0BA0` in an ET 200SP with 8 F items between its last module and the server module (moved one slot on for the test), taken out again. No errors.
       **What it does not show:** the hardware was compiled anew (17 to 21 s, 3 s when nothing changed), but TIA Portal saw no reason to compile a safety block again (software 2 s, no block with another date), so a forced rebuild of the safety program was not tried.
       The collective F-signature cannot be read by Openness, only each block's. **V21 not tried:** its F-CPU copies ask for a log on.
-    - **The guard is built (2026-12-29):** as above; also, when a fail-safe value still differs after the module was taken out again, the answer says so and to close without saving. **Left:** a run of the tool itself on the V20 copy.
+    - **The guard is built (2026-12-29, 501a43d):** as above; also, when a fail-safe value still differs after the module was taken out again, the answer says so and to close without saving. **Tried on the V20 F-CPU copy**, closed without saving: `6ES7 526-1BH00-0AB0` (fail-safe) refused; `6ES7 521-1BH00-0AB0` waited for review with the
+      safety note, was applied into slot 2 in 9 s, 8 fail-safe values of the CPU compared, nothing changed. An ET 200SP was refused because its server module closes it, so **the tool's compare of F modules' own values has only run in the tests**; the probe read the same attributes on the copy, all readable.
+      *Idea for the owner:* most ET 200SP stations end with a server module (step 1), so there the tool helps only once it may move that module one slot on; the probe did that without a difference.
     - *Not in it:* fail-safe modules and their settings, moving a server module, downloading. Step 2 keeps refusing stations with a safety side until the owner says otherwise.
+  - **Step 2, name and IP address: how it is undone** (V20, `tools/HwProbe names`, 2026-12-29, own stations in an empty scratch project, nothing saved): writing the old value back; on an ET 200SP everything was then as before, alone and in a subnet, and no other station changed. Each write takes 10 to 40 ms.
+    - The name can only be written when `PnDeviceNameAutoGeneration` is off; switching it on again brings the automatic name back.
+    - **TIA Portal takes almost everything, so the tool has to check:** an address another station has, the network's own address (.0), the broadcast address (.255), another network than the subnet's; a name another station has, an empty one, one with two dots, one of 300 characters (its converted name is then empty). It refuses only what is no address or mask at all.
+    - A name with capitals, spaces or `_` is taken and converted (`PnDeviceNameConverted`); the device gets the converted one, so the answer has to show it.
+    - Putting a station into a subnet can change its address by itself (192.168.0.1 became .2 and .3).
+    - *Not known yet:* the CPU (the first run asked its PROFIBUS interface by mistake), stations in an IO system, V21.
 - [ ] **27. Testing with PLCSIM Advanced** `simulation` `simulated PLC only` **No longer waits:** the owner installed PLCSIM Advanced V8 on 2026-12-29. Its turn comes after 28, 29 and 26; step 1 (read only) first. Before that, check that it starts and finds its licence, and write the exact version here.
   - **Testing with PLCSIM Advanced** (the owner, 2026-12-19): change values
     and test the code on a simulated PLC. Use S7-PLCSIM Advanced and its documented .NET API; plain S7-PLCSIM has no such
@@ -1072,6 +1080,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 20:23 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 2ee066e (v0.15.0-rc.3-51-g2ee066e)
 - 2026-12-29 20:30 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 2810dd2 (v0.15.0-rc.3-53-g2810dd2)
 - 2026-12-29 21:33 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit e31eda7 (v0.15.0-rc.3-66-ge31eda7)
+- 2026-12-29 21:50 UTC · V20 Whitelist refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge2\TiaMcpBridge.exe` · commit 501a43d (v0.15.0-rc.3-67-g501a43d)
 
 ## Questions for the reviewer
 
@@ -1133,7 +1142,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   what it said. The session then reads which licence is in use and starts step 1.
 - [x] **The first device drawing, 1 minute** (done 2026-12-29: the style is right; always look at pictures first, see item 33) (2026-12-29, item 33): the session sent you two pictures of it, light and dark. Is the style right for all the others? Say yes, or what to change.
 - [x] **The safety refusals on V21, before the tag of 0.15.0-rc.3: log on once, 2 minutes** (done 2026-12-29: all refused) (2026-12-29, items 37 and 39) They are shown on V20 only, and item 39 (bug 167) asks for V21 as well. Open the V21 `_Test` copy with the F-CPU under `C:\Projects`, log on (2 minutes), leave it open and tell the session.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-9e71a2e` (`.mcpb` and `.zip`; new in it: IO-Link ports, the drawings of eleven devices in *Ports* (CPX terminal, RF685R, Euchner 123011 and 123012, XF204, XC216, XC224, XM416-4C, MV500, KP32F, EU5C-SWD-PROFINET), the button that cleans up old backups, fail-safe addresses of valve terminals, fewer false alarms about open inputs). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-501a43d` (`.mcpb` and `.zip`; new in it: standard modules may go into stations with a safety side, IO-Link ports, the drawings of eleven devices in *Ports* (CPX terminal, RF685R, Euchner 123011 and 123012, XF204, XC216, XC224, XM416-4C, MV500, KP32F, EU5C-SWD-PROFINET), the button that cleans up old backups, fail-safe addresses of valve terminals, fewer false alarms about open inputs). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.
