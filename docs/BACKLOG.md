@@ -662,6 +662,21 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* Sizes that depend on the firmware, a CPU changed later in the project, words and double words that reach over the end, existing tags beyond the border (read them, do not complain on every call).
   - *Done when:* For the test CPU, the last allowed address passes and the next one is refused, for `%M`, `%I` and `%Q`, bit, byte, word and double word.
   - *Not in it:* Checking addresses inside programs.
+  - *Where the sizes come from (2026-12-29):* no attribute of the CPU has them. The compiler does: `tools/HwProbe limits` (`200401d`, V20, empty scratch project, never saved) puts tags on both sides of 1, 2, 4, 8, 16 and 32 KB, one block per tag, and compiles. All 22 CPU types gave one clear border, the same for bit, byte, word and
+    double word (bytes):
+
+    | CPU | `%M` | `%I`, `%Q` |
+    |---|---|---|
+    | 1510SP, 1511, 1512SP, 1513, 1513R, 1515, 1516 (two order numbers), 1516pro, 1517, 1518, software controller 1507S | 16,384 | 32,768 each |
+    | 1211C, 1212C (`-1AE40`) | 4,096 | 1,024 each |
+    | 1214C, 1215C, 1217C (`-1AG40`), 1212C (`-1AG50`), 1214C (`-1AH50`) | 8,192 | 1,024 each |
+    | 315-2 PN/DP | 2,048 | 2,048 each |
+    | 317-2 PN/DP | 4,096 | 8,192 each |
+    | 414-3 PN/DP | 8,192 | 8,192 each |
+
+    Only one firmware version of each was asked, and no fail-safe CPU: the code takes the size of the series for those.
+  - *Built (local branch `item31-tag-range`, not pushed before the owner's tag of rc.3):* writing a tag and importing a tag table refuse an address that ends beyond the border; a CPU that is not in the table gets a note (`not_checked`); a tag that is there already keeps its address. Tests at each border for bit, byte, word, double word
+    and 64 bits. The tests it touches pass on both targets. **Left after the tag:** both full suites, one try on V20 and V21, and the border on the F-CPU `_Test` copy.
 - [ ] **32. I/O tags on an F-CPU without F modules** `changes` `needs the reviewer's OK` (reviewer, 2026-12-07): today every `%I`/`%Q` tag change on such a PLC is
   refused, because "no F module found" and "an F-device the walker does not know" look the same. Allow them only when
   both hold: the walker has a list of F-device kinds it recognises, tested against real GSD F-devices (the V20 copy
@@ -876,6 +891,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 14:44 UTC · V20 Whitelist added · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit d7e0d7a (v0.15.0-rc.2-133-gd7e0d7a)
 - 2026-12-29 14:49 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit f99541c (v0.15.0-rc.2-134-gf99541c)
 - 2026-12-29 14:52 UTC · V20 Whitelist **removed** Entry (hash gY87ICGB...) · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe`
+- 2026-12-29 14:57 UTC · V20 Whitelist added · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 200401d (v0.15.0-rc.2-136-g200401d)
+- 2026-12-29 15:06 UTC · V20 Whitelist **removed** Entry (hash quC5Clsv...) · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe`
 
 ## Questions for the reviewer
 
