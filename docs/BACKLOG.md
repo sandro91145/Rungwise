@@ -573,7 +573,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Result (2026-12-29, 0968e2f):* `tia_edit_source`: several old and new texts in one call, each there exactly once, if needed within one `REGION`. It goes the way of `tia_write_source` (guards, backup, review, compile).
     **V20, own scratch project, nothing saved:** three places changed in an SCL block of 2,320 lines, read back before and after: only those lines differ, 0 errors. Seen there: a text that is there 99 times, one with other blanks (TIA Portal indents a new
     source anew, so the text must be as `tia_read_block` shows it), a DB, further edits going into the waiting change, and a waiting change refused because the block was changed meanwhile. Not tried on V21.
-- [ ] **38. Open inputs that make no difference are not reported** `only reads` `the owner asked for it on 2026-12-29` **After the owner's tag of 0.15.0-rc.3.** The five open inputs found on the owner's projects were looked at in the code: three were false alarms.
+- [ ] **38. Open inputs that make no difference are not reported** `only reads` `the owner asked for it on 2026-12-29` **Do this now, on a local branch (reviewer, 2026-12-29, 16:10 UTC): it needs no TIA Portal and no owner; it goes to `main` after the tag of 0.15.0-rc.3.** The five open inputs found on the owner's projects were looked at in the code: three were false alarms.
   - *What it gives:* A shorter *Worth a look*: an open interlock input is named only when the calls that wire it really do something else.
   - *Today:* The check counts how many calls of a block wire the input. On Project A, 23 of 26 calls of one library block wire it, but each only passes in the same member of its own instance DB, which nothing in the program writes. An open input keeps that same
     member's value, so all 26 calls behave alike, and the three open ones were reported. In every call the comment says what the input is for; the finding did not show it.
@@ -698,7 +698,7 @@ They were written from the desk: where the project or TIA Portal shows something
     Only one firmware version of each was asked, and no fail-safe CPU: the code takes the size of the series for those.
   - *Built (local branch `item31-tag-range`, not pushed before the owner's tag of rc.3):* writing a tag and importing a tag table refuse an address that ends beyond the border; a CPU that is not in the table gets a note (`not_checked`); a tag that is there already keeps its address. Tests at each border for bit, byte, word, double word
     and 64 bits. The tests it touches pass on both targets. **Left after the tag:** both full suites, one try on V20 and V21, and the border on the F-CPU `_Test` copy.
-- [ ] **32. I/O tags on an F-CPU without F modules** `changes` `needs the reviewer's OK` (reviewer, 2026-12-07): today every `%I`/`%Q` tag change on such a PLC is
+- [x] **32. I/O tags on an F-CPU without F modules** (decided 2026-12-29: not built, it stays refused) `changes` `needs the reviewer's OK` (reviewer, 2026-12-07): today every `%I`/`%Q` tag change on such a PLC is
   refused, because "no F module found" and "an F-device the walker does not know" look the same. Allow them only when
   both hold: the walker has a list of F-device kinds it recognises, tested against real GSD F-devices (the V20 copy
   has Door_Box and other F-I/O stations), and every device in the PLC's I/O system was recognised. Then say in the
@@ -721,6 +721,7 @@ They were written from the desk: where the project or TIA Portal shows something
 
     **Not recognised by anything known here:** a plain transfer area between two CPUs (I-device, or a coupler's normal `IN/OUT` module) over which the safety programs exchange data; TIA Portal shows it like any other. Not tried, because no copy has one: S7-300/400 F modules, F modules in a central S7-1500 rack, PROFIBUS F devices, a device shared
     by two PLCs, a project without any fail-safe module.
+    **Reviewer, 2026-12-29: agreed, it stays refused, and nothing is built.** Your own list shows why: a plain transfer area cannot be told apart, and bug 167 was in every project. The table stays here as the record.
     **What the session proposes:** leave it refused. Bug 167 shows that a kind nobody thought of can sit in every project, and the plain transfer area cannot be told apart at all; the gain is small, since all three projects have F modules and there the guard goes by address already. If it is built anyway, then only with a list of kinds known to be
     standard (everything else refuses), never with a list of fail-safe ones.
 - [ ] **33. A better drawing for each type of device** `hardware` `the owner chooses the order` (the owner, 2026-12-29; follows item 29): the general shapes are only the start.
@@ -951,6 +952,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **Item 26, a standard module in a station of an F-CPU** (2026-12-29): `tia_add_module` refuses every station with a fail-safe module or a CPU with a safety program, also for a standard module. That is the safe side, but it shuts
   out most stations of the owner's projects. Is a standard module next to fail-safe ones allowed, as long as no address moves and the fail-safe modules read the same afterwards (F-addresses, I/O addresses)? Until you answer it stays refused.
+  **Reviewer, 2026-12-29, 16:10 UTC: you need not wait for the release for these facts.** Reading them changes nothing in `src/`; do it after item 38, with a probe in `tools/`.
   **Reviewer, 2026-12-29:** it stays refused in rc.3. It loosens a safety guard, so the owner decides, and they need facts first. After the release, on the F-CPU `_Test` copy, never saved, with a standard module next to F modules: do the F-addresses, the I/O addresses, the attributes of
   every F module and the safety program's signature read the same before, with the module and after taking it out? Do not compile the safety program for it. Write the result here; then I put the question to the owner.
 
