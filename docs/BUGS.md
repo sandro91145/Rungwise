@@ -161,3 +161,5 @@ Commits before 2026-12-20 are in the older, private repository.
 | 133 | 2026-12-29 | 2026-12-29 | serious | VM | old | *Why is it off* offline: an inverted input of a coil, timer, jump or call, and an inverted box output, were not said: "on when X" where it is "on when NOT X" (80 such coils in two real exports); the GRAPH check could call a transition "always true" that is never true | 0cc0a39 |
 | 134 | 2026-12-29 | 2026-12-29 | annoying | VM | old | FBD drawing: the circle at an inverted output of a box was missing | 0cc0a39 |
 | 135 | 2026-12-29 | 2026-12-29 | small | VM | old | *Why is it off* offline: a bit wired to an in/out parameter of a call got no condition and no hint where to look | 0cc0a39 |
+| 136 | 2026-12-29 | 2026-12-29 | annoying | VM | old | With TIA Portal waiting at its own *Log on* window, every tool said "no TIA Portal is running. Start TIA Portal": that would have started a second one | 3423d79 |
+| 137 | 2026-12-29 | 2026-12-29 | annoying | VM | old | On a project that is not compiled (just upgraded) every search for references compiled and read the same 26 blocks again, about 90 s each time | 3423d79 |
