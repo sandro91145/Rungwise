@@ -34,6 +34,9 @@ differ, a station left out of the topology, monitoring on for only some ports. O
 **The ports of a device, to press on.** The app has a *Ports* button: pick a device, press a port on its drawing, and its settings and what is worth a look stand next to it; *Go to the partner* follows the
 cable. The drawings are general shapes, not pictures of the product. It reads the devices one after the other in the background, can be stopped, and changes nothing.
 
+**Open interlock inputs and units, offline.** `offline_check what='all'` also names interlock, release and enable inputs nobody wired, when most other calls of the block wire them or they keep TRUE; the start value stands next to each.
+`what='timers_and_limits'` shows the comment of the compared tag or member beside the limit, so a limit in the wrong unit can be seen.
+
 **A change history on the office PC, offline.** `offline_file_export` keeps a checked copy of each export in a folder you name, by PLC and date; `offline_history` says what changed since the one before,
 since when a block is as it is, and gives the report for a ticket. Nothing runs on the plant, the export is only read, and what an incomplete export lacks counts as missing, not as deleted.
 

@@ -21,6 +21,9 @@ namespace TiaMcpBridge.Offline
         static readonly Regex StlCompare = new Regex(@"^\s*(?<op>==|<>|>=|<=|>|<)(?<t>[IDR])\b", RegexOptions.Compiled);
         static readonly Regex StlTimer = new Regex(@"^\s*(?<op>SP|SE|SD|SS|SF)\s+(?<t>\S+)", RegexOptions.Compiled);
 
+        /// <summary>A declaration with its comment in an exported source: "Pressure : Real;   // in bar".</summary>
+        static readonly Regex SclMember = new Regex(@"^[ \t]*""?(?<name>\w+)""?[ \t]*(?:\{[^}\n]*\}[ \t]*)?:(?!=)[^;\n]*;[ \t]*//[ \t]*(?<comment>[^\r\n]+)", RegexOptions.Compiled | RegexOptions.Multiline);
+
         const int Repeated = 5;
 
         /// <summary>A number or a typed literal (T#5S, UINT#65_295, DW#16#FF); not an expression such as (DINT_TO_TIME(#x)) (a real PLC: 16 such lines).</summary>
@@ -71,6 +74,7 @@ namespace TiaMcpBridge.Offline
             public string Place;         // "network 2", "line 14", "transition T3", "step 4"
             public string Label;         // "TON", "compare", "supervision time"
             public string Text;
+            public string Note;          // the comment of the tag or member that is compared: often its unit
             public string Key;           // block|place|label|n: pairs the same value of two PLCs
         }
 
@@ -94,8 +98,9 @@ namespace TiaMcpBridge.Offline
                     ["check"] = "timers_and_limits",
                     ["result"] = left.Count(v => v.Label != "compare") + " timer presets and supervision times and " + left.Count(v => v.Label == "compare") +
                                  " compared constants in " + left.Select(v => v.Block).Distinct().Count() + " blocks.",
-                    ["by_block"] = byBlock.Take(max).ToDictionary(g => g.Key, g => (object)g.Select(v => v.Place + ": " + Line(v)).ToList()),
+                    ["by_block"] = byBlock.Take(max).ToDictionary(g => g.Key, g => (object)g.Select(v => v.Place + ": " + Line(v) + (v.Note == null ? "" : " // " + v.Note)).ToList()),
                     ["read_only"] = "Read from the exported files, without TIA Portal. The values are those of the program, not online values.",
+                    ["comments"] = "After // stands the comment of the compared tag or member, for a person to check the unit; the bridge does not judge it.",
                     ["state_checks_left_out"] = stateChecks + " comparisons with zero, or equal / not equal to a whole number or bit pattern (a state, a step, a message number), are not limits and not listed.",
                     ["not_listed"] = "GRAPH step times left at TIA Portal's defaults (T#10S, T#7S); constants in the networks of library blocks (only links in the export).",
                 };
@@ -191,12 +196,13 @@ namespace TiaMcpBridge.Offline
             {
                 var block = item.Name + (item.IsSafety ? " (safety block)" : "");
                 var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+                var own = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 void Add(string place, string label, string text)
                 {
                         if (label == "compare" && !IsLimit(text)) { stateChecks++; return; }
                     var k = block + "|" + place + "|" + label;
                     counts[k] = counts.TryGetValue(k, out var n) ? n + 1 : 1;
-                    values.Add(new Value { Block = block, Place = place, Label = label, Text = OfflineTagNotes.WithValues(text, userConstants), Key = k + "|" + counts[k] });
+                    values.Add(new Value { Block = block, Place = place, Label = label, Text = OfflineTagNotes.WithValues(text, userConstants), Note = label == "compare" ? OfflineTagNotes.CommentIn(text, export, plc, own) : null, Key = k + "|" + counts[k] });
                 }
                 try
                 {
@@ -204,12 +210,14 @@ namespace TiaMcpBridge.Offline
                     var switches = new List<object>();
                     if (item.Lines.HasValue)
                     {
+                        foreach (Match m in SclMember.Matches(text)) own[m.Groups["name"].Value] = m.Groups["comment"].Value.Trim();
                         Code(text, "line ", 0, Add);
                         OfflineOddLogic.Text(odd, item.Name, "", text, !string.Equals(item.Language, "STL", StringComparison.OrdinalIgnoreCase), switches);
                         OfflineOddLogic.Block(odd, item.Name, switches);
                         continue;
                     }
                     var doc = Viewer.SimaticMl.Parse(text);
+                    OfflineTagNotes.MemberComments(doc, own);
                     foreach (var net in doc.Networks)
                     {
                         Network(net, "network " + net.Index, Add);

@@ -382,7 +382,7 @@ They were written from the desk: where the project or TIA Portal shows something
     incomplete), the export folder compared before and after, three filings at once, another PLC of the same name, a wrong or older date. On five real exports of Project A (1,556 files, 83 MB each, nothing else
     open but the long-open bridge of item 9): filing takes 49 to 69 s, the list and "when did each block last change" come at once, a report takes 10 s; the export folders are unchanged. Each filed export takes its full size on the disk.
     Found by the tests and fixed: a PLC put back to an older state was taken for that older export filed twice; a comment in SCL code counted as a change. Not tried: a real network drive.
-- [ ] **17. The last two checks from the planted faults** `review` `only reads` Read only. The same rule as item 14: count false alarms first, then decide.
+- [x] **17. The last two checks from the planted faults** `review` `only reads` Read only. The same rule as item 14: count false alarms first, then decide.
   - **More checks the planted faults suggest** (2026-12-28, [PLANTED-FAULTS.md](PLANTED-FAULTS.md); six of them are item 14): interlock inputs left open also in `what='all'`; the tag's comment (its unit) next to a limit. Each needs a count of false alarms on a real PLC first.
   - *What it gives:* Two more kinds of mistake are pointed out: an interlock input that nobody connected, and a limit in the wrong unit.
   - *Today:* Open interlock inputs are shown only when asked for by name; the unit in a tag's comment is never compared with the limit beside it.
@@ -390,6 +390,10 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* Inputs that are open on purpose because the default is safe, library blocks with dozens of unused inputs, comments in other languages, units inside names.
   - *Done when:* Counts "real / false" from the real exports stand here for (a), and (b) shows the comment for the planted fault it came from.
   - *Not in it:* Converting units or guessing the right limit.
+  - *Result (2026-12-29), (a):* open inputs with such a name on three real PLCs: 280 (Project A), 137 (Project B), 121 (Line1), nearly all unused places of a block made for many (`enable_2` to `enable_16`). So `what='all'` names only
+    those that at least half of the block's calls wire (a numbered input: at least two calls) or that keep TRUE, and counts the others. That leaves 3, 0 and 2 rows, and the planted fault 12. **Real 0, false 0, cannot tell 5:** three times one input of a
+    sequence block that 23 of 26 calls wire, and twice a limit switch input that keeps TRUE; only someone who knows the machine can say if that is on purpose. `what='interlocks'` still lists every open input, now with the value it keeps.
+    *(b):* the comment stands after `//` beside the limit, also for DB members and a block's own members: 204 of 389, 165 of 279 and 177 of 297 lines have one. The planted fault 7 reads `> 6000.0 // Pressure in bar, 0 to 10`.
 - [ ] **18. Pending changes: short, and finished ones out of the way** `app` Also the staging part of *Backups: a retention rule* below (finished changes to `staging\done\`), with a test for two processes at once. Nothing is deleted.
   - **`tia_pending_changes` lists the whole day:** after a day of work it returns every change ever staged (~60 entries,
     applied, failed and discarded ones included), so the one pending change is hard to find. Default to the pending ones

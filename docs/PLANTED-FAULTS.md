@@ -59,3 +59,8 @@ The same export, with `what='odd_logic'` in `what='all'`:
 | **Missed** | 1 of 20 | 0 | |
 
 The checks were written with these faults in mind, so the new number says that they work, not that 14 of 20 faults on a real PLC are found. What they found on real PLCs is in the backlog, item 14.
+
+## Open inputs and units (2026-12-29, backlog item 17)
+
+The same export: `what='all'` now also names the release input left open (12), and `timers_and_limits` shows the limit in the wrong unit (7) as
+`"ZZ_Pressure_07" > 6000.0 // Pressure in bar, 0 to 10`. The bridge does not call that one wrong: a person has to compare.

@@ -840,12 +840,12 @@ namespace TiaMcpBridge.Tests
             var export = OfflineExports.FindOrOpen(folder);
             var rows = OfflineGlance.Rows(export);
             Assert.Equal(export.Plcs, rows.Select(r => r.Plc).Distinct());
-            Assert.All(rows, r => Assert.DoesNotContain("offline_check", r.Text));
+            Assert.All(rows, r => Assert.DoesNotContain("offline_check", r.Text)); Assert.All(rows, r => Assert.DoesNotContain("what='", r.Text));
             var first = rows.First(r => r.Plc == "PLC_Line_A");
             Assert.True(first.IsHead && first.Item == null && first.Text.StartsWith("safety blocks with an interlock, release or bypass input wired to TRUE or FALSE: ", StringComparison.Ordinal), first.Text);
             // the owner's order (2026-12-23), a reason on every head with findings, and all findings, also what what='all' cuts
             var heads = rows.Where(r => r.Plc == "PLC_Line_A" && r.IsHead).Select(r => r.Text.Substring(0, 12)).ToList();
-            Assert.Equal(new[] { "safety block", "interlock, r", "written in m", "odd logic (s", "timers and l", "never used b" }, heads.Where(h => !h.StartsWith("GRAPH", StringComparison.Ordinal)));
+            Assert.Equal(new[] { "safety block", "interlock, r", "interlock, r", "written in m", "odd logic (s", "timers and l", "never used b" }, heads.Where(h => !h.StartsWith("GRAPH", StringComparison.Ordinal)));
             Assert.All(rows.Where(r => !r.IsHead), r => Assert.DoesNotContain("… and ", r.Text));
             Assert.NotNull(rows.Single(r => r.Plc == "PLC_Line_A" && r.Text == "written in more than one place: 2").Why);
             var twice = rows.First(r => r.Text.StartsWith("\"Release\": ", StringComparison.Ordinal));
@@ -2314,7 +2314,7 @@ namespace TiaMcpBridge.Tests
                 "network 2, Valve_Box (\"Valve_4_DB\"): the input Release_Open is always FALSE (inverted at the input)",
             }, Lines("Valves_Call"));
             Assert.Equal(new[] { "line 7, \"Valve_5_DB\": the input Interlock is always TRUE" }, Lines("Valves_Text"));      // not the comment, not the assignment
-            Assert.Equal(new[] { "Valve_Box: In7 (Door bypass) not wired in 1 call (Valves_Call)" }, answer["left_open"]!.AsArray().Select(l => l!.GetValue<string>()));
+            Assert.Equal(new[] { "Valve_Box: In7 (Door bypass) not wired in 1 call, keeps FALSE; wired in 2 (Valves_Call)" }, answer["left_open"]!.AsArray().Select(l => l!.GetValue<string>()));
             Assert.Equal("1 bypass input always FALSE, so switched off: not listed.", answer["bypasses_off"]!.GetValue<string>());      // In7, a bypass by its comment
             Assert.Contains("For review only", answer["review_only"]!.GetValue<string>());
 
@@ -2324,6 +2324,50 @@ namespace TiaMcpBridge.Tests
             Assert.Equal("safety blocks with an interlock, release or bypass input wired to TRUE or FALSE: 2", all[0]);
             Assert.Contains("interlock, release, enable or bypass inputs wired to TRUE or FALSE: 4", all);
             Assert.Contains("  F_Valves (safety), network 1, Valve_Box (\"F_Valve_DB\"): the input Interlock is always TRUE", all);
+            // an open bypass that keeps FALSE is off: only counted
+            Assert.Contains("interlock, release, enable or bypass inputs not wired, though most calls wire them or they keep TRUE: none (1 more left open). offline_check what='interlocks' lists them.", all);
+
+            // a planted fault, 2026-12-28: a valve's release left open. Two other calls wire it; and In7 now keeps TRUE in the instance DB
+            var calls = Path.Combine(blocks, "Valves_Call.xml");
+            Replace(calls, Wire(22, "Release_Open"), Open(61, "Release_Open"));
+            File.WriteAllText(Path.Combine(blocks, "Valves_Call_2.xml"), Document("Valves_Call_2", "FBD", "FC", "", Network("FBD", Global(23, "Door_Closed") + ValveCall("Valve_6_DB"), Wire(23, "Interlock") + Wire(23, "Release_Open") + Wire(23, "In7"))));
+            File.WriteAllText(Path.Combine(blocks, "Valve_4_DB.xml"), "<?xml version=\"1.0\" encoding=\"utf-8\"?><Document><Engineering version=\"V20\" /><SW.Blocks.InstanceDB ID=\"0\"><AttributeList><InstanceOfName>Valve_Box</InstanceOfName>" +
+                "<Interface><Sections xmlns=\"http://www.siemens.com/automation/Openness/SW/Interface/v5\"><Section Name=\"Input\"><Member Name=\"In7\" Datatype=\"Bool\"><StartValue>true</StartValue></Member></Section></Sections></Interface>" +
+                "<Name>Valve_4_DB</Name><Number>77</Number><ProgrammingLanguage>DB</ProgrammingLanguage></AttributeList></SW.Blocks.InstanceDB></Document>");
+            OfflineExports.CloseAll();
+            Call("offline_open", new JsonObject { ["folder"] = export });
+            all = Call("offline_check", new JsonObject { ["what"] = "all" })["most_important_first"]!.AsArray().Select(l => l!.GetValue<string>()).ToList();
+            var at = all.IndexOf("interlock, release, enable or bypass inputs not wired, though most calls wire them or they keep TRUE: 2");
+            Assert.True(at > 0, string.Join("\n", all));
+            Assert.Equal(new[]
+            {
+                "  Valves_Call, network 2, Valve_Box (\"Valve_4_DB\"): the input Release_Open is not wired, keeps FALSE; 3 of its 4 calls wire it",
+                "  Valves_Call, network 2, Valve_Box (\"Valve_4_DB\"): the input In7 (Door bypass) is not wired, keeps TRUE; 3 of its 4 calls wire it",
+            }, all.Skip(at + 1).Take(2));
+        }
+
+        [Fact]
+        public void A_limit_shows_the_comment_of_what_it_is_compared_with()
+        {
+            // a planted fault, 2026-12-28: the tag's comment says bar, the code compares with 6000.0 (mbar)
+            var export = CopyFixture();
+            var plc = Path.Combine(export, "PLC_Line_A");
+            var tags = Path.Combine(plc, "PLC tags", "Outputs Line A.xml");
+            var text = File.ReadAllText(tags);
+            var end = text.LastIndexOf("</ObjectList>", StringComparison.Ordinal);
+            File.WriteAllText(tags, text.Substring(0, end) + "<SW.Tags.PlcTag ID=\"F01\" CompositionName=\"Tags\"><AttributeList><DataTypeName>Real</DataTypeName><LogicalAddress>%MD900</LogicalAddress><Name>Air_Pressure</Name></AttributeList><ObjectList>" +
+                "<MultilingualText ID=\"F02\" CompositionName=\"Comment\"><ObjectList><MultilingualTextItem ID=\"F03\" CompositionName=\"Items\"><AttributeList><Culture>en-US</Culture><Text>Air pressure in bar</Text></AttributeList></MultilingualTextItem></ObjectList></MultilingualText></ObjectList></SW.Tags.PlcTag>" + text.Substring(end));
+            File.WriteAllText(Path.Combine(plc, "Program blocks", "Limits.scl"),
+                "FUNCTION \"Limits\" : Void\nVERSION : 0.1\n   VAR_INPUT \n      Level : Real;   // Level in mm\n      Plain : Real;\n   END_VAR\nBEGIN\n   \"Ok\" := \"Air_Pressure\" > 6000.0;\n   \"Low\" := 12.5 > #Level;\n   \"High\" := #Plain > 3.0;\n   \"Slow\" := \"Tank_DB\".tank.level < 40;\nEND_FUNCTION\n");
+            File.WriteAllText(Path.Combine(plc, "Program blocks", "Tank_DB.xml"), "<?xml version=\"1.0\" encoding=\"utf-8\"?><Document><Engineering version=\"V20\" /><SW.Blocks.GlobalDB ID=\"0\"><AttributeList>" +
+                "<Interface><Sections xmlns=\"http://www.siemens.com/automation/Openness/SW/Interface/v5\"><Section Name=\"Static\"><Member Name=\"tank\" Datatype=\"Struct\"><Member Name=\"level\" Datatype=\"Int\"><Comment>" +
+                "<MultiLanguageText Lang=\"en-US\">Fill level in %</MultiLanguageText></Comment></Member></Member></Section></Sections></Interface>" +
+                "<Name>Tank_DB</Name><Number>78</Number><ProgrammingLanguage>DB</ProgrammingLanguage></AttributeList></SW.Blocks.GlobalDB></Document>");
+            Call("offline_open", new JsonObject { ["folder"] = export });
+            var answer = Call("offline_check", new JsonObject { ["what"] = "timers_and_limits" });
+            Assert.Equal(new[] { "line 8: \"Air_Pressure\" > 6000.0 // Air pressure in bar", "line 9: 12.5 > #Level // Level in mm", "line 10: #Plain > 3.0", "line 11: \"Tank_DB\".tank.level < 40 // Fill level in %" },
+                         answer["by_block"]!["Limits"]!.AsArray().Select(l => l!.GetValue<string>()));
+            Assert.Contains("does not judge", answer["comments"]!.GetValue<string>());
         }
 
         [Fact]

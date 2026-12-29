@@ -148,6 +148,56 @@ namespace TiaMcpBridge.Offline
             return answer;
         }
 
+        static readonly Regex Operand = new Regex(@"(?<own>#)?(?<path>(?:""[^""\r\n]+""|(?<=#)\w+)(?:\.(?:""[^""\r\n]+""|\w+)|\[[^\]\r\n]*\])*)", RegexOptions.Compiled);
+        static readonly ConditionalWeakTable<OfflineExport, Dictionary<string, Dictionary<string, string>>> MemberCache =
+            new ConditionalWeakTable<OfflineExport, Dictionary<string, Dictionary<string, string>>>();
+
+        /// <summary>The comments of a block's or DB's members by path ("Drive.speed"), without array indexes.</summary>
+        internal static void MemberComments(Viewer.BlockDocument doc, Dictionary<string, string> into)
+        {
+            var path = new List<string>();
+            foreach (var m in doc.Interface.Where(m => !m.IsSection && m.Depth >= 1 && m.Name != null))
+            {
+                if (path.Count >= m.Depth) path.RemoveRange(m.Depth - 1, path.Count - m.Depth + 1);
+                path.Add(m.Name);
+                if (!string.IsNullOrWhiteSpace(m.Comment)) into[string.Join(".", path)] = m.Comment;
+            }
+        }
+
+        /// <summary>
+        /// The comment of the first tag, DB member or own member (#x) a comparison names, for its unit (a planted fault, 2026-12-28:
+        /// a tag in bar compared with 6000). Null when it has none.
+        /// </summary>
+        internal static string CommentIn(string text, OfflineExport export, string plc, Dictionary<string, string> own)
+        {
+            foreach (Match m in Operand.Matches(text ?? ""))
+            {
+                var path = Regex.Replace(m.Groups["path"].Value, @"\[[^\]]*\]", "").Replace("\"", "");
+                string comment = null;
+                if (m.Groups["own"].Success) own.TryGetValue(path, out comment);
+                else if (TagsOf(export, plc).TryGetValue(path, out var tag)) comment = tag.Comment;
+                else if (path.IndexOf('.') is var dot && dot > 0) MembersOf(export, plc, path.Substring(0, dot)).TryGetValue(path.Substring(dot + 1), out comment);
+                if (string.IsNullOrWhiteSpace(comment)) continue;
+                comment = Regex.Replace(comment.Trim(), @"\s+", " ");
+                return comment.Length > MaxComment ? comment.Substring(0, MaxComment - 1) + "…" : comment;
+            }
+            return null;
+        }
+
+        static Dictionary<string, string> MembersOf(OfflineExport export, string plc, string db)
+        {
+            var perDb = MemberCache.GetValue(export, _ => new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase));
+            lock (perDb)
+            {
+                if (perDb.TryGetValue(plc + "|" + db, out var known)) return known;
+                var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var item = export.Items.FirstOrDefault(i => i.Plc == plc && (i.Type == "GlobalDB" || i.Type == "InstanceDB") && !i.IsLibraryLink && !i.Lines.HasValue && string.Equals(i.Name, db, StringComparison.OrdinalIgnoreCase));
+                try { if (item != null) MemberComments(Viewer.SimaticMl.Parse(OfflineExport.ReadText(item.FullPath)), result); }
+                catch (Exception e) when (!(e is OutOfMemoryException)) { /* no comment then; offline_open lists the file */ }
+                return perDb[plc + "|" + db] = result;
+            }
+        }
+
         static string Describe(Tag t)
         {
             var comment = t.Comment == null ? null : t.Comment.Length > MaxComment ? t.Comment.Substring(0, MaxComment - 1) + "…" : t.Comment;

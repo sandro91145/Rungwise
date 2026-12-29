@@ -61,14 +61,20 @@ namespace TiaMcpBridge.Offline
             var groups = new List<Group>();
             string Number(int n) => n == 0 ? "none" : n.ToString();
 
-            // interlocks and bypasses wired to a constant (open inputs only in the check itself)
-            var wired = OfflineInterlocks.Find(export, plc).found.Where(x => x.Listed).ToList();
+            // interlocks and bypasses wired to a constant, and open ones that stand out (the others only counted)
+            var inputs = OfflineInterlocks.Find(export, plc).found;
+            var wired = inputs.Where(x => x.Listed).ToList();
             List<string> Lines(bool safety) => wired.Where(x => x.Block.IsSafety == safety).Select(x => x.Block.Name + (safety ? " (safety)" : "") + ", " + x.Text).ToList();
             var (safe, others) = (Lines(true), Lines(false));
             groups.Add(new Group { Head = "safety blocks with an interlock, release or bypass input wired to TRUE or FALSE: " + Number(safe.Count), Rows = safe, Room = 8, See = "what='interlocks'",
                 Why = "A safety interlock fixed to TRUE never stops the machine. Check each one with the person responsible for safety." });
             groups.Add(new Group { Head = "interlock, release, enable or bypass inputs wired to TRUE or FALSE: " + Number(others.Count), Rows = others, Room = 5, See = "what='interlocks'",
                 Why = "An interlock fixed to TRUE never blocks. Check that this is on purpose." });
+            var open = inputs.Where(x => x.Text == null).ToList();
+            var openRows = open.Where(x => x.OpenToCheck).Select(x => x.Block.Name + (x.Block.IsSafety ? " (safety)" : "") + ", " + x.OpenText).ToList();
+            groups.Add(new Group { Head = "interlock, release, enable or bypass inputs not wired, though most calls wire them or they keep TRUE: " + Number(openRows.Count) +
+                                          (open.Count > openRows.Count ? " (" + (open.Count - openRows.Count) + " more left open). offline_check what='interlocks' lists them." : ""), Rows = openRows, Room = 5, See = "what='interlocks'",
+                Why = "An input nobody wired keeps its start value. Check that this is on purpose." });
 
             // the last write wins: a real fault on a machine
             var twice = WrittenTwice(export, plc, int.MaxValue, false);
