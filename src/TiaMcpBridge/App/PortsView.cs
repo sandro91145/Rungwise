@@ -229,7 +229,7 @@ namespace TiaMcpBridge.App
             go.Enabled = Partner(port) >= 0;
         }
 
-        int Partner(PortPicture port) => port?.PartnerKey == null ? -1 : names.IndexOf(port.PartnerKey.Split('/')[0]);
+        int Partner(PortPicture port) => port?.PartnerDevice == null ? -1 : names.IndexOf(port.PartnerDevice);
 
         internal void GoToPartner()
         {

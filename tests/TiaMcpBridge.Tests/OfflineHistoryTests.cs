@@ -265,6 +265,19 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_block_moved_to_another_folder_is_not_deleted_and_added_in_the_report()
+        {
+            FileIt();
+            File.Move(Path.Combine(export, Blocks, "Diagnostics", "Line_Diag.scl"), Path.Combine(export, Blocks, "Line_Diag.scl"));
+            Edit("PLC_Line_A/PLC data types/Motor_Data.xml", "<StartValue>100</StartValue>", "<StartValue>120</StartValue>");
+            Dated(new DateTime(2026, 12, 5));
+            var since = FileIt()["since_the_one_before"]!;
+            Assert.Null(since["added"]);
+            Assert.Null(since["deleted"]);
+            Assert.DoesNotContain("Line_Diag", History(("export", "latest"))["markdown"]!.GetValue<string>());
+        }
+
+        [Fact]
         public void Two_people_filing_at_once_wait_for_each_other_and_file_it_once()
         {
             FileIt();

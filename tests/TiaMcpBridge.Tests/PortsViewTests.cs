@@ -54,8 +54,8 @@ namespace TiaMcpBridge.Tests
 
             void Link(string a, int pa, string b, int pb)
             {
-                Port(a, pa).Partner = b + ", P" + pb + " (Port_" + pb + ")"; Port(a, pa).PartnerKey = Port(b, pb).Key;
-                Port(b, pb).Partner = a + ", P" + pa + " (Port_" + pa + ")"; Port(b, pb).PartnerKey = Port(a, pa).Key;
+                Port(a, pa).Partner = b + ", P" + pb + " (Port_" + pb + ")"; Port(a, pa).PartnerKey = Port(b, pb).Key; Port(a, pa).PartnerDevice = b;
+                Port(b, pb).Partner = a + ", P" + pa + " (Port_" + pa + ")"; Port(b, pb).PartnerKey = Port(a, pa).Key; Port(b, pb).PartnerDevice = a;
             }
 
             public PortsView View() => new PortsView("Plant", Devices.Select(d => d.Name).ToList(), (index, done, failed) =>

@@ -33,7 +33,7 @@ namespace TiaMcpBridge.Tia
             public readonly List<(string kind, string text)> Check = new List<(string, string)>();
         }
 
-        internal sealed class Partner { public string Text, Path, Speed; }
+        internal sealed class Partner { public string Text, Path, Station, Speed; }
 
         public static Dictionary<string, object> List(TiaSession session, string station, bool onlyToCheck, int? from, int? limit)
         {
@@ -209,10 +209,11 @@ namespace TiaMcpBridge.Tia
                 // the partner is a port again; the device item it belongs to is its parent
                 var at = Late.TryGet(other, "Parent");
                 var where = at == null ? "" : Safety.PathOf(at);
-                var name = where.Split('/')[0];
+                var name = at == null ? "" : Safety.StationOf(at);
                 port.Partners.Add(new Partner
                 {
                     Path = where,
+                    Station = name,
                     Text = name.Length == 0 ? "a port whose station is not available" : name + ", " + PortName(at),
                     Speed = Hardware.Text(other, "TransmissionRateAndDuplex"),
                 });

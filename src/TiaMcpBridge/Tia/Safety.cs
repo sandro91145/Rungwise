@@ -440,7 +440,12 @@ namespace TiaMcpBridge.Tia
         }
 
         /// <summary>Names from the device down to this item, to recognise the same item behind two Openness objects.</summary>
-        internal static string PathOf(object item)
+        internal static string PathOf(object item) => string.Join("/", NamesTo(item));
+
+        /// <summary>The station an item is in. Not the path up to its first "/": TIA Portal itself names one "S71500/ET200MP station_1".</summary>
+        internal static string StationOf(object item) => NamesTo(item).FirstOrDefault() ?? "";
+
+        static List<string> NamesTo(object item)
         {
             var names = new List<string>();
             for (var x = item; x != null && names.Count < 12; x = Late.TryGet(x, "Parent"))
@@ -451,7 +456,7 @@ namespace TiaMcpBridge.Tia
                 if (Late.Has(x, "DeviceItems") && !Late.Has(x, "PositionNumber")) break;   // the device itself
             }
             names.Reverse();
-            return string.Join("/", names);
+            return names;
         }
 
         static readonly string[] FParameters = { "Failsafe_FDestinationAddress", "Failsafe_FSourceAddress" };

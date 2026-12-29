@@ -27,7 +27,7 @@ namespace TiaMcpBridge.Viewer
         public string Partner;
         public bool Off, Check;
         /// <summary>For the settings beside the drawing: "X1, P1R (Port_1)", where the partner is, what to check, and each setting in words.</summary>
-        public string Title, PartnerKey;
+        public string Title, PartnerKey, PartnerDevice;
         public List<string> Checks = new List<string>();
         public readonly List<(string name, string value)> Settings = new List<(string, string)>();
 

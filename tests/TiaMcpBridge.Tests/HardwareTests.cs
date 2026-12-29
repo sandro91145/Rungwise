@@ -363,6 +363,18 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_partner_whose_station_name_has_a_slash_is_named_in_full()
+        {
+            // TIA Portal's own name for a new S7-1500 station
+            Connect(Ports("S71500/ET200MP station_1", 1)[0], Ports("Switch_B", 1)[0]);
+            var row = PortList("{\"station\":\"Switch_B\"}")["ports"]![0]!;
+            Assert.Equal("S71500/ET200MP station_1, P1 (Port_1)", Assert.Single(row["connected_to"]!.AsArray())!.GetValue<string>());
+            var stations = PortPictures.Stations(session);
+            var port = Assert.Single(PortPictures.Read(stations.First(s => s.name == "Switch_B").device).Ports);
+            Assert.Contains(port.PartnerDevice, stations.Select(s => s.name));
+        }
+
+        [Fact]
         public void The_rail_is_not_drawn_as_a_module()
         {
             Assert.True(PortPictures.IsRail(new Hardware.Module { Item = Item("Rail_0", "OrderNumber:6ES7 590-1AF30-0AA0", 0) }));

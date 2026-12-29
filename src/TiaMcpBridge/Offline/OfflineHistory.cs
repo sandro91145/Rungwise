@@ -207,12 +207,12 @@ namespace TiaMcpBridge.Offline
                 for (var i = 0; i < files.Count; i++)
                 {
                     if (i % 50 == 0) JobProgress.Set("Copying the export into the history: file " + (i + 1) + " of " + files.Count);
-                    var to = Path.Combine(temp, files[i].to.Replace('/', '\\'));
+                    var to = Path.Combine(temp, files[i].to.Replace('/', Path.DirectorySeparatorChar));
                     Directory.CreateDirectory(OfflineExport.Io(Path.GetDirectoryName(to)));
                     System.IO.File.Copy(OfflineExport.Io(files[i].from), OfflineExport.Io(to));
                     filed.Bytes += new FileInfo(OfflineExport.Io(to)).Length;
                 }
-                if (HashOf(files.Select(f => (Path.Combine(temp, f.to.Replace('/', '\\')), f.to)), "Checking the copy") != filed.Hash)
+                if (HashOf(files.Select(f => (Path.Combine(temp, f.to.Replace('/', Path.DirectorySeparatorChar)), f.to)), "Checking the copy") != filed.Hash)
                     throw new UserError(HashOf(files.Select(f => (f.from, f.to)), "Checking the export") != filed.Hash
                         ? "The export changed while it was copied: wait until TIA Portal has finished, then file it again. Nothing was filed."
                         : "The copy in the history is not the same as the export: the disk or the network drive may be failing. Nothing was filed; try again.");
@@ -282,7 +282,7 @@ namespace TiaMcpBridge.Offline
         }
 
         static bool Inside(string folder, string other) =>
-            (folder.TrimEnd('\\') + "\\").StartsWith(other.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+            (folder.TrimEnd('\\', '/') + Path.DirectorySeparatorChar).StartsWith(other.TrimEnd('\\', '/') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
         static void Save(Filed f)
         {
@@ -514,7 +514,8 @@ namespace TiaMcpBridge.Offline
             var (before, now) = (all[at - 1], all[at]);
             return OfflineExports.KeepingOpen(() =>
             {
-                var brief = OfflineCompare.Compare(before.Folder, now.Folder, before.Plc, now.Plc, null, null, brief: true);
+                // by name, as the history counts: a block moved to another folder is not removed
+                var brief = OfflineCompare.Compare(before.Folder, now.Folder, before.Plc, now.Plc, null, "name", brief: true);
                 var answer = OfflineReport.OfCompare(brief, before.Folder, now.Folder);
                 answer["left"] = before.Folder;
                 answer["right"] = now.Folder;

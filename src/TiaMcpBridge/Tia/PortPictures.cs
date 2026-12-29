@@ -71,6 +71,7 @@ namespace TiaMcpBridge.Tia
                 Title = (port.Interface == null ? "" : port.Interface + ", ") + port.Name,
                 Partner = port.Partners.Count == 0 ? null : string.Join("; ", port.Partners.Select(p => p.Text)),
                 PartnerKey = port.Partners.Count == 0 ? null : port.Partners[0].Path,
+                PartnerDevice = port.Partners.Count == 0 ? null : port.Partners[0].Station,
                 Off = port.On == false,
                 Check = port.Check.Count > 0,
                 Checks = port.Check.Select(c => char.ToUpperInvariant(c.text[0]) + c.text.Substring(1) + ".").ToList(),
