@@ -120,7 +120,9 @@ namespace TiaMcpBridge.Tia
         {
             foreach (var (attribute, name) in Settings)
             {
-                var value = Hardware.Text(port.Service, attribute);
+                // a fibre port nobody ever touched answers a cable too ("FO_Standard_Cable_GP_50"), and nothing tells it from a chosen one; TIA Portal shows
+                // a cable only with a partner (V20, tools/HwProbe cables, 2026-12-29, bug 171)
+                var value = attribute == "CableName" && port.Partners.Count == 0 ? null : Hardware.Text(port.Service, attribute);
                 yield return (name, value == null ? null : value == "True" ? true : value == "False" ? false : attribute == "TransmissionRateAndDuplex" ? Speed(value) : (object)Words(value));
             }
         }

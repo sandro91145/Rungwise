@@ -374,6 +374,23 @@ namespace TiaMcpBridge.Tests
         [InlineData(null, "not available")]
         public void Speeds_are_said_in_words(string? value, string words) => Assert.Equal(words, TiaMcpBridge.Tia.Ports.Speed(value!));
 
+        /// <summary>A fibre port that nobody touched answers a cable, and TIA Portal shows none without a partner (V20, bug 171).</summary>
+        [Fact]
+        public void A_cable_is_named_only_where_the_port_has_a_partner()
+        {
+            var fibre = new (string, object)[] { ("MediumAttachmentType", "FiberOptic"), ("CableName", "FO_Standard_Cable_GP_50") };
+            var a = Ports("Switch_A", 2, true, fibre);
+            Connect(a[0], Ports("Switch_B", 1, true, fibre)[0]);
+            var rows = PortList("{\"station\":\"Switch_A\"}")["ports"]!.AsArray();
+            Assert.Contains("GP", rows[0]!["cable"]!.GetValue<string>());
+            Assert.Null(rows[1]!["cable"]);
+            Assert.Contains("cable", rows[1]!["not_available"]!.AsArray().Select(x => x!.GetValue<string>()));
+            Assert.Equal("fibre", rows[1]!["medium"]!.GetValue<string>());
+            var picture = PortPictures.Read(PortPictures.Stations(session).First(s => s.name == "Switch_A").device);
+            Assert.Contains(("Cable", "not available"), picture.Ports[1].Settings);
+            Assert.DoesNotContain(("Cable", "not available"), picture.Ports[0].Settings);
+        }
+
         [Fact]
         public void The_app_gets_the_same_ports_as_plain_data()
         {
