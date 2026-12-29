@@ -307,7 +307,10 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* GSD devices without an order number, modules without addresses, sub-slots, a device in no IO system, two devices with the same IP address (say so), devices TIA Portal shows as "ungrouped". An attribute that is missing is "not available", never empty without a word.
   - *Done when:* Compared by hand with TIA Portal's device view for one PLC station, one I/O station and one GSD device; times for the short list and the full one on 69 devices are here; the answer stays small enough for one reply or is cut with a clear note.
   - *Not in it:* Online data (what is really plugged in), diagnostics, and any change; that is item 26.
-  *Progress (2026-12-29):* `tia_list_hardware` is written and tested on made-up stations (`HardwareTests`), after `HwProbe show` had shown what V20 answers. Still to do: compare with TIA Portal by hand (PLC, I/O station, GSD device) and the times on 69 devices.
+  *Result (2026-12-29, V20, Line1 with 69 devices, second time each):* short list 4.0 s (6.7 KB), the PLC station 4.1 s, one I/O station 0.7 s, one GSD device 0.5 s, all modules 11.8 s for the first page (41 stations, 126 of 293 modules,
+  cut at a whole station with "go on with from=42"), network 12.8 s (71 interfaces, 17 KB). The PLC, an I/O station, a GSD device and a reader whose addresses hang below its rack give the same order numbers, firmware, addresses, IP and
+  device numbers as `HwProbe show` read from the project. That is the same programming interface, not the device view: **still to do is one look by hand** (*Needs the owner*). To make room for the tool in the list of all tools (limit 35,000
+  characters) some argument texts of other tools were shortened.
 - [ ] **28. Ports: list and checks, read only** `hardware` `only reads` (the owner, 2026-12-29; comes right after 15 and shares its walk through the hardware.)
   - **`tia_list_ports`:** one row per PROFINET port: device, interface, port, partner ports (`NetworkPort.ConnectedPorts`), and the
     attributes the port really has: `PortActivation`, `TransmissionRateAndDuplex`, `TransmissionRateAutoNegotiation`,
@@ -665,6 +668,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 04:40 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvD\TiaMcpBridge\TiaMcpBridge.exe` · commit 3726d15 (v0.15.0-rc.2-56-g3726d15)
 - 2026-12-29 05:13 UTC · V20 Whitelist added, V21 AllowList added · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 89d9a85 (v0.15.0-rc.2-60-g89d9a85)
 - 2026-12-29 05:26 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvE\TiaMcpBridge\TiaMcpBridge.exe` · commit 8a19d72 (v0.15.0-rc.2-62-g8a19d72)
+- 2026-12-29 05:34 UTC · V20 Whitelist **removed** Entry (15) (hash BZN3KpII...), V21 AllowList **removed** Entry (5) (hash BZN3KpII...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvE\TiaMcpBridge\TiaMcpBridge.exe`
+- 2026-12-29 05:34 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvF\TiaMcpBridge\TiaMcpBridge.exe` · commit e87467f (v0.15.0-rc.2-63-ge87467f)
 
 ## Questions for the reviewer
 
@@ -681,13 +686,15 @@ before each item, act on the answers and delete answered questions once done. Cl
   *Measured 2026-12-24:* both side by side took 7½ to 9 minutes before, 5 minutes after (836 and 853 tests).
 - [x] **Switch on the loop that starts by itself**: installed and ON since 2026-12-23 22:19 UTC; it opened its first session itself at 22:34. It waited until
   the last session the owner had started was closed, as it should. Not tried yet: the OFF shortcut.
+- [ ] **One look at the device view, 3 minutes** (2026-12-29, item 15): ask Claude "which modules are in station X?" for a PLC, an I/O station and a GSD device (a robot, for example), and compare the answer with TIA Portal's
+  device view: order number, firmware, I/O addresses, IP address. Any project will do. Tell the session what differs, or that all is the same; then item 15 is done.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
 - [x] **A small test disk, 2 minutes, as an administrator** (the owner, 2026-12-29 03:43 UTC: "disk is there") (2026-12-29, batch 3 item 10): PowerShell as administrator on the VM, these lines (a 64 MB disk `T:` in one file, nothing else is touched):
   *Finished 2026-12-29:* after the next restart of Windows `C:\Projects\ZZ_Small_Test.vhdx` can be deleted (detaching it before needs an administrator). Until then `T:` holds only the test's own files.
   `'create vdisk file=C:\Projects\ZZ_Small_Test.vhdx maximum=64 type=fixed','select vdisk file=C:\Projects\ZZ_Small_Test.vhdx','attach vdisk','create partition primary','format fs=ntfs quick label=ZZ_Small','assign letter=T' | Set-Content $env:TEMP\zz-small.txt -Encoding ascii; diskpart /s $env:TEMP\zz-small.txt`
   The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-3726d15` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-e87467f` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.

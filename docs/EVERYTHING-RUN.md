@@ -35,6 +35,7 @@ finding as a new open item. A finding in a release that `main` already fixes is 
 | `tia_connect mode=start with_ui=true` | `started by the bridge`, the Openness version, no project (may go to the background: follow with `tia_status wait_seconds=40`) |
 | `tia_open_project path=<copy>` | the project, opened with the remembered log on and no window (log line *Logged on ... as*) |
 | `tia_list_processes`, `tia_project_info`, `tia_list_plcs` | the one TIA Portal; the project with its file times; one PLC, a 1517F |
+| `tia_list_hardware`, then `station=<the PLC>`, `what=network` | the stations with their number of modules; the CPU with order number, firmware and `fail_safe`; each interface with IP address and IO system |
 | `tia_list_blocks name_contains=ZZ_` | 0 blocks (nothing from an earlier round) |
 | `tia_list_blocks`, `tia_list_tags` | counts by type and language, folders; the tag tables with counts |
 | `tia_read_block name=Main` | too big: points to `tia_read_networks` |
