@@ -949,14 +949,14 @@ END_FUNCTION_BLOCK
                 Assert.Contains("PLC_1", first["plc"]!.GetValue<string>());
                 Assert.Contains("2 others", first["plcs_not_looked_for"]!.GetValue<string>());         // said, not hidden
                 var few = asked;
-                Assert.Equal(6, few);                                                                 // two devices of three items
+                Assert.Equal(1, few);                                                                 // two devices of three items, one of them a CPU
                 Call("tia_list_blocks", new JsonObject());
                 Assert.Equal(few, asked);                                                             // remembered
 
                 var other = Call("tia_list_blocks", new JsonObject { ["plc"] = "PLC_2" })!;            // a name not found there: everywhere
                 Assert.Contains("PLC_2", other["plc"]!.GetValue<string>());
                 Assert.Null(other["plcs_not_looked_for"]);
-                Assert.Equal(12, asked);                                                              // the rest, once
+                Assert.Equal(2, asked);                                                               // the CPU among the rest, once
             }
             finally { Siemens.Engineering.FakeHooks.SoftwareAsked = null; }
 
@@ -976,6 +976,33 @@ END_FUNCTION_BLOCK
             (error, text) = CallRaw("tia_compile", new JsonObject());                                   // not a write tool, but it changes the project
             Assert.True(error);
             Assert.Contains("PLC_4", text);
+        }
+
+        [Theory]
+        [InlineData("CPU", 1, 1)]
+        [InlineData("None", 1, 3)]             // said to be no CPU, but no other PLC is there: every item is asked
+        [InlineData("HM", 1, 3)]
+        [InlineData("SomethingNew", 1, 1)]     // not known here: asked
+        [InlineData("", 1, 1)]
+        public void Only_the_CPUs_are_asked_for_a_PLC_and_all_items_when_none_has_one(string classification, int plcs, int questions)
+        {
+            ConnectWithPlc();
+            var item = ((Siemens.Engineering.Project)session.Project).Devices.Single().DeviceItems.SelectMany(x => x.DeviceItems).Single(x => x.Classification == "CPU");
+            item.Classification = classification;
+            foreach (var reads in new[] { false, true })                 // a read looks at some devices first, then at all
+            {
+                session.GetType().GetMethod("ForgetPlcs", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(session, null);
+                var asked = 0;
+                Siemens.Engineering.FakeHooks.SoftwareAsked = () => asked++;
+                TiaSession.OnlyReads = reads;
+                try
+                {
+                    Assert.Equal("PLC_1", session.ResolvePlc(null).Name);
+                    Assert.Equal(plcs, session.Plcs.Count);
+                    Assert.Equal(questions, asked);
+                }
+                finally { Siemens.Engineering.FakeHooks.SoftwareAsked = null; TiaSession.OnlyReads = false; }
+            }
         }
 
         [Fact]

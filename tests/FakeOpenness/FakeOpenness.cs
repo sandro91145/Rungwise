@@ -417,7 +417,9 @@ namespace Siemens.Engineering.HW
         public bool IsBuiltIn { get; set; }
         public bool IsPlugged { get; set; } = true;
         public int PositionNumber { get; set; }
-        public string Classification { get; set; } = "None";
+        // as seen on V20 (tools/HwProbe kinds, 2026-12-29): every item with PLC software is a CPU
+        string classification;
+        public string Classification { get => classification ?? (Software is Siemens.Engineering.SW.PlcSoftware ? "CPU" : "None"); set => classification = value; }
         public NetworkInterface Interface { get; set; }
         public NetworkPort Port { get; set; }
         /// <summary>Tests: the item or device this one is in.</summary>

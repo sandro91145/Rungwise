@@ -697,6 +697,7 @@ namespace TiaMcpBridge.Tia
                 if (plcs != null) return plcs;
                 plcs = Phases.Timed("find the PLCs (once per project)", () => DiscoverPlcs(p, all: true));
                 lookedAt.Clear();
+                notAsked.Clear();
                 devicesLeft = 0;
                 return plcs;
             }
@@ -706,7 +707,17 @@ namespace TiaMcpBridge.Tia
         readonly Dictionary<object, List<PlcRef>> lookedAt = new Dictionary<object, List<PlcRef>>();
         int devicesLeft;
 
-        void ForgetPlcs() { plcs = null; lookedAt.Clear(); devicesLeft = 0; }
+        // items TIA Portal itself calls something else than a CPU: asked for PLC software only when no CPU has any
+        readonly List<(object device, object item)> notAsked = new List<(object, object)>();
+
+        void ForgetPlcs() { plcs = null; lookedAt.Clear(); notAsked.Clear(); devicesLeft = 0; }
+
+        /// <summary>
+        /// Asking an item for its PLC software costs four times as much as its Classification (Line1, 1,005 items: 4.3 and 1.0 s, 2026-12-29).
+        /// On 16 kinds of station (S7-300 to S7-1500, ET 200SP, redundant pairs, software and open controllers, panels; tools/HwProbe kinds) every item with
+        /// PLC software is classified CPU. An answer not known here, or none, counts as "can".
+        /// </summary>
+        static bool IsNoCpu(object item) => Late.Str(item, "Classification") is string c && (c == "None" || c == "HM");
 
         /// <summary>
         /// Set for the time of a tool call that only reads: it may work with the PLCs in the devices that can hold one. The other devices
@@ -825,25 +836,33 @@ namespace TiaMcpBridge.Tia
                 var here = new List<PlcRef>();
                 foreach (var item in Phases.Timed("PLCs: device items", () => AllItems(Late.TryGet(device, "DeviceItems")).ToList()))
                 {
-                    var container = Phases.Timed("PLCs: software container", () => Late.GetService(item, OpennessNames.SoftwareContainer));
-                    var software = Phases.Timed("PLCs: software", () => Late.TryGet(container, "Software"));
-                    if (software == null || !Late.Has(software, "BlockGroup")) continue; // only PLC software (not HMI)
-                    here.Add(new PlcRef
-                    {
-                        DeviceName = Late.Str(device, "Name"),
-                        ItemName = Late.Str(item, "Name"),
-                        Name = Late.Str(software, "Name"),
-                        Software = software,
-                        DeviceItem = item,
-                        Project = projectName,
-                        ProjectPath = projectPath,
-                    });
+                    if (Phases.Timed("PLCs: classification", () => IsNoCpu(item))) { notAsked.Add((device, item)); continue; }
+                    if (PlcIn(device, item) is PlcRef plc) here.Add(plc);
                 }
                 result.AddRange(here);
                 if (!all) lookedAt[device] = here;
             }
+            // no PLC at all is an answer that must be right: then every item is asked, as before
+            if (all && result.Count == 0) result.AddRange(notAsked.Select(n => PlcIn(n.device, n.item)).Where(p => p != null));
             JobProgress.Restore(progressBefore);   // the call goes on with something else
             return result;
+
+            PlcRef PlcIn(object device, object item)
+            {
+                var container = Phases.Timed("PLCs: software container", () => Late.GetService(item, OpennessNames.SoftwareContainer));
+                var software = Phases.Timed("PLCs: software", () => Late.TryGet(container, "Software"));
+                if (software == null || !Late.Has(software, "BlockGroup")) return null; // only PLC software (not HMI)
+                return new PlcRef
+                {
+                    DeviceName = Late.Str(device, "Name"),
+                    ItemName = Late.Str(item, "Name"),
+                    Name = Late.Str(software, "Name"),
+                    Software = software,
+                    DeviceItem = item,
+                    Project = projectName,
+                    ProjectPath = projectPath,
+                };
+            }
         }
 
         internal static IEnumerable<object> AllDevicesOf(object project)
