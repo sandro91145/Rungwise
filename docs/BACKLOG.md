@@ -786,7 +786,7 @@ They were written from the desk: where the project or TIA Portal shows something
     |---|---|---|---|---|
     | TN 197330 with 8110370 | Festo | manual fig. 1, data sheet, two photos from the owner; 2026-12-29 | all | drawn, compared, shown |
     | 55516 | Murrelektronik | the maker's product PDF (`shop.murrelektronik.com`, *outputSpecSheet*): photo and dimension drawing of this number; 2026-12-29 | 225 x 63 x 42 mm; from one end: two small push-pull sockets side by side (network, XF1 and XF2), two large ones (power, XD1 and XD2), a band of lamps, eight M12 in two rows of four (X0 to X7; X6 and X7 IO-Link) | waits: which socket is XF1, and the order of X0 to X7 (*Needs the owner*) |
-    | 6GT2 811-6CA10-0AA0 | Siemens | Getting Started C79000-G8976-C376 (`cache.industry.siemens.com`, 109478568), data sheet at a distributor; 2026-12-29 | connectors in one row: 12-pin M12, 8-pin M12 (power), two 4-pin M12 (network) | sources found, front view and size still to be read |
+    | 6GT2 811-6CA10-0AA0 | Siemens | Getting Started C79000-G8976-C376 (`cache.industry.siemens.com`, 109478568), data sheet at a distributor; 2026-12-29; System Manual 03/2021, page 187 and figure 5-49 | 258 x 258 mm; on the lower side, from the left: X10 DI/DQ (12-pin), X80 24 V (8-pin), X1 P1 and X1 P2 (4-pin M12) | drawn, compared with the figure and the photo; to be shown with the next group |
 
     Mouser's document server and the pages of Murrelektronik's shop refuse automated visits; the shop's product PDFs do not.
   - Look up each order number in a browser, in the maker's own catalogue, and use its picture and dimension drawing as the model for our drawing. The page must show exactly that order number; write its address and the day into the drawing's data.

@@ -108,6 +108,29 @@ namespace TiaMcpBridge.Viewer
                     Mark.Line(25, 44.3f, 25, 98),
                 },
             },
+            new DeviceShape
+            {
+                // RFID reader RF685R, 258 x 258 mm; all its radio variants (-0AA0, -1AA0, -2AA0, -4AA0) have the one figure. The connectors are on its lower side, drawn below the front
+                Article = "6GT2 811-6CA10", Words = "RFID reader RF685R", Kind = DeviceKind.Other, Scale = 1.6f, Width = 258 * 1.6f, Height = 336 * 1.6f,
+                Source = "Siemens, SIMATIC RF600 System Manual 03/2021, page 187 and figure 5-49 (https://cache.industry.siemens.com/dl/files/324/109794324/att_1057209/v1/SYH_RF600_76_en-US.pdf); data sheet 6GT2811-6CA10-0AA0 with a photo; Getting Started C79000-G8976-C376; all 2026-12-29",
+                Spots = new List<PortSpot>
+                {
+                    new PortSpot { Port = "P1", Printed = "X1 P1", Round = true, Box = new Box(130, 264, 44, 68), Socket = new Box(140, 303, 24, 24) },
+                    new PortSpot { Port = "P2", Printed = "X1 P2", Round = true, Box = new Box(176, 264, 44, 68), Socket = new Box(186, 303, 24, 24) },
+                },
+                Marks = new List<Mark>
+                {
+                    Mark.Line(0, 0, 50, 49), Mark.Line(258, 0, 206, 49), Mark.Line(0, 258, 50, 206), Mark.Line(258, 258, 206, 206),
+                    Mark.Line(50, 49, 206, 49), Mark.Line(50, 206, 206, 206), Mark.Line(50, 49, 50, 206), Mark.Line(206, 49, 206, 206),
+                    Mark.Panel(94, 53, 68, 149),
+                    Mark.Led(104, 128, "", true), Mark.Led(110, 128, "", true), Mark.Led(116, 128, "", true), Mark.Led(122, 128, "", true), Mark.Led(128, 128, "", true),
+                    Mark.Led(134, 128, "", true), Mark.Led(140, 128, "", true), Mark.Led(146, 128, "", true), Mark.Led(152, 128, "", true),
+                    Mark.Label(94, 172, 68, 14, "RF685R"),
+                    Mark.Line(0, 258, 258, 258), Mark.Label(2, 260, 124, 12, "lower side of the reader:"),
+                    Mark.Label(38, 280, 46, 14, "X10 DI/DQ"), Mark.Round(61, 315, 14),                       // digital inputs and outputs, 12-pin
+                    Mark.Label(84, 280, 44, 14, "X80 24 V"), Mark.Round(106, 315, 12),                       // power, 8-pin
+                },
+            },
         };
 
         public static DeviceShape For(DevicePicture device) =>
@@ -121,6 +144,8 @@ namespace TiaMcpBridge.Viewer
         /// <summary>"P1": the project says "P1R (Port 1)", or "X1 P1R" when there are several interfaces.</summary>
         public string Port, Printed;
         public Box Box, Socket;
+        /// <summary>A round M12 socket; otherwise a push-pull one.</summary>
+        public bool Round;
 
         public bool Is(PortPicture port)
         {
@@ -129,7 +154,7 @@ namespace TiaMcpBridge.Viewer
         }
     }
 
-    internal enum MarkKind { Screw, Round, Led, Panel, Switches, Line }
+    internal enum MarkKind { Screw, Round, Led, Panel, Switches, Line, Label }
 
     /// <summary>Something on the front that is no port, so that the person recognises the device.</summary>
     internal sealed class Mark
@@ -144,6 +169,7 @@ namespace TiaMcpBridge.Viewer
         public static Mark Screw(float x, float y) => Around(MarkKind.Screw, x, y, 2.8f);
         public static Mark Round(float x, float y, float r) => Around(MarkKind.Round, x, y, r);
         public static Mark Led(float x, float y, string text, bool right) { var m = Around(MarkKind.Led, x, y, 1.2f); m.Text = text; m.TextRight = right; return m; }
+        public static Mark Label(float x, float y, float w, float h, string text) => new Mark { Kind = MarkKind.Label, Box = new Box(x, y, w, h), Text = text };
         public static Mark Panel(float x, float y, float w, float h) => new Mark { Kind = MarkKind.Panel, Box = new Box(x, y, w, h) };
         public static Mark Switches(float x, float y, float w, float h, int count) => new Mark { Kind = MarkKind.Switches, Box = new Box(x, y, w, h), Count = count };
         public static Mark Line(float x, float y, float x2, float y2) => new Mark { Kind = MarkKind.Line, Box = new Box(x, y, x2 - x, y2 - y) };

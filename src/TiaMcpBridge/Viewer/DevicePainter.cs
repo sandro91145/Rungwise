@@ -76,7 +76,7 @@ namespace TiaMcpBridge.Viewer
                         if (port.IoLink) { Round(g, port, box, p, port == selected, focused, ink, label, centre); continue; }
                         var spot = layout.Shape.Spots?.Find(s => s.Is(port));
                         if (spot == null) Port(g, port, box, p, port == selected, focused, ink, label, centre);
-                        else PortOnFront(g, port, box, layout.OnFront(spot.Socket), spot.Printed, p, port == selected, focused, ink, plate, edge, label, small, centre);
+                        else PortOnFront(g, port, box, layout.OnFront(spot.Socket), spot, p, port == selected, focused, ink, plate, edge, label, small, centre);
                     }
                 }
             }
@@ -186,6 +186,9 @@ namespace TiaMcpBridge.Viewer
                         using (var beside = new StringFormat(centre) { Alignment = mark.TextRight ? StringAlignment.Near : StringAlignment.Far, Trimming = StringTrimming.None })
                             g.DrawString(mark.Text, tiny, ink, mark.TextRight ? Rect(b.Right + 1, b.Y - 4, 30, b.H + 8) : Rect(b.X - 31, b.Y - 4, 30, b.H + 8), beside);
                         break;
+                    case MarkKind.Label:
+                        using (var words = Font(11, FontStyle.Regular)) g.DrawString(mark.Text, words, ink, r, centre);
+                        break;
                     case MarkKind.Switches:
                         g.FillRectangle(dark, r);
                         for (var i = 0; i < mark.Count; i++) g.FillRectangle(fill, b.X + (i + .25f) * b.W / mark.Count, b.Y + b.H * .45f, b.W / mark.Count / 2, b.H * .4f);
@@ -193,8 +196,8 @@ namespace TiaMcpBridge.Viewer
                 }
         }
 
-        /// <summary>A push-pull socket at its place on the device: the raised, sloping housing, its metal flange with two screws, the RJ45 in it (after the owner's photos of 8110370). The same words and marks as on the general shapes.</summary>
-        static void PortOnFront(Graphics g, PortPicture port, Box box, Box s, string printed, Palette p, bool selected, bool focused, Color ink, Color plate, Color edge, Font font, Font small, StringFormat centre)
+        /// <summary>A port at its place on the device. A push-pull socket: the raised, sloping housing, its metal flange with two screws, the RJ45 in it (after the owner's photos of 8110370). The same words and marks as on the general shapes.</summary>
+        static void PortOnFront(Graphics g, PortPicture port, Box box, Box s, PortSpot spot, Palette p, bool selected, bool focused, Color ink, Color plate, Color edge, Font font, Font small, StringFormat centre)
         {
             if (selected)
             {
@@ -208,8 +211,29 @@ namespace TiaMcpBridge.Viewer
             using (var brush = new SolidBrush(ink))
             {
                 g.DrawString(port.Label, font, brush, Rect(box.X + 2, box.Y + 8, box.W - 4, 20), centre);
-                g.DrawString(printed, small, brush, Rect(box.X + 2, box.Y + 27, box.W - 4, 16), centre);
+                g.DrawString(spot.Printed, small, brush, Rect(box.X + 2, box.Y + 27, box.W - 4, 16), centre);
             }
+            if (spot.Round) RoundSocket(g, port, s, font, plate, edge, centre);
+            else PushPull(g, port, s, font, plate, edge, centre);
+            if (!port.Check) return;
+            using (var red = new SolidBrush(C(0xC91C10))) g.FillEllipse(red, s.Right - 14, s.Y - 12, 22, 22);
+            using (var white = new SolidBrush(Color.White)) g.DrawString("!", font, white, Rect(s.Right - 14, s.Y - 12, 22, 22), centre);
+        }
+
+        /// <summary>A network port on an M12 socket: with a partner a green plug in it, free the four pins, "off" in words.</summary>
+        static void RoundSocket(Graphics g, PortPicture port, Box s, Font font, Color plate, Color edge, StringFormat centre)
+        {
+            using (var ring = new SolidBrush(plate)) g.FillEllipse(ring, s.X, s.Y, s.W, s.H);
+            using (var line = new Pen(edge, 1.2f)) g.DrawEllipse(line, s.X, s.Y, s.W, s.H);
+            using (var fill = new SolidBrush(port.Partner != null && !port.Off ? C(0x0E8A57) : C(0x20262B)))
+                g.FillEllipse(fill, s.X + s.W * .14f, s.Y + s.H * .14f, s.W * .72f, s.H * .72f);
+            using (var white = new SolidBrush(Color.White))
+                if (port.Off) g.DrawString("off", font, white, Rect(s.X - 4, s.Y, s.W + 8, s.H), centre);
+                else foreach (var (x, y) in new[] { (.4f, .4f), (.6f, .4f), (.4f, .6f), (.6f, .6f) }) g.FillEllipse(white, s.X + s.W * x - 2, s.Y + s.H * y - 2, 4, 4);
+        }
+
+        static void PushPull(Graphics g, PortPicture port, Box s, Font font, Color plate, Color edge, StringFormat centre)
+        {
             float cx = s.X + s.W / 2;
             using (var line = new Pen(edge, 1.2f))
             using (var body = new SolidBrush(plate))
@@ -241,9 +265,6 @@ namespace TiaMcpBridge.Viewer
                 using (var empty = new SolidBrush(C(0x0A0C0E))) g.FillPolygon(empty, hole);
                 using (var rim = new Pen(C(0x66727B), 1)) g.DrawPolygon(rim, hole);
             }
-            if (!port.Check) return;
-            using (var red = new SolidBrush(C(0xC91C10))) g.FillEllipse(red, s.Right - 14, s.Y - 12, 22, 22);
-            using (var white = new SolidBrush(Color.White)) g.DrawString("!", font, white, Rect(s.Right - 14, s.Y - 12, 22, 22), centre);
         }
 
         /// <summary>In units of the drawing (pixels at 100 %), whatever the screen's DPI: the whole picture is scaled at once.</summary>

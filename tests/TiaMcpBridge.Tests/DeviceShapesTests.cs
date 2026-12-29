@@ -180,6 +180,33 @@ namespace TiaMcpBridge.Tests
                     }
         }
 
+        [Theory]
+        [InlineData("6GT2 811-6CA10-0AA0", true)]
+        [InlineData("6GT2 811-6CA10-1AA0", true)]
+        [InlineData("6GT2 811-6AA10-0AA0", false)]
+        public void The_reader_is_drawn_for_its_own_order_numbers_only(string article, bool drawn)
+        {
+            var device = new DevicePicture { Name = "Reader_1", Article = article };
+            device.Ports.Add(new PortPicture { Key = "1", Label = "P1R", Partner = "Switch_1, P3" });
+            device.Ports.Add(new PortPicture { Key = "2", Label = "P2R" });
+            var layout = DeviceLayout.Of(device);
+            Assert.Equal(drawn, layout.Shape.Spots != null);
+            if (!drawn) return;
+            Assert.True(layout.Ports[0].box.X < layout.Ports[1].box.X, "seen from the front P1 is left of P2 (System Manual, page 187)");
+            Assert.All(layout.Ports, p => Assert.True(p.box.Inside(layout.Head)));
+            Assert.All(layout.Shape.Marks.Where(m => m.Kind == MarkKind.Round), m => Assert.All(layout.Ports, p => Assert.False(p.box.Overlaps(layout.OnFront(m.Box)))));
+            foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                using (var plain = Draw(layout, palette, 2f, null))
+                using (var chosen = Draw(layout, palette, 2f, device.Ports[1]))
+                {
+                    var box = layout.Ports[1].box;
+                    int px = (int)((box.X + 6) * 2), py = (int)((box.Y + box.H / 2) * 2);
+                    Assert.NotEqual(plain.GetPixel(px, py).ToArgb(), chosen.GetPixel(px, py).ToArgb());
+                    var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+                    if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "rf685r" + (palette.Dark ? "-dark" : "") + ".png"));
+                }
+        }
+
         [Fact]
         public void IO_Link_ports_are_painted_below_a_drawn_article_and_do_not_change_its_front()
         {
