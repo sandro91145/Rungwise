@@ -549,6 +549,10 @@ namespace TiaMcpBridge.App
                         g.DrawPath(pen, Path(X(3), Y(5), X(13), Y(5), X(13), Y(8), X(10), Y(11), X(6), Y(11), X(3), Y(8), true));
                         L(8, 11, 8, 14.5f);
                         break;
+                    case "port":
+                        g.DrawRectangle(pen, X(1.5f), Y(2.5f), 13 * s, 11 * s);
+                        g.DrawPath(pen, Path(X(4.5f), Y(5.5f), X(11.5f), Y(5.5f), X(11.5f), Y(8.5f), X(9.5f), Y(8.5f), X(9.5f), Y(10.5f), X(6.5f), Y(10.5f), X(6.5f), Y(8.5f), X(4.5f), Y(8.5f), true));
+                        break;
                     case "folder":
                         g.DrawPath(pen, Path(X(1.5f), Y(4), X(6), Y(4), X(7.5f), Y(5.5f), X(14.5f), Y(5.5f), X(14.5f), Y(13), X(1.5f), Y(13), true));
                         break;

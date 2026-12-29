@@ -31,7 +31,7 @@ namespace TiaMcpBridge.App
         readonly Label status;
         readonly StatusPill pill;
         readonly Brand brand;
-        readonly FlatButton connectButton, openProjectButton, refreshButton, compileButton, themeButton;
+        readonly FlatButton connectButton, openProjectButton, refreshButton, compileButton, portsButton, themeButton;
         readonly Banner infoBar;
         readonly ImageList icons;
         readonly List<string> pendingXmlFiles;
@@ -92,13 +92,14 @@ namespace TiaMcpBridge.App
             openProjectButton = new FlatButton("Open project", "folder", (s, e) => OpenProject(), "Open a TIA Portal project (starts TIA Portal if needed)");
             refreshButton = new FlatButton("Refresh", "refresh", (s, e) => LoadTree(), "Read the project again (after Claude changed it)");
             compileButton = new FlatButton("Compile", "play", (s, e) => Compile(SelectedPlc()), "Compile the selected PLC") { Primary = true };
+            portsButton = new FlatButton("Ports", "port", (s, e) => OpenPorts(), "The PROFINET ports: press one on a drawing of its device and read its settings") { Enabled = false };
             var xmlButton = new FlatButton("", "xml", (s, e) => OpenXmlFiles(), "Open an exported block or a backup (an .xml file)") { IconOnly = true };
             var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(8, 12, 0, 0) };
             var exportsButton = new FlatButton("", "link", (s, e) => CompareExportFolders(),
                 "Compare two export folders: the objects added, removed and changed, without TIA Portal (double-click one to see it side by side)") { IconOnly = true };
             var exportButton = new FlatButton("", "folder", (s, e) => OpenExportFolder(),
                 "Open an export folder: its PLCs, folders and blocks, and what is worth a look, without TIA Portal") { IconOnly = true };
-            actions.Controls.AddRange(new Control[] { connectButton, openProjectButton, refreshButton, new VSeparator(), compileButton, new VSeparator(), xmlButton, exportButton, exportsButton });
+            actions.Controls.AddRange(new Control[] { connectButton, openProjectButton, refreshButton, new VSeparator(), compileButton, portsButton, new VSeparator(), xmlButton, exportButton, exportsButton });
             pill = new StatusPill();
             pill.Set(StatusPill.State.Offline, "Not connected");
             themeButton = new FlatButton("", Theme.IsDark ? "sun" : "moon", (s, e) => Theme.Toggle(), "Light / dark theme") { IconOnly = true };
@@ -126,7 +127,7 @@ namespace TiaMcpBridge.App
                 fitting = true;
                 try
                 {
-                    var words = new[] { activityButton, refreshButton, openProjectButton, connectButton, compileButton };
+                    var words = new[] { activityButton, portsButton, refreshButton, openProjectButton, connectButton, compileButton };
                     foreach (var button in words) button.IconOnly = false;
                     brand.Width = Theme.Px(230);
                     bool Fits() => actions.PreferredSize.Width <= header.ClientSize.Width - header.Padding.Horizontal - brand.Width - rightGroup.PreferredSize.Width;
@@ -360,7 +361,7 @@ namespace TiaMcpBridge.App
 
         void Connect(bool silent = false)
         {
-            if (worker.Busy) return;
+            if (worker.Busy && worker.Doing != PortsView.Doing) return;      // that one can be going on for a minute
             var updated = SelfUpdate.Replaced();
             if (updated != null)
             {
@@ -473,6 +474,8 @@ namespace TiaMcpBridge.App
                 containsChange.Clear();
                 RefreshChangesList();
                 ReloadChangedTabs();
+                // another project than the one the tab was made for: its devices are not these
+                if (documents.Pages.FirstOrDefault(p => p.Name == PortsKey) is DocPage ports && !Equals(ports.Tag, root.Path)) OpenPorts(select: false);
             }, e =>
             {
                 reading = false;
@@ -1291,6 +1294,28 @@ namespace TiaMcpBridge.App
         static void ShowMessage(DocPage page, string text) =>
             SetContent(page, new Label { Text = text, UseMnemonic = false, Padding = new Padding(24), ForeColor = Color.FromArgb(90, 90, 90), Font = Theme.Font(9.5f) });
 
+        const string PortsKey = "ports";
+
+        void OpenPorts(bool again = false, bool select = true)
+        {
+            if (!connected || projectRoot == null) return;
+            var project = projectRoot;
+            var page = documents.Pages.FirstOrDefault(p => p.Name == PortsKey);
+            if (page != null && select) documents.Selected = page;
+            if (page != null && !again && Equals(page.Tag, project.Path)) return;
+            if (page == null) page = documents.Add(new DocPage("Ports") { Name = PortsKey });
+            page.Tag = project.Path;
+            page.ToolTipText = "The PROFINET ports of " + project.Name;
+            ShowMessage(page, "Reading the devices of the project...");
+            worker.Run(s => PortPictures.Stations(s), stations =>
+            {
+                if (page.IsDisposed || !Equals(page.Tag, project.Path)) return;
+                SetContent(page, new PortsView(project.Name, stations.Select(x => x.name).ToList(), (index, done, failed) =>
+                    worker.Run(s => PortPictures.Read(stations[index].device), done, e => failed("This device could not be read: " + Offline.PlainWords.Said(e)), PortsView.Doing),
+                    () => OpenPorts(again: true)));
+            }, e => { if (!page.IsDisposed) ShowMessage(page, "Could not read the devices: " + Offline.PlainWords.Said(e)); }, PortsView.Doing);
+        }
+
         void CloseTab(DocPage page)
         {
             documents.Remove(page);
@@ -1435,7 +1460,7 @@ namespace TiaMcpBridge.App
         void UpdateButtons()
         {
             refreshButton.Enabled = connected;
-            compileButton.Enabled = connected && projectRoot != null;
+            compileButton.Enabled = portsButton.Enabled = connected && projectRoot != null;
             connectButton.Text = connected ? "Reconnect" : "Connect";
             UpdatePill();
         }

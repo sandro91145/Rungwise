@@ -263,7 +263,7 @@ namespace TiaMcpBridge.Tia
                    (type.StartsWith("GSD", StringComparison.OrdinalIgnoreCase) && type.Split('/').Skip(1).FirstOrDefault() == "R");
         }
 
-        static Module Head(List<Module> modules) =>
+        internal static Module Head(List<Module> modules) =>
             modules.FirstOrDefault(m => Late.Str(m.Item, "Classification") is string c && (c == "CPU" || c == "HM")) ?? modules.FirstOrDefault();
 
         /// <summary>A CPU has no F-address of its own; its safety mode is an attribute that a standard CPU does not have.</summary>

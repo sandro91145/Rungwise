@@ -1,0 +1,83 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TiaMcpBridge.Viewer;
+
+namespace TiaMcpBridge.Tia
+{
+    /// <summary>What the app's Ports tab shows of one device (backlog item 29): the same reading and checks as tia_list_ports, as plain data without a TIA Portal object in it.</summary>
+    internal static class PortPictures
+    {
+        // the settings of item 28 in the words of the tab
+        static readonly Dictionary<string, string> Labels = new Dictionary<string, string>
+        {
+            ["on"] = "Port", ["speed"] = "Speed and duplex", ["autonegotiation"] = "Autonegotiation", ["monitoring"] = "Port monitoring",
+            ["end_of_topology_discovery"] = "Topology discovery", ["end_of_accessible_devices"] = "Detection of accessible devices", ["end_of_sync_domain"] = "Sync domain",
+            ["alternative_partners"] = "Alternative partners", ["medium"] = "Medium", ["cable"] = "Cable", ["cable_length"] = "Cable length",
+            ["signal_delay_by"] = "Signal delay set by", ["signal_delay_time"] = "Signal delay",
+        };
+
+        public static List<(string name, object device)> Stations(TiaSession session) =>
+            Hardware.Devices(session.Project).Select(d => (Late.Str(d.device, "Name") ?? "(no name)", d.device)).ToList();
+
+        public static DevicePicture Read(object device)
+        {
+            var modules = Hardware.ModulesOf(device).Where(m => !m.IsRack).ToList();
+            var head = Hardware.Head(modules);
+            var ports = Ports.Of(device);
+            Ports.CheckPorts(ports);
+            var several = ports.Select(p => p.Interface).Distinct().Count() > 1;
+            var picture = new DevicePicture
+            {
+                Name = Late.Str(device, "Name"),
+                Type = head == null ? null : Hardware.Text(head.Item, "TypeName"),
+                Article = head == null ? null : Hardware.OrderNumber(head.Item).order,
+                // a module in a module ("1.1": a bus adapter, a submodule of a GSD device) has no slot of its own on the rail
+                Modules = modules.Where(m => m != head && !(m.Slot ?? "").Contains(".")).Select(m => new ModulePicture { Slot = m.Slot, Name = Late.Str(m.Item, "Name"), FailSafe = FailSafe(m) }).ToList(),
+                Ports = ports.Select(p => Picture(p, several)).ToList(),
+            };
+            picture.Kind = KindOf(head != null && Late.Str(head.Item, "Classification") == "CPU", picture.Article, picture.Modules.Count, picture.Ports.Count);
+            return picture;
+        }
+
+        /// <summary>Which general shape: a wrong guess draws another box, never another port.</summary>
+        internal static DeviceKind KindOf(bool cpu, string article, int modules, int ports)
+        {
+            bool Is(string start) => (article ?? "").Replace(" ", "").StartsWith(start, StringComparison.OrdinalIgnoreCase);
+            return cpu ? DeviceKind.Controller : Is("6GK5") ? DeviceKind.Switch : Is("6SL3") ? DeviceKind.Drive
+                 : modules > 0 || Is("6ES715") ? DeviceKind.IoStation : ports > 4 ? DeviceKind.Switch : DeviceKind.Other;
+        }
+
+        static bool FailSafe(Hardware.Module module)
+        {
+            try { return module.Parts.Any(Safety.IsFModule); }
+            catch (Exception) { return false; }      // the drawing only: tia_list_hardware says "not available"
+        }
+
+        static PortPicture Picture(Ports.Port port, bool several)
+        {
+            var label = port.Name.Split(' ')[0];
+            var picture = new PortPicture
+            {
+                Key = port.Path,
+                Label = several && port.Interface != null ? port.Interface + " " + label : label,
+                Title = (port.Interface == null ? "" : port.Interface + ", ") + port.Name,
+                Partner = port.Partners.Count == 0 ? null : string.Join("; ", port.Partners.Select(p => p.Text)),
+                PartnerKey = port.Partners.Count == 0 ? null : port.Partners[0].Path,
+                Off = port.On == false,
+                Check = port.Check.Count > 0,
+                Checks = port.Check.Select(c => char.ToUpperInvariant(c.text[0]) + c.text.Substring(1) + ".").ToList(),
+            };
+            foreach (var (name, value) in Ports.SettingsOf(port)) picture.Settings.Add((Labels[name], InWords(name, value)));
+            return picture;
+        }
+
+        internal static string InWords(string name, object value)
+        {
+            if (value == null) return Hardware.NotAvailable;
+            if (!(value is bool yes)) return char.ToUpperInvariant(((string)value)[0]) + ((string)value).Substring(1);
+            return name.StartsWith("end_of_", StringComparison.Ordinal) ? (yes ? "Stops here" : "Continues")
+                 : name == "alternative_partners" ? (yes ? "Yes" : "No") : yes ? "On" : "Off";
+        }
+    }
+}

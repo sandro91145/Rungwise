@@ -26,6 +26,10 @@ namespace TiaMcpBridge.Viewer
         /// <summary>"Switch_1 P3", or null when nothing is connected.</summary>
         public string Partner;
         public bool Off, Check;
+        /// <summary>For the settings beside the drawing: "X1, P1R (Port_1)", where the partner is, what to check, and each setting in words.</summary>
+        public string Title, PartnerKey;
+        public List<string> Checks = new List<string>();
+        public readonly List<(string name, string value)> Settings = new List<(string, string)>();
 
         /// <summary>For a screen reader and the tip: everything the picture says, in words.</summary>
         public string InWords => "Port " + Label + (Partner == null ? ", free" : ", connected to " + Partner) + (Off ? ", off" : "") + (Check ? ", worth a look" : "");

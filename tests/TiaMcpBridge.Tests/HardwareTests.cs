@@ -341,6 +341,39 @@ namespace TiaMcpBridge.Tests
         public void Speeds_are_said_in_words(string? value, string words) => Assert.Equal(words, TiaMcpBridge.Tia.Ports.Speed(value!));
 
         [Fact]
+        public void The_app_gets_the_same_ports_as_plain_data()
+        {
+            var a = Ports("Switch_A", 2);
+            var b = Ports("Switch_B", 1);
+            Connect(a[1], b[0]);
+            a[1].Attributes["PortActivation"] = false;
+            var stations = PortPictures.Stations(session);
+            var device = PortPictures.Read(stations.First(s => s.name == "Switch_A").device);
+            Assert.Equal(new[] { "P1", "P2" }, device.Ports.Select(p => p.Label));
+            var port = device.Ports[1];
+            Assert.True(port.Off && port.Check);
+            Assert.Equal("This port is off, but has a partner in the topology: Switch_B, P1 (Port_1).", Assert.Single(port.Checks));
+            // the partner's key is the key of the port at the other end: that is how the app gets there
+            var other = Assert.Single(PortPictures.Read(stations.First(s => s.name == "Switch_B").device).Ports);
+            Assert.Equal(other.Key, port.PartnerKey);
+            Assert.Equal(port.Key, other.PartnerKey);
+            Assert.Contains(("Port", "Off"), port.Settings);
+            Assert.Contains(("Speed and duplex", "Automatic"), port.Settings);
+            Assert.Contains(("Cable length", "not available"), port.Settings);
+        }
+
+        [Theory]
+        [InlineData(true, "6ES7 516-3FN02-0AB0", 5, 3, "Controller")]
+        [InlineData(false, "6GK5 208-0BA00-2AC2", 1, 8, "Switch")]
+        [InlineData(false, "6SL3 210-1KE11", 2, 2, "Drive")]
+        [InlineData(false, "6ES7 155-6AU01-0CN0", 0, 2, "IoStation")]
+        [InlineData(false, null, 4, 2, "IoStation")]
+        [InlineData(false, null, 0, 16, "Switch")]
+        [InlineData(false, null, 0, 2, "Other")]
+        public void Each_device_gets_one_of_the_five_shapes(bool cpu, string? article, int modules, int ports, string kind) =>
+            Assert.Equal(kind, PortPictures.KindOf(cpu, article!, modules, ports).ToString());
+
+        [Fact]
         public void A_project_without_devices_says_so() => Assert.Contains("no devices", Hw()["note"]!.GetValue<string>());
     }
 }

@@ -154,6 +154,14 @@ Open it with **Start → TIA MCP Bridge**, by double-clicking `TiaMcpBridge.exe`
 
   ![Compare with before: the backup and the block now side by side, the changed operand highlighted on both sides](docs/images/compare-view.png)
 
+- **Ports** (the button in the header): pick a device of the project, press a PROFINET port on its drawing, and read its settings and what is worth a look. **Go to the partner** follows the cable to the device at the other end. It works with the keyboard too, and only reads: the project, not the real cables.
+
+  ![The Ports tab: the devices on the left, a switch drawn with its eight ports, and the settings of the chosen port on the right](docs/images/ports-tab.png)
+
+  Each device is drawn as one of five general shapes: controller, switch, I/O station, other device, drive.
+
+  ![The five general shapes, with made-up devices](docs/images/ports-shapes.png)
+
 - **Compile results:** errors and warnings with their location. Double-click one to open the block.
 - **Open XML:** view exported blocks and backups without TIA Portal.
 - **Light and dark theme:** follows Windows by default. The sun/moon button switches it, and the choice is remembered. The dashboard and setup use the same theme.

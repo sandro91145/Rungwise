@@ -106,17 +106,19 @@ namespace TiaMcpBridge.Viewer
             {
                 using (var path = Theme.RoundedRect(Rect(x + 10, y + 8, 32, 26), 3))
                 using (var plug = new SolidBrush(port.Off ? C(0x66727B) : C(0x0E8A57))) g.FillPath(plug, path);
-                using (var pin = new Pen(Color.FromArgb(190, 255, 255, 255), 2))
+                if (!port.Off) using (var pin = new Pen(Color.FromArgb(190, 255, 255, 255), 2))
                     for (var i = 0; i < 3; i++) g.DrawLine(pin, x + 18 + i * 8, y + 14, x + 18 + i * 8, y + 28);
             }
-            else
+            else if (!port.Off)
             {
                 var hole = new[] { new PointF(x + 12, y + 10), new PointF(x + 40, y + 10), new PointF(x + 40, y + 24), new PointF(x + 33, y + 24), new PointF(x + 33, y + 31),
                                    new PointF(x + 19, y + 31), new PointF(x + 19, y + 24), new PointF(x + 12, y + 24) };
                 using (var empty = new SolidBrush(C(0x0A0C0E))) g.FillPolygon(empty, hole);
                 using (var rim = new Pen(C(0x66727B), 1)) g.DrawPolygon(rim, hole);
             }
-            using (var brush = new SolidBrush(ink)) g.DrawString(port.Label + (port.Off ? " off" : ""), font, brush, Rect(box.X + 2, box.Y + 54, box.W - 4, 20), centre);
+            using (var brush = new SolidBrush(ink)) g.DrawString(port.Label, font, brush, Rect(box.X + 2, box.Y + 54, box.W - 4, 20), centre);
+            // in the socket, so that a long label cannot push it out
+            if (port.Off) using (var white = new SolidBrush(Color.White)) g.DrawString("off", font, white, Rect(x, y + 1, 52, 40), centre);
             if (!port.Check) return;
             using (var red = new SolidBrush(C(0xC91C10))) g.FillEllipse(red, x + 42, y - 9, 22, 22);
             using (var white = new SolidBrush(Color.White)) g.DrawString("!", font, white, Rect(x + 42, y - 9, 22, 22), centre);

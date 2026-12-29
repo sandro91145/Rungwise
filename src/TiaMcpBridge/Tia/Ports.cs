@@ -107,16 +107,22 @@ namespace TiaMcpBridge.Tia
             else
             {
                 var lacks = new List<string>();
-                foreach (var (attribute, name) in Settings)
-                {
-                    var value = Hardware.Text(port.Service, attribute);
-                    if (value == null) { lacks.Add(name); continue; }
-                    row[name] = value == "True" ? true : value == "False" ? false : attribute == "TransmissionRateAndDuplex" ? Speed(value) : (object)Words(value);
-                }
+                foreach (var (name, value) in SettingsOf(port))
+                    if (value == null) lacks.Add(name); else row[name] = value;
                 if (lacks.Count > 0) row["not_available"] = lacks;
             }
             if (port.Check.Count > 0) row["check"] = port.Check.Select(c => c.text).ToList();
             return row;
+        }
+
+        /// <summary>Every setting in TIA Portal's order: true, false, words, or null for one the port does not have.</summary>
+        internal static IEnumerable<(string name, object value)> SettingsOf(Port port)
+        {
+            foreach (var (attribute, name) in Settings)
+            {
+                var value = Hardware.Text(port.Service, attribute);
+                yield return (name, value == null ? null : value == "True" ? true : value == "False" ? false : attribute == "TransmissionRateAndDuplex" ? Speed(value) : (object)Words(value));
+            }
         }
 
         // ---------------------------------------------------------------- the checks
@@ -162,7 +168,7 @@ namespace TiaMcpBridge.Tia
 
         // ---------------------------------------------------------------- reading
 
-        static List<Port> Of(object device)
+        internal static List<Port> Of(object device)
         {
             var found = new List<Port>();
             var systems = new HashSet<string>(StringComparer.Ordinal);

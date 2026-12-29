@@ -198,7 +198,7 @@ namespace TiaMcpBridge.Tests
                     form.Width = Math.Max(form.MinimumSize.Width, width);
                     Application.DoEvents();
                     var buttons = All(form).OfType<FlatButton>().Where(b => b.Parent is FlowLayoutPanel && b.Parent.Parent is Bar bar && bar.Dock == DockStyle.Top && All(bar).OfType<Brand>().Any()).ToList();
-                    Assert.Equal(11, buttons.Count);
+                    Assert.Equal(12, buttons.Count);
                     foreach (var b in buttons)
                         Assert.True(b.Parent.RectangleToScreen(b.Parent.ClientRectangle).Contains(b.RectangleToScreen(b.ClientRectangle)), form.Width + ": '" + b.AccessibleName + "' is cut off");
                     var groups = buttons.Select(b => b.Parent).Distinct().Select(g => g.Bounds).ToList();
