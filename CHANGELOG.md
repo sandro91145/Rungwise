@@ -1,3 +1,10 @@
+# Unreleased
+
+**The hardware list says which addresses are fail-safe.** A valve terminal with a safety part was marked fail-safe as a whole, its ordinary coils too. Now `tia_list_hardware` names the fail-safe addresses of such a
+module beside all its addresses, and the *Ports* drawing marks it *F part*. What could not be read is marked *F ?*, not left out.
+
+**Finding the PLC is faster.** Before the first change, and for `tia_list_plcs`, only the parts that TIA Portal calls a CPU are asked for a PLC program. When none has one, every part is asked as before.
+
 # 0.15.0-rc.3 (release candidate, 2026-12-29)
 
 The third release candidate. The most important part is safety: Claude can no longer change a tag or constant that the safety program uses, and reading never compiles a
