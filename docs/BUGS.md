@@ -195,6 +195,6 @@ Commits before 2026-12-20 are in the older, private repository.
 | 168 | 2026-12-29 | 2026-12-29 | annoying | VM | new | The first fix for 167 also took the normal transfer modules of a PN/PN coupler for fail-safe, so ordinary tags on them were refused | dcf1453 |
 | 169 | 2026-12-29 | 2026-12-29 | annoying | owner | new | Archive of a protected project: after a wrong password the project was unpacked but not opened, with "The argument 'path' cannot be a relative path"; it had to be opened in a second call (in rc.3) | 1c12d5a |
 | 170 | 2026-12-29 | 2026-12-29 | serious | owner | new | The module list marks a module as fail-safe as a whole when only one part of it is: a valve terminal's ordinary coil outputs look fail-safe too (the safety guard goes by part and is not affected) | 2669367 |
-| 171 | 2026-12-29 | open | serious | owner | new | The port list gives an unconnected fibre port the cable "FO_Standard_Cable_9", while TIA Portal shows no cable name there |  |
+| 171 | 2026-12-29 | 2026-12-29 | serious | owner | new | The port list gives an unconnected fibre port the cable "FO_Standard_Cable_9", while TIA Portal shows no cable name there | 2a9c5a8 |
 | 172 | 2026-12-29 | 2026-12-29 | annoying | owner | new | The ports of plug-in modules came last, out of order (P4, P3, P1, P2 after P16) and without their interface's name, in the Ports drawing and in the port list | 290104f |
 | 173 | 2026-12-29 | 2026-12-29 | small | owner | new | The Ports drawing showed the plug-in ports of a switch twice: as ports, and as modules 1 to 4 beside it | cc35fe3 |

@@ -3,6 +3,11 @@
 **The hardware list says which addresses are fail-safe.** A valve terminal with a safety part was marked fail-safe as a whole, its ordinary coils too. Now `tia_list_hardware` names the fail-safe addresses of such a
 module beside all its addresses, and the *Ports* drawing marks it *F part*. What could not be read is marked *F ?*, not left out.
 
+**A cable is named only where there is one.** A fibre port without a partner was listed with a cable that TIA Portal does not show: every untouched fibre port answers with one. Now it says *not available*.
+
+**A tag beyond the CPU's memory is refused.** `%M20000.0` on a CPU with 16,384 bytes of bit memory was stored, and only failed later, where it was used. Now it is refused at once, with the CPU's last byte; for a CPU whose memory
+is not known to the bridge the answer carries a note instead.
+
 **Finding the PLC is faster.** Before the first change, and for `tia_list_plcs`, only the parts that TIA Portal calls a CPU are asked for a PLC program. When none has one, every part is asked as before.
 
 # 0.15.0-rc.3 (release candidate, 2026-12-29)
