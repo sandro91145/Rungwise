@@ -165,8 +165,13 @@ archive repository.
   show, which they could show, and which need knowledge that is not in the code. Fix what is a bug; do not build new checks (feature freeze), note them under *After 1.0*.
   *Result ([PLANTED-FAULTS.md](PLANTED-FAULTS.md), the list committed before the run, `a46f43a`):* of 20, a check **names 8**; 8 more are in an answer without being called odd (the reader must notice), 3 need knowledge
   of the machine, 1 is missed (one timer instance used twice). *Worth a look* and `what='all'` name 7. Not measured: whether Claude sees the 8 that are only shown. Fixed: bugs 130 and 131.
-- [ ] **7. What does this block do, ten times**: ten different standard blocks on Line1 and Project A (valve, drive, robot, counter, a GRAPH sequence, an SCL block, an STL block…). Read each with the tools a technician's question uses, write down what the
+- [x] **7. What does this block do, ten times** (done 2026-12-29): ten different standard blocks on Line1 and Project A (valve, drive, robot, counter, a GRAPH sequence, an SCL block, an STL block…). Read each with the tools a technician's question uses, write down what the
   answers say about inputs, conditions, faults and reset, and check every statement against the block itself in full. Anything the tools left out, cut or named misleadingly is a finding. No names here, only counts.
+  *Result (from the exports of Line1 and Project A, not from the open project; compared with the raw XML by a script of its own):* ten blocks, 203 questions, 176 networks (titles, languages, operands, calls), 47 of them SCL or
+  STL with 1,890 operands, 2 GRAPH sequences (22 steps, 26 transitions): nothing wrong. Of 128 *why is it off* questions, 26 on a block's own `#` names were not traced (bug 132) and 1 said the opposite (bug 133). With the fix, asked for
+  919 of the 9,380 coils of both exports (cut off after 400 s, mostly Line1): 857 conditions equal by truth table, 0 differ, 89 the script could not compare; only 12 of the compared coils were inverted.
+  Also fixed: bugs 134 and 135, and the note on a long interface (cut at 150 members) now says where the rest is. More than 40 operands in a network are cut in the overview, and it says so. Fixes: `0cc0a39`.
+  *Not checked:* whether Claude's own words about a block are right; only what the tools tell it.
 - [ ] **8. A review day on V21**: the same as the review day on V20, on a V21 copy, read only, with today's build: overview, blocks of every language, searches, tags, `offline_check` on an export
   of the same PLC. Then the same questions on V20 and compare the answers: they may differ only where TIA Portal does.
 - [ ] **9. TIA Portal comes and goes**: one bridge stays open for a whole day while TIA Portal is closed, opened with another project, ended and started again. Ten rounds, with a read, a search and a

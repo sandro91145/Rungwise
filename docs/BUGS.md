@@ -157,3 +157,7 @@ Commits before 2026-12-20 are in the older, private repository.
 | 129 | 2026-12-28 | 2026-12-28 | serious | VM | old | tia_list_blocks with a folder also listed and counted folders whose name only starts the same: `Line 1` gave the blocks of `Line 10` too | 915049f |
 | 130 | 2026-12-28 | 2026-12-28 | annoying | VM | old | *Why is it off* offline: the output of a timer called in SCL was "a library block, look inside it in TIA Portal", though its call stood two lines above | 9827440 |
 | 131 | 2026-12-28 | 2026-12-28 | small | VM | old | *Why is it off* offline: a number at `%MD104` was called "a memory bit" and perhaps clock memory | 9827440 |
+| 132 | 2026-12-29 | 2026-12-29 | annoying | VM | old | *Why is it off* offline: a block's own name (`#fault`) was "set by its caller", though the block writes it itself; the count above it mixed every block that has such a name | 0cc0a39 |
+| 133 | 2026-12-29 | 2026-12-29 | serious | VM | old | *Why is it off* offline: an inverted input of a coil, timer, jump or call, and an inverted box output, were not said: "on when X" where it is "on when NOT X" (80 such coils in two real exports); the GRAPH check could call a transition "always true" that is never true | 0cc0a39 |
+| 134 | 2026-12-29 | 2026-12-29 | annoying | VM | old | FBD drawing: the circle at an inverted output of a box was missing | 0cc0a39 |
+| 135 | 2026-12-29 | 2026-12-29 | small | VM | old | *Why is it off* offline: a bit wired to an in/out parameter of a call got no condition and no hint where to look | 0cc0a39 |
