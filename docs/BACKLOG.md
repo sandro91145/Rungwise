@@ -1042,6 +1042,8 @@ before each item, act on the answers and delete answered questions once done. Cl
   **Done 2026-12-29:** the owner reports it is installed (V8).
 - **A protected project from an archive** (item 21, about 5 minutes, when convenient): ask Claude to open an archive of a protected `_Test` project into a new folder. In the Log on window give a wrong password first, then the right one.
   Expected: the project opens, there is one project folder in the target, and opening its `.ap` file later works as for any protected project.
+  *The owner's try (2026-12-29, rc.3, V20):* the wrong password was refused and the archive unpacked, but then the bridge failed with "The argument 'path' cannot be a relative path" (bug 169). Claude opened the unpacked `.ap20` in a second call, the owner logged on, and it opened.
+  Fixed in 1c12d5a, with the simulated TIA Portal as strict as V20. **For the session:** run `After_a_wrong_password_the_unpacked_project_is_opened_and_not_unpacked_again` on .NET Framework (only there it failed). **Left for the owner, when convenient:** the same once more with a build that has the fix; the Log on window should come again by itself.
 
 ## Done
 
