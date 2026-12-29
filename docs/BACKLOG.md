@@ -605,7 +605,7 @@ They were written from the desk: where the project or TIA Portal shows something
   | Project B | 0 → 0 | |
   | Line1 | 2 → 2 | both keep TRUE; now with the block's comment on the input |
 
-  The full list names that input once per block on all three (20 to 26 calls). An input whose start value or instance DB is not in the export, one of a safety block, and one the program writes stay as they were or name the writer.
+  The full list names that input once per block on all three (17 to 26 calls). An input whose start value or instance DB is not in the export, one of a safety block, and one the program writes stay as they were or name the writer.
 - [ ] **26. Hardware, changing it** `hardware` `changes projects` The riskiest one, so last, and in four steps, each finished before the next: a module, then name and IP address, then the IO system, then port settings. Only on `_Test` copies; before the first, write here how it is undone.
   - **No I/O modules in a new station:** `tia_add_device` adds a station with its CPU, but nothing can plug a module into
     its rack (S7-1517 has no onboard I/O), so a new program's `%I`/`%Q` tags compile with the warning "Inputs or outputs
