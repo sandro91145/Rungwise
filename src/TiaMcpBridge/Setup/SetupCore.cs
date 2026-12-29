@@ -199,10 +199,19 @@ namespace TiaMcpBridge.Setup
 
             checks.Add(File.Exists(SetupPaths.InstalledExe)
                 ? Ok("Bridge installed", SetupPaths.InstallDir)
+                : ExtensionDirs().Count > 0
+                ? Ok("Bridge installed", "As the Claude Desktop extension. The installed program is only needed for Claude Code and the Start Menu.")
                 : Warn("Bridge installed", "Not installed yet. Click 'Install / Update'."));
 
             return checks;
         }
+
+        /// <summary>What to do next, under the checks. With the extension there, "Install / Update" is not the advice: it once brought a second bridge back (owner, 2026-12-29).</summary>
+        internal static string Advice(bool problems, bool extension) =>
+            problems ? "Fix the items marked ✖ above, then click 'Check again'."
+            : extension ? "Your PC looks ready. Claude Desktop uses the bridge through its extension 'TIA Portal (Openness)'; to update that, click 'Add as Claude Desktop extension'. " +
+                          "'Install / Update' is only for Claude Code and the Start Menu."
+            : "Your PC looks ready. Choose your settings and click 'Install / Update'.";
 
         /// <summary>
         /// Whether the Openness version the bridge would load has every type it looks up by name (V21 split the API into
@@ -256,7 +265,10 @@ namespace TiaMcpBridge.Setup
             Directory.CreateDirectory(SetupPaths.DataDir);
             var args = ServerArgs(s);
 
-            if (s.ClaudeDesktop)
+            var extension = ExtensionDirs().Count > 0;
+            var restart = true;
+            if (s.ClaudeDesktop && extension) restart = LeaveClaudeDesktopToTheExtension(exe, log);
+            else if (s.ClaudeDesktop)
             {
                 foreach (var config in ClaudeDesktopConfigPaths())
                 {
@@ -287,11 +299,47 @@ namespace TiaMcpBridge.Setup
             catch (Exception e) { log("Could not create the Start Menu entry: " + Offline.PlainWords.Said(e)); }
 
             log("");
-            log("Done. Restart Claude Desktop (right-click its tray icon > Quit, then start it again) to load the TIA Portal tools.");
+            log(!restart ? "Done." : "Done. Restart Claude Desktop (right-click its tray icon > Quit, then start it again) " + (extension ? "so that only the extension's bridge runs." : "to load the TIA Portal tools."));
             if (OldVersionStillRunning(Path.GetDirectoryName(exe))) log(OldBridgeStillRunning);
-            if (s.ClaudeDesktop && IsStoreClaudeDesktop())
+            if (s.ClaudeDesktop && !extension && IsStoreClaudeDesktop())
                 log("Note: you have the Microsoft Store version of Claude Desktop, which can ignore its config file. " +
                     "If the TIA tools do not show up, click 'Add as Claude Desktop extension'.");
+        }
+
+        /// <summary>
+        /// With the extension installed Claude Desktop has its bridge: an entry in its settings file would start a second one, perhaps of another
+        /// version (the VM, 2026-12-28). An old entry that starts our installed program is taken out; any other is the user's and is named.
+        /// </summary>
+        /// <returns>Whether an entry was taken out: its bridge runs until Claude Desktop is started again.</returns>
+        internal static bool LeaveClaudeDesktopToTheExtension(string exe, Action<string> log)
+        {
+            var removed = false;
+            foreach (var config in ClaudeDesktopConfigPathsToClean().Where(File.Exists))
+                try
+                {
+                    var command = (ReadConfig(config)["mcpServers"] as JsonObject)?[SetupPaths.ServerName] is JsonObject entry ? entry["command"]?.ToString() : null;
+                    if (command == null) continue;
+                    if (!string.Equals(command.Replace('/', '\\'), exe.Replace('/', '\\'), StringComparison.OrdinalIgnoreCase))
+                        log("Claude Desktop also starts '" + command + "' from " + config + ", which is not the installed program: left as it is. With the extension that makes two bridges.");
+                    else if (RemoveClaudeDesktop(config) && (removed = true))
+                        log("Removed the entry in " + config + ", which would start a second bridge next to the extension (the file before the change: " + Path.GetFileName(config) + ".bak, next to it).");
+                }
+                catch (Exception e) { log("Could not update " + config + ": " + Offline.PlainWords.Said(e)); }
+            log("Claude Desktop uses the extension 'TIA Portal (Openness)', which is NOT updated by this. To update it, click 'Add as Claude Desktop extension'. " +
+                "Its own settings (read-only mode, TIA Portal version) are in Claude Desktop under Settings > Extensions.");
+            return removed;
+        }
+
+        /// <summary>The installed program only when it is the newer one, else the one that is running: from a newer build the extension was made of the old version (reviewer, 2026-12-29).</summary>
+        internal static string ExtensionSource(string installedDir, string runningDir)
+        {
+            Version Of(string dir)
+            {
+                try { return Version.TryParse(FileVersionInfo.GetVersionInfo(Path.Combine(dir, SetupPaths.ExeName)).FileVersion, out var v) ? v : new Version(0, 0); }
+                catch (IOException) { return null; }   // no program there
+            }
+            var (installed, running) = (Of(installedDir), Of(runningDir));
+            return installed != null && (running == null || installed > running) ? installedDir : runningDir;
         }
 
         /// <summary>
@@ -300,8 +348,8 @@ namespace TiaMcpBridge.Setup
         /// </summary>
         public static string InstallExtension(Action<string> log)
         {
-            var programDir = File.Exists(SetupPaths.InstalledExe) ? SetupPaths.InstallDir : SetupPaths.CurrentDir;
-            log("Building the extension from " + programDir + " ...");
+            var programDir = ExtensionSource(SetupPaths.InstallDir, SetupPaths.CurrentDir);
+            log("Building the extension, version " + FileVersionInfo.GetVersionInfo(Path.Combine(programDir, SetupPaths.ExeName)).ProductVersion + ", from " + programDir + " ...");
             var mcpb = McpbBuilder.Build(programDir, McpbBuilder.DefaultOutputPath);
             log("Created " + mcpb);
 
@@ -467,7 +515,9 @@ namespace TiaMcpBridge.Setup
         public static string UninstalledMessage(IList<string> dataDirs, bool savedLogons, bool extension)
         {
             var main = dataDirs.Count > 0 ? dataDirs[0] : SetupPaths.DataDir;
-            var text = "Uninstalled. Restart Claude Desktop to drop the TIA Portal tools.\n" +
+            var text = (extension ? "Uninstalled the installed program and its entries. The Claude Desktop extension 'TIA Portal (Openness)' stays and is the bridge Claude Desktop uses now; " +
+                                    "to remove it too: Claude Desktop, Settings > Extensions.\n"
+                                  : "Uninstalled. Restart Claude Desktop to drop the TIA Portal tools.\n") +
                        "Kept, so that a new install finds them again: your block backups (" + Path.Combine(main, "backups") + "), the changes made in " +
                        "review mode, the history of Claude's changes, the folders remembered for restored blocks, your settings, the cross-reference " +
                        "cache, the activity list and the log, in " + string.Join(" and ", dataDirs.DefaultIfEmpty(main)) +
@@ -475,8 +525,6 @@ namespace TiaMcpBridge.Setup
             if (savedLogons)
                 text += "\nThey also hold your saved project logons (logons.json: passwords, encrypted for your Windows user). To remove only those, " +
                         "delete logons.json there; 'Forget saved logons' in the setup window of a new install does the same.";
-            if (extension)
-                text += "\nThe Claude Desktop extension 'TIA Portal (Openness)' is separate: remove it in Claude Desktop under Settings > Extensions.";
             text += "\nTIA Portal keeps its own 'Openness access' answers for the bridge (registry, HKLM\\SOFTWARE\\Siemens\\Automation\\Openness): " +
                     "they are harmless: they only cover this exact program file, so the same version installed again is not asked about, a new version is.";
             return text;

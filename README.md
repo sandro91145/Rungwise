@@ -57,6 +57,7 @@ What the bridge keeps in its data folder (see *Where files are*: pending changes
 - Ask Claude: *"Call tia_status and show me bridge_version."* Ask in Claude Desktop and in Claude Code: each may use another one. The app shows its version in the title bar.
 - **The extension:** Claude Desktop → *Settings → Extensions* shows its version. Install the new `.mcpb`, or remove it there.
 - **The installed program** (`%LOCALAPPDATA%\Programs\TiaMcpBridge`), used by Claude Code and by the `tia-portal` entry in `claude_desktop_config.json`: *Install / Update* from the new version replaces it; *Uninstall* removes it with its entries.
+- **Both in Claude Desktop:** with the extension installed, *Install / Update* no longer adds the `tia-portal` entry to `claude_desktop_config.json`, and takes out an old one that starts the installed program. It does not update the extension: *Add as Claude Desktop extension* does.
 - **An entry made by hand** for a program file somewhere else: `claude mcp list` shows it in Claude Code, `claude mcp remove <name>` removes it.
 
 Then restart Claude Desktop, and type `/mcp` in open Claude Code sessions. All versions use the same data folder, so removing an old one loses nothing.

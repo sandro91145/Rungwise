@@ -251,9 +251,7 @@ namespace TiaMcpBridge.Setup
 
             if (output.TextLength == 0)
             {
-                Append(checks.All(c => c.State != CheckState.Problem)
-                    ? "Your PC looks ready. Choose your settings and click 'Install / Update'."
-                    : "Fix the items marked ✖ above, then click 'Check again'.");
+                Append(SetupActions.Advice(checks.Any(c => c.State == CheckState.Problem), SetupActions.ExtensionDirs().Count > 0));
             }
         }
 

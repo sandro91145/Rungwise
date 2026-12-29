@@ -188,6 +188,103 @@ namespace TiaMcpBridge.Tests
             Assert.Contains("Delete those folders yourself", text);
             Assert.Contains("saved project logons (logons.json", text);
             Assert.Contains("Settings > Extensions", text);
+            Assert.DoesNotContain("drop the TIA Portal tools", text);                          // they stay: the extension has them (owner, 2026-12-29)
+            Assert.Contains("stays and is the bridge Claude Desktop uses now", text);
+        }
+
+        /// <summary>A made-up user with the extension installed (or not) and this text as Claude Desktop's settings.</summary>
+        void WithProfile(bool extension, string settings, Action<string> body)
+        {
+            var before = SetupPaths.Folder;
+            SetupPaths.Folder = folder => Path.Combine(dir, folder.ToString());
+            try
+            {
+                var claude = Path.Combine(SetupPaths.Folder(Environment.SpecialFolder.ApplicationData), "Claude");
+                Directory.CreateDirectory(Path.Combine(claude, extension ? "Claude Extensions/local.dxt.someone.tia-portal" : "Claude Extensions"));
+                var config = Path.Combine(claude, "claude_desktop_config.json");
+                File.WriteAllText(config, settings);
+                body(config);
+            }
+            finally { SetupPaths.Folder = before; }
+        }
+
+        static string Settings(string command) => new JsonObject
+        {
+            ["globalShortcut"] = "Ctrl+Space",
+            ["mcpServers"] = new JsonObject { ["other"] = new JsonObject { ["command"] = "npx" }, ["tia-portal"] = new JsonObject { ["command"] = command } },
+        }.ToJsonString();
+
+        [Fact]
+        public void With_the_extension_installed_setup_leaves_one_bridge_in_Claude_Desktop()
+        {
+            // the VM, 2026-12-28: the extension was one version, the entry in the settings file another, and Claude Desktop started both
+            var installed = "";
+            WithProfile(true, "{}", _ => installed = SetupPaths.InstalledExe);
+            WithProfile(true, Settings(installed.ToUpperInvariant()), config =>
+            {
+                var log = new System.Collections.Generic.List<string>();
+                Assert.True(SetupActions.LeaveClaudeDesktopToTheExtension(installed, log.Add));
+                var root = JsonNode.Parse(File.ReadAllText(config))!;
+                Assert.Null(root["mcpServers"]!["tia-portal"]);
+                Assert.Equal("npx", root["mcpServers"]!["other"]!["command"]!.GetValue<string>());
+                Assert.Contains("tia-portal", File.ReadAllText(config + ".bak"));
+                Assert.Contains(log, l => l.Contains("NOT updated by this") && l.Contains("Add as Claude Desktop extension"));
+                Assert.False(SetupActions.LeaveClaudeDesktopToTheExtension(installed, log.Add));          // nothing left to take out
+            });
+            // an entry the user made for another program file stays, and is named
+            var own = Settings("D:/tools/TiaMcpBridge.exe");
+            WithProfile(true, own, config =>
+            {
+                var log = new System.Collections.Generic.List<string>();
+                Assert.False(SetupActions.LeaveClaudeDesktopToTheExtension(installed, log.Add));
+                Assert.Equal(own, File.ReadAllText(config));
+                Assert.Contains(log, l => l.Contains("D:/tools/TiaMcpBridge.exe") && l.Contains("two bridges"));
+            });
+        }
+
+        [Theory]
+        [InlineData("{ \"mcpServers\": { \"tia-portal\": ", true)]                 // cut off: cannot be read
+        [InlineData("{ \"mcpServers\": { \"other\": { \"command\": \"npx\" } } }", false)]  // no entry of ours
+        [InlineData("{}", false)]
+        public void With_the_extension_installed_a_settings_file_with_nothing_to_take_out_stays_as_it_is(string settings, bool named) =>
+            WithProfile(true, settings, config =>
+            {
+                var log = new System.Collections.Generic.List<string>();
+                Assert.False(SetupActions.LeaveClaudeDesktopToTheExtension(SetupPaths.InstalledExe, log.Add));
+                Assert.Equal(settings, File.ReadAllText(config));
+                Assert.False(File.Exists(config + ".bak"));
+                Assert.Equal(named, log.Any(l => l.Contains("Could not update") && l.Contains(config)));
+            });
+
+        [Fact]
+        public void The_advice_under_the_checks_does_not_bring_a_second_bridge_back()
+        {
+            Assert.Contains("click 'Install / Update'", SetupActions.Advice(false, extension: false));
+            Assert.Contains("Add as Claude Desktop extension", SetupActions.Advice(false, extension: true));
+            Assert.Contains("only for Claude Code", SetupActions.Advice(false, extension: true));
+            Assert.StartsWith("Fix the items", SetupActions.Advice(true, extension: true));
+            WithProfile(true, "{}", _ => Assert.DoesNotContain(SetupActions.RunChecks(), c => c.Message.Contains("Not installed yet")));
+            WithProfile(false, "{}", _ => { Directory.Delete(Path.Combine(dir, "ApplicationData"), true); Assert.Contains(SetupActions.RunChecks(), c => c.Message.Contains("Not installed yet")); });
+        }
+
+        [Fact]
+        public void The_extension_is_built_from_the_newer_program_and_from_the_running_one_when_equal()
+        {
+            // any file with a version stands in for the program: this test's own (1.0.0.0) and xunit's (2.x)
+            string Program(string name, string from)
+            {
+                var folder = Path.Combine(dir, name);
+                Directory.CreateDirectory(folder);
+                if (from != null) File.Copy(from, Path.Combine(folder, SetupPaths.ExeName), true);
+                return folder;
+            }
+            var (older, newer) = (typeof(SetupTests).Assembly.Location, typeof(Assert).Assembly.Location);
+            Assert.True(new Version(System.Diagnostics.FileVersionInfo.GetVersionInfo(older).FileVersion!) < new Version(System.Diagnostics.FileVersionInfo.GetVersionInfo(newer).FileVersion!));
+            string Source(string installed, string running) => Path.GetFileName(SetupActions.ExtensionSource(Program("installed" + Guid.NewGuid().ToString("N"), installed), Program("running", running))).Substring(0, 7);
+            Assert.Equal("running", Source(older, newer));       // it was built from the old, installed one
+            Assert.Equal("install", Source(newer, older));
+            Assert.Equal("running", Source(newer, newer));
+            Assert.Equal("running", Source(null, older));
         }
 
         [Fact]

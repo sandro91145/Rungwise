@@ -169,3 +169,6 @@ Commits before 2026-12-20 are in the older, private repository.
 | 141 | 2026-12-29 | 2026-12-29 | serious | VM | old | Setup wrote Claude Desktop's settings file in place: with the disk full it could be left cut or empty (its .bak stayed) | 1eae219 |
 | 142 | 2026-12-29 | 2026-12-29 | annoying | VM | old | With the disk full, half a backup file stayed in the backups folder (never listed, but it looks like one), and half a line in the change log swallowed the next one | 1eae219 |
 | 143 | 2026-12-29 | 2026-12-29 | annoying | VM | old | A change that was applied while the disk filled up was reported as failed, though it was in TIA Portal | 1eae219 |
+| 144 | 2026-12-29 | 2026-12-29 | annoying | reviewer | old | *Install / Update* gave Claude Desktop a second bridge, perhaps of another version, when the extension was already installed | HASH13 |
+| 145 | 2026-12-29 | 2026-12-29 | annoying | reviewer | old | *Add as Claude Desktop extension*, started from a newer build, made an extension of the older installed version and did not name the version | HASH13 |
+| 146 | 2026-12-29 | 2026-12-29 | annoying | owner | old | After *Uninstall* with the extension still there, setup said that Claude Desktop loses the TIA Portal tools, and its advice was *Install / Update*, which brings the second bridge back | HASH13 |

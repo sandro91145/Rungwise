@@ -192,8 +192,10 @@ They were written from the desk: where the project or TIA Portal shows something
 - [ ] **9. TIA Portal comes and goes** `tests`: one bridge stays open for a whole day while TIA Portal is closed, opened with another project, ended and started again. Ten rounds, with a read, a search and a
   staged change (not applied) in between, always asked for the project that is open **now**. No answer may come from the project before, no change may land in the wrong one.
   *Progress (2026-12-29, V20, three small test projects with the same block names, build `6327ad3`):* rounds 1 to 9 with one bridge, back to back: 69 checks, no answer from an earlier project; every staged change
-  of another project was refused with both files named; my nine staged changes discarded. Found: bug 138. *Still to do:* round 10 (the script stopped because my own TIA Portal stood open without a project), and bug
-  138's new wording on a real TIA Portal. Not a whole day: it does not show what many hours do to the bridge.
+  of another project was refused with both files named; my nine staged changes discarded. Found: bug 138. Not a whole day: it does not show what many hours do to the bridge.
+  *Result (2026-12-29, V20, build `18ac7d3`):* round 10 with a new bridge process, the project opened outside the bridge (started by the script, as a user would) after the bridge's own TIA Portal had ended: all checks good, no answer from the project before, its staged change refused, nothing of it in the
+  project. While TIA Portal started the bridge said so and told not to start another one (bug 138's new wording), and answered by itself 78 s later, when the project was open. At its end: 46 MB, 555 handles.
+  *Still to do:* one bridge open for some hours beside the other work, with its memory and handles noted.
   - *What it gives:* You can close TIA Portal, change project or lose it in a crash during the day, and Claude still answers from the project that is open now.
   - *Today:* Nine of ten rounds passed on V20 with no answer from an earlier project (see *Progress*). Nothing is known yet about many hours in a row.
   - *What to build:* Run round 10 with the current build and look at bug 138's new wording on a real TIA Portal. Then leave one bridge open for some hours beside the other work and note its memory, handles and threads at the start, every hour and at the end.
@@ -217,6 +219,12 @@ They were written from the desk: where the project or TIA Portal shows something
   Fill only `T:`. It is gone after a restart of Windows, so do this soon. When finished, say under *Needs the owner* that `C:\Projects\ZZ_Small_Test.vhdx` can be deleted after the next restart; detaching it needs an administrator.
 - [ ] **11. The PC sleeps in the middle** `tests`: suspend the bridge's process for some minutes instead of the VM (the loop needs it), during a read, a search, a compile and an apply. Afterwards it goes on or says clearly what
   happened; nothing is applied twice. Say here what a real sleep could do that this does not show.
+  *Result (2026-12-29, V20, build `18ac7d3`, a small test project):* the bridge's process stopped for 60 to 150 s in an apply of 120 blocks (once while it checked the blocks, once after TIA Portal had taken them but before the change was
+  noted as applied), a compile, a search and a read. Each went on by itself: 120 of 120 blocks both times, a second apply refused, the compile's result, a complete search, the right block. No bug found. The call that passed 40 s in the
+  meantime said that it goes on in the background, and `tia_status` gave the result.
+  *What this does not show:* only the bridge slept. In a real sleep TIA Portal and Claude Desktop stop too, and afterwards the clock has jumped, the network, a project on a server, a multiuser server, a licence server or a USB licence key
+  can be gone for a while, and Claude Desktop may have given up the call. Not tried either: a stop inside TIA Portal's own import of the blocks (one call, which TIA Portal finishes without the bridge).
+  *Still to do:* the 40 s limit passed during each pause; the 5 minutes after which the bridge speaks of a long wait did not. One apply with a pause longer than that.
   - *What it gives:* A laptop that is closed in the middle of a change does not leave you guessing whether the change went in.
   - *Today:* Never tested. A read or an apply that is interrupted by sleep looks like a very long wait.
   - *What to build:* Suspend and resume the bridge's process at four moments: during a read, a search, a compile and an apply. Suspend for longer than each time limit in the code, so that the limits really pass.
@@ -232,13 +240,15 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Done when:* Every row has a result and a time from this run, every slower time has a reason or a bug, and the review build is in `C:\TIA-MCP-builds` with its name under *Needs the owner*.
   - *Not in it:* A version number, a tag or a release.
 
-- [ ] **13. Setup must not leave two bridges in Claude Desktop** `app` (reviewer, 2026-12-29; log it in BUGS.md under the next free number: annoying, reviewer, old): `SetupActions.Install` writes the `tia-portal` entry into
+- [x] **13. Setup must not leave two bridges in Claude Desktop** (done 2026-12-29) `app` (reviewer, 2026-12-29; log it in BUGS.md under the next free number: annoying, reviewer, old): `SetupActions.Install` writes the `tia-portal` entry into
   `claude_desktop_config.json` also when the extension is installed (`ExtensionDirs()` knows), so Claude Desktop starts two bridges, perhaps of two versions; it happened on the VM. When the extension is there: do not
   write the entry, take an old one of ours out (only one that starts our own installed program, with the `.bak` as today), and say in the log that the extension must be updated with *Add as Claude Desktop extension*. Say the same in the
   README under *Which bridge answers?*. A second fault next to it (its own line in BUGS.md, annoying, reviewer, old): `InstallExtension` builds from the installed program whenever there is one, so started from a **newer**
   build it makes an extension of the older version. It must use the newer of the two, or the one that is running, and name the version in the log. Tests with a made-up profile folder; never the VM's real Claude settings.
   Also from the owner's Uninstall (2026-12-29): with the extension still there it ended "Restart Claude Desktop to drop the TIA Portal tools", which is not so: say that the extension's bridge stays and is the one in use. And the
   line above it still said "Your PC looks ready. Choose your settings and click 'Install / Update'", which would bring the second bridge back: not after an uninstall, nor as the advice when the extension is installed.
+  *Result:* as asked, bugs 144 to 146. An entry in Claude Desktop's settings that starts another program file than the installed one is the user's: it stays and is named. With equal version numbers (two builds of `main`) the running program is
+  used for the extension, and its full version is in the log. *Bridge installed* under the checks no longer says "Not installed yet" when the extension is there. Tried with made-up profile folders only, not in the real setup window.
   - *What it gives:* After setup there is exactly one bridge in Claude Desktop, and you know which version it is.
   - *Today:* Setup adds its own entry although the extension is there. Two bridges start, perhaps of two versions; it happened on the VM and had to be removed by hand.
   - *What to build:* One decision at the start of setup: is the extension installed? If yes, no entry, the old one of ours is taken out, and the log says how to update the extension. After an uninstall the window says what is left and does not offer *Install / Update* as the next step.
@@ -622,6 +632,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 02:32 UTC · V20 Whitelist **removed** Entry (14) (hash /PO4ykTz...), V21 AllowList **removed** Entry (4) (hash /PO4ykTz...) · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\rv9\TiaMcpBridge\TiaMcpBridge.exe`
 - 2026-12-29 02:32 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\rvA\TiaMcpBridge\TiaMcpBridge.exe` · commit f53290f (v0.15.0-rc.2-30-gf53290f)
 - 2026-12-29 02:50 UTC · V20 Whitelist **removed** Entry (14) (hash H0X0HpfB...), V21 AllowList **removed** Entry (4) (hash H0X0HpfB...) · `C:\Users\tia\AppData\Local\Temp\claude\s\189546422089\scratchpad\rvA\TiaMcpBridge\TiaMcpBridge.exe`
+- 2026-12-29 03:39 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvB\TiaMcpBridge.exe` · commit 18ac7d3 (v0.15.0-rc.2-46-g18ac7d3)
+- 2026-12-29 03:57 UTC · V20 Whitelist **removed** Entry (14) (hash FtDgSw4Z...), V21 AllowList **removed** Entry (4) (hash FtDgSw4Z...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvB\TiaMcpBridge.exe`
 
 ## Questions for the reviewer
 
