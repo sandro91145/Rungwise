@@ -34,11 +34,12 @@ namespace TiaMcpBridge.Offline
                 case "call_tree": return OfflineCallTree.Check(export, plc, limit, from);
                 case "safety": return OfflineSafety.Check(export, plc, limit);
                 case "interlocks": return OfflineInterlocks.Check(export, plc, limit);
+                case "odd_logic": return OddLogic(export, plc, limit);
                 case "all": return All(export, plc);
                 default:
                     throw new UserError("'what' must be 'written_twice' (an output or memory written in more than one place) , 'never_used' " +
                                         "(tags, blocks, DBs and data types the PLC program does not use), 'timers_and_limits' (timer presets and " +
-                                        "compared constants per block), 'graph' (GRAPH sequence checks), 'why_off' (what an output needs to be on), 'call_tree' (which OB calls which block), 'safety' (the safety program at a glance), 'interlocks' (interlock, release and bypass inputs wired to TRUE or FALSE) or 'all' (every check in one short answer); got '" + what + "'.");
+                                        "compared constants per block), 'graph' (GRAPH sequence checks), 'why_off' (what an output needs to be on), 'call_tree' (which OB calls which block), 'safety' (the safety program at a glance), 'interlocks' (interlock, release and bypass inputs wired to TRUE or FALSE), 'odd_logic' (six kinds of odd code, such as an output that is set and nowhere reset) or 'all' (every check in one short answer); got '" + what + "'.");
             }
         }
 
@@ -90,6 +91,11 @@ namespace TiaMcpBridge.Offline
                                               (idle > 0 ? " (" + idle + " steps with no actions, fine for waiting steps)" : ""), Rows = graphRows, Room = 5, See = "what='graph'",
                     Why = "A step with no way in never runs, and one with no way out stops the sequence there." });
 
+            var (odd, cannotTell) = OfflineLimits.Odd(export, plc);
+            groups.Add(new Group { Head = "odd logic (six checks): " + Number(odd.Count), // one block with the same thing 16 times (three real PLCs, 2026-12-29) must not hide the others
+                Rows = odd.GroupBy(o => o.Kind + "|" + o.Block).SelectMany(g => g.Select((o, i) => (o, i))).OrderBy(x => x.i).Select(x => x.o.ToString()).ToList(), Room = 8, See = "what='odd_logic'",
+                Why = "A list to check: each of these can be on purpose." });
+
             // timers and limits: values, not faults; counted here
             var limits = OfflineLimits.Check(export, plc, int.MaxValue, null, null);
             groups.Add(new Group { Head = "timers and limits: " + limits["result"] + " offline_check what='timers_and_limits' lists them; with other_plc or other_export two lines side by side." });
@@ -103,6 +109,25 @@ namespace TiaMcpBridge.Offline
             groups.Add(new Group { Head = "never used by the PLC program: " + string.Join(", ", counts.Select(c => c.Key.Replace("_", " ").Replace("dbs", "DBs") + " " + c.Value)), Rows = neverRows, Room = 5, See = "what='never_used'",
                 Why = "Not used by the PLC program does not mean not needed: an HMI or another PLC may use it." });
             return groups;
+        }
+
+        static Dictionary<string, object> OddLogic(OfflineExport export, string plc, int? limit)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var (found, cannotTell) = OfflineLimits.Odd(export, plc);
+            var max = limit ?? 100;
+            var answer = new Dictionary<string, object>
+            {
+                ["export"] = export.Name + "/" + plc,
+                ["check"] = "odd_logic",
+                ["result"] = found.Count == 0 ? "Nothing found by the six checks." : found.Count + (found.Count == 1 ? " place" : " places") + " to check; each can be on purpose.",
+                ["by_kind"] = found.GroupBy(f => f.Kind).ToDictionary(g => g.Key, g => (object)g.Take(max).Select(f => f.ToString()).Concat(g.Count() > max ? new[] { "… " + (g.Count() - max) + " more (limit=N)" } : new string[0]).ToList()),
+                ["read_only"] = "Read from the exported files, without TIA Portal.",
+            };
+            if (cannotTell > 0) answer["cannot_tell"] = cannotTell + " bits are only set in this export; the HMI, a write of the whole word or DB, or a called block may reset them: not listed.";
+            answer["seconds"] = Math.Round(watch.Elapsed.TotalSeconds, 1);
+            if (limit == null) Tia.PlcOps.FitAnswer(answer, new List<Dictionary<string, object>>());
+            return answer;
         }
 
         /// <summary>

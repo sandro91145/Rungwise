@@ -31,7 +31,7 @@ namespace TiaMcpBridge.Offline
         [ThreadStatic] static Dictionary<string, string> userConstants;
 
         /// <summary>The value of a user constant named by the text ("MAX_SPEED" or MAX_SPEED), or null.</summary>
-        static string UserConstant(string text)
+        internal static string UserConstant(string text)
         {
             if (userConstants == null || userConstants.Count == 0 || string.IsNullOrWhiteSpace(text)) return null;
             var name = text.Trim();
@@ -149,8 +149,16 @@ namespace TiaMcpBridge.Offline
         /// What one export's PLC holds, read once per opened export (reviewer, 2026-12-18: 3 to 4 s on every call on a real PLC,
         /// 7 to 9 s on one twice that size, and what='all' asks it each time). A new offline_open makes a new export, so a new read.
         /// </summary>
-        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<OfflineExport, Dictionary<string, (List<Value> values, int stateChecks)>> Cache =
-            new System.Runtime.CompilerServices.ConditionalWeakTable<OfflineExport, Dictionary<string, (List<Value>, int)>>();
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<OfflineExport, Dictionary<string, (List<Value> values, int stateChecks, List<OfflineOddLogic.Finding> odd, int cannotTell)>> Cache =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<OfflineExport, Dictionary<string, (List<Value>, int, List<OfflineOddLogic.Finding>, int)>>();
+
+        /// <summary>The findings of OfflineOddLogic, collected in the same pass; cannotTell: bits only set that the HMI, a word or a called block may reset.</summary>
+        internal static (List<OfflineOddLogic.Finding> found, int cannotTell) Odd(OfflineExport export, string plc)
+        {
+            Read(export, plc);
+            var byPlc = Cache.GetOrCreateValue(export);
+            lock (byPlc) { var hit = byPlc[plc ?? ""]; return (hit.odd, hit.cannotTell); }
+        }
 
         static List<Value> Read(OfflineExport export, string plc)
         {
@@ -158,23 +166,25 @@ namespace TiaMcpBridge.Offline
             lock (byPlc)
             {
                 if (byPlc.TryGetValue(plc ?? "", out var hit)) { stateChecks = hit.stateChecks; return hit.values; }
-                var values = ReadAll(export, plc);
-                byPlc[plc ?? ""] = (values, stateChecks);
+                var values = ReadAll(export, plc, out var odd, out var cannotTell);
+                byPlc[plc ?? ""] = (values, stateChecks, odd, cannotTell);
                 return values;
             }
         }
 
-        static List<Value> ReadAll(OfflineExport export, string plc)
+        static List<Value> ReadAll(OfflineExport export, string plc, out List<OfflineOddLogic.Finding> odd, out int cannotTell)
         {
             var values = new List<Value>();
+            var collected = new OfflineOddLogic.Collected();
             stateChecks = 0;
             userConstants = OfflineTagNotes.ConstantsOf(export, plc);
-            try { ReadBlocks(export, plc, values); }
+            try { ReadBlocks(export, plc, values, collected); }
             finally { userConstants = null; }
+            (odd, cannotTell) = OfflineOddLogic.Finish(collected, export, plc);
             return values;
         }
 
-        static void ReadBlocks(OfflineExport export, string plc, List<Value> values)
+        static void ReadBlocks(OfflineExport export, string plc, List<Value> values, OfflineOddLogic.Collected odd)
         {
             foreach (var item in export.Items.Where(i => i.Plc == plc && !i.IsLibraryLink && (i.Type == "FB" || i.Type == "FC" || i.Type == "OB"))
                                              .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
@@ -191,9 +201,22 @@ namespace TiaMcpBridge.Offline
                 try
                 {
                     var text = OfflineExport.ReadText(item.FullPath);
-                    if (item.Lines.HasValue) { Code(text, "line ", 0, Add); continue; }
+                    var switches = new List<object>();
+                    if (item.Lines.HasValue)
+                    {
+                        Code(text, "line ", 0, Add);
+                        OfflineOddLogic.Text(odd, item.Name, "", text, !string.Equals(item.Language, "STL", StringComparison.OrdinalIgnoreCase), switches);
+                        OfflineOddLogic.Block(odd, item.Name, switches);
+                        continue;
+                    }
                     var doc = Viewer.SimaticMl.Parse(text);
-                    foreach (var net in doc.Networks) Network(net, "network " + net.Index, Add);
+                    foreach (var net in doc.Networks)
+                    {
+                        Network(net, "network " + net.Index, Add);
+                        if (net.Graph != null) OfflineOddLogic.Network(odd, item.Name, "network " + net.Index, net.Graph, switches);
+                        else if (!string.IsNullOrEmpty(net.Text)) OfflineOddLogic.Text(odd, item.Name, "network " + net.Index + ", ", net.Text, string.Equals(net.Language, "SCL", StringComparison.OrdinalIgnoreCase), switches);
+                    }
+                    OfflineOddLogic.Block(odd, item.Name, switches);
                     foreach (var seq in doc.Graph?.Sequences ?? new List<Viewer.GraphSequence>())
                     {
                         foreach (var step in seq.Steps)

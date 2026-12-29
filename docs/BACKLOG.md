@@ -204,7 +204,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Not in it:* Several TIA Portals open at once; that is covered by the tests of *Which TIA Portal*.
 - [x] **`tia_compile` out of read-only mode** `only reads` (the reviewer's answer, 2026-12-29; done 2026-12-29): not offered any more (26 tools), a call by name gets the read-only refusal with the hint to compile in TIA Portal, and an answer
   that needs a compiled block says so without naming the tool. The app's *Compile* button follows the same rule. `tia_compile` is also no longer announced to Claude as a tool that only reads.
-- [ ] **10. No room on the disk** `tests`: a small virtual disk or a folder with a quota, never the VM's own disk filled up. Backup before a replace, an export, the saved index, the staged change: when the space ends in the
+- [x] **10. No room on the disk** `tests`: a small virtual disk or a folder with a quota, never the VM's own disk filled up. Backup before a replace, an export, the saved index, the staged change: when the space ends in the
   middle, the write into the project must not happen without its backup, no half file may pass for a good one, and the message says what to do.
   *Progress (2026-12-29):* every file the bridge writes was gone through, and the disk made "full" at each of them in tests (`DiskRoomTests`: the rest of the bytes fails as Windows fails, and half a file is there): backup, its list
   entry, tag table backup, staged change, extended change, apply, change log, search index, Claude Desktop's settings. Four bugs, 140 to 143, fixed. An export or source that TIA Portal wrote while less than 1 MB was free is not trusted.
@@ -217,14 +217,19 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Not in it:* Freeing space for the user; the clean-up of old backups is item 34.
   *Reviewer, 2026-12-29 03:43 UTC:* the owner made the test disk `T:` (64 MB, label `ZZ_Small`); this item no longer waits. First check that `T:` really is that disk (label and size), otherwise write nothing there and say so here.
   Fill only `T:`. It is gone after a restart of Windows, so do this soon. When finished, say under *Needs the owner* that `C:\Projects\ZZ_Small_Test.vhdx` can be deleted after the next restart; detaching it needs an administrator.
-- [ ] **11. The PC sleeps in the middle** `tests`: suspend the bridge's process for some minutes instead of the VM (the loop needs it), during a read, a search, a compile and an apply. Afterwards it goes on or says clearly what
+  *Result (2026-12-29, V20, build `cd01512`, the disk `T:`, checked by label and size, everything the bridge writes put there):* with 900, 200, 60 and 0 KB free a replace of a 4,000-line block was refused each time, the block stayed as it was,
+  no backup or export file was left behind, and the change still waited; with room again it went in, with a whole backup (2.7 MB, read back). Staging, the search index and an export of TIA Portal's own the same. TIA Portal reported each export that did
+  not fit as an error; it never gave a cut-off file as a good one here. Three bugs found in the first run and fixed, 147 to 149 (one serious: a search said "count 0" and "complete" with every block unread). *Only simulated:* the change log,
+  Claude Desktop's settings, and tag table backups.
+- [x] **11. The PC sleeps in the middle** `tests`: suspend the bridge's process for some minutes instead of the VM (the loop needs it), during a read, a search, a compile and an apply. Afterwards it goes on or says clearly what
   happened; nothing is applied twice. Say here what a real sleep could do that this does not show.
   *Result (2026-12-29, V20, build `18ac7d3`, a small test project):* the bridge's process stopped for 60 to 150 s in an apply of 120 blocks (once while it checked the blocks, once after TIA Portal had taken them but before the change was
   noted as applied), a compile, a search and a read. Each went on by itself: 120 of 120 blocks both times, a second apply refused, the compile's result, a complete search, the right block. No bug found. The call that passed 40 s in the
   meantime said that it goes on in the background, and `tia_status` gave the result.
   *What this does not show:* only the bridge slept. In a real sleep TIA Portal and Claude Desktop stop too, and afterwards the clock has jumped, the network, a project on a server, a multiuser server, a licence server or a USB licence key
   can be gone for a while, and Claude Desktop may have given up the call. Not tried either: a stop inside TIA Portal's own import of the blocks (one call, which TIA Portal finishes without the bridge).
-  *Still to do:* the 40 s limit passed during each pause; the 5 minutes after which the bridge speaks of a long wait did not. One apply with a pause longer than that.
+  *And longer than the 5 minutes after which the bridge speaks of a long wait (2026-12-29, build `cd01512`):* an apply stopped for 330 s, again after TIA Portal had taken the 120 blocks: it finished 4 s after it went on, 120 of 120 blocks,
+  a second apply refused.
   - *What it gives:* A laptop that is closed in the middle of a change does not leave you guessing whether the change went in.
   - *Today:* Never tested. A read or an apply that is interrupted by sleep looks like a very long wait.
   - *What to build:* Suspend and resume the bridge's process at four moments: during a read, a search, a compile and an apply. Suspend for longer than each time limit in the code, so that the limits really pass.
@@ -256,7 +261,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Done when:* Tests with made-up profiles cover: nothing installed, only the entry, only the extension, both, an entry of someone else, a broken file, newer and older versions. The texts of the window are in the tests.
   - *Not in it:* Updating the extension by itself: Claude Desktop asks the user for that.
 
-- [ ] **14. Six more fault checks, offline** `review` `only reads` (the owner, 2026-12-29; see [PLANTED-FAULTS.md](PLANTED-FAULTS.md)). Read only, on exports, in
+- [x] **14. Six more fault checks, offline** `review` `only reads` (the owner, 2026-12-29; see [PLANTED-FAULTS.md](PLANTED-FAULTS.md)). Read only, on exports, in
   `offline_check` with `what='all'` and *Worth a look*: (a) a timer whose time is a constant 0; (b) an output or bit that is set and nowhere reset (count resets by a whole word, a DB, SCL, an in/out parameter and the HMI-writable
   bits as "cannot tell", not as a fault); (c) a contact and its opposite in series, so the coil can never be on; (d) an output assigned twice in one SCL block, both outside IF/CASE/loops; (e) on and off limits of one output
   that overlap or are swapped; (f) one timer or counter instance called in two places (fault 20, the one that was missed).
@@ -269,6 +274,20 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* Correct code that looks wrong: a time of 0 as a deliberate "off", a bit reset by the HMI or by a whole word, two calls of one timer in branches that never run together, a set and a reset in different blocks.
   - *Done when:* Per check the counts "real / false / cannot tell" stand here, the 20 planted faults were run again, the 5 look-alikes stay silent, and the time is within the limit.
   - *Not in it:* Deciding that something *is* a fault, or changing code.
+  *Result (2026-12-29):* `what='odd_logic'`, in `what='all'` and in *Worth a look*. Counted on the exports of three real PLCs (936 to 1,556 objects), the hits looked up in the code (of the 48 rows of one repeated pattern in (d), the first ones; the rest have the same operands and line steps); that block is in all three, so rows / different places:
+
+  | Check | Real | False | Cannot tell |
+  |---|---|---|---|
+  | (a) timer with time 0 | 0 | 0 | |
+  | (b) set and nowhere reset | 0 | 0 | 142 bits (memory, DB members, words, calls), only counted |
+  | (c) never on | 2 rows / 1 place | 0 | |
+  | (d) assigned twice in one SCL block | 48 rows / 16 places in one block | 0; at first 9 rows, the return value of a function called again: left out now | |
+  | (e) limits overlap | 0 | 0 | |
+  | (f) timer called twice | 2 rows / 2 timers | 0 | |
+
+  (a), (b) and (e) had no hit on real code: for them only the planted faults and the tests speak. (b) names outputs (`%Q`) only. *Line1 was not counted:* there is no export of it; it follows with item 12, when a copy is open.
+  Planted faults again: 14 of 20 named (8 before), nothing said about the block without a fault. Look-alikes: more than the 5 asked for, in `OfflineOddLogicTests`, all silent. `what='all'` on two real exports: 4.1 to 4.5 s and 3.0 to 3.3 s,
+  8 to 10 % slower.
 
 - **Batch 4: new features** (the owner, 2026-12-29: "start adding the other features to the list"). Take them in this order, after 9 to 14: first what
   only reads, then what changes a project. For each: made-up data in tests and pictures; tests on both targets; tried on a `_Test` copy in V20 and V21; README, CHANGELOG and the list of tools; one feature per commit series, so
@@ -635,6 +654,9 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 03:39 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvB\TiaMcpBridge.exe` · commit 18ac7d3 (v0.15.0-rc.2-46-g18ac7d3)
 - 2026-12-29 03:57 UTC · V20 Whitelist **removed** Entry (14) (hash FtDgSw4Z...), V21 AllowList **removed** Entry (4) (hash FtDgSw4Z...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvB\TiaMcpBridge.exe`
 - 2026-12-29 04:04 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvB\TiaMcpBridge.exe` · commit 3955051 (v0.15.0-rc.2-52-g3955051)
+- 2026-12-29 04:18 UTC · V20 Whitelist **removed** Entry (14) (hash 8lpoQG+r...), V21 AllowList **removed** Entry (4) (hash 8lpoQG+r...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvB\TiaMcpBridge.exe`
+- 2026-12-29 04:18 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvC\TiaMcpBridge.exe` · commit cd01512 (v0.15.0-rc.2-55-gcd01512)
+- 2026-12-29 04:38 UTC · V20 Whitelist **removed** Entry (14) (hash DSQaclKO...), V21 AllowList **removed** Entry (4) (hash DSQaclKO...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvC\TiaMcpBridge.exe`
 
 ## Questions for the reviewer
 
@@ -654,9 +676,10 @@ before each item, act on the answers and delete answered questions once done. Cl
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
 - [x] **A small test disk, 2 minutes, as an administrator** (the owner, 2026-12-29 03:43 UTC: "disk is there") (2026-12-29, batch 3 item 10): PowerShell as administrator on the VM, these lines (a 64 MB disk `T:` in one file, nothing else is touched):
+  *Finished 2026-12-29:* after the next restart of Windows `C:\Projects\ZZ_Small_Test.vhdx` can be deleted (detaching it before needs an administrator). Until then `T:` holds only the test's own files.
   `'create vdisk file=C:\Projects\ZZ_Small_Test.vhdx maximum=64 type=fixed','select vdisk file=C:\Projects\ZZ_Small_Test.vhdx','attach vdisk','create partition primary','format fs=ntfs quick label=ZZ_Small','assign letter=T' | Set-Content $env:TEMP\zz-small.txt -Encoding ascii; diskpart /s $env:TEMP\zz-small.txt`
   The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-f53290f` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-3955051` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.

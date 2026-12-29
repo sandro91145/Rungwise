@@ -25,6 +25,9 @@ several blocks write that name, the answer lists them. A bit wired to an in/out 
 **A project that is not compiled, for example just upgraded.** The first search compiles each block it could not read otherwise; every later search then compiled and read some of them again (26 blocks, 90 s each time, on a real
 project in V21). Now a block is read again only when it changed, and the progress text says how many had to be compiled.
 
+**Six more things worth a look, offline.** `offline_check` with `what='odd_logic'`, and `what='all'` and *Worth a look* with it, name a timer with time 0, an output that is set and nowhere reset, an output that can never be
+on because one bit is asked both on and off, an output assigned twice in one SCL block, on and off limits that overlap, and one timer called in two places. It is a list to check: each can be on purpose.
+
 **One bridge in Claude Desktop, not two.** With the extension installed, *Install / Update* added a second bridge to Claude Desktop, perhaps of another version. Now it leaves Claude Desktop to the extension, takes its own old entry out and says how to
 update the extension. *Add as Claude Desktop extension* uses the newer of the installed and the running program and names the version (it always took the installed one), and *Uninstall* says that the extension stays.
 

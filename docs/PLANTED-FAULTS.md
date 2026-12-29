@@ -46,3 +46,16 @@ An export folder with the 20 blocks, one GRAPH block without a fault, an OB, ins
 - The blocks are far simpler than real ones, so these numbers say what kinds of fault are covered, not how many are found on a real PLC.
 
 Found on the way and fixed: bug 130 (3: the timer called in SCL was "a library block") and bug 131 (19: a level at `%MD…` was "a memory bit"). New checks these faults suggest are items 14 and 17 in the backlog.
+
+## Again with the six new checks (2026-12-29, backlog item 14)
+
+The same export, with `what='odd_logic'` in `what='all'`:
+
+| | 2026-12-28 | 2026-12-29 | New |
+|---|---|---|---|
+| **Named** by a check | 8 of 20 | 14 of 20 | 3, 4, 11, 17, 19, 20 |
+| **Shown**, not called odd | 8 of 20 | 3 of 20 | 14, 16, 18 are left |
+| **Knowledge** of the machine needed | 3 of 20 | 3 of 20 | |
+| **Missed** | 1 of 20 | 0 | |
+
+The checks were written with these faults in mind, so the new number says that they work, not that 14 of 20 faults on a real PLC are found. What they found on real PLCs is in the backlog, item 14.

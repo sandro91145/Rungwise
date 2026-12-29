@@ -776,10 +776,10 @@ Rules:
                               "operand=…: what writes an output and its conditions in words, 3 levels back (no live values). 'call_tree': which OB calls " +
                               "which block, with instance DBs and cycles; paged with from. 'safety': the safety program for review only: what it calls, its " +
                               "ESTOP, ACK and muting boxes and their tags, where acknowledgement comes from. 'interlocks': inputs named like an interlock, " +
-                              "release or bypass fixed to TRUE/FALSE or left open. An export has no HMI, hardware or online " +
-                              "values.",
+                              "release or bypass fixed to TRUE/FALSE or left open. 'odd_logic': timers with time 0, outputs set and never reset or never on, " +
+                              "double assignments, overlapping limits, timers called twice. No HMI, hardware or online values in an export.",
                 InputSchema = new Schema()
-                    .Str("what", "The kind of check.", true, "written_twice", "never_used", "timers_and_limits", "graph", "why_off", "call_tree", "safety", "interlocks", "all")
+                    .Str("what", "The kind of check.", true, "written_twice", "never_used", "timers_and_limits", "graph", "why_off", "call_tree", "safety", "interlocks", "odd_logic", "all")
                     .Str("export", "The export folder's name or path; optional when only one is open.")
                     .Str("plc", "The PLC folder (needed when the export holds several PLCs).")
                     .Int("limit", "Maximum number of rows (default: 100; call_tree: 200 lines).")

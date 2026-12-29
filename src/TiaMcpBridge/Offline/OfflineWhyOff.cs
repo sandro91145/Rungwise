@@ -376,7 +376,7 @@ namespace TiaMcpBridge.Offline
             return "not written by the PLC program here (written by the HMI, another PLC, or online)";
         }
 
-        static Dictionary<string, string> Tags(OfflineExport export, string plc)
+        internal static Dictionary<string, string> Tags(OfflineExport export, string plc)
         {
             var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var table in export.Items.Where(i => i.Plc == plc && i.IsTagTable && !i.IsLibraryLink))
