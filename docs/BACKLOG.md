@@ -610,6 +610,13 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* A simulated PLC that is reachable over a real network card, a real PLC with the same IP address, a program in it that is not the one in the project, a test left running, times that depend on how fast the PC is.
   - *Done when:* Step 1: the values match TIA Portal's own watch table. Step 2: the same test gives the same result ten times. Step 3 and 4 get their own list here when their turn comes. For every step a test proves that a real address is refused.
   - *Not in it:* A real PLC in any form, and proof that safety logic is right.
+  - *Before step 1 (2026-12-29, only looked at, nothing started or changed):*
+    **Version:** SIMATIC S7-PLCSIM Advanced V8.0; its window and `Siemens.Simatic.Simulation.Runtime.Manager.exe` run since the owner logged on; no instance exists; network mode *Softbus*, no remote connection, no open port.
+    **Licence: not known yet.** It is only looked for when an instance starts, and without one a window offers a trial of 21 days. That is the owner's to answer, so the session starts no instance (*Needs the owner*). Afterwards the API says which one is in use (`IInstance.LicenseStatus`).
+    **API file:** `C:\Program Files (x86)\Common Files\Siemens\PLCSIMADV\API\8.0\Siemens.Simatic.Simulation.Runtime.Api.x64.dll`, version 80.0.259.0, validly signed by Siemens AG; it loads in .NET Framework. Older API versions (3.0 to 7.0) lie beside it. The bridge loads it only from this folder and only with a valid signature.
+    **Proof that the other side is simulated:** the API has no way to name a PLC by address: an instance comes only from the local runtime manager's list (`RegisteredInstanceInfo`, then `CreateInterface` by its ID). The bridge never calls `RemoteConnect` (the runtime manager of another PC), and
+    in step 1 it refuses unless the network mode is *Softbus* and the instance's `CommunicationInterface` too: the manual says Softbus cannot reach real hardware. In the two TCP/IP modes an instance can talk to real CPUs, so those are refused, and also when the mode cannot be read.
+    **Reading:** `InputArea`, `OutputArea`, `MarkerArea` by address without more; by name (`Read`, DB values too) after `UpdateTagList`. The project needs *Support simulation during block compilation* for simulation; the bridge only says so and never sets it.
 - **Batch 5: what was parked** (the owner, 2026-12-29: "drop 1.0, keep building"). After batch 4, in this order, with the same rules as batch 4.
 - [ ] **30. Finding the PLC faster** `app` (reviewer, 2026-12-14): the first block list spends 21.7 s finding the
   PLC among 1,005 device items, again in every new bridge. See whether the bridge can go straight to it (e.g. through
@@ -884,6 +891,8 @@ before each item, act on the answers and delete answered questions once done. Cl
   The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
 - [ ] **Log on to Project C, 2 minutes** (2026-12-29, item 36): open its `_Zap_Test` copy under `C:\Projects` in TIA Portal V20, log on, leave it open and tell the session. It reads modules and ports only (about 2 minutes) and adds them to the list; item 28 needs the same project.
   The choice above need not wait for it.
+- [ ] **Start one simulated PLC, 1 minute** (2026-12-29, item 27): in the window of PLCSIM Advanced leave the online access on *PLCSIM* (Softbus), type the name `ZZ_Sim`, press *Start*, and leave it running. If a window asks about a licence, the answer is yours (a trial lasts 21 days); tell the session
+  what it said. The session then reads which licence is in use and starts step 1.
 - [ ] **The first device drawing, 1 minute** (2026-12-29, item 33): the session sent you two pictures of it, light and dark. Is the style right for all the others? Say yes, or what to change.
 - [ ] **Decide: the safety refusals on V21 before the release?** (2026-12-29, item 37) They are shown on V20 only. If you want them on V21 too: open the V21 `_Test` copy with the F-CPU under `C:\Projects`, log on (2 minutes), leave it open and tell the session.
 - **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-dd74d64` (`.mcpb` and `.zip`; new in it: a standard module added to a station, a few lines of an SCL block changed). Nothing is installed by it.
