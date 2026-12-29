@@ -258,7 +258,7 @@ static class Probe
             foreach (var info in target.GetAttributeInfos())
             {
                 string value;
-                try { value = target.GetAttribute(info.Name) is object v ? v + (v.GetType().IsEnum ? " (" + v.GetType().Name + ")" : "") : "null"; }
+                try { value = target.GetAttribute(info.Name) is object v ? (v is DeviceItem of ? of.Name + " @" + of.PositionNumber : v) + (v.GetType().IsEnum ? " (" + v.GetType().Name + ")" : "") : "null"; }
                 catch (Exception e) { value = "<" + e.GetType().Name + ">"; }
                 parts.Add(info.Name + ((info.AccessMode & EngineeringAttributeAccessMode.Write) != 0 ? " w" : "") + "=" + value);
             }

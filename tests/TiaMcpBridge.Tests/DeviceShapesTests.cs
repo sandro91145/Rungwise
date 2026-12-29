@@ -76,6 +76,50 @@ namespace TiaMcpBridge.Tests
             finally { DeviceShape.All.Remove(special); }
         }
 
+        /// <summary>A made-up terminal with the bus node whose front is drawn (item 33).</summary>
+        static DevicePicture Terminal(int modules = 5, string node = "TN 8110370, CPX-FB44", params string[] labels)
+        {
+            var device = Device(DeviceKind.IoStation, 0, modules, "Terminal_1");
+            device.Article = "TN 197330";
+            device.Modules.Insert(0, new ModulePicture { Slot = "1", Name = "Node_1", Article = node });
+            device.Ports = (labels.Length == 0 ? new[] { "P1R", "P2R" } : labels).Select((l, i) => new PortPicture { Key = l, Label = l, Partner = i == 0 ? "Switch_1 P3" : null, Check = i == 1 }).ToList();
+            return device;
+        }
+
+        [Fact]
+        public void A_drawn_article_has_its_ports_where_the_device_has_them()
+        {
+            foreach (var shape in DeviceShape.All.Where(s => s.Spots != null))
+            {
+                Assert.False(string.IsNullOrEmpty(shape.Source), shape.Words + " does not say what it was drawn after");
+                var front = new Box(0, 0, shape.Width / shape.Scale + .01f, shape.Height / shape.Scale + .01f);
+                Assert.All(shape.Spots, s => Assert.True(s.Box.Inside(front) && s.Socket.Inside(s.Box), s.Port));
+                Assert.All(shape.Marks, m => Assert.True(m.Box.Inside(front), m.Kind + " " + m.Text));
+                for (var i = 0; i < shape.Spots.Count; i++)
+                    for (var k = i + 1; k < shape.Spots.Count; k++) Assert.False(shape.Spots[i].Box.Overlaps(shape.Spots[k].Box));
+            }
+            // the project may list the ports in any order: P1 is the left one all the same
+            var layout = DeviceLayout.Of(Terminal(5, "TN 8110370, CPX-FB44", "P2R", "P1R"));
+            Assert.NotNull(layout.Shape.Spots);
+            Assert.Equal("Drawn after the manual of CPX terminal, 8110370.", layout.Shape.Says);
+            Assert.True(layout.Ports.Single(p => p.port.Label == "P1R").box.X < layout.Ports.Single(p => p.port.Label == "P2R").box.X);
+            Assert.All(layout.Ports, p => Assert.Same(p.port, layout.At(p.box.X + p.box.W / 2, p.box.Y + p.box.H / 2)));
+            // the bus node is the front itself, not a module beside it
+            Assert.Equal(5, layout.Modules.Count);
+            Assert.DoesNotContain(layout.Modules, m => m.module.Name == "Node_1");
+        }
+
+        [Fact]
+        public void A_device_that_does_not_fit_the_drawing_gets_the_general_shape()
+        {
+            Assert.Null(DeviceLayout.Of(Terminal(5, "TN 1912451, CPX-FB33")).Shape.Spots);                      // another bus node: round sockets
+            Assert.Null(DeviceLayout.Of(Terminal(5, "TN 8110370, CPX-FB44", "P1R")).Shape.Spots);
+            Assert.Null(DeviceLayout.Of(Terminal(5, "TN 8110370, CPX-FB44", "P1R", "P3R")).Shape.Spots);
+            var general = DeviceLayout.Of(Terminal(5, "TN 1912451, CPX-FB33"));
+            Assert.Equal(6, general.Modules.Count);
+            Assert.StartsWith("General shape", general.Shape.Says);
+        }
+
         [Fact]
         public void A_port_says_in_words_all_that_the_picture_shows()
         {
@@ -110,6 +154,30 @@ namespace TiaMcpBridge.Tests
                     using (var picture = Draw(layout, palette, scale, layout.Ports.Select(p => p.port).FirstOrDefault()))
                         picture.Save(System.IO.Path.Combine(folder, kind + "-" + ports + "-" + modules + (palette.Dark ? "-dark" : "") + ".png"));
                 }
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(5)]
+        [InlineData(20)]
+        public void A_drawn_article_is_painted_in_both_themes(int modules)
+        {
+            var layout = DeviceLayout.Of(Terminal(modules));
+            foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                foreach (var scale in new[] { 1f, 2f })
+                    using (var plain = Draw(layout, palette, scale, null))
+                    using (var chosen = Draw(layout, palette, scale, layout.Ports[1].port))
+                    {
+                        for (var x = 0; x < plain.Width; x += 3) Assert.Equal(palette.Window.ToArgb(), plain.GetPixel(x, plain.Height - 1).ToArgb());
+                        for (var y = 0; y < plain.Height; y += 3) Assert.Equal(palette.Window.ToArgb(), plain.GetPixel(plain.Width - 1, y).ToArgb());
+                        var box = layout.Ports[1].box;
+                        int px = (int)((box.X + 6) * scale), py = (int)((box.Y + box.H / 2) * scale);
+                        Assert.NotEqual(plain.GetPixel(px, py).ToArgb(), chosen.GetPixel(px, py).ToArgb());
+                        var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+                        if (string.IsNullOrEmpty(folder) || scale != 2f) continue;
+                        plain.Save(System.IO.Path.Combine(folder, "article-" + modules + (palette.Dark ? "-dark" : "") + ".png"));
+                        chosen.Save(System.IO.Path.Combine(folder, "article-" + modules + (palette.Dark ? "-dark" : "") + "-selected.png"));
+                    }
         }
 
         static System.Drawing.Bitmap Draw(DeviceLayout layout, TiaMcpBridge.App.Palette palette, float scale, PortPicture? selected)

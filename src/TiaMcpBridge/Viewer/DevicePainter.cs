@@ -54,7 +54,9 @@ namespace TiaMcpBridge.Viewer
                     }
 
                     var head = layout.Head;
-                    g.DrawString(layout.Device.Name ?? "", name, inkBrush, Rect(head.X + 12, head.Y + 10, head.W - 20, 22), left);
+                    using (var under = new SolidBrush(p.Text))
+                        g.DrawString(layout.Device.Name ?? "", name, layout.Shape.Spots == null ? inkBrush : under, Rect(layout.Title.X, layout.Title.Y, layout.Title.W, layout.Title.H), left);
+                    foreach (var mark in layout.Shape.Marks) Draw(g, mark, layout.OnFront(mark.Box), plate, edge, inkBrush, centre);
                     if (layout.Display is Box screen)
                     {
                         using (var path = Theme.RoundedRect(Rect(screen.X, screen.Y, screen.W, screen.H), 5))
@@ -63,7 +65,12 @@ namespace TiaMcpBridge.Viewer
                             for (var i = 0; i < 3; i++) g.DrawLine(text, screen.X + 14, screen.Y + 24 + i * 22, screen.X + 14 + screen.W * new[] { .45f, .3f, .38f }[i], screen.Y + 24 + i * 22);
                     }
 
-                    foreach (var (port, box) in layout.Ports) Port(g, port, box, p, port == selected, focused, ink, label, centre);
+                    foreach (var (port, box) in layout.Ports)
+                    {
+                        var spot = layout.Shape.Spots?.Find(s => s.Is(port));
+                        if (spot == null) Port(g, port, box, p, port == selected, focused, ink, label, centre);
+                        else PortOnFront(g, port, box, layout.OnFront(spot.Socket), spot.Printed, p, port == selected, focused, ink, plate, edge, label, small, centre);
+                    }
                 }
             }
             finally { g.Restore(state); }
@@ -122,6 +129,93 @@ namespace TiaMcpBridge.Viewer
             if (!port.Check) return;
             using (var red = new SolidBrush(C(0xC91C10))) g.FillEllipse(red, x + 42, y - 9, 22, 22);
             using (var white = new SolidBrush(Color.White)) g.DrawString("!", font, white, Rect(x + 42, y - 9, 22, 22), centre);
+        }
+
+        static void Draw(Graphics g, Mark mark, Box b, Color plate, Color edge, Brush ink, StringFormat centre)
+        {
+            var r = Rect(b.X, b.Y, b.W, b.H);
+            using (var line = new Pen(edge, 1.2f))
+            using (var fill = new SolidBrush(plate))
+            using (var dark = new SolidBrush(C(0x20262B)))
+                switch (mark.Kind)
+                {
+                    case MarkKind.Line: g.DrawLine(line, b.X, b.Y, b.Right, b.Bottom); break;
+                    case MarkKind.Panel: g.FillRectangle(fill, r); g.DrawRectangle(line, b.X, b.Y, b.W, b.H); break;
+                    case MarkKind.Screw:
+                        g.FillEllipse(fill, r); g.DrawEllipse(line, r);
+                        g.DrawLine(line, b.X + b.W * .3f, b.Y + b.H / 2, b.X + b.W * .7f, b.Y + b.H / 2);
+                        g.DrawLine(line, b.X + b.W / 2, b.Y + b.H * .3f, b.X + b.W / 2, b.Y + b.H * .7f);
+                        break;
+                    case MarkKind.Round:
+                        g.FillEllipse(fill, r); g.DrawEllipse(line, r);
+                        g.FillEllipse(dark, Rect(b.X + b.W * .2f, b.Y + b.H * .2f, b.W * .6f, b.H * .6f));
+                        foreach (var (x, y) in new[] { (.38f, .38f), (.62f, .38f), (.38f, .62f), (.62f, .62f), (.5f, .5f) })
+                            g.FillEllipse(fill, Rect(b.X + b.W * x - 2, b.Y + b.H * y - 2, 4, 4));
+                        break;
+                    case MarkKind.Led:
+                        g.FillEllipse(fill, r); g.DrawEllipse(line, r);
+                        using (var tiny = Font(9, FontStyle.Regular))
+                        using (var beside = new StringFormat(centre) { Alignment = mark.TextRight ? StringAlignment.Near : StringAlignment.Far, Trimming = StringTrimming.None })
+                            g.DrawString(mark.Text, tiny, ink, mark.TextRight ? Rect(b.Right + 1, b.Y - 4, 30, b.H + 8) : Rect(b.X - 31, b.Y - 4, 30, b.H + 8), beside);
+                        break;
+                    case MarkKind.Switches:
+                        g.FillRectangle(dark, r);
+                        for (var i = 0; i < mark.Count; i++) g.FillRectangle(fill, b.X + (i + .25f) * b.W / mark.Count, b.Y + b.H * .45f, b.W / mark.Count / 2, b.H * .4f);
+                        break;
+                }
+        }
+
+        /// <summary>A push-pull socket at its place on the device: the raised, sloping housing, its metal flange with two screws, the RJ45 in it (after the owner's photos of 8110370). The same words and marks as on the general shapes.</summary>
+        static void PortOnFront(Graphics g, PortPicture port, Box box, Box s, string printed, Palette p, bool selected, bool focused, Color ink, Color plate, Color edge, Font font, Font small, StringFormat centre)
+        {
+            if (selected)
+            {
+                using (var path = Theme.RoundedRect(Rect(box.X + 2, box.Y + 2, box.W - 4, box.H - 4), 8))
+                {
+                    using (var fill = new SolidBrush(p.Surface)) g.FillPath(fill, path);
+                    using (var ring = new Pen(focused ? p.Accent : ink, focused ? 4 : 3)) g.DrawPath(ring, path);
+                }
+                ink = p.Text;
+            }
+            using (var brush = new SolidBrush(ink))
+            {
+                g.DrawString(port.Label, font, brush, Rect(box.X + 2, box.Y + 8, box.W - 4, 20), centre);
+                g.DrawString(printed, small, brush, Rect(box.X + 2, box.Y + 27, box.W - 4, 16), centre);
+            }
+            float cx = s.X + s.W / 2;
+            using (var line = new Pen(edge, 1.2f))
+            using (var body = new SolidBrush(plate))
+            using (var dark = new SolidBrush(C(0x20262B)))
+            using (var rim = new Pen(C(0x66727B), 2))
+            {
+                var slope = new[] { new PointF(cx - 33, s.Y - 4), new PointF(cx - 24, s.Y - 28), new PointF(cx + 24, s.Y - 28), new PointF(cx + 33, s.Y - 4) };
+                g.FillPolygon(body, slope); g.DrawPolygon(line, slope);
+                g.FillRectangle(body, cx - 33, s.Y - 4, 66, s.H + 8); g.DrawRectangle(line, cx - 33, s.Y - 4, 66, s.H + 8);
+                foreach (var x in new[] { cx - 27, cx + 27 })
+                {
+                    g.DrawEllipse(line, x - 4, s.Y + s.H / 2 - 4, 8, 8);
+                    g.DrawLine(line, x - 2, s.Y + s.H / 2, x + 2, s.Y + s.H / 2);
+                }
+                using (var path = Theme.RoundedRect(Rect(cx - 21, s.Y, 42, s.H), 5)) { g.FillPath(dark, path); g.DrawPath(rim, path); }
+            }
+            if (port.Off) using (var white = new SolidBrush(Color.White)) g.DrawString("off", font, white, Rect(s.X, s.Y, s.W, s.H), centre);
+            else if (port.Partner != null)
+            {
+                using (var path = Theme.RoundedRect(Rect(cx - 17, s.Y + 8, 34, s.H - 16), 4))
+                using (var plug = new SolidBrush(C(0x0E8A57))) g.FillPath(plug, path);
+                using (var pin = new Pen(Color.FromArgb(190, 255, 255, 255), 2))
+                    for (var i = 0; i < 4; i++) g.DrawLine(pin, cx - 12 + i * 8, s.Y + 16, cx - 12 + i * 8, s.Bottom - 16);
+            }
+            else
+            {
+                float t = s.Y + 10, b = s.Bottom - 8;
+                var hole = new[] { new PointF(cx - 17, t), new PointF(cx + 17, t), new PointF(cx + 17, b - 9), new PointF(cx + 8, b - 9), new PointF(cx + 8, b), new PointF(cx - 8, b), new PointF(cx - 8, b - 9), new PointF(cx - 17, b - 9) };
+                using (var empty = new SolidBrush(C(0x0A0C0E))) g.FillPolygon(empty, hole);
+                using (var rim = new Pen(C(0x66727B), 1)) g.DrawPolygon(rim, hole);
+            }
+            if (!port.Check) return;
+            using (var red = new SolidBrush(C(0xC91C10))) g.FillEllipse(red, s.Right - 14, s.Y - 12, 22, 22);
+            using (var white = new SolidBrush(Color.White)) g.DrawString("!", font, white, Rect(s.Right - 14, s.Y - 12, 22, 22), centre);
         }
 
         /// <summary>In units of the drawing (pixels at 100 %), whatever the screen's DPI: the whole picture is scaled at once.</summary>

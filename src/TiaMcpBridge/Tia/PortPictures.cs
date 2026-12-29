@@ -33,7 +33,7 @@ namespace TiaMcpBridge.Tia
                 Type = head == null ? null : Hardware.Text(head.Item, "TypeName"),
                 Article = head == null ? null : Hardware.OrderNumber(head.Item).order,
                 // a module in a module ("1.1": a bus adapter, a submodule of a GSD device) has no slot of its own on the rail
-                Modules = modules.Where(m => m != head && !(m.Slot ?? "").Contains(".") && !IsRail(m) && !IsPortOnly(m)).Select(m => new ModulePicture { Slot = m.Slot, Name = Late.Str(m.Item, "Name"), FailSafe = FailSafe(m) }).ToList(),
+                Modules = modules.Where(m => m != head && !(m.Slot ?? "").Contains(".") && !IsRail(m) && !IsPortOnly(m)).Select(m => new ModulePicture { Slot = m.Slot, Name = Late.Str(m.Item, "Name"), Article = Hardware.OrderNumber(m.Item).order, FailSafe = FailSafe(m) }).ToList(),
                 Ports = ports.Select(p => Picture(p, several)).ToList(),
             };
             picture.Kind = KindOf(head != null && Late.Str(head.Item, "Classification") == "CPU", picture.Article, picture.Modules.Count, picture.Ports.Count);

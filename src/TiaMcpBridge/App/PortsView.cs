@@ -22,7 +22,7 @@ namespace TiaMcpBridge.App
         readonly Action<int, Action<DevicePicture>, Action<string>> read;
         readonly DevicePicture[] pictures;
         readonly string[] problems;
-        readonly Label head, title, checks;
+        readonly Label head, title, checks, shape;
         readonly FlatButton stop, go;
         int current = -1, failed;
         bool reading, stopped, filling;
@@ -37,6 +37,7 @@ namespace TiaMcpBridge.App
         internal string Head => head.Text;
         internal string Title => title.Text;
         internal string Checks => checks.Text;
+        internal string Shape => shape.Text;
 
         public PortsView(string project, List<string> names, Action<int, Action<DevicePicture>, Action<string>> read, Action again)
         {
@@ -61,6 +62,8 @@ namespace TiaMcpBridge.App
 
             Canvas = new DeviceCanvas { Dock = DockStyle.Fill };
             Canvas.PortPicked += Show;
+            // a general shape must not pass for the real front (item 33)
+            shape = new Label { Dock = DockStyle.Bottom, Height = 28, Padding = new Padding(12, 4, 8, 0), Font = Theme.Font(9f), UseMnemonic = false, AutoEllipsis = true };
 
             PortList = List("Ports of the device", ("Port", 90), ("Connected to", 200), ("", 60));
             PortList.SelectedIndexChanged += (s, e) =>
@@ -85,6 +88,7 @@ namespace TiaMcpBridge.App
             right.Panel2.Controls.Add(details);
             var middle = new SplitContainer { Dock = DockStyle.Fill, SplitterWidth = 6, FixedPanel = FixedPanel.Panel2 };
             middle.Panel1.Controls.Add(Canvas);
+            middle.Panel1.Controls.Add(shape);
             middle.Panel2.Controls.Add(right);
             var all = new SplitContainer { Dock = DockStyle.Fill, SplitterWidth = 6, FixedPanel = FixedPanel.Panel1 };
             all.Panel1.Controls.Add(Devices);
@@ -191,6 +195,7 @@ namespace TiaMcpBridge.App
             Settings.Items.Clear();
             title.Text = "";
             checks.Text = "";
+            shape.Text = "";
             FitChecks();
             go.Enabled = false;
         }
@@ -201,6 +206,7 @@ namespace TiaMcpBridge.App
             var picture = pictures[current];
             Canvas.Show(picture, picture != null ? null : problems[current] ?? "Reading " + names[current] + "...");
             if (picture == null) return;
+            shape.Text = Canvas.Says;
             filling = true;
             foreach (var port in picture.Ports) PortList.Items.Add(new ListViewItem(new[] { port.Label + (port.Off ? " (off)" : ""), port.Partner ?? "nothing", port.Check ? "check" : "" }));
             filling = false;
@@ -249,6 +255,7 @@ namespace TiaMcpBridge.App
         {
             BackColor = p.Surface;
             head.ForeColor = p.Muted;
+            shape.ForeColor = p.Muted;
             Canvas.Invalidate();
             // the general restyling of labels comes after this and maps the original colour
             checks.ForeColor = p.Error;
@@ -265,6 +272,7 @@ namespace TiaMcpBridge.App
         float zoom = 1f;
 
         public event Action<PortPicture> PortPicked;
+        internal string Says => layout?.Shape.Says ?? "";
 
         public DeviceCanvas()
         {
@@ -297,7 +305,7 @@ namespace TiaMcpBridge.App
         }
 
         void Name4Readers() =>
-            AccessibleName = layout == null ? message : layout.Shape.Words + " " + layout.Device.Name + (selected == null ? "" : ". " + selected.InWords);
+            AccessibleName = layout == null ? message : layout.Shape.Words + " " + layout.Device.Name + (selected == null ? "" : ". " + selected.InWords) + ". " + Says;
 
         /// <summary>As big as there is room for, up to 100 % of this screen; below 60 % the labels could not be read, so then it scrolls.</summary>
         void Fit()

@@ -111,11 +111,14 @@ namespace TiaMcpBridge.Tests
             {
                 Assert.Contains("0 of 6 devices read, reading the rest.", view.Head);
                 Assert.Equal("Reading PLC_1...", view.Canvas.AccessibleName);
+                Assert.Equal("", view.Shape);
                 view.Pick(4, null);                                     // while the first is still being read
                 Assert.Single(plant.Waiting);
                 plant.Answer(2);
                 Assert.Equal(new[] { 0, 4, 1 }, plant.Asked);
                 Assert.Equal("Drive_1, X1, P1 (Port_1)", view.Title);
+                Assert.StartsWith("General shape: ", view.Shape);             // never passes for the real front
+                Assert.EndsWith(view.Shape, view.Canvas.AccessibleName);
                 plant.Answer();
                 Assert.Equal(new[] { 0, 4, 1, 2, 3, 5 }, plant.Asked);
                 Assert.StartsWith("6 devices, 1 port to check.", view.Head);

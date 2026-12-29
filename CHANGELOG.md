@@ -14,6 +14,9 @@ module beside all its addresses, and the *Ports* drawing marks it *F part*. What
 **A tag beyond the CPU's memory is refused.** `%M20000.0` on a CPU with 16,384 bytes of bit memory was stored, and only failed later, where it was used. Now it is refused at once, with the CPU's last byte; for a CPU whose memory
 is not known to the bridge the answer carries a note instead.
 
+**The first drawing of a real device in *Ports*.** A Festo CPX terminal with bus node 8110370 is drawn after its manual, with its two sockets where they are on the device. The line under the picture says whether you see
+the device itself or a general shape.
+
 **Finding the PLC is faster.** Before the first change, and for `tia_list_plcs`, only the parts that TIA Portal calls a CPU are asked for a PLC program. When none has one, every part is asked as before.
 
 # 0.15.0-rc.3 (release candidate, 2026-12-29)

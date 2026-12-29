@@ -18,7 +18,7 @@ namespace TiaMcpBridge.Viewer
 
     internal sealed class ModulePicture
     {
-        public string Slot, Name;
+        public string Slot, Name, Article;
         /// <summary>The words of the yellow mark: "F" (fail-safe), "F part" (only some of its addresses), "F ?" (could not be read). Null: standard, no mark.</summary>
         public string FailSafe;
     }
@@ -57,6 +57,24 @@ namespace TiaMcpBridge.Viewer
         public bool Display;
         public int PortsPerRow;
 
+        // ---- a drawing of one article (item 33): everything below is in millimetres of its front, from the top left corner
+        /// <summary>Drawn only when a module with this in its order number is plugged in too: the ports of a modular device sit on its bus node. That module is then the front itself.</summary>
+        public string With;
+        /// <summary>Units per millimetre; Width and Height are then the front in millimetres times this.</summary>
+        public float Scale;
+        public List<PortSpot> Spots;
+        public List<Mark> Marks = new List<Mark>();
+        /// <summary>What it was drawn after, and when that was looked up.</summary>
+        public string Source;
+
+        /// <summary>For the line under the picture: is this the device, or a general shape?</summary>
+        public string Says => Spots == null ? "General shape: on the real device the ports may be in other places." : "Drawn after the manual of " + Words + ", " + (With ?? Article) + ".";
+
+        bool Fits(DevicePicture d) => d.Article != null && d.Article.StartsWith(Article, StringComparison.OrdinalIgnoreCase) &&
+            (With == null || d.Modules.Any(m => Is(m, With))) && (Spots == null || d.Ports.Count == Spots.Count && Spots.All(s => d.Ports.Count(s.Is) == 1));
+
+        internal static bool Is(ModulePicture module, string article) => (module.Article ?? "").IndexOf(article, StringComparison.OrdinalIgnoreCase) >= 0;
+
         public static readonly List<DeviceShape> All = new List<DeviceShape>
         {
             new DeviceShape { Kind = DeviceKind.Controller, Words = "Controller", Width = 190, Height = 300, Top = 160, Display = true, PortsPerRow = 2 },
@@ -64,11 +82,66 @@ namespace TiaMcpBridge.Viewer
             new DeviceShape { Kind = DeviceKind.Switch, Words = "Switch", Width = 380, Height = 220, Top = 46, PortsPerRow = 4 },
             new DeviceShape { Kind = DeviceKind.Drive, Words = "Drive", Width = 160, Height = 340, Top = 200, Display = true, PortsPerRow = 2 },
             new DeviceShape { Kind = DeviceKind.Other, Words = "Device", Width = 260, Height = 240, Top = 60, PortsPerRow = 3 },
+
+            new DeviceShape
+            {
+                // CPX terminal with the PROFINET bus node CPX-M-FB44: 50 x 107 mm, two RJ45 push-pull sockets TP1 and TP2
+                Article = "TN 197330", With = "8110370", Words = "CPX terminal", Kind = DeviceKind.IoStation, Scale = 3.2f, Width = 50 * 3.2f, Height = 107 * 3.2f,
+                Source = "Festo, operating instructions CPX(-M)-FB33/34/35/43/44/45, 2023-12g, fig. 1 (https://docs.rs-online.com/ae87/A700000014530459.pdf); size: data sheet 8110370; both 2026-12-29; compared with two photos from the owner, 2026-12-29",
+                Spots = new List<PortSpot>
+                {
+                    new PortSpot { Port = "P1", Printed = "TP 1", Box = new Box(1, 46, 23.6f, 52), Socket = new Box(3.2f, 80, 19.2f, 16) },
+                    new PortSpot { Port = "P2", Printed = "TP 2", Box = new Box(25.4f, 46, 23.6f, 52), Socket = new Box(27.6f, 80, 19.2f, 16) },
+                },
+                Marks = new List<Mark>
+                {
+                    Mark.Screw(5, 6.5f), Mark.Screw(45, 6.5f), Mark.Screw(5, 101.5f), Mark.Screw(45, 101.5f),
+                    Mark.Round(14.4f, 18.6f, 8),                                                             // the service interface: no network port
+                    Mark.Led(33, 11, "NF", false), Mark.Led(33, 16, "M/P", false), Mark.Led(33, 21, "TP1", false), Mark.Led(33, 26, "TP2", false),
+                    Mark.Led(38, 11, "PS", true), Mark.Led(38, 16, "PL", true), Mark.Led(38, 21, "SF", true), Mark.Led(38, 26, "M", true),
+                    Mark.Panel(1, 32.5f, 48, 11.8f), Mark.Screw(5.9f, 38.4f), Mark.Screw(44, 38.4f), Mark.Switches(11, 35.8f, 11.4f, 5.4f, 4),
+                    Mark.Line(25, 44.3f, 25, 98),
+                },
+            },
         };
 
         public static DeviceShape For(DevicePicture device) =>
-            All.Where(s => s.Article != null && device.Article != null && device.Article.StartsWith(s.Article, StringComparison.OrdinalIgnoreCase))
+            All.Where(s => s.Article != null && s.Fits(device))
                .OrderByDescending(s => s.Article.Length).FirstOrDefault() ?? All.First(s => s.Article == null && s.Kind == device.Kind);
+    }
+
+    /// <summary>Where one port of a drawn article is, in millimetres: what can be pressed, the socket in it, and what the device itself prints there.</summary>
+    internal sealed class PortSpot
+    {
+        /// <summary>"P1": the project says "P1R (Port 1)", or "X1 P1R" when there are several interfaces.</summary>
+        public string Port, Printed;
+        public Box Box, Socket;
+
+        public bool Is(PortPicture port)
+        {
+            var label = (port.Label ?? "").Split(' ').Last();
+            return label == Port || label == Port + "R";
+        }
+    }
+
+    internal enum MarkKind { Screw, Round, Led, Panel, Switches, Line }
+
+    /// <summary>Something on the front that is no port, so that the person recognises the device.</summary>
+    internal sealed class Mark
+    {
+        public MarkKind Kind;
+        public Box Box;
+        public string Text;
+        public bool TextRight;
+        public int Count;
+
+        static Mark Around(MarkKind kind, float x, float y, float r) => new Mark { Kind = kind, Box = new Box(x - r, y - r, 2 * r, 2 * r) };
+        public static Mark Screw(float x, float y) => Around(MarkKind.Screw, x, y, 2.8f);
+        public static Mark Round(float x, float y, float r) => Around(MarkKind.Round, x, y, r);
+        public static Mark Led(float x, float y, string text, bool right) { var m = Around(MarkKind.Led, x, y, 1.2f); m.Text = text; m.TextRight = right; return m; }
+        public static Mark Panel(float x, float y, float w, float h) => new Mark { Kind = MarkKind.Panel, Box = new Box(x, y, w, h) };
+        public static Mark Switches(float x, float y, float w, float h, int count) => new Mark { Kind = MarkKind.Switches, Box = new Box(x, y, w, h), Count = count };
+        public static Mark Line(float x, float y, float x2, float y2) => new Mark { Kind = MarkKind.Line, Box = new Box(x, y, x2 - x, y2 - y) };
     }
 
     internal struct Box
@@ -99,6 +172,11 @@ namespace TiaMcpBridge.Viewer
         public readonly List<(ModulePicture module, Box box)> Modules = new List<(ModulePicture, Box)>();
         public readonly List<(PortPicture port, Box box)> Ports = new List<(PortPicture, Box)>();
         public float Width, Height;
+        /// <summary>The device's name: on the general shapes in the head, under a drawn article, whose front has no room for it.</summary>
+        public Box Title;
+
+        /// <summary>From millimetres on the front to units in the picture.</summary>
+        public Box OnFront(Box mm) => new Box(Head.X + mm.X * Shape.Scale, Head.Y + mm.Y * Shape.Scale, mm.W * Shape.Scale, mm.H * Shape.Scale);
 
         public static DeviceLayout Of(DevicePicture device)
         {
@@ -114,6 +192,14 @@ namespace TiaMcpBridge.Viewer
             layout.Head = new Box(Margin, top, width, height);
             if (shape.Display) layout.Display = new Box(Margin + 20, top + 44, width - 40, Math.Min(96, shape.Top - 60));
 
+            layout.Title = new Box(Margin + 12, top + 10, width - 20, 22);
+            if (shape.Spots != null)
+            {
+                layout.Head = new Box(Margin, top, width = shape.Width, height = shape.Height);
+                foreach (var spot in shape.Spots) layout.Ports.Add((device.Ports.First(spot.Is), layout.OnFront(spot.Box)));
+                count = 0;
+            }
+
             // ports from the bottom up, so that a controller has them where a hand would look for them; a last row that is not full starts at the left like the others
             for (var i = 0; i < count; i++)
             {
@@ -122,10 +208,11 @@ namespace TiaMcpBridge.Viewer
                 layout.Ports.Add((device.Ports[i], new Box(left + (i - row * perRow) * (PortW + Gap), top + height - Pad - (rows - row) * (PortH + Gap) + Gap, PortW, PortH)));
             }
 
-            var modules = device.Modules;
+            var front = shape.With == null ? null : device.Modules.First(m => DeviceShape.Is(m, shape.With));
+            var modules = device.Modules.Where(m => m != front).ToList();
             var beside = Math.Min(modules.Count, ModulesBesideHead);
             if (beside > 0) layout.Rail(modules.Take(beside), layout.Head.Right, top, height);
-            var y = top + height + RailGap;
+            var y = top + height + RailGap + (shape.Spots == null ? 0 : 26);
             for (var i = beside; i < modules.Count; i += ModulesPerRail)
             {
                 layout.Rail(modules.Skip(i).Take(ModulesPerRail), Margin, y, ModuleH);
@@ -134,6 +221,9 @@ namespace TiaMcpBridge.Viewer
             var bodies = layout.Rails.Concat(new[] { layout.Head }).ToList();
             layout.Width = bodies.Max(b => b.Right) + Depth + Margin;
             layout.Height = bodies.Max(b => b.Bottom) + Margin;
+            if (shape.Spots == null) return layout;
+            layout.Title = new Box(Margin, layout.Head.Bottom + 8, layout.Width - 2 * Margin, 22);
+            layout.Height = Math.Max(layout.Height, layout.Title.Bottom + Margin);
             return layout;
         }
 
