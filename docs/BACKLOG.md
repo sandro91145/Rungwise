@@ -337,6 +337,13 @@ archive repository.
   Then one drawing after another that looks like the real device type, with its ports in the right places, beginning with the types the
   owner uses most: count them in Project A, B and C with `tia_list_hardware` and let the owner choose the order from that list. Our own
   drawings only, no product photos or logos. The owner looks at each one before it counts as done. A device without one keeps its general shape.
+- [ ] **34. A button in the app that cleans up old backups** (the owner, 2026-12-29: "Add clean-up button"). Never automatic, and not a tool for Claude: only a person's click in the app deletes.
+  - The rule, per project, PLC and block: keep everything of the last 30 days; of the older ones keep the newest 20; never delete the newest backup of a block, also when the block no longer exists.
+  - Before anything goes, show how many backups and how much space go and how much stays, then ask. Say that it cannot be undone. The default answer is *No*.
+  - Work out the list again right before deleting (another bridge may have made a backup since). Delete only files that Rungwise itself wrote in its backup folder: never follow a link out of it, leave unknown files alone.
+    A file in use or a refused one is skipped and named; the rest goes on. A backup that a pending change or an undo still needs stays.
+  - With read-only on the button is still allowed: it changes no project. Say so in the README, next to how to delete by hand.
+  - Tests on made-up backups in a temporary folder only, never on the owner's: the borders (day 30, the 20th, a single old backup, a deleted block, two PLCs with the same block name, a clock set back), and the preview equals what is deleted.
 
 ## Openness allow-list log
 
@@ -515,7 +522,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 - [x] **Library type instances on V20**: done 2026-12-23: `ZZ_Callee` and `ZZ_Udt_Motor`, released as 0.0.1, saved. A block has no *Add new type* in its
   right-click menu there: drag it onto *Project library > Types*.
 
-- **Backups are never deleted automatically** (the owner, 2026-12-29: "Keep all backups"). Nothing to build; the README says how to delete old ones by hand.
+- **Backups are never deleted automatically** (the owner, 2026-12-29). A clean-up button in the app instead: item 34.
 - [x] **PLCSIM Advanced for item 27**: the owner has a licence (2026-12-29) and installs it on the VM's PC, with a restart of Windows; the session is stopped for that. When it is installed the owner says so here through the
   reviewer, with its version. Until then leave item 27.
 - **No code signing** (the owner, 2026-12-29, final): releases are unsigned; the README and the release notes say that Windows may warn. Nothing to do.
