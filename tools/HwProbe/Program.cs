@@ -22,6 +22,8 @@ using Siemens.Engineering.SW;
 //                 project: it adds two stations of its own (ZZ_Plug_...), takes them out again and never saves. No fail-safe module is plugged.
 // HwProbe <pid> undo V20|V21   for tia_add_module: in a ZZ_ scratch project, compiles the first station, plugs a standard module, compiles, takes it
 //                 out again and compiles; says whether the station is as before. Never saves.
+// HwProbe <pid> kinds   for finding the PLC faster (backlog item 30): in an empty ZZ_ scratch project, adds one station of each kind of PLC, says whether its Classification
+//                 (CPU) and its PLC software agree, and takes the stations out again. Never saves.
 static class Program
 {
     const string Api = @"C:\Program Files\Siemens\Automation\Portal V20\PublicAPI\V20";
@@ -38,8 +40,8 @@ static class Program
             var file = Path.Combine(Api, new AssemblyName(e.Name).Name + ".dll");
             return File.Exists(file) ? Assembly.LoadFrom(file) : null;
         };
-        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs | plug | undo V20|V21 | show [devices per kind]]"); return 2; }
-        try { return args.Length > 1 && args[1] == "show" ? Probe.Show(pid, args.Length > 2 ? int.Parse(args[2]) : 1) : args.Length > 1 && args[1] == "plug" ? PlugProbe.Run(pid) : args.Length > 1 ? Probe.Plcs(pid) : Probe.Run(pid); }
+        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs | plug | kinds | undo V20|V21 | show [devices per kind]]"); return 2; }
+        try { return args.Length > 1 && args[1] == "show" ? Probe.Show(pid, args.Length > 2 ? int.Parse(args[2]) : 1) : args.Length > 1 && args[1] == "plug" ? PlugProbe.Run(pid) : args.Length > 1 && args[1] == "kinds" ? KindsProbe.Run(pid) : args.Length > 1 ? Probe.Plcs(pid) : Probe.Run(pid); }
         catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
     }
 }
