@@ -27,9 +27,10 @@ namespace TiaMcpBridge.App
             var p = new PendingPreview { Item = item, Title = string.Join(", ", item.Targets) };
             try
             {
-                if (item.Kind == Staging.Kinds.Module)
+                if (item.Kind == Staging.Kinds.Module || item.Kind == Staging.Kinds.Network)
                 {
-                    (p.BeforeText, p.AfterText) = ModulePlug.Preview(session, ModulePlug.Plan.Read(Staging.Payload(item)));
+                    (p.BeforeText, p.AfterText) = item.Kind == Staging.Kinds.Module ? ModulePlug.Preview(session, ModulePlug.Plan.Read(Staging.Payload(item)))
+                        : NetworkSettings.Preview(session, NetworkSettings.Plan.Read(Staging.Payload(item)));
                     p.BeforeLabel = "station now";
                     p.Title = item.Summary;
                     return p;
@@ -189,6 +190,7 @@ namespace TiaMcpBridge.App
                 case Staging.Kinds.Delete: return "delete";
                 case Staging.Kinds.Restore: return "restore";
                 case Staging.Kinds.Module: return "new module";
+                case Staging.Kinds.Network: return "network settings";
                 default: return item.Kind;
             }
         }

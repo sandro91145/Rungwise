@@ -802,6 +802,7 @@ namespace TiaMcpBridge.Tests
             "tia_create_project", "tia_open_project", "tia_save_project", "tia_close_project", "tia_add_device", "tia_add_module", "tia_compile",
             "tia_delete_folder",            // only an empty one
             "tia_copy_block", "tia_create_block",   // refuse a name that exists (below)
+            "tia_set_network",              // keeps the old values in a file first (NetworkSettingsTests)
             "tia_discard_pending_change",   // drops a proposal, not the block
         };
 

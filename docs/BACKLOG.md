@@ -659,7 +659,10 @@ They were written from the desk: where the project or TIA Portal shows something
     - **TIA Portal takes almost everything, so the tool has to check:** an address another station has, the network's own address (.0), the broadcast address (.255), another network than the subnet's; a name another station has, an empty one, one with two dots, one of 300 characters (its converted name is then empty). It refuses only what is no address or mask at all.
     - A name with capitals, spaces or `_` is taken and converted (`PnDeviceNameConverted`); the device gets the converted one, so the answer has to show it.
     - Putting a station into a subnet can change its address by itself (192.168.0.1 became .2 and .3).
-    - *Not known yet:* the CPU (the first run asked its PROFIBUS interface by mistake), stations in an IO system, V21.
+    - **In an IO system the devices follow the controller:** the CPU's address 192.168.0.1 -> 10.20.30.40 made the devices 10.20.30.2 and .3 at once, and its mask is theirs too (a device's own mask cannot be written there). Within the same network nothing else moves. Writing the CPU's old value back brought all of them back.
+    - The CPU's interfaces answer like an ET 200SP, and **V21 answers like V20** (c1058dd, the same 377 lines).
+    - **Built (2026-12-29):** `tia_set_network` (IP address, mask, PROFINET name of one interface), with review. It refuses what is listed above, a new network or mask for a controller with devices, and stations with a safety side; every Ethernet interface of the project is read before and after, and the old values are put back when something else
+      changed. The old values are saved first in `network-settings-before.jsonl` beside the activity log. **Left:** a run on V20 and V21, undone completely, with the hardware compiled before and after.
 - [ ] **27. Testing with PLCSIM Advanced** `simulation` `simulated PLC only` **No longer waits:** the owner installed PLCSIM Advanced V8 on 2026-12-29. Its turn comes after 28, 29 and 26; step 1 (read only) first. Before that, check that it starts and finds its licence, and write the exact version here.
   - **Testing with PLCSIM Advanced** (the owner, 2026-12-19): change values
     and test the code on a simulated PLC. Use S7-PLCSIM Advanced and its documented .NET API; plain S7-PLCSIM has no such
@@ -1082,6 +1085,10 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 20:30 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 2810dd2 (v0.15.0-rc.3-53-g2810dd2)
 - 2026-12-29 21:33 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit e31eda7 (v0.15.0-rc.3-66-ge31eda7)
 - 2026-12-29 21:50 UTC · V20 Whitelist refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge2\TiaMcpBridge.exe` · commit 501a43d (v0.15.0-rc.3-67-g501a43d)
+- 2026-12-29 22:02 UTC · V20 Whitelist refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit c1058dd (v0.15.0-rc.3-68-gc1058dd)
+- 2026-12-29 22:02 UTC · V20 Whitelist refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge2\TiaMcpBridge.exe` · commit c1058dd (v0.15.0-rc.3-68-gc1058dd)
+- 2026-12-29 22:03 UTC · V21 AllowList added · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit c1058dd (v0.15.0-rc.3-68-gc1058dd)
+- 2026-12-29 22:03 UTC · V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge2\TiaMcpBridge.exe` · commit c1058dd (v0.15.0-rc.3-68-gc1058dd)
 
 ## Questions for the reviewer
 

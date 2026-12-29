@@ -559,6 +559,20 @@ namespace Siemens.Engineering.HW.Features
         public readonly Dictionary<string, object> Attributes = new Dictionary<string, object>();
         public object GetAttribute(string name) => Attributes.TryGetValue(name, out var value) ? value : throw new EngineeringNotSupportedException("The attribute " + name + " is not supported");
         public Siemens.Engineering.HW.Subnet ConnectedSubnet { get; set; }
+        /// <summary>Tests: called after an attribute was written.</summary>
+        public Action<string, object> Written { get; set; }
+
+        // as seen on V20 and V21 (tools/HwProbe names, 2026-12-29): the name only while it is not automatic, and nearly everything is taken
+        public void SetAttribute(string name, object value)
+        {
+            if (!Attributes.ContainsKey(name) || name == "PnDeviceName" && Attributes.TryGetValue("PnDeviceNameAutoGeneration", out var on) && on is true)
+                throw new EngineeringNotSupportedException("'set_" + name + "' is not supported by type 'Siemens.Engineering.HW.Node'.");
+            if (name == "Address" && ((string)value).Split('.').Length != 4) throw new EngineeringTargetInvocationException(value + " is not a valid IP address");
+            Attributes[name] = value;
+            if (name == "PnDeviceName") Attributes["PnDeviceNameConverted"] = ((string)value).ToLowerInvariant().Replace("_", "xb").Replace(" ", "xa");
+            if (name == "PnDeviceNameAutoGeneration" && value is true && Attributes.TryGetValue("Automatic name (tests)", out var made)) { Attributes["PnDeviceName"] = made; Attributes["PnDeviceNameConverted"] = ((string)made).Replace("_", "xb"); }
+            Written?.Invoke(name, value);
+        }
     }
     public sealed class IoController { public Siemens.Engineering.HW.IoSystem IoSystem { get; set; } }
     public sealed class IoConnector { public Siemens.Engineering.HW.IoSystem ConnectedToIoSystem { get; set; } public int PnDeviceNumber { get; set; } }

@@ -44,12 +44,20 @@ namespace TiaMcpBridge.Mcp
     /// <summary>Builds a JSON schema for tool input.</summary>
     internal sealed class Schema
     {
+        /// <summary>No description where the name says it all: every character rides along with every message.</summary>
+        static JsonObject Typed(string type, string description)
+        {
+            var p = new JsonObject { ["type"] = type };
+            if (description != null) p["description"] = description;
+            return p;
+        }
+
         readonly JsonObject properties = new JsonObject();
         readonly JsonArray required = new JsonArray();
 
         public Schema Str(string name, string description, bool isRequired = false, params string[] allowed)
         {
-            var p = new JsonObject { ["type"] = "string", ["description"] = description };
+            var p = Typed("string", description);
             if (allowed != null && allowed.Length > 0)
             {
                 var values = new JsonArray();
@@ -68,7 +76,7 @@ namespace TiaMcpBridge.Mcp
 
         public Schema Int(string name, string description, int? defaultValue = null)
         {
-            var p = new JsonObject { ["type"] = "integer", ["description"] = description };
+            var p = Typed("integer", description);
             if (defaultValue.HasValue) p["default"] = defaultValue.Value;
             return Add(name, p, false);
         }

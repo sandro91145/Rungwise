@@ -218,14 +218,14 @@ namespace TiaMcpBridge.Tia
             return new Dictionary<string, object> { ["station"] = plan.Station, ["slot"] = plan.Slot, ["name"] = plan.Name, ["type"] = plan.What, ["order_number"] = type[0], ["firmware"] = type.Length > 1 ? type[1] : null };
         }
 
-        static object Station(object project, string name, bool exactly = false)
+        internal static object Station(object project, string name, bool exactly = false, string done = "added")
         {
             if (string.IsNullOrWhiteSpace(name)) throw new UserError("'station' is required. tia_list_hardware lists the stations.");
             var all = Hardware.Devices(project).ToList();
             var found = exactly ? all.Where(d => Same(Late.Str(d.device, "Name"), name)).ToList() : Hardware.Choose(all, name);
             if (found.Count == 1) return found[0].device;
-            throw new UserError(found.Count == 0 ? "Nothing was added: the project has no station '" + name + "' any more."
-                : "Nothing was added: '" + name + "' fits " + found.Count + " stations: " + PlcOps.FirstTen(found.Select(d => "'" + Late.Str(d.device, "Name") + "'").ToList()) + ". Give the full name of one.");
+            throw new UserError(found.Count == 0 ? "Nothing was " + done + ": the project has no station '" + name + "' any more."
+                : "Nothing was " + done + ": '" + name + "' fits " + found.Count + " stations: " + PlcOps.FirstTen(found.Select(d => "'" + Late.Str(d.device, "Name") + "'").ToList()) + ". Give the full name of one.");
         }
 
         const string Check = "Tell the user: compile in TIA Portal and check the collective F-signature there before downloading; the bridge cannot read it.";
@@ -234,7 +234,7 @@ namespace TiaMcpBridge.Tia
             "and takes the module out again if one differs or cannot be read. " + Check;
 
         /// <summary>What is fail-safe in the station, null for a standard one. A station that does not say is refused.</summary>
-        static string SafetySide(object device, string station)
+        internal static string SafetySide(object device, string station, string done = "added")
         {
             try
             {
@@ -246,7 +246,7 @@ namespace TiaMcpBridge.Tia
                 return null;
             }
             catch (Exception e) when (!(e is LateBindingException))
-            { throw new UserError("Nothing was added: the bridge does not change the station '" + station + "', because it could not read whether it is part of a safety program (" + Offline.PlainWords.Said(e) + "). Ask the user to add the module in TIA Portal."); }
+            { throw new UserError("Nothing was " + done + ": the bridge does not change the station '" + station + "', because it could not read whether it is part of a safety program (" + Offline.PlainWords.Said(e) + "). Ask the user to do it in TIA Portal."); }
         }
 
         static List<string> Differences(Dictionary<string, string> before, Dictionary<string, string> now) =>

@@ -295,9 +295,25 @@ Rules:
                         .Str("order_number", "E.g. 6ES7 521-1BH00-0AB0.", true)
                         .Str("firmware", "Default: the newest that fits.")
                         .Int("slot", "Default: the first free one.")
-                        .Str("name", "Its name.")
+                        .Str("name", null)
                         .Build(),
                     Handler = a => ModulePlug.Add(s, a.Str("station", true), a.Str("order_number", true), a.Str("firmware"), a.Int("slot"), a.Str("name"), Staging.ReviewMode),
+                },
+
+                new Tool
+                {
+                    Name = "tia_set_network",
+                    Title = "Set IP address and PROFINET name",
+                    Description = "Sets the IP address, mask or PROFINET name of a station in the project. Refused: taken or wrong ones, stations with a safety side.",
+                    Writes = true,
+                    InputSchema = new Schema()
+                        .Str("station", "Station or CPU name.", true)
+                        .Str("interface", "E.g. X1; needed if it has several.")
+                        .Str("ip", null)
+                        .Str("mask", null)
+                        .Str("profinet_name", null)
+                        .Build(),
+                    Handler = a => NetworkSettings.Set(s, a.Str("station", true), a.Str("interface"), a.Str("ip"), a.Str("mask"), a.Str("profinet_name"), Staging.ReviewMode),
                 },
 
                 // ------------------------------------------------------------ program
@@ -347,7 +363,7 @@ Rules:
                     Writes = true,
                     Destructive = true,
                     InputSchema = new Schema()
-                        .Str("source", "The complete source text.", true)
+                        .Str("source", null, true)
                         .Str("plc", PlcArg)
                         .Str("source_type", "scl (default) also takes TYPE and DATA_BLOCK; awl = STL.", false, "scl", "db", "udt", "awl")
                         .Str("source_name", "Name for the external source.")
@@ -371,7 +387,7 @@ Rules:
                                   "as tia_read_block shows it; the rest stays the same to the letter.",
                     Writes = true,
                     InputSchema = new Schema()
-                        .Str("name", "Block name.", true)
+                        .Str("name", null, true)
                         .Str("plc", PlcArg)
                         .Add("edits", new System.Text.Json.Nodes.JsonObject
                         {
@@ -547,8 +563,8 @@ Rules:
                     Writes = true,
                     Destructive = true,
                     InputSchema = new Schema()
-                        .Str("xml", "The SimaticML document.", true)
-                        .Str("kind", "What the XML contains.", true, "block", "type", "tagtable")
+                        .Str("xml", null, true)
+                        .Str("kind", null, true, "block", "type", "tagtable")
                         .Str("folder", "Target folder (created if missing).")
                         .Str("plc", PlcArg)
                         .Bool("allow_without_backup", "Replace without a backup. ONLY after the user explicitly agreed to lose the current version.", false)
@@ -603,7 +619,7 @@ Rules:
                               "from/to: those networks (at most " + NetworkEdit.MaxNetworksPerRead + ") as SimaticML, ready to change and send to " +
                               "tia_edit_networks.",
                 InputSchema = new Schema()
-                    .Str("name", "Block name.", true)
+                    .Str("name", null, true)
                     .Str("plc", PlcArg)
                     .Int("from", "First network to read (1 = first).")
                     .Int("to", "Last network to read (default: from).")
@@ -621,7 +637,7 @@ Rules:
                               "compile the block.",
                 Writes = true,
                 InputSchema = new Schema()
-                    .Str("name", "Block name.", true)
+                    .Str("name", null, true)
                     .Str("plc", PlcArg)
                     .Add("edits", new System.Text.Json.Nodes.JsonObject
                     {
@@ -650,9 +666,9 @@ Rules:
                               "tia_add_call or tia_edit_networks (no SimaticML by hand). For SCL blocks, DBs and UDTs use tia_write_source.",
                 Writes = true,
                 InputSchema = new Schema()
-                    .Str("name", "Its name.", true)
-                    .Str("type", "FC or FB.", false, "FC", "FB")
-                    .Str("language", "LAD or FBD.", false, "LAD", "FBD")
+                    .Str("name", null, true)
+                    .Str("type", null, false, "FC", "FB")
+                    .Str("language", null, false, "LAD", "FBD")
                     .Add("interface", new System.Text.Json.Nodes.JsonObject
                     {
                         ["type"] = "object",
@@ -663,8 +679,8 @@ Rules:
                     .Str("return_type", "FC only (default Void).")
                     .Int("number", "Default: the lowest free one.")
                     .Str("folder", "Folder (created if missing).")
-                    .Str("title", "Block title.")
-                    .Str("comment", "Block comment.")
+                    .Str("title", null)
+                    .Str("comment", null)
                     .Str("plc", PlcArg)
                     .Build(),
                 Handler = a => NewBlock.Create(s, s.ResolvePlc(a.Str("plc")), a.Str("name", true), a.Str("type"), a.Str("language"), a.Object("interface"),
@@ -693,7 +709,7 @@ Rules:
                     .Str("instance_folder", "For a new instance DB (default: the FB's folder).")
                     .Int("after_network", "0 = at the start. Default: at the end.")
                     .Str("title", "Network title (default: 'Call <block>').")
-                    .Str("comment", "Network comment.")
+                    .Str("comment", null)
                     .Str("plc", PlcArg)
                     .Build(),
                 Handler = a => CallNetwork.AddCall(s, s.ResolvePlc(a.Str("plc")), a.Str("block", true), a.Str("call", true), a.Str("instance"), a.Bool("multi_instance", false),
@@ -838,7 +854,7 @@ Rules:
                 Title = "Check a whole export (offline)",
                 Description = "What in an opened export is worth a look, one kind per call (a list to check, not a verdict); start with what='all', then one kind for its full list; for one operand use offline_find_references. 'written_twice': outputs, memory and data written in more than one place. 'never_used': tags, blocks, DBs and data types the program does not use. 'timers_and_limits': timer presets, GRAPH supervision times and compared constants per block; with other_plc or other_export a second PLC side by side. 'graph': steps no transition leads to or with no way out, transitions always true, false or empty. 'why_off' with operand=…: what writes an output and its conditions in words, 3 levels back (no live values). 'call_tree': which OB calls which block, with instance DBs and cycles; paged with from. 'safety': the safety program for review only: what it calls, its ESTOP, ACK and muting boxes and their tags, where acknowledgement comes from. 'interlocks': interlock, release or bypass inputs fixed to TRUE/FALSE or left open. 'odd_logic': timers with time 0, outputs set and never reset or never on, double assignments, overlapping limits, timers called twice.",
                 InputSchema = new Schema()
-                    .Str("what", "The kind of check.", true, "written_twice", "never_used", "timers_and_limits", "graph", "why_off", "call_tree", "safety", "interlocks", "odd_logic", "all")
+                    .Str("what", null, true, "written_twice", "never_used", "timers_and_limits", "graph", "why_off", "call_tree", "safety", "interlocks", "odd_logic", "all")
                     .Str("export", "Export name or path, when several are open.")
                     .Str("plc", "PLC folder, when several.")
                     .Int("limit", "Most rows (default: 100; call_tree: 200).")
@@ -926,7 +942,7 @@ Rules:
                 Title = "Change history of a PLC (offline)",
                 Description = "What changed in each export of a PLC, and since when a block is as it is, from the exports filed with offline_file_export.",
                 InputSchema = new Schema()
-                    .Str("history", "The history folder.", true)
+                    .Str("history", null, true)
                     .Str("plc", "PLC, when several.")
                     .Str("export", "'latest' or a date: the ticket report against the one before.")
                     .Str("block", "When this object changed; '*': the last change of each.")

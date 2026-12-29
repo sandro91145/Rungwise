@@ -71,6 +71,10 @@ It waits for review like any change, with the station's modules before and after
 A standard one may also go into a station with a fail-safe CPU or fail-safe modules: the station's fail-safe values and addresses are read before and after, and if one differs or cannot be read the new module is taken out again.
 The review page says so, and that you check the collective F-signature in TIA Portal after compiling. Nothing goes behind the server module of an ET 200SP, and Claude says so when a slot would leave a gap in the rack. Nothing reaches the PLC before you compile and download.
 
+**Claude can set a station's IP address, subnet mask and PROFINET device name** (`tia_set_network`), in the project only. TIA Portal itself takes nearly everything, so the bridge refuses what is taken in the same subnet, wrong or
+outside the controller's network, and a new network for a controller, because all its devices would follow. It waits for review with old and new values; every other interface of the project is read before and after, and if one changed too the old values are put back.
+Stations with a safety side stay yours.
+
 **A few lines of an SCL block are changed without writing the whole block again** (`tia_edit_source`). The old lines must be there exactly once, if needed within one `REGION`; everything
 else stays the same to the letter, and the compare shows only those lines. Several changes to a block wait for review together. If someone changes the block in TIA Portal before you apply, the
 change is refused instead of undoing that work.

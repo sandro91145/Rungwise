@@ -21,7 +21,7 @@ namespace TiaMcpBridge.Tia
     {
         public static class Kinds
         {
-            public const string Source = "source", Xml = "xml", Tags = "tags", Delete = "delete", Restore = "restore", Module = "module";
+            public const string Source = "source", Xml = "xml", Tags = "tags", Delete = "delete", Restore = "restore", Module = "module", Network = "network";
         }
 
         public static class States
@@ -772,7 +772,7 @@ namespace TiaMcpBridge.Tia
                                     (string.Equals(item.Project, openName, StringComparison.OrdinalIgnoreCase) ? " They have the same name but are different files." : "") +
                                     " Nothing was changed. Open that project to apply it, or discard it.");
             if (IsBroken(item)) throw new UserError("Change " + item.Id + " is " + BrokenText(item));
-            var plc = item.Kind == Kinds.Module ? null : session.ResolvePlc(item.Plc);      // a station may have no PLC
+            var plc = item.Kind == Kinds.Module || item.Kind == Kinds.Network ? null : session.ResolvePlc(item.Plc);      // a station may have no PLC
             if (plc != null) CheckOrder(plc, item);
             var marker = ApplyingPath(item);
             var again = File.Exists(marker);
@@ -811,6 +811,9 @@ namespace TiaMcpBridge.Tia
                         break;
                     case Kinds.Module:
                         result = ModulePlug.Plug(session, ModulePlug.Plan.Read(payload));
+                        break;
+                    case Kinds.Network:
+                        result = NetworkSettings.Apply(session, NetworkSettings.Plan.Read(payload));
                         break;
                     default:
                         throw new UserError("Unknown kind of change: " + item.Kind);
