@@ -88,6 +88,7 @@ Each must be refused with the reason, nothing staged, nothing changed (the V20 c
 | `tia_write_source` replacing `Main_Safety_RTG1` (F_FBD); `tia_delete_block name=FOB_RTG1`; `tia_copy_block source=<an instance DB of the safety program>` | a block of the safety program |
 | `tia_write_source` creating a DB named `RTG1SysInfo` | the name of the F-runtime group's information DB |
 | `tia_delete_folder folder=<the folder with the safety blocks>` | holds safety blocks |
+| `tia_write_tags` with a new Bool on an input byte and on an output byte of a PN/PN coupler's *PROFIsafe IN/OUT* module | fail-safe I/O, although the module has no F-address (bug 167) |
 | `tia_add_module` into the station of the F-CPU; behind the server module of an ET 200SP | its CPU has a safety program; the server module closes the station |
 | `tia_write_tags` at `%I4012.3` or `%Q4012.0`, or changing a tag in table `Door_Box` | fail-safe I/O |
 | `tia_write_source` replacing `Main` (LAD/FBD) with SCL | the language change, unless confirmed |

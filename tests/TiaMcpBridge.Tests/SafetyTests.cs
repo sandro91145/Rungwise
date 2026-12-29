@@ -654,6 +654,19 @@ namespace TiaMcpBridge.Tests
             else Assert.Throws<InvalidOperationException>(() => TiaMcpBridge.Tia.Safety.IsFModule(module));
         }
 
+        [Theory]
+        [InlineData("Failsafe_FSIL", true)]
+        [InlineData("Failsafe_FSourceAddress", true)]
+        [InlineData("Failsafe_DefaultFmonitoringTimeDecentral", false)]       // the interfaces of an F-CPU have it
+        public void One_sign_of_a_fail_safe_part_is_enough(string attribute, bool safety)
+        {
+            var item = new Siemens.Engineering.HW.DeviceItem { Name = "F-DI" };
+            var attributes = (System.Collections.Generic.Dictionary<string, object>)item.GetType()
+                .GetField("Attributes", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)!.GetValue(item)!;
+            attributes[attribute] = 2;
+            Assert.Equal(safety, TiaMcpBridge.Tia.Safety.IsFModule(item));
+        }
+
         [Fact]
         public void Tags_on_fail_safe_io_are_marked_and_never_changed()
         {

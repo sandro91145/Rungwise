@@ -559,11 +559,13 @@ namespace TiaMcpBridge.Tia
             return names;
         }
 
-        static readonly string[] FParameters = { "Failsafe_FDestinationAddress", "Failsafe_FSourceAddress" };
+        // the F-address, and the safety level for a part that has fail-safe parameters but no address of its own (KP32F). Not every Failsafe_ attribute: the network interfaces
+        // of an F-CPU have Failsafe_DefaultFmonitoringTimeDecentral, and all I/O would be fail-safe (V20, all 1,005 items of Line1, 2026-12-29)
+        static readonly string[] FParameters = { "Failsafe_FDestinationAddress", "Failsafe_FSourceAddress", "Failsafe_FSIL" };
 
         internal static bool IsFModule(object item)
         {
-            // Asking for the two F-parameters is about 3x faster than GetAttributeInfos, which costs a call into TIA Portal per
+            // Asking for the F-parameters is about 3x faster than GetAttributeInfos, which costs a call into TIA Portal per
             // attribute name (V20, Line1_Clean_Test, 1005 device items: 4.0 s against 11.5-13.2 s, the same 60 F modules;
             // tools/HwProbe). A missing attribute is EngineeringNotSupportedException; any other error is not an answer, so the
             // attribute list decides then, as before.
