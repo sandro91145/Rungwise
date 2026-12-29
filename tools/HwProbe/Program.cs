@@ -31,6 +31,7 @@ using Siemens.Engineering.SW;
 // HwProbe <pid> find <regex>   as show, for the first device of each kind of head that has a part whose name, type or identifier fits (backlog item 40: IO-Link masters),
 //                 and how many there are of each. Reads only.
 // HwProbe <pid> iolink [keep]   for item 40 (keep: leaves its stations in the unsaved project, for the bridge to read): in a ZZ_ scratch project, plugs Siemens IO-Link masters into stations of its own, shows them, takes them out again. Never saves.
+// HwProbe <pid> fbeside   for item 26: in a _Test project with an F-CPU, does a standard module beside F modules change their addresses, attributes or the safety blocks' signatures? Takes it out again, never saves.
 // HwProbe <pid> cables   for bug 171: every port's medium, cable and signal delay, counted, with and without a partner. Reads only.
 // HwProbe <pid> cables <head> [<module> <slot>]   the same for two devices of its own in an empty ZZ_ scratch project: a port alone, with a cable written, connected, apart
 //                 again; _ for a space. Takes them out again. Never saves.
@@ -55,11 +56,12 @@ static class Program
             var file = Path.Combine(Api, new AssemblyName(e.Name).Name + ".dll");
             return File.Exists(file) ? Assembly.LoadFrom(file) : null;
         };
-        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs | plug | kinds | limits <order number> ... | undo V20|V21 | coupler V20|V21 | cables [<head> [<module> <slot>]] | find <regex> | iolink [keep] | show [devices per kind]]"); return 2; }
+        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs | plug | kinds | limits <order number> ... | undo V20|V21 | coupler V20|V21 | cables [<head> [<module> <slot>]] | find <regex> | iolink [keep] | fbeside | show [devices per kind]]"); return 2; }
         try
         {
             if (args.Length == 3 && args[1] == "find") return Probe.Find(pid, args[2]);
             if (args.Length >= 2 && args[1] == "iolink") return IoLinkMasterProbe.Run(pid, args.Length > 2 && args[2] == "keep");
+            if (args.Length == 2 && args[1] == "fbeside") return FBesideProbe.Run(pid);
             if (args.Length == 2 && args[1] == "cables") return CablesProbe.Read(pid);
             if (args.Length > 2 && args[1] == "cables") return CablesProbe.Try(pid, args[2].Replace("_", " "), args.Length > 4 ? args[3].Replace("_", " ") : null, args.Length > 4 ? args[4] : null);
         }
