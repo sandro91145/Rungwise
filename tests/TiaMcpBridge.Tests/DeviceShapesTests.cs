@@ -95,8 +95,11 @@ namespace TiaMcpBridge.Tests
                 var front = new Box(0, 0, shape.Width / shape.Scale + .01f, shape.Height / shape.Scale + .01f);
                 Assert.All(shape.Spots, s => Assert.True(s.Box.Inside(front) && s.Socket.Inside(s.Box), s.Port));
                 Assert.All(shape.Marks, m => Assert.True(m.Box.Inside(front), m.Kind + " " + m.Text));
+                // the name is not cut: "P1R" beside its socket needs about 32 units, "P16R" 40; above it the whole width is there
+                Assert.All(shape.Spots.Where(s => s.Side != 0), s =>
+                    Assert.True(((s.Side < 0 ? s.Socket.X - s.Box.X : s.Box.Right - s.Socket.Right) * shape.Scale) - 2 >= 8 * (s.Port.Length + 1) + 8, shape.Words + ": no room for the name of " + s.Port));
                 for (var i = 0; i < shape.Spots.Count; i++)
-                    for (var k = i + 1; k < shape.Spots.Count; k++) Assert.False(shape.Spots[i].Box.Overlaps(shape.Spots[k].Box));
+                    for (var k = i + 1; k < shape.Spots.Count; k++) Assert.False(shape.Spots[i].Box.Overlaps(shape.Spots[k].Box), shape.Words + " " + i + " " + k);
             }
             // the project may list the ports in any order: P1 is the left one all the same
             var layout = DeviceLayout.Of(Terminal(5, "TN 8110370, CPX-FB44", "P2R", "P1R"));
@@ -264,6 +267,48 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(device.Ports.Select(p => p.Label), layout.Ports.OrderBy(p => p.box.X).ThenBy(p => p.box.Y).Select(p => p.port.Label));
             Assert.All(layout.Shape.Marks, m => Assert.True(layout.Ports.All(p => !p.box.Overlaps(layout.OnFront(m.Box))), m.Kind + " " + m.Text + " covers a port"));
             Save(layout, words, device.Ports[1]);
+        }
+
+        [Fact]
+        public void A_combo_port_is_drawn_where_the_project_has_it_as_RJ45_socket_or_as_SFP()
+        {
+            DevicePicture Switch(params int[] sfp)
+            {
+                var device = new DevicePicture { Name = "Switch_1", Article = "6GK5 416-4GS00-2AM2" };
+                for (var i = 16; i >= 1; i--)
+                    device.Ports.Add(new PortPicture { Key = i.ToString(), Label = "P" + i + "R", Title = "X1, P" + i + "R (" + (sfp.Contains(i) ? "SFP992-1LD_" : "RJ45 1000mbit_1-") + i + ")", Partner = i == 1 || i == 12 ? "Switch_2, P1" : null });
+                return device;
+            }
+            var layout = DeviceLayout.Of(Switch(1, 2));
+            Assert.Equal("SCALANCE XM416-4C", layout.Shape.Words);
+            Assert.Equal(16, layout.Ports.Select(p => p.port).Distinct().Count());
+            Assert.Equal(16, layout.Ports.Count);
+            float Y(string label) => layout.Ports.Single(p => p.port.Label == label).box.Y;
+            Assert.True(Y("P1R") > Y("P4R"), "P1 is an SFP, below; P4 is the RJ45 socket at the top");
+            Assert.True(Y("P1R") < Y("P2R"));
+            Assert.All(layout.Shape.Marks, m => Assert.True(layout.Shape.Spots.All(s => !s.Box.Overlaps(m.Box)), m.Kind + " " + m.Text + " covers a port"));
+            for (var i = 0; i < 16; i++)
+                for (var k = i + 1; k < 16; k++) Assert.False(layout.Ports[i].box.Overlaps(layout.Ports[k].box));
+            Save(layout, "XM416", layout.Ports.Single(p => p.port.Label == "P2R").port);
+
+            var all = DeviceLayout.Of(Switch());
+            Assert.True(all.Ports.Single(p => p.port.Label == "P1R").box.Y < all.Ports.Single(p => p.port.Label == "P5R").box.Y);
+            var twice = Switch(1, 2);
+            twice.Ports[0].Label = "P1R";                                                                    // two ports of one name, P16 missing
+            Assert.Null(DeviceLayout.Of(twice).Shape.Spots);
+        }
+
+        [Fact]
+        public void The_gateway_has_LAN1_above_LAN2()
+        {
+            var device = new DevicePicture { Name = "Gateway_1", Article = "9233.920" };
+            device.Ports.Add(new PortPicture { Key = "2", Label = "P2R" });
+            device.Ports.Add(new PortPicture { Key = "1", Label = "P1R", Partner = "Switch_1, P3" });
+            var layout = DeviceLayout.Of(device);
+            Assert.Equal("gateway EU5C-SWD-PROFINET", layout.Shape.Words);
+            Assert.True(layout.Ports.Single(p => p.port.Label == "P1R").box.Y < layout.Ports.Single(p => p.port.Label == "P2R").box.Y, "User Manual, page 27");
+            Assert.All(layout.Shape.Marks, m => Assert.True(layout.Ports.All(p => !p.box.Overlaps(layout.OnFront(m.Box))), m.Kind + " " + m.Text + " covers a port"));
+            Save(layout, "EU5C", device.Ports[0]);
         }
 
         [Fact]

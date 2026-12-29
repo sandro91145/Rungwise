@@ -1,8 +1,10 @@
 #if NETFRAMEWORK
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.Linq;
 using TiaMcpBridge.App;
 
 namespace TiaMcpBridge.Viewer
@@ -69,6 +71,14 @@ namespace TiaMcpBridge.Viewer
                     {
                         Body(g, box, front, top, side, line);
                         g.DrawString("IO-Link: " + master, small, inkBrush, Rect(box.X + 12, box.Y + 10, box.W - 20, 18), left);
+                    }
+
+                    // the socket of a combo port that the project does not use: only its outline
+                    foreach (var unused in (layout.Shape.Spots ?? new List<PortSpot>()).Where(s => !layout.Ports.Any(o => s.Is(o.port))))
+                    {
+                        var s = layout.OnFront(unused.Socket);
+                        using (var fill = new SolidBrush(plate)) g.FillRectangle(fill, s.X, s.Y, s.W, s.H);
+                        g.DrawRectangle(line, s.X, s.Y, s.W, s.H);
                     }
 
                     foreach (var (port, box) in layout.Ports)
@@ -214,12 +224,19 @@ namespace TiaMcpBridge.Viewer
             }
             using (var brush = new SolidBrush(ink))
             {
-                if (spot.Side != 0) g.DrawString(port.Label, font, brush, spot.Side < 0 ? Rect(box.X + 2, box.Y, s.X - box.X - 2, box.H) : Rect(s.Right, box.Y, box.Right - s.Right - 2, box.H), centre);
+                if (spot.Side != 0)
+                {
+                    var beside = spot.Side < 0 ? Rect(box.X + 2, box.Y, s.X - box.X - 2, box.H) : Rect(s.Right, box.Y, box.Right - s.Right - 2, box.H);
+                    var other = spot.Printed != spot.Port;                                                   // the device prints another name than the project's
+                    if (other) beside.Height -= 18;
+                    g.DrawString(port.Label, font, brush, beside, centre);
+                    if (other) g.DrawString(spot.Printed, small, brush, Rect(beside.X, box.Y + 18, beside.Width, box.H - 18), centre);
+                }
                 else g.DrawString(port.Label, font, brush, Rect(box.X + 2, box.Y + 8, box.W - 4, 20), centre);
                 if (spot.Side == 0) g.DrawString(spot.Printed, small, brush, Rect(box.X + 2, box.Y + 27, box.W - 4, 16), centre);
             }
             if (spot.Round) RoundSocket(g, port, s, font, plate, edge, centre);
-            else Rj45(g, port, s, spot.Plain, font, plate, edge, centre);
+            else Rj45(g, port, s, spot.Plain, spot.Sfp == true, font, plate, edge, centre);
             if (!port.Check) return;
             using (var red = new SolidBrush(C(0xC91C10))) g.FillEllipse(red, s.Right - 14, s.Y - 12, 22, 22);
             using (var white = new SolidBrush(Color.White)) g.DrawString("!", font, white, Rect(s.Right - 14, s.Y - 12, 22, 22), centre);
@@ -237,7 +254,7 @@ namespace TiaMcpBridge.Viewer
                 else foreach (var (x, y) in new[] { (.4f, .4f), (.6f, .4f), (.4f, .6f), (.6f, .6f) }) g.FillEllipse(white, s.X + s.W * x - 2, s.Y + s.H * y - 2, 4, 4);
         }
 
-        static void Rj45(Graphics g, PortPicture port, Box s, bool plain, Font font, Color plate, Color edge, StringFormat centre)
+        static void Rj45(Graphics g, PortPicture port, Box s, bool plain, bool sfp, Font font, Color plate, Color edge, StringFormat centre)
         {
             float cx = s.X + s.W / 2;
             using (var line = new Pen(edge, 1.2f))
@@ -265,6 +282,12 @@ namespace TiaMcpBridge.Viewer
                 using (var plug = new SolidBrush(C(0x0E8A57))) g.FillPath(plug, path);
                 using (var pin = new Pen(Color.FromArgb(190, 255, 255, 255), 2))
                     for (var i = 0; i < 4; i++) g.DrawLine(pin, cx - 12 + i * 8, s.Y + 16, cx - 12 + i * 8, s.Bottom - 16);
+            }
+            else if (sfp)
+            {
+                using (var empty = new SolidBrush(C(0x0A0C0E)))
+                using (var rim = new Pen(C(0x9FB4C0), 1.5f))
+                    foreach (var x in new[] { cx - 9, cx + 9 }) { g.FillEllipse(empty, x - 6, s.Y + s.H / 2 - 6, 12, 12); g.DrawEllipse(rim, x - 6, s.Y + s.H / 2 - 6, 12, 12); }
             }
             else
             {

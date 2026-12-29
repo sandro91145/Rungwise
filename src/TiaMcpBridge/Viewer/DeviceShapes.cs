@@ -76,9 +76,47 @@ namespace TiaMcpBridge.Viewer
         public string Says => Spots == null ? "General shape: on the real device the ports may be in other places." : "Drawn after the manual of " + Words + ", " + (With ?? Article) + ".";
 
         bool Fits(DevicePicture d) => d.Article != null && d.Article.StartsWith(Article, StringComparison.OrdinalIgnoreCase) &&
-            (With == null || d.Modules.Any(m => Is(m, With))) && (Spots == null || d.Ports.Count(p => !p.IoLink) == Spots.Count && Spots.All(s => d.Ports.Count(s.Is) == 1));
+            (With == null || d.Modules.Any(m => Is(m, With))) && (Spots == null || SpotsFit(d.Ports.Where(p => !p.IoLink).ToList()));
+
+        /// <summary>Every port has one place, and no name is missing: a combo port has two places, for its RJ45 socket and its SFP slot, and the project uses one of them.</summary>
+        bool SpotsFit(List<PortPicture> ports) =>
+            ports.Count == Spots.Select(s => s.Port).Distinct().Count() && ports.All(p => Spots.Count(s => s.Is(p)) == 1) && ports.Select(p => Spots.Find(s => s.Is(p)).Port).Distinct().Count() == ports.Count;
 
         internal static bool Is(ModulePicture module, string article) => (module.Article ?? "").IndexOf(article, StringComparison.OrdinalIgnoreCase) >= 0;
+
+        /// <summary>
+        /// SCALANCE XM416-4C, 140 x 148 mm. P1 to P4 are combo ports: each has an RJ45 socket (top) and an SFP slot (below), the port is where the project has it. The places of the ports are read from a photo at an angle, about 3 mm.
+        /// </summary>
+        static DeviceShape Xm416()
+        {
+            var shape = new DeviceShape
+            {
+                Article = "6GK5 416-4GS00-2AM2", Words = "SCALANCE XM416-4C", Kind = DeviceKind.Switch, Scale = 4.2f, Width = 140 * 4.2f, Height = 148 * 4.2f,
+                Source = "Siemens, SCALANCE XM-400 Operating Instructions 09/2018, C79000-G8952-C306-08, page 31 (photo), page 79 (front view with sizes) (https://cache.industry.siemens.com/dl/files/042/79722042/att_962753/v1/BA_SCALANCE-XM400_52.pdf); 2026-12-29",
+                Spots = new List<PortSpot>(),
+                Marks = new List<Mark>
+                {
+                    Mark.Panel(0, 0, 54.5f, 74), Mark.Label(84, 0.5f, 55, 5.5f, "SCALANCE XM416-4C"),
+                    Mark.Label(18, 86, 22, 5, "console"), Mark.Panel(40.5f, 82, 12, 14), Mark.Label(18, 104, 22, 5, "MGMT"), Mark.Panel(40.5f, 98.7f, 14.5f, 15.8f),
+                    Mark.Label(22, 119, 18, 5, "fault"), Mark.Panel(40.5f, 116.5f, 11.5f, 10.5f), Mark.Label(4, 110, 20, 5, "24 V"), Mark.Panel(8, 116.5f, 11.5f, 20.5f),
+                },
+            };
+            foreach (var x in new[] { 3.6f, 35.5f, 45 })
+                for (var i = 0; i < 8; i++) shape.Marks.Add(Mark.Led(x, 9.8f + 6 * i, "", true));
+            void Column(int first, float x, float w, float socket, float[] rows, int side, bool? sfp)
+            {
+                for (var i = 0; i < 4; i++)
+                    shape.Spots.Add(new PortSpot { Port = "P" + (first + i), Printed = "P" + (first + i), Plain = true, Side = side, Sfp = sfp, Box = new Box(x, rows[i] - 7.5f, w, 15), Socket = new Box(socket, rows[i] - 6, 10, 12) });
+            }
+            var upper = new[] { 14, 31, 48.6f, 66 };
+            var lower = new[] { 84, 100, 116, 131.7f };
+            Column(1, 55.5f, 26, 57.5f, upper, 1, false);
+            Column(9, 92, 27, 94, upper, 1, null);
+            Column(1, 55.6f, 20, 56.1f, lower, 1, true);
+            Column(5, 76, 26, 77.5f, lower, 1, null);
+            Column(13, 111, 27, 125.5f, lower, -1, null);
+            return shape;
+        }
 
         /// <summary>
         /// SCALANCE XC216 and XC224, 120 x 147 mm: columns of eight ports, counted from the top, the name beside the socket as on the device. The sockets are drawn upright; on the device they lie on their side.
@@ -222,6 +260,26 @@ namespace TiaMcpBridge.Viewer
                     Mark.Label(1, 92, 34, 6, "power, I/O"), Mark.Round(12.4f, 111.8f, 8.5f),                   // 12-pin
                 },
             },
+            Xm416(),
+            new DeviceShape
+            {
+                // Eaton gateway EU5C-SWD-PROFINET, made by Hilscher, 35 x 90 mm: LAN1 above LAN2
+                Article = "9233.920", Words = "gateway EU5C-SWD-PROFINET", Kind = DeviceKind.Other, Scale = 6, Width = 35 * 6, Height = 90 * 6,
+                Source = "Hilscher, User Manual EU5C-SWD-PROFINET, DOC120304UM07EN, 2015-06, page 27 (photo) and page 105 (part number 9233.920, size) (https://www.hilscher.com/fileadmin/cms_upload/zh-CHS/Resources/pdf/EU5C-SWD-PROFINET_UM_07_EN.pdf); 2026-12-29",
+                Spots = new List<PortSpot>
+                {
+                    new PortSpot { Port = "P1", Printed = "LAN1", Plain = true, Side = -1, Box = new Box(1, 43, 25, 15), Socket = new Box(14, 44.5f, 9, 12) },
+                    new PortSpot { Port = "P2", Printed = "LAN2", Plain = true, Side = -1, Box = new Box(1, 59, 25, 15), Socket = new Box(14, 60.5f, 9, 12) },
+                },
+                Marks = new List<Mark>
+                {
+                    Mark.Label(0, 7, 11, 5, "AUX"), Mark.Panel(11, 5, 9, 9), Mark.Label(21, 7, 13, 5, "24 V"),
+                    Mark.Led(13.5f, 17, "", true), Mark.Led(16.5f, 17, "", true), Mark.Led(19.5f, 17, "", true), Mark.Led(22.5f, 17, "", true),
+                    Mark.Button(13.5f, 22.6f, 1.6f, ""), Mark.Label(16, 20, 14, 5, "Config."), Mark.Label(0, 28.5f, 11, 5, "USB"), Mark.Panel(11, 27, 4, 8),
+                    Mark.Led(14, 39.5f, "", true), Mark.Led(17, 39.5f, "", true),
+                    Mark.Label(0, 79, 11, 5, "POW"), Mark.Panel(11, 77.5f, 9, 8), Mark.Label(21, 79, 13, 5, "24 V"),
+                },
+            },
             Xc200("6GK5 216-0BA00-2AC2", "SCALANCE XC216", 30, new[] { (57f, -1), (88.3f, 1) }),
             Xc200("6GK5 224-0BA00-2AC2", "SCALANCE XC224", 32, new[] { (30.5f, 1), (58f, -1), (88.3f, 1) }),
             new DeviceShape
@@ -263,13 +321,15 @@ namespace TiaMcpBridge.Viewer
         public bool Round;
         /// <summary>A plain RJ45 socket, without the housing of a push-pull plug.</summary>
         public bool Plain;
+        /// <summary>For a combo port: true for its SFP slot, false for its RJ45 socket. The project names a plugged transceiver, "P1R (SFP992-1LD_1)".</summary>
+        public bool? Sfp;
         /// <summary>Where the name stands: 0 above the socket, -1 left of it, 1 right of it.</summary>
         public int Side;
 
         public bool Is(PortPicture port)
         {
             var label = (port.Label ?? "").Split(' ').Last();
-            return label == Port || label == Port + "R";
+            return (label == Port || label == Port + "R") && (Sfp == null || Sfp == (port.Title ?? "").Contains("SFP"));
         }
     }
 
@@ -350,7 +410,8 @@ namespace TiaMcpBridge.Viewer
             if (shape.Spots != null)
             {
                 layout.Head = new Box(Margin, top, width = shape.Width, height = shape.Height);
-                foreach (var spot in shape.Spots) layout.Ports.Add((network.First(spot.Is), layout.OnFront(spot.Box)));
+                foreach (var spot in shape.Spots)
+                    if (network.Find(spot.Is) is PortPicture there) layout.Ports.Add((there, layout.OnFront(spot.Box)));
                 count = 0;
             }
 
