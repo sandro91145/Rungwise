@@ -614,6 +614,8 @@ They were written from the desk: where the project or TIA Portal shows something
   - One drawing per order number, with the version where the ports differ. Variants that look the same share one, named in a list. The app chooses: this order number, else the general shape, and says which of the two it shows. Never a similar variant without saying so.
   - Only the bare order number goes to a website: never a project, station, plant or person's name. The app itself never goes online.
   - Pictures are a model only: kept outside the repository, never committed or shipped. When a site refuses automated visits, do not get around it: list the order numbers under *Needs the owner*, and the owner saves the pictures by hand.
+  - *Tried by the reviewer, 2026-12-29:* Siemens' support site, catalogue and picture database answer an automated browser with "Access Denied". So for Siemens: first the device manual (PDF, by order number; it has the front view with the ports and the dimension
+    drawing), and only for what is missing there a list for the owner: order number and link, one line each, and the folder to save the picture in, named by the order number.
   - *What it gives:* The devices you really use look like the real ones, so you find the port you are standing in front of.
   - *Today:* Nothing yet; item 29 brings general shapes.
   - *What to build:* First the count per order number, then the owner's order. Per order number: size and proportions from the maker's public dimension drawing, our own drawing as data, port labels as printed on the device. A picture for the owner, then the next.
