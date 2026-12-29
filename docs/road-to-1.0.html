@@ -204,11 +204,11 @@ const COLS=[
    [what to do, how long, group, what it unlocks for the VM ("" when nothing)] */
 const YOU=[
  ["Claude Desktop on the VM starts two bridges, one of them old: run the newest build, Setup, Uninstall","5 min","2",""],
- ["PLCSIM Advanced: is there a licence for the VM’s PC, or does testing on a simulated PLC wait until after 1.0?","decision","3","testing on a simulated PLC"],
+ ["Install PLCSIM Advanced on the VM’s PC (stop the VM first), then tell the reviewer its version","30 min or more","1","testing on a simulated PLC"],
 ];
 const YOU_GROUPS={"1":"On the VM: unblocks the VM's work","2":"Short tests with the newest build (C:\\TIA-MCP-builds, the newest folder)","3":"Decisions"};
 /* VM items that cannot finish before one of yours */
-const WAITS=[["Testing on a simulated PLC (PLCSIM Advanced)","your answer: PLCSIM"]];
+const WAITS=[["Testing on a simulated PLC (PLCSIM Advanced)","your installation"]];
 /* percent per estimate, null = not asked yet. Add a day only when an estimate changes, with a reason in the report; tools/bug-count.py says when a week has passed */
 const ABILITY={days:["2026-12-07","2026-12-19","2026-12-24"],rows:[
  ["Reviewing code, overall",[70,80,83]],

@@ -494,7 +494,8 @@ before each item, act on the answers and delete answered questions once done. Cl
 - **After 1.0: should backups ever be deleted automatically?** The README promises they are not, and 1.0 keeps that
   (reviewer, 2026-12-06). They grow slowly (see *Backups: a retention rule* under *After 1.0*); the dashboard shows
   their size and the README says how to delete old ones by hand. Decide after 1.0 whether the bridge may prune them.
-- [ ] **PLCSIM Advanced for item 27** (decision, not urgent): S7-PLCSIM Advanced installed on the VM's PC, with a licence (a trial may do for the first step). Is there one, or should testing on a simulated PLC wait until after 1.0?
+- [ ] **PLCSIM Advanced for item 27**: the owner has a licence (2026-12-29) and installs it on the VM's PC, with a restart of Windows; the session is stopped for that. When it is installed the owner says so here through the
+  reviewer, with its version. Until then leave item 27.
 - **No code signing** (the owner, 2026-12-29, final): 1.0 is released unsigned; the README and the release notes say that Windows may warn. Nothing to do.
 
 - **Real library blocks as fixtures:** not possible here. The real projects' library blocks carry a third party's copyright notice,
