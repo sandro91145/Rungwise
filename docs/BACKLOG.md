@@ -211,6 +211,8 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* Never fill the VM's own disk. TIA Portal may leave a cut-off export behind without an error: compare size and last XML element.
   - *Done when:* Each of the four was seen on a really full disk, or this item says plainly which part was only simulated.
   - *Not in it:* Freeing space for the user; the clean-up of old backups is item 34.
+  *Reviewer, 2026-12-29 03:43 UTC:* the owner made the test disk `T:` (64 MB, label `ZZ_Small`); this item no longer waits. First check that `T:` really is that disk (label and size), otherwise write nothing there and say so here.
+  Fill only `T:`. It is gone after a restart of Windows, so do this soon. When finished, say under *Needs the owner* that `C:\Projects\ZZ_Small_Test.vhdx` can be deleted after the next restart; detaching it needs an administrator.
 - [ ] **11. The PC sleeps in the middle** `tests`: suspend the bridge's process for some minutes instead of the VM (the loop needs it), during a read, a search, a compile and an apply. Afterwards it goes on or says clearly what
   happened; nothing is applied twice. Say here what a real sleep could do that this does not show.
   - *What it gives:* A laptop that is closed in the middle of a change does not leave you guessing whether the change went in.
@@ -636,7 +638,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   the last session the owner had started was closed, as it should. Not tried yet: the OFF shortcut.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
-- [ ] **A small test disk, 2 minutes, as an administrator** (2026-12-29, batch 3 item 10): PowerShell as administrator on the VM, these lines (a 64 MB disk `T:` in one file, nothing else is touched):
+- [x] **A small test disk, 2 minutes, as an administrator** (the owner, 2026-12-29 03:43 UTC: "disk is there") (2026-12-29, batch 3 item 10): PowerShell as administrator on the VM, these lines (a 64 MB disk `T:` in one file, nothing else is touched):
   `'create vdisk file=C:\Projects\ZZ_Small_Test.vhdx maximum=64 type=fixed','select vdisk file=C:\Projects\ZZ_Small_Test.vhdx','attach vdisk','create partition primary','format fs=ntfs quick label=ZZ_Small','assign letter=T' | Set-Content $env:TEMP\zz-small.txt -Encoding ascii; diskpart /s $env:TEMP\zz-small.txt`
   The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
 - **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-f53290f` (`.mcpb` and `.zip`). Nothing is installed by it.

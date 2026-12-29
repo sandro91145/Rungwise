@@ -191,9 +191,9 @@ details.fin[open] summary::before{content:"▾ "}
 <script>
 {
 /* ===== DATA: edit here when items finish. An item: [text, who ("vm" | "you"), done day or ""] ===== */
-const ASOF="29 Dec, 03:41 UTC · work now in Rungwise";
-const FIGS=[["863","tests passing"],["434","backlog items done"],["21","open for the VM"],["2","of your tasks"],["877","commits since v0.14.2"]];
-const DAYS=[["4 Dec",48],["5 Dec",3],["6 Dec",17],["7 Dec",139],["8 Dec",23],["9 Dec",7],["10 Dec",73],["13 Dec",3],["14 Dec",95],["17 Dec",55],["18 Dec",92],["19 Dec",13],["20 Dec",21],["21 Dec",27],["22 Dec",13],["23 Dec",13],["24 Dec",16],["28 Dec",16],["29 Dec",3]];
+const ASOF="29 Dec, 03:43 UTC · work now in Rungwise";
+const FIGS=[["863","tests passing"],["435","backlog items done"],["21","open for the VM"],["2","of your tasks"],["878","commits since v0.14.2"]];
+const DAYS=[["4 Dec",48],["5 Dec",3],["6 Dec",17],["7 Dec",139],["8 Dec",23],["9 Dec",7],["10 Dec",73],["13 Dec",3],["14 Dec",95],["17 Dec",55],["18 Dec",92],["19 Dec",13],["20 Dec",21],["21 Dec",27],["22 Dec",13],["23 Dec",13],["24 Dec",16],["28 Dec",16],["29 Dec",4]];
 const OPEN=26;
 /* What the VM works on, looked up at every check, and its session: [item exactly as in the list, so that it is marked there; when; link]. A new session after a restart has a new link. */
 const NOW=["TIA Portal closed and opened all day, one bridge","03:41 UTC","https://claude.ai/code/session_01Peh7jRm5quJ5hiagbXWUYR"];
@@ -214,7 +214,6 @@ const COLS=[
 /* Your list: the open items under "Needs the owner" in docs/BACKLOG.md, in plain words.
    [what to do, how long, group, what it unlocks for the VM ("" when nothing)] */
 const YOU=[
- ["A small test disk (64 MB), made in PowerShell as administrator. The lines are in the chat","2 min","1","finish the test with a really full disk (10)"],
 ];
 const YOU_GROUPS={"1":"On the VM: unblocks the VM's work","2":"Short tests with the newest build (C:\\TIA-MCP-builds, the newest folder)","3":"Decisions"};
 /* VM items that cannot finish before one of yours */
@@ -247,7 +246,7 @@ const LABELS=[
  [32, "I/O tags on an F-CPU without fail-safe modules", "changes", "needs the reviewer's OK"],
  [33, "Exact drawings for each device type", "hardware", "you choose the order"],
  [34, "Clean-up button for old backups, in the app", "app", "deletes only backups"]];
-const WAITS=[["No room on the disk","waits for your test disk"]];
+const WAITS=[];
 /* percent per estimate, null = not asked yet. Add a day only when an estimate changes, with a reason in the report; tools/bug-count.py says when a week has passed */
 const ABILITY={days:["2026-12-07","2026-12-19","2026-12-24"],rows:[
  ["Reviewing code, overall",[70,80,83]],
