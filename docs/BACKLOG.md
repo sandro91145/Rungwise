@@ -50,7 +50,9 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* A change in `src/` after the run started: then the run no longer speaks for the version. **From the start of the run until the owner's tag, push nothing in `src/` except a fix for something the run found,** and repeat the part it touches. Keep other code on a local branch and take items without code.
   - *Done when:* The entry "Everything run, 0.15.0-rc.3" is written with the commit it ran, no serious bug is open, and this item is ticked with one plain sentence: ready, or what is in the way.
   - *Not in it:* The tag and the release. Never make them yourself.
-  **Result: ready, with one thing not shown: the refusals for safety blocks and fail-safe I/O ran on V20 only,** because the V21 copy with an F-CPU asks for the owner's log on.
+  **Not ready after all (2026-12-29, 15:14 UTC): bug 167, serious, is in the way.** It was found with item 32 after the run, on the run's own build: tags on the PROFIsafe bytes of a PN/PN coupler are accepted. The fix lies on the local branch `fix167-profisafe-coupler`, both full suites
+  pass with it. See item 39.
+  **Result of the run: ready, with one thing not shown: the refusals for safety blocks and fail-safe I/O ran on V20 only,** because the V21 copy with an F-CPU asks for the owner's log on.
   *Everything run, 0.15.0-rc.3, `main` at `dd74d64` (2026-12-29), the review build:* **V20, a fresh copy of Line1 (the F-CPU):** (1) start, open, read, hardware, ports: ok. (2) write, apply, undo: ok, two rounds with *Review first* and two with direct writing. (3) refusals: ok, all
   of them, nothing staged, nothing changed; also a module into the F-CPU's station and behind a server module. (4) save, new project, CPU, app, dashboard, disconnect: ok. (5) offline tools with filing and change history: ok, the same 19 uses offline and in TIA Portal. (6) long
   session: ok, 297 calls, no failure, memory level. **V20 and V21, small projects:** an archive, texts in three languages (14 of 14 kept), `tia_edit_source`, user constants, deleting what is still used, `tia_add_module`: ok. **V21:** parts 1 to 3 on a small project, *Review first* and
@@ -701,6 +703,19 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* A fail-safe device that looks like a normal one, one added after the check, a shared device whose F part belongs to another PLC, a hardware walk that stopped half-way.
   - *Done when:* The reviewer has agreed in writing here; every device in the project was recognised or the write is refused; tests contain a device of an unknown kind and it is refused.
   - *Not in it:* Any write to an address that a fail-safe module uses. That stays refused in every case.
+  - *The list for the reviewer (2026-12-29; from the `_Test` copies of Line1, Project A and B, 1,172 modules, read only; nothing built):*
+
+    | Kind | How it is recognised | Tried on |
+    |---|---|---|
+    | F-CPU | `Failsafe_FCapabilityActivated` | 3 of 3 |
+    | F modules of an ET 200SP | F-address | 48 of 48 (one type of power module) |
+    | Fail-safe parts of GSD devices: valve terminals, robot controllers, I/O blocks, drives, gate boxes, panels | F-address on the part, not on the head | 161 parts of 12 kinds; every block and panel with an F in its name (30 stations) has such a part |
+    | PROFIsafe modules of a PN/PN coupler | **not at all: bug 167.** They have no F-address; only the name and the identifier (`GETV4`) say it | 12 modules in 6 couplers |
+
+    **Not recognised by anything known here:** a plain transfer area between two CPUs (I-device, or a coupler's normal `IN/OUT` module) over which the safety programs exchange data; TIA Portal shows it like any other. Not tried, because no copy has one: S7-300/400 F modules, F modules in a central S7-1500 rack, PROFIBUS F devices, a device shared
+    by two PLCs, a project without any fail-safe module.
+    **What the session proposes:** leave it refused. Bug 167 shows that a kind nobody thought of can sit in every project, and the plain transfer area cannot be told apart at all; the gain is small, since all three projects have F modules and there the guard goes by address already. If it is built anyway, then only with a list of kinds known to be
+    standard (everything else refuses), never with a list of fail-safe ones.
 - [ ] **33. A better drawing for each type of device** `hardware` `the owner chooses the order` (the owner, 2026-12-29; follows item 29): the general shapes are only the start.
   Then one drawing after another that looks like the real device type, with its ports in the right places, beginning with the types the
   owner uses most: count them in Project A, B and C with `tia_list_hardware` and let the owner choose the order from that list. Our own
@@ -905,6 +920,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 14:52 UTC · V20 Whitelist **removed** Entry (hash gY87ICGB...) · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe`
 - 2026-12-29 14:57 UTC · V20 Whitelist added · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 200401d (v0.15.0-rc.2-136-g200401d)
 - 2026-12-29 15:06 UTC · V20 Whitelist **removed** Entry (hash quC5Clsv...) · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe`
+- 2026-12-29 15:12 UTC · V20 Whitelist added · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 200401d (v0.15.0-rc.2-136-g200401d)
+- 2026-12-29 15:17 UTC · V20 Whitelist **removed** Entry (hash quC5Clsv...) · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe`
 
 ## Questions for the reviewer
 
