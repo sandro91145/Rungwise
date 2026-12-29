@@ -972,6 +972,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 15:38 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvX\TiaMcpBridge\TiaMcpBridge.exe` · commit dcf1453 (v0.15.0-rc.2-142-gdcf1453)
 - 2026-12-29 15:47 UTC · V21 AllowList added · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit e1c430d (v0.15.0-rc.2-143-ge1c430d)
 - 2026-12-29 15:48 UTC · V21 AllowList **removed** Entry (hash DEKzxEfu...) · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe`
+- 2026-12-29 18:40 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge\TiaMcpBridge.exe` · commit 0a678bd (v0.15.0-rc.3-23-g0a678bd)
+- 2026-12-29 18:40 UTC · V20 Whitelist added · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 0a678bd (v0.15.0-rc.3-23-g0a678bd)
 
 ## Questions for the reviewer
 
@@ -996,6 +998,8 @@ before each item, act on the answers and delete answered questions once done. Cl
   the last session the owner had started was closed, as it should. Not tried yet: the OFF shortcut.
 - [x] **One look at the device view, 3 minutes** (done 2026-12-29 with rc.3: all agrees but for bugs 170, 171 and 172, see items 15 and 28; those two items are done when 170 and 171 are fixed) (2026-12-29, item 15): ask Claude "which modules are in station X?" for a PLC, an I/O station and a GSD device (a robot, for example), and compare the answer with TIA Portal's
   device view: order number, firmware, I/O addresses, IP address. Then the same for ports (item 28): "which settings do the ports of switch X have?", next to the port's properties. Any project will do; with Project C open, also "are there ports worth a look?". Tell the session what differs, or that all is the same; then items 15 and 28 are done. While it is open, press *Ports* in the app: is the drawing what you had in mind?
+- [ ] **Log on to Line1 once, 1 minute** (2026-12-29, items 30, 31 and bug 170): the remembered log ons are gone from the VM (`logons.json` was there on 2026-12-28; only *Forget saved logons* or a person deletes it, *Uninstall* does not).
+  Open the Line1 `_Clean_Test` copy in TIA Portal V20 through Claude or the app, log on and tick *Remember*, if you want the session to open it by itself again; if you removed them on purpose, say so and it stays that way. It is needed for the border of the tag addresses on the F-CPU and for the times of item 30. The session goes on with Project A and B meanwhile.
 - **A few real library names are in this repository's history** (2026-12-20): the owner decided to leave the history as it
       is (2026-12-20). They are gone from the current files; keep them out with the guard.
 - [x] **A small test disk, 2 minutes, as an administrator** (the owner, 2026-12-29 03:43 UTC: "disk is there") (2026-12-29, batch 3 item 10): PowerShell as administrator on the VM, these lines (a 64 MB disk `T:` in one file, nothing else is touched):
