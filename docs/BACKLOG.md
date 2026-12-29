@@ -189,13 +189,15 @@ They were written from the desk: where the project or TIA Portal shows something
   unread, and the answer says so by count (first search 80 s). Without it the 232 were compiled, each once (211 FBD, 20 GRAPH, 1 LAD; none is a safety block), the 19 still not; first search
   467 s, the next two 3.2 s and 5.2 s instead of 84 to 96 s (bugs 137 and 139). Closed without saving. A V21 copy has no saved log on, so it was opened through `upgrade=true` from the V20 copy; the older copies are
   now `..._Clean_Test_V21_1220_Test` and `..._Clean_Test_V21_0129_Test`.
-- [ ] **9. TIA Portal comes and goes** `tests`: one bridge stays open for a whole day while TIA Portal is closed, opened with another project, ended and started again. Ten rounds, with a read, a search and a
+- [x] **9. TIA Portal comes and goes** `tests`: one bridge stays open for a whole day while TIA Portal is closed, opened with another project, ended and started again. Ten rounds, with a read, a search and a
   staged change (not applied) in between, always asked for the project that is open **now**. No answer may come from the project before, no change may land in the wrong one.
   *Progress (2026-12-29, V20, three small test projects with the same block names, build `6327ad3`):* rounds 1 to 9 with one bridge, back to back: 69 checks, no answer from an earlier project; every staged change
   of another project was refused with both files named; my nine staged changes discarded. Found: bug 138. Not a whole day: it does not show what many hours do to the bridge.
   *Result (2026-12-29, V20, build `18ac7d3`):* round 10 with a new bridge process, the project opened outside the bridge (started by the script, as a user would) after the bridge's own TIA Portal had ended: all checks good, no answer from the project before, its staged change refused, nothing of it in the
   project. While TIA Portal started the bridge said so and told not to start another one (bug 138's new wording), and answered by itself 78 s later, when the project was open. At its end: 46 MB, 555 handles.
-  *Still to do:* one bridge open for some hours beside the other work, with its memory and handles noted.
+  *Result (2026-12-29, V20, four hours, the big copy, a block list and a search every ten minutes beside my other work):* all 24 looks right. Handles 494 at the start, 472 to 516 in between, 509 at the end. Private memory 74 MB at the start, then up and down
+  between 86 and 453 MB (it falls again by itself), 289 MB at the end: no steady growth. List 2.2 s and search 3.7 s when nothing else ran, up to 11.6 s and 31.6 s while the test suites used the CPU; no slower at the end than after an hour.
+  Threads were not noted.
   - *What it gives:* You can close TIA Portal, change project or lose it in a crash during the day, and Claude still answers from the project that is open now.
   - *Today:* Nine of ten rounds passed on V20 with no answer from an earlier project (see *Progress*). Nothing is known yet about many hours in a row.
   - *What to build:* Run round 10 with the current build and look at bug 138's new wording on a real TIA Portal. Then leave one bridge open for some hours beside the other work and note its memory, handles and threads at the start, every hour and at the end.
@@ -422,7 +424,7 @@ They were written from the desk: where the project or TIA Portal shows something
     The walk goes on one device at a time on the thread for TIA Portal while no call waits, and ends when the project closes or the bridge changes the hardware.
     **On the F-CPU copy (V20, 69 devices, 1,005 device items, 60 F modules; a table of 22 tags):** first list 22 s before, 5 to 6 s now; the whole mark was there at the next look 25 s later (0.8 s); a call in between took 0.4 to 0.8 s.
     **A write right after the first list waited for all 69 devices** (27 s, 9 s of it for finding every PLC) and was refused at the fail-safe address. Tests: a direct and a staged write, deleting the table, project closed, device added.
-- [ ] **20. Folders with a slash in their name** `app` Old calls with a plain path must work as before.
+- [x] **20. Folders with a slash in their name** `app` Old calls with a plain path must work as before.
   - **Folders with `/` or `\` in their name** (from *Hard names*, 2026-12-07): TIA Portal V20 takes them as one folder's
     name, but the bridge splits `folder` at `/` and `\`, and `tia_list_blocks` shows `A/B` the same for a folder `A/B` and
     for `B` inside `A`. Such a folder cannot be named in any tool today. Needs a way to write a slash inside a name (an
@@ -436,8 +438,9 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Decided (2026-12-29):* an escape. A slash inside a name is written `%2F`, a backslash `%5C` (`%25` for a percent sign only where it would read as one of these). Not a list of names: `folder` would become another type in every tool, and a path
     copied from a list would not fit. Not `\/`: `\` already separates folders. Not `//`: it cannot tell a slash at the end of one name from one at the start of the next. An old path changes only if a folder's name really holds `%2F`, `%5C` or `%25`.
   - *So far (2026-12-29, 953cda3):* **V20 done** on the big copy: `ZZ_Slash/Pumps` as one folder next to `Pumps` inside `ZZ_Slash`; write, list, read, copy into both, delete, delete the folder, restore (the folder was made again): each time the right one.
-    The app's tree shows the real names and needed nothing. **Open: the same round on V21** (`slash20.ps1`), when the four-hour run of item 9 has ended (about 09:13 UTC; one TIA Portal at a time).
-- [ ] **21. Open a project archive** `app` Into a new, empty folder that the user names; refuse a folder that has files; the archive itself is never changed.
+    The app's tree shows the real names and needed nothing.
+  - *Result (2026-12-29):* the same round on V21 (a small upgraded project, 33b49e2): both kinds of folder side by side, each step in the right one, everything deleted again.
+- [x] **21. Open a project archive** `app` Into a new, empty folder that the user names; refuse a folder that has files; the archive itself is never changed.
   - **Open a project archive** (from *Opening projects, the odd cases*, 2026-12-07): `tia_open_project` refuses a
     `.zap*` and tells the user to retrieve it in TIA Portal. Openness can retrieve it (`Projects.Retrieve` into a folder),
     which would need a target folder argument: a new feature.
@@ -447,11 +450,16 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* An archive from an older version (it would be upgraded: ask, never silently), one with a password, a damaged one, a path that gets longer than 260 characters, a stop in the middle that leaves half a project behind.
   - *Done when:* An archive of a `_Test` copy opens on V20 and V21, every refusal above was seen, and the archive is the same to the byte afterwards.
   - *Not in it:* Making archives, and opening an archive in read-only mode if it has to be upgraded.
-  - *So far (2026-12-29):* written and tested with a simulated TIA Portal: `retrieve_to` on `tia_open_project`. **Open: real archives on V20 and V21** (is a `.zap` a ZIP file, as the checks take it? where does the project land? what does a damaged one answer?),
-    when the run of item 9 has ended (about 09:13 UTC). TIA Portal makes no archive of a project with unsaved changes (seen on V20).
+  - *So far (2026-12-29):* written and tested with a simulated TIA Portal: `retrieve_to` on `tia_open_project`. TIA Portal makes no archive of a project with unsaved changes (seen on V20).
+  - *Result (2026-12-29, 33b49e2, real archives of `_Test` projects):* a `.zap` is a ZIP file. **V20 and V21:** an archive of the own version opened in 2 s; one of V20 was refused on V21 and, with `upgrade=true`, upgraded (the V20 project stays next to it).
+    The project lands in `<folder>\<its own name>`, not the archive's name, so the check for paths that are too long can only guess that part. The archives were the same to the byte afterwards.
+    Seen refused: no folder given, a folder with files, a path too long, a half copied archive, no archive at all, another version, a project already open. No room: only with the simulated TIA Portal.
+    **Found: bugs 154 to 156.** TIA Portal opened an archive with 400 changed bytes without a word; the bridge now checks every file first (97 MB in under 2 s). Protected project: it is unpacked, then the Log on window comes (nobody was there: 10 minutes); logging on to one was not tried.
   - *From the review (2026-12-29 09:08):* also try a password-protected archive with a wrong password first, then the right one. The bridge asks up to three times and calls `Retrieve` again each time, into the same folder: does TIA Portal unpack before it asks,
     and does the second call then fail or mix with the files of the first? If so, unpack once and only log on again. The accepted log on is also saved under the archive's path, not the unpacked project's: see that opening the `.ap` file afterwards finds it.
-- [ ] **22. Refuse deleting what is still used** `changes` `safety guard` Building the index can take a minute: say so while it runs.
+  - *Answer (2026-12-29, 33b49e2):* yes, V20 unpacks before it asks: after a log on nobody answered, all 260 files were there. So now it is unpacked once: after a wrong password the bridge opens the unpacked `.ap` file, and the accepted log on is saved under
+    that file's path. Tested with the simulated TIA Portal (wrong password, then the right one). On the real one it needs someone to type a password: under *Needs the owner*.
+- [x] **22. Refuse deleting what is still used** `changes` `safety guard` Building the index can take a minute: say so while it runs.
   - **Refuse deleting what is still used** (the reviewer's option B, 2026-12-07): `tia_delete_block` and
     `tia_delete_tag_table` refuse while something uses the target, unless `allow_in_use=true`, building the index if it is
     not built yet. Until then the answer names the known uses (*Deleting what is still used*, done).
@@ -464,7 +472,8 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Decided (2026-12-29):* used or not checkable: refused, when staged and again when applied, unless `allow_in_use=true`. A user that itself waits to be deleted, or to be replaced by a version that no longer names it, does not count when staging, but must be applied first.
     Only its own instance DB uses it: refused with "delete the DB first" (that order always works). Two blocks that only use each other need `allow_in_use` once. What cannot be read does not refuse: "no use found, but could not look everywhere: ...".
   - *So far (2026-12-29, 2ce804f):* a test for each case. **F-CPU copy, V20:** a used block refused with its caller named, 18 s in a new bridge (finding the PLC and bringing the index up to date); after its caller was deleted, it went with a backup.
-    On an F-CPU the answer always names the know-how protected F-OB as not read. **Open: the time without an index**, when the run of item 9 has ended (it uses the same index file).
+    On an F-CPU the answer always names the know-how protected F-OB as not read.
+  - *Result (2026-12-29, 2ce804f):* the first delete with no index at all: 67 s on that copy (the index is built, and the wait says so); with one 14 to 18 s in a new bridge.
 - [ ] **23. User constants, and comments in every language** `changes` `changes projects` Changes a project: rules above.
   - **User constants:** the bridge neither lists nor writes a tag table's user constants (`PlcUserConstant`); the project
     has none, so nothing is lost today. A `constants` part in `tia_list_tags` / `tia_write_tags` would cover them.
@@ -730,6 +739,10 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 08:24 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\ap\ArchiveProbe.exe` · commit ef6afd3 (v0.15.0-rc.2-87-gef6afd3)
 - 2026-12-29 08:56 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvM\TiaMcpBridge\TiaMcpBridge.exe` · commit 2ce804f (v0.15.0-rc.2-89-g2ce804f)
 - 2026-12-29 08:59 UTC · V20 Whitelist **removed** Entry (17) (hash eXjiGqWN...), V21 AllowList **removed** Entry (5) (hash eXjiGqWN...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvK\TiaMcpBridge\TiaMcpBridge.exe`
+- 2026-12-29 09:42 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvN\TiaMcpBridge\TiaMcpBridge.exe` · commit 33b49e2 (v0.15.0-rc.2-92-g33b49e2)
+- 2026-12-29 09:42 UTC · V20 Whitelist **removed** Entry (18) (hash bwAhncHW...), V21 AllowList **removed** Entry (6) (hash bwAhncHW...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvM\TiaMcpBridge\TiaMcpBridge.exe`
+- 2026-12-29 09:42 UTC · V20 Whitelist **removed** Entry (14) (hash ga0EuZbv...), V21 AllowList **removed** Entry (4) (hash ga0EuZbv...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvD\TiaMcpBridge\TiaMcpBridge.exe`
+- 2026-12-29 09:46 UTC · V20 Whitelist **removed** Entry (hash btyHD5F3...), V21 AllowList **removed** Entry (hash btyHD5F3...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\ap\ArchiveProbe.exe`
 
 ## Questions for the reviewer
 
@@ -754,7 +767,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   *Finished 2026-12-29:* after the next restart of Windows `C:\Projects\ZZ_Small_Test.vhdx` can be deleted (detaching it before needs an administrator). Until then `T:` holds only the test's own files.
   `'create vdisk file=C:\Projects\ZZ_Small_Test.vhdx maximum=64 type=fixed','select vdisk file=C:\Projects\ZZ_Small_Test.vhdx','attach vdisk','create partition primary','format fs=ntfs quick label=ZZ_Small','assign letter=T' | Set-Content $env:TEMP\zz-small.txt -Encoding ascii; diskpart /s $env:TEMP\zz-small.txt`
   The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-2ce804f` (`.mcpb` and `.zip`). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-33b49e2` (`.mcpb` and `.zip`). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.
@@ -809,6 +822,8 @@ before each item, act on the answers and delete answered questions once done. Cl
 - **Real library blocks as fixtures:** not possible here. The real projects' library blocks carry a third party's copyright notice,
   so they never go into this repository (public). Tests use made-up `ZZ_` blocks and the anonymised fixtures.
   **Done 2026-12-29:** the owner reports it is installed (V8).
+- **A protected project from an archive** (item 21, about 5 minutes, when convenient): ask Claude to open an archive of a protected `_Test` project into a new folder. In the Log on window give a wrong password first, then the right one.
+  Expected: the project opens, there is one project folder in the target, and opening its `.ap` file later works as for any protected project.
 
 ## Done
 

@@ -178,3 +178,6 @@ Commits before 2026-12-20 are in the older, private repository.
 | 151 | 2026-12-29 | 2026-12-29 | annoying | reviewer | new | Bug 147 was fixed for blocks only: a waiting tag change whose backup did not fit on a full disk was still marked failed | 25c7bf1 |
 | 152 | 2026-12-29 | 2026-12-29 | annoying | reviewer | new | A port's partner in a station whose name has a slash (TIA Portal's own "S71500/ET200MP station_1") was named only "S71500", and *Go to the partner* stayed grey | 820c636 |
 | 153 | 2026-12-29 | 2026-12-29 | serious | reviewer | new | The change history's report for a ticket said "Removed" for a block that was only moved to another folder | 820c636 |
+| 154 | 2026-12-29 | 2026-12-29 | serious | VM | new | A damaged project archive (400 changed bytes in the project's data) was opened as if it were good: TIA Portal does not check it, and the bridge did not either | 33b49e2 |
+| 155 | 2026-12-29 | 2026-12-29 | annoying | VM | new | After a cancelled log on to a protected project from an archive, the answer called the completely unpacked project incomplete and said to delete it | 33b49e2 |
+| 156 | 2026-12-29 | 2026-12-29 | small | VM | new | An archive made without compression is a folder, and the answer was only "Project file not found" | 33b49e2 |
