@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using Siemens.Engineering;
+using Siemens.Engineering.Compiler;
 using Siemens.Engineering.HW;
 using Siemens.Engineering.HW.Features;
 using Siemens.Engineering.Safety;
@@ -13,12 +14,13 @@ using Siemens.Engineering.SW.Blocks;
 /// <summary>
 /// The facts for the reviewer's question in backlog item 26: does a standard module plugged beside fail-safe ones change anything of the safety side?
 /// Reads every F module (all attributes), the addresses of every module and the offline signature of every safety block: before, with the module, and after
-/// it was taken out again. Only in a _Test project, compiles nothing, never saves.
+/// it was taken out again. Only in a _Test project, never saves. Without "compile" nothing is compiled; with it (step 1b, only allowed in this probe) hardware and
+/// software of the F-CPU, safety program included, are compiled before and after, and the compiled states are compared.
 /// </summary>
 static class FBesideProbe
 {
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static int Run(int pid)
+    public static int Run(int pid, bool compile)
     {
         using (var portal = TiaPortal.GetProcesses().First(p => p.Id == pid).Attach())
         {
@@ -30,7 +32,8 @@ static class FBesideProbe
             var safe = stations.SelectMany(s => s.items.Where(IsF).Select(i => (s.device, item: i))).ToList();
             var plc = stations.SelectMany(s => s.items).Where(i => i.Classification.ToString().Contains("CPU")).Select(i => i.GetService<SoftwareContainer>()?.Software as PlcSoftware).First(p => p != null);
             var cpu = stations.SelectMany(s => s.items).First(i => i.Classification.ToString().Contains("CPU"));
-            var blocks = Blocks(plc.BlockGroup).Where(b => b.ProgrammingLanguage.ToString().StartsWith("F_")).ToList();
+            List<PlcBlock> SafetyBlocks() => Blocks(plc.BlockGroup).Where(b => b.ProgrammingLanguage.ToString().StartsWith("F_")).ToList();     // compiling makes some of them anew
+            var blocks = SafetyBlocks();
             Console.WriteLine("stations " + stations.Count + ", F items " + safe.Count + ", safety blocks " + blocks.Count + ", found in " + (int)watch.Elapsed.TotalSeconds + " s");
 
             Dictionary<string, string> Read()
@@ -39,6 +42,7 @@ static class FBesideProbe
                 var all = new Dictionary<string, string>();
                 void Put(string key, string value) { while (all.ContainsKey(key)) key += "'"; all[key] = value; }
                 int attributes = 0, signatures = 0, failed = 0;
+                blocks = SafetyBlocks();
                 foreach (var (device, item) in safe)
                     foreach (var info in item.GetAttributeInfos())
                     {
@@ -60,7 +64,8 @@ static class FBesideProbe
                     }
                     catch (Exception e) { value = "<" + e.GetType().Name + ">"; failed++; }
                     Put("signature " + block.Name, value);
-                    Put("block " + block.Name, block.IsConsistent + " " + block.ModifiedDate.Ticks + " " + block.CompileDate.Ticks);
+                    Put("consistent " + block.Name, block.IsConsistent.ToString());
+                    Put("dates " + block.Name, block.ModifiedDate.Ticks + " " + block.CompileDate.Ticks);
                 }
                 try
                 {
@@ -68,19 +73,51 @@ static class FBesideProbe
                     if (admin != null) foreach (var info in admin.GetAttributeInfos()) Put("safety administration." + info.Name, Convert.ToString(admin.GetAttribute(info.Name)));
                 }
                 catch (Exception e) { Put("safety administration", "<" + e.GetType().Name + ">"); }
-                Console.WriteLine("  read " + attributes + " attributes, " + all.Keys.Count(k => k.StartsWith("address ")) + " addresses, " + signatures + " signatures (" + failed + " failed), " + (int)clock.Elapsed.TotalSeconds + " s");
+                Console.WriteLine("  read " + attributes + " attributes, " + all.Keys.Count(k => k.StartsWith("address ")) + " addresses, " + signatures + " signatures (" + failed + " failed), " + all.Count(v => v.Key.StartsWith("consistent ") && v.Value != "True") + " blocks not consistent, " + (int)clock.Elapsed.TotalSeconds + " s");
                 return all;
             }
 
             void Compare(string when, Dictionary<string, string> old, Dictionary<string, string> now)
             {
                 var differ = old.Keys.Union(now.Keys).Where(k => (old.TryGetValue(k, out var a) ? a : null) != (now.TryGetValue(k, out var b) ? b : null)).ToList();
-                Console.WriteLine("  " + when + ": " + differ.Count + " differences in " + old.Count + " values");
+                var dates = differ.Count(k => k.StartsWith("dates "));                     // compiling writes them, they are no safety value
+                if (compile) differ.RemoveAll(k => k.StartsWith("dates "));
+                Console.WriteLine("  " + when + ": " + differ.Count + " differences in " + old.Count + " values" + (compile ? " (and " + dates + " blocks with other dates)" : ""));
                 foreach (var k in differ.Take(20)) Console.WriteLine("    " + k + ": " + (old.TryGetValue(k, out var a) ? a : "(not there)") + " -> " + (now.TryGetValue(k, out var b) ? b : "(gone)"));
             }
 
+            void Compile(string when)
+            {
+                foreach (var (what, service) in new[] { ("hardware", stations.First(s => s.items.Contains(cpu)).device.GetService<ICompilable>()), ("software", plc.GetService<ICompilable>()) })
+                {
+                    var clock = Stopwatch.StartNew();
+                    if (service == null) throw new InvalidOperationException("The " + what + " cannot be compiled.");
+                    var result = service.Compile();
+                    var lines = new List<string>();
+                    void Walk(IEnumerable<CompilerResultMessage> messages)
+                    {
+                        foreach (var m in messages) { if (m.State == CompilerResultState.Error || m.State == CompilerResultState.Warning) lines.Add(m.State + " | " + m.Path + " | " + m.Description); Walk(m.Messages); }
+                    }
+                    Walk(result.Messages);
+                    Console.WriteLine("  compiled the " + what + ", " + when + ": " + result.State + ", errors " + result.ErrorCount + ", warnings " + result.WarningCount + ", " + (int)clock.Elapsed.TotalSeconds + " s");
+                    foreach (var l in lines.Where(l => l.StartsWith("Error") || l.IndexOf("ZZ_Beside", StringComparison.Ordinal) >= 0).Take(12)) Console.WriteLine("      " + l);
+                }
+            }
+
             var before = Read();
-            Compare("read twice, nothing done", before, Read());
+            if (compile)
+            {
+                var safety = cpu.GetService<SafetyAdministration>() ?? throw new InvalidOperationException("The CPU shows no safety administration.");
+                Console.WriteLine("  safety password set: " + safety.IsSafetyOfflineProgramPasswordSet + ", logged on: " + safety.IsLoggedOnToSafetyOfflineProgram);
+                if (safety.IsSafetyOfflineProgramPasswordSet && !safety.IsLoggedOnToSafetyOfflineProgram) throw new InvalidOperationException("Stopped before compiling: the safety program has a password and nobody is logged on.");
+                var opened = before;
+                Compile("without the module");
+                before = Read();
+                Compare("what the first compiling changed", opened, before);
+                Compile("without the module, again");
+                Compare("compiled twice, nothing done", before, Read());
+            }
+            else Compare("read twice, nothing done", before, Read());
 
             // one station of each kind of head that has an F module, or the F-CPU itself
             var done = new HashSet<string>();
@@ -97,18 +134,31 @@ static class FBesideProbe
                     var slot = rack.GetPlugLocations().Select(l => l.PositionNumber).Where(n => n > 0).OrderBy(n => server.HasValue && n > server ? 1 : 0).ThenBy(n => n).FirstOrDefault(n => rack.CanPlugNew(type, "ZZ_Beside", n));
                     if (slot > 0) { at = (type, slot); break; }
                 }
+                // between the last module and the server module, as a person does it: the server module goes one slot on
+                DeviceItem closing = null;
+                if (compile && server is int end)
+                {
+                    const string type = "OrderNumber:6ES7 131-6BF01-0BA0/V0.0";
+                    closing = device.DeviceItems.First(i => i.PositionNumber == end);
+                    if (!rack.CanPlugMove(closing, end + 1)) { Console.WriteLine("\n" + head.TypeIdentifier + ": the server module cannot go to slot " + (end + 1) + ", next station"); continue; }
+                    closing = rack.PlugMove(closing, end + 1);
+                    if (rack.CanPlugNew(type, "ZZ_Beside", end)) at = (type, end);
+                    else { Console.WriteLine("\n" + head.TypeIdentifier + ": slot " + end + " takes no module, next station"); rack.PlugMove(closing, end); continue; }
+                }
                 if (at.type == null) continue;
                 done.Add(head.TypeIdentifier);
-                Console.WriteLine("\n=== head " + head.TypeIdentifier + ", " + items.Count(IsF) + " F items in the station; " + at.type + " in slot " + at.slot + (server.HasValue && at.slot > server ? " (behind the server module)" : ""));
+                Console.WriteLine("\n=== head " + head.TypeIdentifier + ", " + items.Count(IsF) + " F items in the station; " + at.type + " in slot " + at.slot + (server.HasValue && at.slot > server ? " (behind the server module)" : closing != null ? " (the server module went from " + at.slot + " to " + (at.slot + 1) + ")" : ""));
                 DeviceItem plugged = null;
                 try
                 {
                     plugged = rack.PlugNew(at.type, "ZZ_Beside", at.slot);
                     Console.WriteLine("  plugged; its addresses: " + string.Join(", ", All(plugged.DeviceItems).Concat(new[] { plugged }).SelectMany(i => i.Addresses).Select(a => a.IoType + " " + a.StartAddress + "+" + a.Length)));
+                    if (compile) Compile("with the module");
                     Compare("with the module", before, Read());
                 }
                 catch (Exception e) { Console.WriteLine("  failed: " + e.GetType().Name + ": " + e.Message); }
-                finally { plugged?.Delete(); }
+                finally { plugged?.Delete(); if (closing != null) rack.PlugMove(closing, at.slot); }
+                if (compile) Compile("after taking it out");
                 Compare("after taking it out", before, Read());
             }
             Console.WriteLine("\nproject modified: " + project.IsModified + " (never saved here); " + (int)watch.Elapsed.TotalSeconds + " s in all");
