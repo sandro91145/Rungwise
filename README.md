@@ -604,6 +604,11 @@ tests/
 
 ---
 
+## Code signing policy
+
+The released files are **not signed yet**; Rungwise is preparing its application to the SignPath Foundation. How releases are built, who approves them and what will be signed: [Code signing policy](docs/CODE-SIGNING.md).
+What the program sends and stores: [Privacy policy](docs/PRIVACY.md).
+
 ## License
 
 MIT, see [LICENSE](LICENSE). The test fixtures in `tests/TiaMcpBridge.Tests/Fixtures/SimaticML` come from

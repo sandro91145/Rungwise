@@ -479,9 +479,8 @@ before each item, act on the answers and delete answered questions once done. Cl
 - **After 1.0: should backups ever be deleted automatically?** The README promises they are not, and 1.0 keeps that
   (reviewer, 2026-12-06). They grow slowly (see *Backups: a retention rule* under *After 1.0*); the dashboard shows
   their size and the README says how to delete old ones by hand. Decide after 1.0 whether the bridge may prune them.
-- **Code signing for 1.0:** the plan says 1.0 is code-signed. That needs a code-signing certificate (an organisation or
-  individual certificate from a CA, or Azure Trusted Signing) and a secret for CI. Decide which; nothing to do for the
-  session until then.
+- **Code signing for 1.0** (the owner, 2026-12-29: 1.0 is signed; first try the SignPath Foundation, free for open source): the owner sends the application; the policy is in [CODE-SIGNING.md](CODE-SIGNING.md) and
+  [PRIVACY.md](PRIVACY.md). Fallback if they refuse: a Certum open source certificate. Nothing for the session to do. Do not touch the CI for it: the owner decides that once SignPath has answered.
 
 - **Real library blocks as fixtures:** not possible here. The real projects' library blocks carry a third party's copyright notice,
   so they never go into this repository (public). Tests use made-up `ZZ_` blocks and the anonymised fixtures.
