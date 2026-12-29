@@ -114,7 +114,7 @@ namespace TiaMcpBridge.Tia
                     if (moved.Count > 0) wrong = "it moved the addresses of " + PlcOps.FirstTen(moved) + ", and tags would no longer fit";
                 }
             }
-            catch (Exception e) when (!(e is LateBindingException)) { wrong = "the station could not be read back (" + Offline.PlainWords.Said(e) + ")"; }
+            catch (Exception e) { wrong = "the station could not be read back (" + Offline.PlainWords.Said(e) + ")"; }
             if (wrong != null)
             {
                 try { Late.Call(module, "Delete"); }
@@ -208,7 +208,8 @@ namespace TiaMcpBridge.Tia
             if (firmware != null && !firmware.Trim().StartsWith("V", StringComparison.OrdinalIgnoreCase)) firmware = "V" + firmware.Trim();
             var catalog = Late.Get(session.Portal, "HardwareCatalog");
             List<object> Find(string what) => Late.Items(Late.Call(catalog, "Find", what)).ToList();
-            var found = Find(number).Where(e => Key(Late.Str(e, "ArticleNumber")) == Key(number)).ToList();
+            // an entry from a GSD file can have an order number too, but is not plugged by it
+            var found = Find(number).Where(e => Key(Late.Str(e, "ArticleNumber")) == Key(number) && (Late.Str(e, "TypeIdentifier") ?? "").StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)).ToList();
             if (found.Count == 0)
             {
                 // the nearest ones: the same beginning, shorter each time
