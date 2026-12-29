@@ -238,6 +238,23 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_waiting_tag_change_still_waits_too_when_its_backup_does_not_fit()
+        {
+            JsonObject Tags(string address) => new JsonObject { ["table"] = "ZZ_Tags", ["tags"] = new JsonArray(new JsonObject { ["name"] = "ZZ_T", ["data_type"] = "Bool", ["address"] = address }) };
+            Ok("tia_write_tags", Tags("%M10.0"));
+            Staging.Forced = true;
+            foreach (var (tool, args) in new[] { ("tia_write_tags", Tags("%M10.1")), ("tia_delete_tag_table", new JsonObject { ["table"] = "ZZ_Tags" }) })
+            {
+                var id = JsonNode.Parse(Ok(tool, args))!["pending_change"]!["id"]!.GetValue<string>();
+                DiskRoom.FreeForTest = path => 1000;
+                Assert.Contains("The change " + id + " still waits", Fails("tia_apply_pending_change", new JsonObject { ["id"] = id }));
+                Assert.Equal(id, Assert.Single(Staging.List(pendingOnly: true)).Id);
+                DiskRoom.FreeForTest = null;
+                Ok("tia_apply_pending_change", new JsonObject { ["id"] = id });
+            }
+        }
+
+        [Fact]
         public void A_search_with_blocks_unread_for_a_full_disk_says_so_and_the_next_one_reads_them()
         {
             Ok("tia_write_source", new JsonObject { ["source"] = Fc("ZZ_B", "\"ZZ_A\"();") });

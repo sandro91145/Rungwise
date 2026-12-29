@@ -104,6 +104,13 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_timer_a_function_or_a_local_does_not_hide_a_double_assignment()
+        {
+            Scl("Motors", "\"A\" := \"Start\";\n\"T1\".TON(IN := \"Start\", PT := T#1s);\n#y := ABS(#z);\n\"A\" := \"Jog\";\n#b := \"Start\";\n\"Sender\"();\n#b := \"Jog\";");
+            Assert.Equal(2, Look().found.Count(f => f.StartsWith("assigned twice")));
+        }
+
+        [Fact]
         public void Correct_code_that_looks_like_them_is_not_named()
         {
             Scl("Times", "\"T1\".TON(IN := \"Start\", PT := T#100ms);\n\"T2\".TON(IN := \"Start\", PT := #wait);");
@@ -116,6 +123,8 @@ namespace TiaMcpBridge.Tests
             // read in between; IF and ELSE; a default first; a function's return value; an array element chosen by a variable
             Scl("Motors", "\"A\" := \"Start\";\n\"B\" := \"A\";\n\"A\" := \"Jog\";\nIF \"Auto\" THEN \"C\" := \"Start\"; ELSE \"C\" := \"Jog\"; END_IF;\n\"D\" := FALSE;\n\"D\" := \"Start\";\n" +
                           "#ret := RD_LOC_T(#now);\n#ret := 0;\n\"DB\".x[#i] := \"Start\";\n\"DB\".x[#i] := \"Jog\";");
+            // a block called in between can read the global tag: it gets the first value (reviewer, 2026-12-29)
+            Scl("Handshake", "\"Req\" := \"Start\";\n\"Sender\"();\n\"Req\" := \"Jog\";\n\"Req_2\" := \"Start\";\n#sender(Go := TRUE);\n\"Req_2\" := \"Jog\";");
             // on below 20, off above 80: the usual two limits
             Scl("Tank", "IF \"Level\" < 20.0 THEN\n  \"Fill\" := TRUE;\nELSIF \"Level\" > 80.0 THEN\n  \"Fill\" := FALSE;\nEND_IF;");
             // one timer in two branches that never run together; the same local name in two blocks

@@ -1708,7 +1708,7 @@ namespace TiaMcpBridge.Tia
                 }));
             Backups.Entry backup;
             try { backup = Backups.CreateFromXml(session, plc, name, "tagtable", "TagTable", FindTagTable(plc, name).folder, ExportXml(target, withDefaults: false), "before tia_delete_tag_table"); }
-            catch (Exception e) { throw new UserError("Nothing was deleted: tag table '" + name + "' could not be backed up first (" + Offline.PlainWords.Said(e) + ")."); }
+            catch (Exception e) { throw new UserError("Nothing was deleted: tag table '" + name + "' could not be backed up first (" + Offline.PlainWords.Said(e) + ").") { NoRoom = DiskRoom.IsFull(e) }; }
             WhatChanged.Object(name, null);
             Late.Call(target, "Delete");
             ChangeLog.Record(session, plc, name, ChangeLog.Kinds.Deleted, "TagTable", backup.Id, "tia_delete_tag_table");
@@ -2249,7 +2249,7 @@ namespace TiaMcpBridge.Tia
             {
                 try { backup = Backups.CreateFromXml(session, plc, tableName, "tagtable", "TagTable", FindTagTable(plc, tableName).folder, ExportXml(target, withDefaults: false), "before tia_write_tags"); }
                 catch (Exception e) when (!(e is LateBindingException))
-                { throw new UserError("Nothing was written: tag table '" + tableName + "' could not be backed up first (" + Offline.PlainWords.Said(e) + ")."); }
+                { throw new UserError("Nothing was written: tag table '" + tableName + "' could not be backed up first (" + Offline.PlainWords.Said(e) + ").") { NoRoom = DiskRoom.IsFull(e) }; }
                 Phases.Mark("backup");
             }
             ChangeLog.Record(session, plc, tableName, kind, "TagTable", backup?.Id, "tia_write_tags", ChangeLog.Started);

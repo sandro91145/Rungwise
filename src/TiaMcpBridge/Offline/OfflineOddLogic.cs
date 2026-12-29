@@ -220,6 +220,8 @@ namespace TiaMcpBridge.Offline
         static readonly Regex Token = new Regex(@"""[^""\n]*""|#?[\p{L}_]\w*|[();]", RegexOptions.Compiled);
         static readonly Regex Assignment = new Regex(@"^(?<to>" + Op + @")\s*:=\s*(?<value>[\s\S]+)$", RegexOptions.Compiled);
         static readonly Regex Called = new Regex(@"(?<!\w)(?!(?:AND|OR|XOR|NOT|MOD|DIV)\s*\()[\w""]+\s*\(", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        // "Block"(…), "Instance"(…) or #instance(…): what is in it can read a global tag. "T1".TON(…) and ABS(…) cannot.
+        static readonly Regex CallsABlock = new Regex(@"(?:""[^""\n]+""|#[\p{L}_]\w*(?:\.[\p{L}_]\w*)*)\s*\(", RegexOptions.Compiled);
         static readonly Regex Leaves = new Regex(@"(?<![#\w""])(RETURN|GOTO|EXIT|CONTINUE)(?!\w)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         /// <summary>The statements with how deep they are nested, and the condition when a single IF is around them.</summary>
@@ -341,7 +343,7 @@ namespace TiaMcpBridge.Offline
                     var value = Assignment.Match(first.Text).Groups["value"].Value.Trim();
                     var between = code.Substring(first.End, s.At - first.End) + " " + set.Groups["value"].Value;
                     // a function's return value: the call itself does something (three real PLCs, 2026-12-29)
-                    if (!OfflineLimits.Constant(value) && !bool.TryParse(value, out _) && !Called.IsMatch(value) && !Reads(between, to) && !Leaves.IsMatch(between))
+                    if (!OfflineLimits.Constant(value) && !bool.TryParse(value, out _) && !Called.IsMatch(value) && !Reads(between, to) && !Leaves.IsMatch(between) && (to[0] == '#' || !CallsABlock.IsMatch(between)))
                         c.Found.Add(new Finding { Kind = Twice, Block = block, Place = Place(s.Line), Text = to + " is assigned here and in line " + first.Line + ", both always run: the first has no effect" });
                 }
                 last[to] = s;
