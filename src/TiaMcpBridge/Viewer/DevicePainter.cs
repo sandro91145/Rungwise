@@ -214,8 +214,9 @@ namespace TiaMcpBridge.Viewer
             }
             using (var brush = new SolidBrush(ink))
             {
-                g.DrawString(port.Label, font, brush, Rect(box.X + 2, box.Y + 8, box.W - 4, 20), centre);
-                g.DrawString(spot.Printed, small, brush, Rect(box.X + 2, box.Y + 27, box.W - 4, 16), centre);
+                if (spot.Side != 0) g.DrawString(port.Label, font, brush, spot.Side < 0 ? Rect(box.X + 2, box.Y, s.X - box.X - 2, box.H) : Rect(s.Right, box.Y, box.Right - s.Right - 2, box.H), centre);
+                else g.DrawString(port.Label, font, brush, Rect(box.X + 2, box.Y + 8, box.W - 4, 20), centre);
+                if (spot.Side == 0) g.DrawString(spot.Printed, small, brush, Rect(box.X + 2, box.Y + 27, box.W - 4, 16), centre);
             }
             if (spot.Round) RoundSocket(g, port, s, font, plate, edge, centre);
             else Rj45(g, port, s, spot.Plain, font, plate, edge, centre);

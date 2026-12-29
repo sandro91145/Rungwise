@@ -81,6 +81,34 @@ namespace TiaMcpBridge.Viewer
         internal static bool Is(ModulePicture module, string article) => (module.Article ?? "").IndexOf(article, StringComparison.OrdinalIgnoreCase) >= 0;
 
         /// <summary>
+        /// SCALANCE XC216 and XC224, 120 x 147 mm: columns of eight ports, counted from the top, the name beside the socket as on the device. The sockets are drawn upright; on the device they lie on their side.
+        /// </summary>
+        static DeviceShape Xc200(string article, string words, int page, (float x, int side)[] columns)
+        {
+            var rows = new[] { 16.5f, 32.2f, 48, 63.8f, 83, 98.9f, 114.6f, 130.4f };                         // the middle of each socket; a gap after the fourth
+            var shape = new DeviceShape
+            {
+                Article = article, Words = words, Kind = DeviceKind.Switch, Scale = 4, Width = 120 * 4, Height = 147 * 4,
+                Source = "Siemens, SCALANCE XC-200 Operating Instructions 02/2020, C79000-G8976-C442-08, page " + page + " and figure 10-1 (https://cache.industry.siemens.com/dl/files/149/109743149/att_1013398/v1/BA_SCALANCE-XC-200_76.pdf); 2026-12-29",
+                Spots = columns.SelectMany((column, c) => rows.Select((y, r) => new PortSpot
+                {
+                    Port = "P" + (c * 8 + r + 1), Printed = "P" + (c * 8 + r + 1), Plain = true, Side = column.side,
+                    Box = new Box(column.x, y - 7.5f, 27, 15), Socket = new Box(column.side > 0 ? column.x + 2 : column.x + 14.5f, y - 6, 10.5f, 12),
+                })).ToList(),
+                Marks = new List<Mark>
+                {
+                    Mark.Panel(0, 0, 30, 74), Mark.Label(62, 1, 57, 6, words),
+                    Mark.Label(1, 76, 28, 5, "console"), Mark.Panel(13.6f, 82, 12, 13.5f),                    // the serial interface: no network port
+                    Mark.Label(0, 111, 13, 5, "fault"), Mark.Panel(13.6f, 108, 10, 11),
+                    Mark.Label(0, 128, 13, 5, "24 V"), Mark.Panel(13.6f, 120.5f, 10, 21),
+                },
+            };
+            foreach (var x in new[] { 3.5f, 8.2f, 17.6f, 22.4f })
+                for (var i = 0; i < 8; i++) shape.Marks.Add(Mark.Led(x, 9.4f + 6 * i, "", true));
+            return shape;
+        }
+
+        /// <summary>
         /// Euchner MGB-L2B-PNC, evaluation and bus module, 155 x 345 mm. The sockets are on the lower side of the bus module; that side is drawn below it, larger than it is, in the order of the device: PN2 is left of PN1.
         /// The right (123011) and the left version (123012) differ in the upper half and in where the buttons are; the sockets are the same. The places of the buttons are read from the photos, about 5 mm.
         /// </summary>
@@ -194,6 +222,28 @@ namespace TiaMcpBridge.Viewer
                     Mark.Label(1, 92, 34, 6, "power, I/O"), Mark.Round(12.4f, 111.8f, 8.5f),                   // 12-pin
                 },
             },
+            Xc200("6GK5 216-0BA00-2AC2", "SCALANCE XC216", 30, new[] { (57f, -1), (88.3f, 1) }),
+            Xc200("6GK5 224-0BA00-2AC2", "SCALANCE XC224", 32, new[] { (30.5f, 1), (58f, -1), (88.3f, 1) }),
+            new DeviceShape
+            {
+                // key panel KP32F, 295 x 155 mm, seen from behind, where the sockets are: P2 is left of P1
+                Article = "6AV3 688-3EH47-0AX0", Words = "key panel KP32F", Kind = DeviceKind.Other, Scale = 2.2f, Width = 295 * 2.2f, Height = 155 * 2.2f,
+                Source = "Siemens, KP8, KP8F, KP32F Operating Instructions 11/2011, A5E03981918-01, pages 16 and 67 (photos of the back), page 106 (size) (https://assets.new.siemens.com/siemens/assets/api/uuid:421c93a6-602f-43d1-bf33-b5979fb916ad/hmi-keypanel-operating-instructions.pdf); 2026-12-29",
+                Spots = new List<PortSpot>
+                {
+                    new PortSpot { Port = "P2", Printed = "X1 P2", Plain = true, Box = new Box(78.4f, 6, 33, 44), Socket = new Box(85, 28, 20, 18.6f) },
+                    new PortSpot { Port = "P1", Printed = "X1 P1", Plain = true, Box = new Box(112, 6, 33, 44), Socket = new Box(118.5f, 28, 20, 18.6f) },
+                },
+                Marks = new List<Mark>
+                {
+                    Mark.Label(4, 143, 120, 9, "the back of the key panel KP32F"),
+                    Mark.Screw(10, 41), Mark.Screw(284, 41), Mark.Screw(10, 114), Mark.Screw(284, 114),
+                    Mark.Switches(140, 78, 20, 8, 10),
+                    Mark.Label(190, 13, 25, 9, "24 V"), Mark.Panel(190, 24, 25, 12),
+                    Mark.Label(208, 51, 40, 9, "inputs"), Mark.Panel(186, 40, 18, 32),
+                    Mark.Label(208, 99, 60, 9, "inputs, outputs"), Mark.Panel(186, 77, 18, 53),
+                },
+            },
             Mgb("123011", "door safety system MGB-L2B-PNC-R", new[] { 65f, 100, 132 }, 113),
             Mgb("123012", "door safety system MGB-L2B-PNC-L", new[] { 52f, 83, 114 }, 74),
         };
@@ -213,6 +263,8 @@ namespace TiaMcpBridge.Viewer
         public bool Round;
         /// <summary>A plain RJ45 socket, without the housing of a push-pull plug.</summary>
         public bool Plain;
+        /// <summary>Where the name stands: 0 above the socket, -1 left of it, 1 right of it.</summary>
+        public int Side;
 
         public bool Is(PortPicture port)
         {

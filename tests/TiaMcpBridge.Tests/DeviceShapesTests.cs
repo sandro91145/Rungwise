@@ -249,6 +249,44 @@ namespace TiaMcpBridge.Tests
                     if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "drawn-" + words.Split(' ').Last() + (palette.Dark ? "-dark" : "") + ".png"));
         }
 
+        [Theory]
+        [InlineData("6GK5 216-0BA00-2AC2", 16, "SCALANCE XC216")]
+        [InlineData("6GK5 224-0BA00-2AC2", 24, "SCALANCE XC224")]
+        [InlineData("6GK5 216-4BS00-2AC2", 16, null)]
+        public void The_XC_switches_count_their_ports_from_the_top_in_columns_of_eight(string article, int ports, string? words)
+        {
+            var device = new DevicePicture { Name = "Switch_1", Article = article };
+            for (var i = 1; i <= ports; i++) device.Ports.Add(new PortPicture { Key = i.ToString(), Label = "P" + i + "R", Partner = i % 3 == 1 ? "Station_" + i + ", P1" : null, Off = i % 7 == 0, Check = i == 10 });
+            var layout = DeviceLayout.Of(device);
+            Assert.Equal(words, layout.Shape.Spots == null ? null : layout.Shape.Words);
+            if (words == null) return;
+            Assert.Equal(ports, layout.Ports.Count);
+            Assert.Equal(device.Ports.Select(p => p.Label), layout.Ports.OrderBy(p => p.box.X).ThenBy(p => p.box.Y).Select(p => p.port.Label));
+            Assert.All(layout.Shape.Marks, m => Assert.True(layout.Ports.All(p => !p.box.Overlaps(layout.OnFront(m.Box))), m.Kind + " " + m.Text + " covers a port"));
+            Save(layout, words, device.Ports[1]);
+        }
+
+        [Fact]
+        public void The_key_panel_is_drawn_from_behind_with_P2_left_of_P1()
+        {
+            var device = new DevicePicture { Name = "Panel_1", Article = "6AV3 688-3EH47-0AX0" };
+            device.Ports.Add(new PortPicture { Key = "1", Label = "P1R", Partner = "Switch_1, P3" });
+            device.Ports.Add(new PortPicture { Key = "2", Label = "P2R" });
+            var layout = DeviceLayout.Of(device);
+            Assert.Equal("key panel KP32F", layout.Shape.Words);
+            Assert.True(layout.Ports.Single(p => p.port.Label == "P2R").box.X < layout.Ports.Single(p => p.port.Label == "P1R").box.X, "Operating Instructions, page 67");
+            Assert.All(layout.Shape.Marks, m => Assert.True(layout.Ports.All(p => !p.box.Overlaps(layout.OnFront(m.Box))), m.Kind + " " + m.Text + " covers a port"));
+            Save(layout, "KP32F", device.Ports[1]);
+        }
+
+        static void Save(DeviceLayout layout, string name, PortPicture chosen)
+        {
+            var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+            foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                using (var picture = Draw(layout, palette, 2f, chosen))
+                    if (!string.IsNullOrEmpty(folder)) picture.Save(System.IO.Path.Combine(folder, "drawn-" + name.Split(' ').Last() + (palette.Dark ? "-dark" : "") + ".png"));
+        }
+
         [Fact]
         public void IO_Link_ports_are_painted_below_a_drawn_article_and_do_not_change_its_front()
         {

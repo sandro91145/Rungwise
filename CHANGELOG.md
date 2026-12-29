@@ -17,8 +17,8 @@ is not known to the bridge the answer carries a note instead.
 **IO-Link ports.** `tia_list_ports` and the *Ports* tab now show the IO-Link ports, of Siemens ET 200eco PN masters and of devices with a GSD file: by master, what each is set to (IO-Link with its size, digital input, off) and its addresses. In the drawing they are round sockets below
 the device. Of an ET 200SP master (CM 4xIO-Link) TIA Portal gives only all ports together: it is named, with its addresses. In the hardware list such a port no longer has slot 0 or 1, but that of its master, as in *4.2*.
 
-**The first drawings of real devices in *Ports*.** A Festo CPX terminal with bus node 8110370 is drawn after its manual, with its two sockets where they are on the device; so is the Siemens RFID reader RF685R, with the connectors of its lower side, the Euchner door safety systems 123011 and 123012, on which PN2 is left of PN1, the switch SCALANCE XF204
-and the code readers MV500. The line under the picture says whether you see
+**The first drawings of real devices in *Ports*.** A Festo CPX terminal with bus node 8110370 is drawn after its manual, with its two sockets where they are on the device; so is the Siemens RFID reader RF685R, with the connectors of its lower side, the Euchner door safety systems 123011 and 123012, on which PN2 is left of PN1, the switches SCALANCE XF204, XC216
+and XC224, the code readers MV500 and the key panel KP32F, seen from behind. The line under the picture says whether you see
 the device itself or a general shape.
 
 **Finding the PLC is faster.** Before the first change, and for `tia_list_plcs`, only the parts that TIA Portal calls a CPU are asked for a PLC program. When none has one, every part is asked as before.
