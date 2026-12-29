@@ -518,7 +518,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Result (2026-12-29, b2f6813):* **done.** A text goes back only when the member (whole path and data type) or the network (by its content, never its place) is the same **and** its text in the editing language is the same as before; everything else is named in the
     answer. When the second import fails, the block stays as the source made it (tested). **V20 and V21, a project with three languages:** a function block, a data block, a data type and an STL block, each replaced by changed source: 24 texts back in German and
     Portuguese, in the right places also with a new network in front; a comment with another meaning and a removed member left out and named; all compile. Each replace took under a second.
-- [ ] **25. SCL: replace one region or a few lines** `changes` `changes projects` instead of the whole source (from the README's roadmap). Changes a project: rules above. The rest of the block must stay the same to the letter; refuse when the old text is
+- [x] **25. SCL: replace one region or a few lines** `changes` `changes projects` instead of the whole source (from the README's roadmap). Changes a project: rules above. The rest of the block must stay the same to the letter; refuse when the old text is
   not found exactly once; compare in *Review first* as for networks.
   - *What it gives:* Claude changes three lines in a block with 2,000 lines, and you review three lines.
   - *Today:* The whole source is written again: slow, expensive in tokens, and it carries the risk that something else changes on the way.
@@ -526,6 +526,9 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* The same text twice, tabs against blanks, line ends, a change in the declaration part, `REGION` inside `REGION`, a block changed by someone since Claude read it (refuse), texts in other languages (item 24).
   - *Done when:* Everything outside the change is the same to the letter in tests with long blocks, the review page shows only the changed lines, and the refusals above were seen.
   - *Not in it:* STL, and search-and-replace over many blocks.
+  - *Result (2026-12-29, 0968e2f):* `tia_edit_source`: several old and new texts in one call, each there exactly once, if needed within one `REGION`. It goes the way of `tia_write_source` (guards, backup, review, compile).
+    **V20, own scratch project, nothing saved:** three places changed in an SCL block of 2,320 lines, read back before and after: only those lines differ, 0 errors. Seen there: a text that is there 99 times, one with other blanks (TIA Portal indents a new
+    source anew, so the text must be as `tia_read_block` shows it), a DB, further edits going into the waiting change, and a waiting change refused because the block was changed meanwhile. Not tried on V21.
 - [ ] **26. Hardware, changing it** `hardware` `changes projects` The riskiest one, so last, and in four steps, each finished before the next: a module, then name and IP address, then the IO system, then port settings. Only on `_Test` copies; before the first, write here how it is undone.
   - **No I/O modules in a new station:** `tia_add_device` adds a station with its CPU, but nothing can plug a module into
     its rack (S7-1517 has no onboard I/O), so a new program's `%I`/`%Q` tags compile with the warning "Inputs or outputs
@@ -788,6 +791,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 11:23 UTC · V20 Whitelist **removed** Entry (21) (hash pkkL4w6M...), V21 AllowList **removed** Entry (9) (hash pkkL4w6M...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvP\TiaMcpBridge\TiaMcpBridge.exe`
 - 2026-12-29 12:27 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvR\TiaMcpBridge\TiaMcpBridge.exe` · commit bb341d2 (v0.15.0-rc.2-113-gbb341d2)
 - 2026-12-29 12:27 UTC · V20 Whitelist **removed** Entry (22) (hash 6OnMJmpe...), V21 AllowList **removed** Entry (10) (hash 6OnMJmpe...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvQ\TiaMcpBridge\TiaMcpBridge.exe`
+- 2026-12-29 12:51 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvS\TiaMcpBridge\TiaMcpBridge.exe` · commit 0968e2f (v0.15.0-rc.2-115-g0968e2f)
+- 2026-12-29 12:51 UTC · V20 Whitelist **removed** Entry (23) (hash /C4p6fuN...), V21 AllowList **removed** Entry (11) (hash /C4p6fuN...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvR\TiaMcpBridge\TiaMcpBridge.exe`
 
 ## Questions for the reviewer
 
@@ -812,7 +817,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   *Finished 2026-12-29:* after the next restart of Windows `C:\Projects\ZZ_Small_Test.vhdx` can be deleted (detaching it before needs an administrator). Until then `T:` holds only the test's own files.
   `'create vdisk file=C:\Projects\ZZ_Small_Test.vhdx maximum=64 type=fixed','select vdisk file=C:\Projects\ZZ_Small_Test.vhdx','attach vdisk','create partition primary','format fs=ntfs quick label=ZZ_Small','assign letter=T' | Set-Content $env:TEMP\zz-small.txt -Encoding ascii; diskpart /s $env:TEMP\zz-small.txt`
   The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-bb341d2` (`.mcpb` and `.zip`; new in it: the tags of the safety program are left alone, bugs 163 and 164). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-0968e2f` (`.mcpb` and `.zip`; new in it: a few lines of an SCL block changed, and the tags of the safety program left alone). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.
