@@ -679,6 +679,9 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* Two versions of a device with ports in other places (choose by order number and version), a wrong picture is worse than a general one. An order number with no page, or an old one whose page shows its successor.
   - *Done when:* Per type: the owner has said yes, the labels match the project's port names, and it is readable in both themes. The list of types with their state is kept here.
   - *Not in it:* Product photos, logos, and pictures from TIA Portal or GSD files.
+  - *Progress (2026-12-29, local branch `item33-drawings`, not pushed before the owner's tag of rc.3):* the first drawing is made, for the most used device with ports (36 in the projects read so far): the terminal with order number 197330 and bus node 8110370, after figure 1 of the maker's
+    manual and the size in its data sheet. The two sockets are where the device has them, with the printed names beside the project's. All 36 have this bus node and the port names P1R and P2R. With another bus node, or other ports, the general shape is drawn. The *Ports* tab
+    now says under the picture which of the two it shows. Tests on made-up devices pass on both targets; not yet seen on a project. **Waits for the owner's yes to the style** (picture sent in the session); the others come after it.
 - [ ] **34. A button in the app that cleans up old backups** `app` `deletes only backups` (the owner, 2026-12-29: "Add clean-up button"). Never automatic, and not a tool for Claude: only a person's click in the app deletes.
   - The rule, per project, PLC and block: keep everything of the last 30 days; of the older ones keep the newest 20; never delete the newest backup of a block, also when the block no longer exists.
   - Before anything goes, show how many backups and how much space go and how much stays, then ask. Say that it cannot be undone. The default answer is *No*.
@@ -881,6 +884,8 @@ before each item, act on the answers and delete answered questions once done. Cl
   The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
 - [ ] **Log on to Project C, 2 minutes** (2026-12-29, item 36): open its `_Zap_Test` copy under `C:\Projects` in TIA Portal V20, log on, leave it open and tell the session. It reads modules and ports only (about 2 minutes) and adds them to the list; item 28 needs the same project.
   The choice above need not wait for it.
+- [ ] **The first device drawing, 1 minute** (2026-12-29, item 33): the session sent you two pictures of it, light and dark. Is the style right for all the others? Say yes, or what to change.
+- [ ] **Decide: the safety refusals on V21 before the release?** (2026-12-29, item 37) They are shown on V20 only. If you want them on V21 too: open the V21 `_Test` copy with the F-CPU under `C:\Projects`, log on (2 minutes), leave it open and tell the session.
 - **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-dd74d64` (`.mcpb` and `.zip`; new in it: a standard module added to a station, a few lines of an SCL block changed). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
