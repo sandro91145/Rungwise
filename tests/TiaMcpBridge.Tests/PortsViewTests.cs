@@ -106,7 +106,7 @@ namespace TiaMcpBridge.Tests
         {
             OnUi((form, view, plant) =>
             {
-                Assert.Contains("0 of 6 devices read...", view.Head);
+                Assert.Contains("0 of 6 devices read, reading the rest.", view.Head);
                 Assert.Equal("Reading PLC_1...", view.Canvas.AccessibleName);
                 view.Pick(4, null);                                     // while the first is still being read
                 Assert.Single(plant.Waiting);
@@ -221,6 +221,16 @@ namespace TiaMcpBridge.Tests
             {
                 plant.Answer();
                 view.Pick(1, null);
+                Application.DoEvents();
+                // the marks are in view, also in a narrow window
+                foreach (var width in new[] { form.Width, (int)(900 * scaling) })
+                {
+                    form.Width = width;
+                    Application.DoEvents();
+                    foreach (var list in new[] { view.Devices, view.PortList, view.Settings })
+                        Assert.True(list.Columns.Cast<ColumnHeader>().Sum(c => c.Width) <= list.ClientSize.Width, list.AccessibleName + ": " + string.Join("+", list.Columns.Cast<ColumnHeader>().Select(c => c.Width)) + " in " + list.ClientSize.Width);
+                }
+                form.Width = (int)(1240 * scaling);
                 Application.DoEvents();
                 var order = new List<Control>();
                 for (var i = 0; i < 30; i++)

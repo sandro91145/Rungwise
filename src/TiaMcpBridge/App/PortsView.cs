@@ -94,6 +94,10 @@ namespace TiaMcpBridge.App
             top.TabIndex = 1; all.TabIndex = 0;
             ExportView.PlaceSplit(this, all, width => Math.Min(Theme.Px(300), width / 4));
             ExportView.PlaceSplit(this, middle, width => width - Math.Min(Theme.Px(380), width * 45 / 100));
+            // the mark "to check" must not be pushed out of a narrow list: the names give way, and are whole in the hover text
+            KeepInView(Devices, 0);
+            KeepInView(PortList, 1);
+            KeepInView(Settings, 1);
             foreach (var list in new[] { Devices, PortList, Settings }) CellTips.Attach(list);
 
             Clear();
@@ -106,6 +110,18 @@ namespace TiaMcpBridge.App
             var list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false, BorderStyle = BorderStyle.None, AccessibleName = name };
             foreach (var (text, width) in columns) list.Columns.Add(text, width);
             return list;
+        }
+
+        static void KeepInView(ListView list, int gives)
+        {
+            void Fit()
+            {
+                var others = list.Columns.Cast<ColumnHeader>().Where(c => c.Index != gives).Sum(c => c.Width);
+                var width = Math.Max(Theme.Px(60), list.ClientSize.Width - others);
+                if (list.ClientSize.Width > 0 && list.Columns[gives].Width != width) list.Columns[gives].Width = width;
+            }
+            list.ClientSizeChanged += (s, e) => { if (list.IsHandleCreated) list.BeginInvoke(new Action(Fit)); };
+            list.HandleCreated += (s, e) => list.BeginInvoke(new Action(Fit));
         }
 
         // ---------------------------------------------------------------- reading
@@ -141,7 +157,7 @@ namespace TiaMcpBridge.App
             var done = pictures.Count(p => p != null);
             var left = names.Count - done - problems.Count(p => p != null);
             var check = pictures.Where(p => p != null).Sum(p => p.Ports.Count(x => x.Check));
-            head.Text = (left == 0 ? names.Count + " devices" : done + " of " + names.Count + " devices read" + (stopped ? ", stopped" : "...")) +
+            head.Text = (left == 0 ? names.Count + " devices" : done + " of " + names.Count + " devices read" + (stopped ? ", stopped" : ", reading the rest")) +
                         (check == 0 ? "" : ", " + check + (check == 1 ? " port" : " ports") + " to check") +
                         (names.Count - done - left > 0 ? ", " + (names.Count - done - left) + " could not be read" : "") +
                         ". From the project, not the real cables. Read only.";

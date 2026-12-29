@@ -362,6 +362,13 @@ namespace TiaMcpBridge.Tests
             Assert.Contains(("Cable length", "not available"), port.Settings);
         }
 
+        [Fact]
+        public void The_rail_is_not_drawn_as_a_module()
+        {
+            Assert.True(PortPictures.IsRail(new Hardware.Module { Item = Item("Rail_0", "OrderNumber:6ES7 590-1AF30-0AA0", 0) }));
+            Assert.False(PortPictures.IsRail(new Hardware.Module { Item = Item("DI_1", "OrderNumber:6ES7 521-1BL00-0AB0/V2.1", 2) }));
+        }
+
         [Theory]
         [InlineData(true, "6ES7 516-3FN02-0AB0", 5, 3, "Controller")]
         [InlineData(false, "6GK5 208-0BA00-2AC2", 1, 8, "Switch")]
