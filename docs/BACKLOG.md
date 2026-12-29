@@ -558,6 +558,9 @@ They were written from the desk: where the project or TIA Portal shows something
     module moved, also with a module plugged in between, so there is nothing to save before; the review page shows the station before and after. The catalogue (`HardwareCatalog.Find`, 0.2 s) knows every firmware version, and says "fail-safe" and "PROFIsafe"
     in its description, so a fail-safe module is refused before it is plugged. `CanPlugNew` (30 ms) says no to a taken slot, a slot that does not exist, a module of another system and an unknown firmware. `PlugNew` 0.1 s.
     An ET 200SP module without an IO system has no address yet (-1).
+  - **Step 1, so far (2026-12-29, 0fd3208):** `tia_add_module`, with review. **V20 and V21, own scratch project, nothing saved:** three modules plugged, one of them between two others, no address moved, all read back; a taken slot, an unknown firmware
+    and order number (the nearest named), an ET 200SP module and a fail-safe module refused; the same answers in both versions. The first one takes 23 s (the catalogue is loaded), the next 1 to 3 s.
+    **Left:** the reviewer's answer about stations of an F-CPU; taking the module out seen on V21 (on V20 it was); the refusal seen on the F-CPU copy; whether the hardware compiles as before (only the program was compiled).
 - [ ] **27. Testing with PLCSIM Advanced** `simulation` `simulated PLC only` **No longer waits:** the owner installed PLCSIM Advanced V8 on 2026-12-29. Its turn comes after 28, 29 and 26; step 1 (read only) first. Before that, check that it starts and finds its licence, and write the exact version here.
   - **Testing with PLCSIM Advanced** (the owner, 2026-12-19): change values
     and test the code on a simulated PLC. Use S7-PLCSIM Advanced and its documented .NET API; plain S7-PLCSIM has no such
@@ -806,6 +809,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 12:51 UTC · V20 Whitelist **removed** Entry (23) (hash /C4p6fuN...), V21 AllowList **removed** Entry (11) (hash /C4p6fuN...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvR\TiaMcpBridge\TiaMcpBridge.exe`
 - 2026-12-29 12:57 UTC · V20 Whitelist added · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 1e029d6 (v0.15.0-rc.2-117-g1e029d6)
 - 2026-12-29 12:59 UTC · V20 Whitelist **removed** Entry (hash 3mi/QV+2...) · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe`
+- 2026-12-29 13:12 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvT\TiaMcpBridge\TiaMcpBridge.exe` · commit 0fd3208 (v0.15.0-rc.2-119-g0fd3208)
+- 2026-12-29 13:12 UTC · V20 Whitelist **removed** Entry (24) (hash WifiuZM1...), V21 AllowList **removed** Entry (12) (hash WifiuZM1...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvS\TiaMcpBridge\TiaMcpBridge.exe`
 
 ## Questions for the reviewer
 
@@ -833,7 +838,7 @@ before each item, act on the answers and delete answered questions once done. Cl
   *Finished 2026-12-29:* after the next restart of Windows `C:\Projects\ZZ_Small_Test.vhdx` can be deleted (detaching it before needs an administrator). Until then `T:` holds only the test's own files.
   `'create vdisk file=C:\Projects\ZZ_Small_Test.vhdx maximum=64 type=fixed','select vdisk file=C:\Projects\ZZ_Small_Test.vhdx','attach vdisk','create partition primary','format fs=ntfs quick label=ZZ_Small','assign letter=T' | Set-Content $env:TEMP\zz-small.txt -Encoding ascii; diskpart /s $env:TEMP\zz-small.txt`
   The session then fills `T:` and tries the bridge's backups and TIA Portal's exports on it. It is gone after a restart of Windows; the file can be deleted then. Nothing else waits for this.
-- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-0968e2f` (`.mcpb` and `.zip`; new in it: a few lines of an SCL block changed, and the tags of the safety program left alone). Nothing is installed by it.
+- **Newest build of `main` to try:** `C:\TIA-MCP-builds\TiaMcpBridge-2026-12-29-0fd3208` (`.mcpb` and `.zip`; new in it: a standard module added to a station, a few lines of an SCL block changed). Nothing is installed by it.
 - [x] **Two bridges in Claude Desktop on the VM** (found 2026-12-28, batch 3 item 5; steps corrected by the reviewer 2026-12-29): the extension is rc.2, but `claude_desktop_config.json` and Claude Code still start
   0.14.1. When it suits you: quit Claude Desktop, run `TiaMcpBridge.exe` from the newest build above → *Setup* → **Uninstall**. It removes the old installed program and its entries; the extension, settings, backups and
   pending changes stay. Then start Claude Desktop: one bridge is left. (Not *Install / Update*: it writes the second entry again. Not *Add as Claude Desktop extension* before that: it is built from the installed 0.14.1.) Nothing waits for this.
