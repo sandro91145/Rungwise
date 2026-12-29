@@ -624,9 +624,11 @@ namespace TiaMcpBridge.Tests
 
         [Theory]
         [InlineData("GSD:GSDML-V2.35-SIEMENS-PNPNIOC-20200924.XML/M/1, GETV4_6 Bytes Input / 12 Bytes Output", "PROFIsafe IN/OUT 6 Byte / 12 Byte", true)]
-        [InlineData("GSD:GSDML-V2.35-SIEMENS-PNPNIOC-20200924.XML/M/1, GETV4_6 Bytes Input / 12 Bytes Output", null, true)]
+        [InlineData("GSD:GSDML-V2.35-SIEMENS-PNPNIOC-20200924.XML/M/2, GETV4_12 Bytes Input / 6 Bytes Output", "PROFIsafe IN/OUT 12 Byte / 6 Byte", true)]
+        [InlineData("GSD:GSDML-V2.35-MAKER.XML/M/PROFIsafe 8 DI", null, true)]
         [InlineData("GSD:GSDML-V2.35-MAKER.XML/M/17", "profisafe in/out", true)]                    // only the name says it
-        [InlineData("GSD:GSDML-V2.35-SIEMENS-PNPNIOC-20200924.XML/M/IN 64", "IN  64 Byte+DS", false)]
+        [InlineData("GSD:GSDML-V2.35-SIEMENS-PNPNIOC-20200924.XML/M/16, GETV4_64 Bytes Input", "IN  64 Byte+DS", false)]
+        [InlineData("GSD:GSDML-V2.35-SIEMENS-PNPNIOC-20200924.XML/M/26, GETV4_64 Bytes Output", "OUT  64 Byte", false)]
         [InlineData("GSD:GSDML-V2.35-MAKER-PROFISAFE-20200924.XML/M/3", "DI 8", false)]             // the file's name is the same for every module
         [InlineData("GSD:GSDML-V2.35-MAKER.XML/M/3", null, false)]
         public void A_coupler_that_hands_on_PROFIsafe_data_counts_as_fail_safe_io(string identifier, string? typeName, bool safety)
@@ -650,7 +652,7 @@ namespace TiaMcpBridge.Tests
             Call("tia_write_tags", new JsonObject { ["table"] = "Door_Box", ["tags"] = new JsonArray(Tag("Beside", "Bool", "%I4016.0")) });
 
             module.AttributesBusy = module.AttributeInfosBusy = true;                                     // no answer is not "standard"
-            if (identifier.Contains("GETV4")) Assert.True(TiaMcpBridge.Tia.Safety.IsFModule(module));
+            if (identifier.Contains("PROFIsafe 8 DI")) Assert.True(TiaMcpBridge.Tia.Safety.IsFModule(module));
             else Assert.Throws<InvalidOperationException>(() => TiaMcpBridge.Tia.Safety.IsFModule(module));
         }
 
