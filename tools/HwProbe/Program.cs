@@ -28,6 +28,9 @@ using Siemens.Engineering.SW;
 //                 sides of each possible border, a block for each tag, and what the compiler says. Never saves.
 // HwProbe <pid> coupler V20|V21   for the safety guard (bug 167): in an empty ZZ_ scratch project, adds a PN/PN coupler with two normal and two PROFIsafe modules, shows all their
 //                 attributes, and takes it out again. No F-CPU, no fail-safe module. Never saves.
+// HwProbe <pid> cables   for bug 171: every port's medium, cable and signal delay, counted, with and without a partner. Reads only.
+// HwProbe <pid> cables <head> [<module> <slot>]   the same for two devices of its own in an empty ZZ_ scratch project: a port alone, with a cable written, connected, apart
+//                 again; _ for a space. Takes them out again. Never saves.
 static class Program
 {
     const string Api = @"C:\Program Files\Siemens\Automation\Portal V20\PublicAPI\V20";
@@ -49,7 +52,13 @@ static class Program
             var file = Path.Combine(Api, new AssemblyName(e.Name).Name + ".dll");
             return File.Exists(file) ? Assembly.LoadFrom(file) : null;
         };
-        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs | plug | kinds | limits <order number> ... | undo V20|V21 | coupler V20|V21 | show [devices per kind]]"); return 2; }
+        if (args.Length < 1 || !int.TryParse(args[0], out var pid)) { Console.Error.WriteLine("HwProbe <pid> [plcs | plug | kinds | limits <order number> ... | undo V20|V21 | coupler V20|V21 | cables [<head> [<module> <slot>]] | show [devices per kind]]"); return 2; }
+        try
+        {
+            if (args.Length == 2 && args[1] == "cables") return CablesProbe.Read(pid);
+            if (args.Length > 2 && args[1] == "cables") return CablesProbe.Try(pid, args[2].Replace("_", " "), args.Length > 4 ? args[3].Replace("_", " ") : null, args.Length > 4 ? args[4] : null);
+        }
+        catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
         try { return args.Length > 1 && args[1] == "show" ? Probe.Show(pid, args.Length > 2 ? int.Parse(args[2]) : 1) : args.Length > 1 && args[1] == "plug" ? PlugProbe.Run(pid) : args.Length > 1 && args[1] == "kinds" ? KindsProbe.Run(pid) : args.Length > 2 && args[1] == "limits" ? LimitsProbe.Run(pid, args.Skip(2).Select(a => a.Replace("_", " ")).ToArray()) : args.Length > 1 ? Probe.Plcs(pid) : Probe.Run(pid); }
         catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
     }
@@ -238,7 +247,7 @@ static class Probe
         return result;
     }
 
-    static IEnumerable<Device> Devices(Project project)
+    internal static IEnumerable<Device> Devices(Project project)
     {
         foreach (var d in project.Devices) yield return d;
         foreach (var d in project.UngroupedDevicesGroup.Devices) yield return d;
