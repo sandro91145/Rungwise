@@ -18,7 +18,7 @@ archive repository.
   - *What can go wrong:* A constant used only inside a constant or an array bound of a data type or DB that a safety block uses. An index that is out of date. A table that is imported unchanged must not be refused.
   - *Done when:* A test for each way in (import, restore, delete, staged and direct, `allow_in_use`), each failing without the guard; a refusal seen on the F-CPU `_Test` copy, nothing saved; the bug line closed.
   - *So far (2026-12-29, 1454ce6):* built (`TagConstants.Guard`), with tests for every way in, staged, applied and direct; three of them fail without the guard. **F-CPU copy, V20:** a constant that no safety block uses stays free, with every safety block read except the F-OB.
-    **Waits for the reviewer:** a refusal because a safety block uses the constant cannot be seen on the copies (see *Questions for the reviewer*).
+    **Answered 2026-12-29:** the tests are enough for constants. **Left:** the same guard for the tags a safety block uses (bug 163, see *Questions for the reviewer*).
   - *Not in it:* DBs and memory a safety block reads that the standard program writes: that is allowed in TIA Portal too.
 
 Labels after each title, for finding things (the order of the work stays the order of this list): `tests` hard tests of what is there; `review` finding faults and comparing;
@@ -777,6 +777,9 @@ before each item, act on the answers and delete answered questions once done. Cl
 - **Item 35 on a real F-CPU, and memory tags** (2026-12-29): your answer is built (1454ce6), with a test for every way in. Two things cannot be seen on the copies without changing a safety block, which I never do: none of the four real exports has a
   user constant, and none of their safety blocks uses a `%M` tag. So neither a refusal "the safety block X uses it" nor what another address of such a `%M` tag does can be shown there. Is the refusal in the tests enough to close item 35, or should
   the owner add one safety block with a constant and a `%M` tag to a `_Test` copy (about 5 minutes, with the safety password)?
+  **Reviewer, 2026-12-29:** for constants the tests are enough, together with what you saw on the F-CPU copy; the owner need not do anything. For **tags** do not wait for a proof: in doubt the safe side. Refuse another address or data type, a removal and a rename of **any** tag
+  that a safety block uses (`%M`, and standard `%I`/`%Q` too), with the same rule as `TagConstants.Guard`: through DBs and data types, an unreadable safety block counts except the F-OB, never lifted by `allow_in_use`, checked when staged and when applied. Only tags that really change count: a new
+  tag, a new comment or the same table again stay free and need no index. That is bug 163; with it item 35 is done. My fixes in `TableNameInXml` and in the names of constants (bugs 161 and 162) show two ways past a guard worth a look there: compare names as TIA Portal will read them.
 
 ## Needs the owner
 

@@ -185,3 +185,6 @@ Commits before 2026-12-20 are in the older, private repository.
 | 158 | 2026-12-29 | 2026-12-29 | serious | VM | old | Importing or restoring a tag table can change or remove a constant that the safety program uses: the safety guard only looks at tags on fail-safe I/O | 1454ce6 |
 | 159 | 2026-12-29 | 2026-12-29 | annoying | reviewer | new | The list of all tag tables had no limit for constants: many tables with constants made one very long answer | a9318a1 |
 | 160 | 2026-12-29 | 2026-12-29 | serious | VM | old | A user constant used in a LAD, FBD or STL network was not found: a search said no uses, and a tag table with it was deleted with "no known uses" | 1454ce6 |
+| 161 | 2026-12-29 | 2026-12-29 | serious | reviewer | old | A tag table with & in its name was not recognised when it was imported: its constants and fail-safe tags could be changed or removed past the safety guard | 8f76073 |
+| 162 | 2026-12-29 | 2026-12-29 | serious | reviewer | new | A constant's name given with a space in front or behind was changed past the safety guard, without naming its uses and without a backup | 8f76073 |
+| 163 | 2026-12-29 | open | serious | reviewer | old | A tag that a safety block uses can get another address or data type, or be removed: the safety guard only looks at tags on fail-safe I/O | |
