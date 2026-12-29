@@ -253,6 +253,7 @@ namespace TiaMcpBridge.Tia
         readonly FileInfo file;
         readonly Func<ProjectLogonRequest, ProjectLogon> provider;
         readonly string presetUser, presetType;
+        readonly ProjectArchive archive;     // null: a project file
 
         ProjectLogon current;
         string lastError;
@@ -263,8 +264,9 @@ namespace TiaMcpBridge.Tia
         public bool Cancelled { get; private set; }
         bool usedSaved;
 
-        public ProjectOpener(object portal, FileInfo file, Func<ProjectLogonRequest, ProjectLogon> provider, string user, string userType)
+        public ProjectOpener(object portal, FileInfo file, Func<ProjectLogonRequest, ProjectLogon> provider, string user, string userType, ProjectArchive archive = null)
         {
+            this.archive = archive;
             this.portal = portal;
             this.file = file;
             this.provider = provider;
@@ -292,26 +294,28 @@ namespace TiaMcpBridge.Tia
                 catch (Exception e)
                 {
                     var error = Inner(e);
+                    var left = archive?.LeftBehind() ?? "";
                     if (Cancelled && provider == null)
                         throw new UserError("Project " + file.Name + " is protected (user management) and needs a log on, but this bridge cannot show the Log on window here. " +
-                            "Open the project in TIA Portal yourself, log on there, then connect.");
+                            "Open the project in TIA Portal yourself, log on there, then connect." + left);
                     if (Cancelled)
                         throw new UserError("Logging on to the protected project " + file.Name + " was cancelled (or the Log on window got no answer within 10 minutes), so it was not opened. " +
-                            "Alternative: open the project in TIA Portal yourself and log on there, then call tia_connect.");
+                            "Alternative: open the project in TIA Portal yourself and log on there, then call tia_connect." + left);
                     if (!Asked)
                     {
                         if (LooksProtected(error))
                             throw new UserError("Project " + file.Name + " is protected (user management) and needs a log on. " +
                                 (provider == null
                                     ? "This bridge cannot show the Log on window here: open the project in TIA Portal yourself, log on there, then connect."
-                                    : "TIA Portal did not ask for the credentials; open the project in TIA Portal, log on there, then connect."), error.Message);
-                        throw new UserError(OpenFailure(file.FullName, error.Message));
+                                    : "TIA Portal did not ask for the credentials; open the project in TIA Portal, log on there, then connect.") + left, error.Message);
+                        throw new UserError(archive != null ? "TIA Portal could not retrieve " + file.Name + ": " + error.Message.Trim() + left + " The archive is as it was."
+                                                            : OpenFailure(file.FullName, error.Message));
                     }
                     if (usedSaved) LogonStore.ForgetPassword(file.FullName);
                     lastError = "TIA Portal did not accept the log on: " + error.Message;
                     Log.Warn("Log on to " + file.Name + " failed (attempt " + attempt + "): " + WithoutUser(error.Message));
                     if (attempt >= maxAttempts)
-                        throw new UserError("Could not log on to project " + file.Name + " (" + WithoutUser(error.Message) + "). Check the user type, user name and password.");
+                        throw new UserError("Could not log on to project " + file.Name + " (" + WithoutUser(error.Message) + "). Check the user type, user name and password." + left);
                 }
             }
         }
@@ -327,18 +331,19 @@ namespace TiaMcpBridge.Tia
 
         object OpenOnce(object projects, string method)
         {
-            // 1) Projects.Open(FileInfo, UmacDelegate) / OpenWithUpgrade(FileInfo, UmacDelegate)
+            // 1) Projects.Open(FileInfo, UmacDelegate) / OpenWithUpgrade(FileInfo, UmacDelegate); for an archive the target folder is between the two
+            var start = archive == null ? new object[] { file } : new object[] { file, archive.Target };
             var withDelegate = projects.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance).FirstOrDefault(m =>
             {
                 if (m.Name != method) return false;
                 var ps = m.GetParameters();
-                return ps.Length == 2 && ps[0].ParameterType == typeof(FileInfo) && typeof(Delegate).IsAssignableFrom(ps[1].ParameterType);
+                return ps.Length == start.Length + 1 && ps[0].ParameterType == typeof(FileInfo) && typeof(Delegate).IsAssignableFrom(ps[start.Length].ParameterType);
             });
             if (withDelegate != null)
             {
-                var callback = Delegate.CreateDelegate(withDelegate.GetParameters()[1].ParameterType, this,
+                var callback = Delegate.CreateDelegate(withDelegate.GetParameters()[start.Length].ParameterType, this,
                     typeof(ProjectOpener).GetMethod(nameof(FillCredentials), BindingFlags.NonPublic | BindingFlags.Instance));
-                return Invoke(() => withDelegate.Invoke(projects, new object[] { file, callback }));
+                return Invoke(() => withDelegate.Invoke(projects, start.Concat(new object[] { callback }).ToArray()));
             }
 
             // 2) TiaPortal.Authentication event (newer Openness)
@@ -348,12 +353,12 @@ namespace TiaMcpBridge.Tia
                 var handler = Delegate.CreateDelegate(ev.EventHandlerType, this,
                     typeof(ProjectOpener).GetMethod(nameof(OnAuthentication), BindingFlags.NonPublic | BindingFlags.Instance));
                 ev.AddEventHandler(portal, handler);
-                try { return Invoke(() => Late.Call(projects, method, file)); }
+                try { return Invoke(() => Late.Call(projects, method, start)); }
                 finally { ev.RemoveEventHandler(portal, handler); }
             }
 
             // 3) old Openness without logon support
-            return Invoke(() => Late.Call(projects, method, file));
+            return Invoke(() => Late.Call(projects, method, start));
         }
 
         static object Invoke(Func<object> call)

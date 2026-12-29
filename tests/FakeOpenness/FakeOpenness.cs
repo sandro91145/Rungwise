@@ -245,6 +245,32 @@ namespace Siemens.Engineering
             return p;
         }
 
+        /// <summary>Tests: retrieving stops with this error after the first file.</summary>
+        public static string RetrieveStops;
+
+        /// <summary>Unpacks into a folder named like the archive below the target, and opens the project file in it.</summary>
+        public Project Retrieve(FileInfo sourcePath, DirectoryInfo targetDirectory, UmacDelegate umacDelegate)
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(targetDirectory.FullName, Path.GetFileNameWithoutExtension(sourcePath.Name)));
+            using (var stream = sourcePath.OpenRead())
+            using (var zip = new System.IO.Compression.ZipArchive(stream))
+                foreach (var entry in zip.Entries)
+                {
+                    var to = Path.Combine(folder.FullName, entry.FullName);
+                    Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                    using (var from = entry.Open()) using (var file = File.Create(to)) from.CopyTo(file);
+                    if (RetrieveStops != null) throw new EngineeringTargetInvocationException(RetrieveStops);
+                }
+            return Open(folder.GetFiles("*.ap*").Single(), umacDelegate);
+        }
+
+        public Project RetrieveWithUpgrade(FileInfo sourcePath, DirectoryInfo targetDirectory, UmacDelegate umacDelegate)
+        {
+            var project = Retrieve(sourcePath, targetDirectory, umacDelegate);
+            project.IsModified = true;
+            return project;
+        }
+
         public Project Create(DirectoryInfo targetDirectory, string name)
         {
             var dir = Directory.CreateDirectory(Path.Combine(targetDirectory.FullName, name));

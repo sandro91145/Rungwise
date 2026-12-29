@@ -146,12 +146,13 @@ Rules:
                 {
                     Name = "tia_open_project",
                     Title = "Open project",
-                    Description = "Opens a TIA Portal project file (.ap17 to .ap21) and starts TIA Portal with it when none runs. Big projects take minutes: the " +
-                                  "call goes on in the background, check with tia_status wait_seconds=40. Protected projects (user management): a 'Log on' " +
-                                  "window opens on the user's PC; tell the user to look for it. NEVER ask the user for the password in the chat.",
+                    Description = "Opens a TIA Portal project (.ap17 to .ap21) or archive (.zap); starts TIA Portal when none runs. Big projects take minutes: " +
+                                  "check with tia_status wait_seconds=40. Protected projects: a 'Log on' " +
+                                  "window opens on the PC; tell the user. NEVER ask the user for the password in the chat.",
                     InputSchema = new Schema()
                         .Str("path", "Full path, e.g. C:\\Projects\\Line1\\Line1.ap19", true)
-                        .Bool("upgrade", "For a project of an older TIA Portal version: an upgraded copy goes to a new folder; the original stays as it was.", false)
+                        .Bool("upgrade", "For a project of an older version: an upgraded copy goes to a new folder; the original stays.", false)
+                        .Str("retrieve_to", "For an archive: new or empty folder the user names.")
                         .Str("user", "Protected projects: user name for the Log on window (never a password).", false)
                         .Str("user_type", "'local' (user of the project, default) or 'global' (UMC user).", false, "local", "global")
                         .Build(),
@@ -163,8 +164,10 @@ Rules:
                                                 "TIA Portal version cannot open it. Upgrade a copy in TIA Portal, or ask the user to turn read-only mode off.");
                         var requested = a.Str("path", true);
                         var upgrade = a.Bool("upgrade", false);
-                        var answer = s.DescribeProject(s.OpenProject(requested, upgrade, a.Str("user", false), a.Str("user_type", false)));
-                        if (upgrade) UpgradedTo(answer, requested);
+                        var answer = s.DescribeProject(s.OpenProject(requested, upgrade, a.Str("user", false), a.Str("user_type", false), a.Str("retrieve_to")));
+                        if (ProjectArchive.Is(requested))
+                            answer["retrieved_from"] = requested + " (not changed; from now on work with the project file in path)";
+                        else if (upgrade) UpgradedTo(answer, requested);
                         return answer;
                     },
                 },

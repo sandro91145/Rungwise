@@ -24,7 +24,7 @@ namespace TiaMcpBridge
         }
 
         /// <summary>Free bytes for this user (a quota counts), or null when Windows does not say (a network path).</summary>
-        static long? Free(string path)
+        internal static long? Free(string path)
         {
             if (FreeForTest != null) return FreeForTest(path);
             try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(path))).AvailableFreeSpace; }

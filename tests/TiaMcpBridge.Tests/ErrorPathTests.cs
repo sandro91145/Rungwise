@@ -65,6 +65,7 @@ namespace TiaMcpBridge.Tests
                 var (isError, text) = Call("tia_open_project", "{\"path\":" + System.Text.Json.JsonSerializer.Serialize(archive) + "}");
                 Assert.True(isError);
                 Assert.Contains("is a TIA Portal project archive", text);
+                Assert.Contains("retrieve_to", text);
                 Assert.Contains("Project > Retrieve", text);
 
                 var fake = Path.Combine(dir, "Kein Projekt.ap20");

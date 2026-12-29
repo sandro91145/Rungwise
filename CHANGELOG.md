@@ -34,6 +34,9 @@ differ, a station left out of the topology, monitoring on for only some ports. O
 **The ports of a device, to press on.** The app has a *Ports* button: pick a device, press a port on its drawing, and its settings and what is worth a look stand next to it; *Go to the partner* follows the
 cable. The drawings are general shapes, not pictures of the product. It reads the devices one after the other in the background, can be stopped, and changes nothing.
 
+**Opening a project archive.** `tia_open_project` also takes a `.zap17` to `.zap21` file, with `retrieve_to`: a new or empty folder that you name. The archive itself is not changed.
+Before TIA Portal starts to unpack, the bridge checks that the folder is empty, that the archive is whole, that there is room, and that no path gets too long. An older version's archive is only upgraded when you ask for it.
+
 **Folders with a slash in their name.** TIA Portal takes `Pumps/Valves` as one folder's name; the bridge read it as `Valves` inside `Pumps` and could not reach it.
 In a path such a slash is now written `%2F` (`Pumps%2FValves`), a backslash `%5C`: the same in every tool, list and answer, so a copied path works. Other paths stay as they were.
 

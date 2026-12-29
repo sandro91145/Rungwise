@@ -586,6 +586,7 @@ src/TiaMcpBridge/
   Tia/CallNetwork.cs       tia_add_call: a network calling an FB/FC, built from its interface
   Tia/NewBlock.cs          tia_create_block: a new LAD/FBD block in the project's own export format
   Tia/FolderPath.cs        folder paths: a slash inside a folder's name is written %2F
+  Tia/ProjectArchive.cs    project archives (.zap): what is checked before one is unpacked
   Tia/Safety.cs            safety program guard: F blocks, F-runtime group blocks, fail-safe I/O tags
   Tia/OpennessPrompt.cs    TIA Portal windows that wait for an answer (Openness access, Log on, ...)
   Tia/XrefIndex.cs         cross-reference index, cached per project and PLC
@@ -625,7 +626,7 @@ tests/
 - **Ports:** every PROFINET port with its partner and settings, checks for typical mistakes, and a drawing of each device in the app where you click the ports; changing settings comes last.
 - **Change history, office side:** file each export a plant sends out by PLC and date, and show what changed since the
   previous one, safety blocks first. Nothing runs on the plant network or a factory PC.
-- More checks for typical mistakes, SCL changes in one region instead of the whole source, project archives, and tag constants and comments in every language.
+- More checks for typical mistakes, SCL changes in one region instead of the whole source, and tag constants and comments in every language.
 
 There is no fixed goal such as a 1.0: a new version comes when enough useful work is finished and tested.
 

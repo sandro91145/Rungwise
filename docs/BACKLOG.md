@@ -447,6 +447,8 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* An archive from an older version (it would be upgraded: ask, never silently), one with a password, a damaged one, a path that gets longer than 260 characters, a stop in the middle that leaves half a project behind.
   - *Done when:* An archive of a `_Test` copy opens on V20 and V21, every refusal above was seen, and the archive is the same to the byte afterwards.
   - *Not in it:* Making archives, and opening an archive in read-only mode if it has to be upgraded.
+  - *So far (2026-12-29):* written and tested with a simulated TIA Portal: `retrieve_to` on `tia_open_project`. **Open: real archives on V20 and V21** (is a `.zap` a ZIP file, as the checks take it? where does the project land? what does a damaged one answer?),
+    when the run of item 9 has ended (about 09:13 UTC). TIA Portal makes no archive of a project with unsaved changes (seen on V20).
 - [ ] **22. Refuse deleting what is still used** `changes` `safety guard` Building the index can take a minute: say so while it runs.
   - **Refuse deleting what is still used** (the reviewer's option B, 2026-12-07): `tia_delete_block` and
     `tia_delete_tag_table` refuse while something uses the target, unless `allow_in_use=true`, building the index if it is
@@ -719,6 +721,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 08:05 UTC · V20 Whitelist **removed** Entry (15) (hash cUHXoadU...), V21 AllowList **removed** Entry (5) (hash cUHXoadU...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvI\TiaMcpBridge\TiaMcpBridge.exe`
 - 2026-12-29 08:17 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvK\TiaMcpBridge\TiaMcpBridge.exe` · commit 953cda3 (v0.15.0-rc.2-85-g953cda3)
 - 2026-12-29 08:21 UTC · V20 Whitelist **removed** Entry (16) (hash +Y99MRh9...) · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\rvJ\TiaMcpBridge\TiaMcpBridge.exe`
+- 2026-12-29 08:24 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\433610507841\scratchpad\ap\ArchiveProbe.exe` · commit ef6afd3 (v0.15.0-rc.2-87-gef6afd3)
 
 ## Questions for the reviewer
 

@@ -529,16 +529,16 @@ namespace TiaMcpBridge.Tia
                    "(better on a copy: the upgraded project cannot be opened in V" + fm + " any more).");
         }
 
-        public object OpenProject(string path, bool upgrade, string user = null, string userType = null)
+        public object OpenProject(string path, bool upgrade, string user = null, string userType = null, string retrieveTo = null)
         {
             var file = new FileInfo(path);
             if (!file.Exists) throw new UserError("Project file not found: " + file.FullName + ". Give the full path of the project file (.ap17 ... .ap21), e.g. C:\\Projects\\Line1\\Line1.ap20.");
-            // seen on V20 (2026-12-07): Openness answered "The specified path ... is invalid." for an archive
-            if (file.Extension.StartsWith(".zap", StringComparison.OrdinalIgnoreCase))
-                throw new UserError("'" + file.Name + "' is a TIA Portal project archive, which is not opened directly. In TIA Portal, Project > Retrieve " +
-                                    "unpacks it into a folder of your choice; then open the .ap file there with tia_open_project.");
+            // seen on V20 (2026-12-07): Openness answered "The specified path ... is invalid." for an archive given to Open
+            var archive = ProjectArchive.Is(file.Name) ? new ProjectArchive(file, retrieveTo) : null;
+            if (archive == null && !string.IsNullOrWhiteSpace(retrieveTo))
+                throw new UserError("retrieve_to is only for a project archive (.zap17 ... .zap21); '" + file.Name + "' is not one. Nothing was opened. Call again without it.");
 
-            var fileMajor = OpennessRuntime.MajorOfProjectFile(file.FullName);
+            var fileMajor = archive?.Major ?? OpennessRuntime.MajorOfProjectFile(file.FullName);
             if (OpennessRuntime.Loaded == null) OpennessRuntime.ProjectMajor = fileMajor;   // decides the version if nothing else does
             // no TIA Portal running: start it as its own program with the project, like a double-click on the file
             DropIfGone();
@@ -553,12 +553,12 @@ namespace TiaMcpBridge.Tia
                     : file.Extension.StartsWith(".ap", StringComparison.OrdinalIgnoreCase);
                 // seen on V20 (2026-12-07): started with a text file named .ap20, TIA Portal waited in a modal 'Open project
                 // (4600:000103)' window until someone clicked it. Through Openness the same file only fails (OpenFailure).
-                if (ProjectOpener.LooksLikeProjectFile(file.FullName) == false)
+                if (archive == null && ProjectOpener.LooksLikeProjectFile(file.FullName) == false)
                     throw new UserError(ProjectOpener.OpenFailure(file.FullName, "TIA Portal was not started for it."));
                 // started with the file, TIA Portal asks for the log on of a protected project itself and never uses the logon
                 // saved in the bridge (V20, 2026-12-07); with one saved, start it empty and open the project below through Openness
                 if (own && !upgrade && !ProjectOpener.HasSavedLogon(file.FullName, user)) return NoteOpened(StartSeparately(file));
-                StartSeparately(null); // older project (opened and upgraded below), or a saved logon
+                StartSeparately(null); // an archive, an older project (opened and upgraded below), or a saved logon
             }
 
             var open = OpenProjects();
@@ -569,7 +569,14 @@ namespace TiaMcpBridge.Tia
 
             var projects = Late.Get(Portal, "Projects");
             Log.Info("Opening project " + file.FullName);
-            var opener = new ProjectOpener(Portal, file, LogonProvider, user, userType);
+            var opener = new ProjectOpener(Portal, file, LogonProvider, user, userType, archive);
+            if (archive != null)
+            {
+                JobProgress.Set("TIA Portal is unpacking " + file.Name + " into " + archive.Target.FullName + " (big projects take a few minutes)");
+                archive.Target.Create();
+                SetProject(opener.Open(projects, upgrade ? "RetrieveWithUpgrade" : "Retrieve"));
+                return upgrade ? project : NoteOpened(project);
+            }
             SetProject(opener.Open(projects, upgrade ? "OpenWithUpgrade" : "Open"));
             return upgrade ? project : NoteOpened(project);
         }
