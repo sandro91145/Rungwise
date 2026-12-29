@@ -34,15 +34,27 @@ namespace TiaMcpBridge.Offline
             // an open pin: its network and instance, how many calls of this block have the pin and how many of them wire it, and what it keeps
             public string Name, Where, Instance, Value;  // Value: "TRUE", "FALSE" or null when the export does not say
             public int Calls, Wired;
-            public bool Written;                   // the program writes the pin in the instance DB
+            public string Writer;                  // who writes the pin in the instance DB ("Main, network 3"), or null
+            public bool Written => Writer != null;
+            /// <summary>The call passes only the same member of its own instance DB, which nothing in the export writes: the same as open (item 38).</summary>
+            public bool Own;
+            /// <summary>Calls that wire the pin but change nothing: to that member, or to a constant equal to the start value. Not in Wired.</summary>
+            public int Same;
+            /// <summary>Of the calls in Wired: through their own instance DB, which the program writes.</summary>
+            public int Through;
+            public string Comment;                 // what the block or the network says about this input, when the line does not say it already
+            bool Most(int wiring) => wiring >= (Regex.IsMatch(Name, @"\d$") ? 2 : 1) && wiring * 2 >= Calls && !(Value == "FALSE" && Bypass.IsMatch(Pin));
             /// <summary>
-            /// Worth a look in what='all': most other calls wire it, or it keeps TRUE, so it never blocks. Three real PLCs, 2026-12-29:
+            /// Worth a look in what='all': most other calls wire it to something that can differ, or it keeps TRUE, so it never blocks. Three real PLCs, 2026-12-29:
             /// 5 of 538 open inputs; nearly all others are unused places of a block for many (enable_2 … enable_16), so a numbered input needs two calls that wire it.
             /// </summary>
-            public bool OpenToCheck => Text == null && !Written && (Value == "TRUE" || Wired >= (Regex.IsMatch(Name, @"\d$") ? 2 : 1) && Wired * 2 >= Calls && !(Value == "FALSE" && Bypass.IsMatch(Pin)));
-            public string Keeps => Written ? "the program writes it in the instance DB" : Value == null ? "its start value is not in the export" : "keeps " + Value;
+            public bool OpenToCheck => Text == null && !Own && (Value == "TRUE" && !Written || Most(Wired));
+            /// <summary>Would be worth a look if the calls that change nothing counted: left out, and counted in the answer.</summary>
+            public bool LeftOut => Text == null && !Own && !Written && !OpenToCheck && Most(Wired + Same);
+            public string Keeps => Written ? Writer + " writes it in the instance DB" : Value == null ? "its start value is not in the export" : "keeps " + Value;
             public string OpenText => Where + ", " + Called + (string.IsNullOrEmpty(Instance) ? "" : " (" + Instance + ")") + ": the input " + Pin + " is not wired, " + Keeps +
-                                      (Wired > 0 ? "; " + Wired + " of its " + Calls + " calls wire it" : "");
+                                      (Wired > 0 ? "; " + Wired + " of its " + Calls + " calls wire it" + (Through > 0 ? " (" + Through + " through the instance DB, which the program writes)" : "") : "") +
+                                      (Same > 0 ? "; " + Same + " more wire" + (Same == 1 ? "s" : "") + " it to what it keeps anyway" : "") + (Comment == null ? "" : ". Comment: " + Comment);
             public bool Listed => Text != null && !Off && !On;
         }
 
@@ -53,6 +65,7 @@ namespace TiaMcpBridge.Offline
             var max = limit ?? 100;
             var wired = found.Where(f => f.Listed).ToList();
             var off = found.Count(f => f.Off);
+            // calls that pass only their own instance DB's member are said in the line of their block, once
             var open = found.Where(f => f.Text == null).GroupBy(f => f.Called + "|" + f.Pin, StringComparer.OrdinalIgnoreCase)
                             .OrderByDescending(g => g.Any(f => f.Block.IsSafety)).ThenBy(g => g.Count()).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase).ToList();
             var safe = wired.Count(f => f.Block.IsSafety);
@@ -75,9 +88,10 @@ namespace TiaMcpBridge.Offline
                                         string.Join(", ", on.Take(5).Select(g => g.Key + " in " + Count(g.Count(), "call"))) + (on.Count > 5 ? ", …" : "") + ").";
             if (open.Count > 0)
             {
-                answer["left_open"] = open.Take(max).Select(g => g.First().Called + ": " + g.First().Pin + " not wired in " + Count(g.Count(), "call") + ", " + string.Join(" or ", g.Select(f => f.Keeps).Distinct().Take(3)) + (g.First().Wired > 0 ? "; wired in " + g.First().Wired : "") + " (" +
-                    string.Join(", ", g.Select(f => f.Block.Name).Distinct().Take(3)) + (g.Select(f => f.Block.Name).Distinct().Count() > 3 ? ", …" : "") + ")").ToList();
+                answer["left_open"] = open.Take(max).Select(LeftOpen).ToList();
                 answer["left_open_note"] = "An FB input left open keeps the value of its instance DB: named here is the start value, not the online value.";
+                if (open.Any(g => g.Any(f => f.Own || f.Same > 0)))
+                    answer["same_as_open_note"] = SameAsOpen;
                 if (open.Count > max) answer["left_open_left_out"] = (open.Count - max) + " more: limit=" + open.Count + " lists all.";
             }
             if (found.Any(f => f.Block.IsSafety)) answer["review_only"] = OfflineSafety.ReviewOnly;
@@ -85,6 +99,21 @@ namespace TiaMcpBridge.Offline
             answer["not_in_export"] = "Not seen: calls inside library blocks (only links in an export), calls in GRAPH steps, and inputs left out of an SCL or STL call.";
             answer["seconds"] = Math.Round(watch.Elapsed.TotalSeconds, 1);
             return answer;
+        }
+
+        internal const string SameAsOpen = "A call that wires an input only to the same member of its own instance DB, or to a constant equal to the start value, changes nothing: it counts as left open. " +
+                                           "Nothing in the export writes that member; an HMI or another PLC can, and an export does not show it.";
+
+        static string LeftOpen(IGrouping<string, Finding> g)
+        {
+            var first = g.First();
+            var (open, own) = (g.Count(f => !f.Own), g.Count(f => f.Own));
+            var blocks = g.Select(f => f.Block.Name).Distinct().ToList();
+            var comment = g.Select(f => f.Comment).FirstOrDefault(c => c != null);
+            return first.Called + ": " + first.Pin + " " + (open > 0 ? "not wired in " + Count(open, "call") : "") +
+                   (own > 0 ? (open > 0 ? " and " : "") + "wired only to its own instance DB in " + Count(own, "call") : "") + ", " + string.Join(" or ", g.Select(f => f.Keeps).Distinct().Take(3)) +
+                   (first.Same > own ? "; wired to a constant equal to that in " + (first.Same - own) : "") + (first.Wired > 0 ? "; wired in " + first.Wired : "") + " (" +
+                   string.Join(", ", blocks.Take(3)) + (blocks.Count > 3 ? ", …" : "") + ")" + (comment == null ? "" : ". Comment: " + comment);
         }
 
         static string Count(int n, string what) => n + " " + what + (n == 1 ? "" : "s");
@@ -118,6 +147,7 @@ namespace TiaMcpBridge.Offline
             }
             var comments = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
             var wired = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var constants = new List<Finding>();           // calls that wire a pin to a constant: Value is what arrives
             string Comment(string called, string pin)
             {
                 if (!comments.TryGetValue(called ?? "", out var pins))
@@ -153,9 +183,17 @@ namespace TiaMcpBridge.Offline
                             if (comment == null ? !Looks.IsMatch(pin.Name) : !Looks.IsMatch(comment)) continue;
                             var named = pin.Name + (comment == null ? "" : " (" + (comment.Length > 60 ? comment.Substring(0, 60) + "…" : comment) + ")");
                             var source = net.Graph.Wires.FirstOrDefault(w => w.Targets.Any(t => t.Kind == Viewer.EndpointKind.Pin && t.UId == call.UId && t.Pin == pin.Name))?.Source;
-                            if (source == null || source.Kind == Viewer.EndpointKind.Open)
+                            Finding At() => new Finding { Block = item, Called = call.Name, Pin = named, Name = pin.Name, Where = "network " + net.Index, Instance = call.Instance, Comment = Says(net, pin.Name) ?? (comment == null ? Short(Comment(call.Name, pin.Name)) : null) };
+                            if (source == null || source.Kind == Viewer.EndpointKind.Open) { found.Add(At()); continue; }
+                            // wired, but only to the same member of its own instance DB: whether that is the same as open is seen when all calls are known.
+                            // A safety block's input is never taken out: it counts as wired, as before
+                            var safety = item.IsSafety || (call.Name != null && byName.TryGetValue(call.Name, out var calledItem) && calledItem.IsSafety);
+                            if (!safety && !call.Negated.Contains(pin.Name) && !string.IsNullOrEmpty(call.Instance) && source.Kind == Viewer.EndpointKind.Operand &&
+                                net.Graph.Operands.TryGetValue(source.UId, out var member) && string.Equals(Bare(member.Text), Bare(call.Instance) + "." + pin.Name, StringComparison.OrdinalIgnoreCase))
                             {
-                                found.Add(new Finding { Block = item, Called = call.Name, Pin = named, Name = pin.Name, Where = "network " + net.Index, Instance = call.Instance });
+                                var own = At();
+                                own.Own = true;
+                                found.Add(own);
                                 continue;
                             }
                             var both = call.Name + "|" + pin.Name;
@@ -166,6 +204,7 @@ namespace TiaMcpBridge.Offline
                             else if (source.Kind != Viewer.EndpointKind.Operand || !net.Graph.Operands.TryGetValue(source.UId, out var operand) || !Fixed(operand.Text, out value, out through)) continue;
                             var inverted = call.Negated.Contains(pin.Name);
                             Add(found, item, where, call.Name, call.Instance, named, inverted ? !value : value, through, inverted);
+                            if (!safety) constants.Add(new Finding { Block = item, Called = call.Name, Name = pin.Name, Instance = call.Instance, Value = (inverted ? !value : value) ? "TRUE" : "FALSE" });
                         }
                 }
             }
@@ -175,24 +214,86 @@ namespace TiaMcpBridge.Offline
             void Open(List<Finding> open)
             {
                 if (open.Count == 0) return;
-                var writes = new HashSet<string>(OfflineExports.AllUsages(export, plc).Where(u => u.Access != "R" && u.Operand != null).Select(u => u.Operand.Replace("\"", "")), StringComparer.OrdinalIgnoreCase);
+                var writes = OfflineExports.AllUsages(export, plc).Where(u => u.Operand != null && (u.Access ?? "").Contains("W")).ToLookup(u => Bare(u.Operand), StringComparer.OrdinalIgnoreCase);
                 var dbs = export.Items.Where(i => i.Plc == plc && i.Type == "InstanceDB" && !i.Lines.HasValue).GroupBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+                var parents = dbs.Values.Where(d => d.InstanceOf != null).ToLookup(d => d.InstanceOf, StringComparer.OrdinalIgnoreCase);
+
+                // the program writes this input of this instance: the member, the whole instance, or the block its own input
+                string Writer(Finding f)
+                {
+                    var at = Bare(f.Instance);
+                    if (at.Length == 0) return null;
+                    var local = f.Instance.TrimStart().StartsWith("#", StringComparison.Ordinal);
+                    var names = local ? parents[f.Block.Name].SelectMany(d => new[] { d.Name + "." + at + "." + f.Name, d.Name + "." + at, d.Name }) : new[] { at + "." + f.Name, at };
+                    var hit = names.SelectMany(n => writes[n]).FirstOrDefault()
+                              ?? (local ? new[] { at + "." + f.Name, at }.SelectMany(n => writes[n]).FirstOrDefault(u => string.Equals(u.Block, f.Block.Name, StringComparison.OrdinalIgnoreCase)) : null)
+                              ?? writes[f.Name].FirstOrDefault(u => string.Equals(u.Block, f.Called, StringComparison.OrdinalIgnoreCase));
+                    return hit == null ? null : hit.Block + ", " + hit.Where;
+                }
+
+                // the start value; sure: from this instance's own DB, not only the block's default
+                (string value, bool sure) Start(Finding f)
+                {
+                    var inBlock = f.Called != null && byName.TryGetValue(f.Called, out var fb) && !fb.Lines.HasValue ? Doc(fb) : null;
+                    string In(Viewer.BlockDocument doc) => doc?.Interface.FirstOrDefault(m => m.Depth == 1 && m.Section == "Input" && string.Equals(m.Name, f.Name, StringComparison.OrdinalIgnoreCase))?.StartValue;
+                    var standard = inBlock == null ? null : string.IsNullOrWhiteSpace(In(inBlock)) ? "FALSE" : In(inBlock).Trim().ToUpperInvariant();
+                    var at = Bare(f.Instance);
+                    if (dbs.TryGetValue(at, out var file) && !f.Instance.TrimStart().StartsWith("#", StringComparison.Ordinal))
+                    {
+                        var doc = Doc(file);
+                        var own = In(doc);
+                        return string.IsNullOrWhiteSpace(own) ? (standard, doc != null && standard != null) : (own.Trim().ToUpperInvariant(), true);
+                    }
+                    // an instance inside another block's: each DB of that block can have its own start value
+                    var values = parents[f.Block.Name].Select(d => Doc(d)).Select(d => d == null ? null : Inside(d, at, f.Name) ?? standard).Distinct().ToList();
+                    return f.Instance != null && f.Instance.TrimStart().StartsWith("#", StringComparison.Ordinal) && values.Count == 1 && values[0] != null ? (values[0], true) : (standard, false);
+                }
+
                 foreach (var g in open.GroupBy(f => f.Called + "|" + f.Name, StringComparer.OrdinalIgnoreCase))
                 {
                     wired.TryGetValue(g.Key, out var n);
-                    var inBlock = g.First().Called != null && byName.TryGetValue(g.First().Called, out var fb) && !fb.Lines.HasValue ? Doc(fb) : null;
+                    int same = 0, through = 0;
                     foreach (var f in g)
                     {
-                        (f.Calls, f.Wired) = (n + g.Count(), n);
-                        var db = (f.Instance ?? "").Trim('"');
-                        f.Written = db.Length > 0 && writes.Contains(db + "." + f.Name);
-                        string Start(Viewer.BlockDocument doc) => doc?.Interface.FirstOrDefault(m => m.Depth == 1 && m.Section == "Input" && string.Equals(m.Name, f.Name, StringComparison.OrdinalIgnoreCase))?.StartValue;
-                        var own = dbs.TryGetValue(db, out var file) ? Start(Doc(file)) : null;
-                        var value = string.IsNullOrWhiteSpace(own) ? inBlock == null ? null : Start(inBlock) ?? "FALSE" : own;
-                        f.Value = string.IsNullOrWhiteSpace(value) ? (inBlock == null ? null : "FALSE") : value.Trim().ToUpperInvariant();
+                        f.Writer = Writer(f);
+                        var (value, sure) = Start(f);
+                        f.Value = value;
+                        if (!f.Own) continue;
+                        if (!f.Written && sure) { same++; continue; }
+                        // the program writes what it passes, or it is not known: this call does wire it
+                        n++;
+                        if (f.Written) through++;
+                        found.Remove(f);
                     }
+                    var rest = g.Where(f => !f.Own || !f.Written && Start(f).sure).ToList();
+                    foreach (var c in constants.Where(c => string.Equals(c.Called + "|" + c.Name, g.Key, StringComparison.OrdinalIgnoreCase)))
+                        if (Writer(c) == null && Start(c) is var (value, sure) && sure && value == c.Value) { same++; n--; }
+                    foreach (var f in rest) (f.Calls, f.Wired, f.Same, f.Through) = (n + same + rest.Count(x => !x.Own), n, same, through);
                 }
             }
+        }
+
+        /// <summary>An operand or instance without quotes and '#': Valve_4_DB.Release_Open.</summary>
+        static string Bare(string operand) => (operand ?? "").Replace("\"", "").Trim().TrimStart('#');
+
+        static string Short(string text) => string.IsNullOrWhiteSpace(text) ? null : (text = Regex.Replace(text.Trim(), @"\s+", " ")).Length > 100 ? text.Substring(0, 100) + "…" : text;
+
+        /// <summary>The line of the network's comment, or its title, that names this input.</summary>
+        internal static string Says(Viewer.Network net, string pin)
+        {
+            var name = new Regex(@"(?<!\w)" + Regex.Escape(pin) + @"(?!\w)", RegexOptions.IgnoreCase);
+            return Short((net.Comment ?? "").Split('\n').FirstOrDefault(l => name.IsMatch(l)) ?? (net.Title != null && name.IsMatch(net.Title) ? net.Title : null));
+        }
+
+        /// <summary>The start value of a member in an instance inside this DB; null when the DB does not give one of its own.</summary>
+        static string Inside(Viewer.BlockDocument db, string instance, string pin)
+        {
+            var at = db.Interface.FindIndex(m => !m.IsSection && string.Equals(m.Name, instance, StringComparison.OrdinalIgnoreCase));
+            if (at < 0) return null;
+            for (var i = at + 1; i < db.Interface.Count && (db.Interface[i].IsSection || db.Interface[i].Depth > db.Interface[at].Depth); i++)
+                if (!db.Interface[i].IsSection && db.Interface[i].Depth == db.Interface[at].Depth + 1 && string.Equals(db.Interface[i].Name, pin, StringComparison.OrdinalIgnoreCase))
+                    return string.IsNullOrWhiteSpace(db.Interface[i].StartValue) ? null : db.Interface[i].StartValue.Trim().ToUpperInvariant();
+            return null;
         }
 
         static void Add(List<Finding> found, OfflineItem item, string where, string called, string instance, string pin, bool value, string through, bool inverted) =>

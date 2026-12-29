@@ -70,10 +70,12 @@ namespace TiaMcpBridge.Offline
                 Why = "A safety interlock fixed to TRUE never stops the machine. Check each one with the person responsible for safety." });
             groups.Add(new Group { Head = "interlock, release, enable or bypass inputs wired to TRUE or FALSE: " + Number(others.Count), Rows = others, Room = 5, See = "what='interlocks'",
                 Why = "An interlock fixed to TRUE never blocks. Check that this is on purpose." });
-            var open = inputs.Where(x => x.Text == null).ToList();
+            var open = inputs.Where(x => x.Text == null && !x.Own).ToList();
+            var quiet = open.Count(x => x.LeftOut);
             var openRows = open.Where(x => x.OpenToCheck).Select(x => x.Block.Name + (x.Block.IsSafety ? " (safety)" : "") + ", " + x.OpenText).ToList();
             groups.Add(new Group { Head = "interlock, release, enable or bypass inputs not wired, though most calls wire them or they keep TRUE: " + Number(openRows.Count) +
-                                          (open.Count > openRows.Count ? " (" + (open.Count - openRows.Count) + " more left open). offline_check what='interlocks' lists them." : ""), Rows = openRows, Room = 5, See = "what='interlocks'",
+                                          (open.Count > openRows.Count ? " (" + (open.Count - openRows.Count) + " more left open" + (quiet > 0 ? "; " + quiet + " of them not named because the calls that wire the input do not change it, as far as the export shows: an HMI or another PLC can" : "") +
+                                           "). offline_check what='interlocks' lists them." : ""), Rows = openRows, Room = 5, See = "what='interlocks'",
                 Why = "An input nobody wired keeps its start value. Check that this is on purpose." });
 
             // the last write wins: a real fault on a machine

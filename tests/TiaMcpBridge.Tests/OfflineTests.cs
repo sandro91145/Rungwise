@@ -2346,6 +2346,93 @@ namespace TiaMcpBridge.Tests
             }, all.Skip(at + 1).Take(2));
         }
 
+        /// <summary>
+        /// Item 38: on a real PLC 23 of 26 calls wire an input only to the same member of their own instance DB, which nothing writes. The three open ones were reported, though all 26 behave alike.
+        /// Each case: how the two other calls wire Release, what is in the third's DB, and what is said about the third, whose Release is open.
+        /// </summary>
+        [Theory]
+        [InlineData("own", "", "left out")]                              // the same as open
+        [InlineData("own", "TRUE", "keeps TRUE; 2 more wire it to what it keeps anyway")]      // nobody changes it, but it never blocks
+        [InlineData("own", "written", "keeps FALSE; 2 of its 3 calls wire it (2 through the instance DB, which the program writes)")]
+        [InlineData("own", "block writes", "Lock_Box, network 1 writes it in the instance DB; 2 of its 3 calls wire it (2 through the instance DB, which the program writes)")]
+        [InlineData("own", "open written", "Writer, network 1 writes it in the instance DB; 2 more wire it to what it keeps anyway", false)]
+        [InlineData("own", "no DBs", "keeps FALSE; 2 of its 3 calls wire it")]                  // not known whether they differ: said
+        [InlineData("own inverted", "", "keeps FALSE; 2 of its 3 calls wire it")]
+        [InlineData("another's", "", "keeps FALSE; 2 of its 3 calls wire it")]
+        [InlineData("FALSE", "", "left out")]                            // a constant equal to the start value
+        [InlineData("TRUE", "", "keeps FALSE; 2 of its 3 calls wire it")]
+        [InlineData("tag", "", "keeps FALSE; 2 of its 3 calls wire it")]
+        [InlineData("own", "safety", "keeps FALSE; 2 of its 3 calls wire it")]                  // never taken out
+        [InlineData("own", "multi", "left out")]
+        [InlineData("own", "multi, no DBs", "keeps FALSE; 2 of its 3 calls wire it")]
+        [InlineData("own", "multi, written", "keeps FALSE; 2 of its 3 calls wire it (2 through the instance DB, which the program writes)")]
+        public void An_open_input_is_worth_a_look_only_when_the_other_calls_can_differ(string others, string how, string said, bool listed = true)
+        {
+            var export = CopyFixture();
+            var blocks = Path.Combine(export, "PLC_Line_A", "Program blocks");
+            bool multi = how.StartsWith("multi"), safety = how == "safety";
+            var language = safety ? "F_FBD" : "FBD";
+            const string V5 = "http://www.siemens.com/automation/Openness/SW/Interface/v5";
+            void Block(string name, string type, string lang, string attributes, string networks) => File.WriteAllText(Path.Combine(blocks, name + ".xml"),
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?><Document><Engineering version=\"V20\" /><SW.Blocks." + type + " ID=\"0\"><AttributeList>" + attributes + "<Name>" + name +
+                "</Name><Number>430</Number><ProgrammingLanguage>" + lang + "</ProgrammingLanguage></AttributeList><ObjectList>" + networks + "</ObjectList></SW.Blocks." + type + "></Document>");
+            string Network(string parts, string wires) =>
+                "<SW.Blocks.CompileUnit ID=\"1\" CompositionName=\"CompileUnits\"><AttributeList><NetworkSource><FlgNet xmlns=\"http://www.siemens.com/automation/Openness/SW/NetworkSource/FlgNet/v4\">" +
+                "<Parts>" + parts + "</Parts><Wires>" + wires + "</Wires></FlgNet></NetworkSource><ProgrammingLanguage>" + language + "</ProgrammingLanguage></AttributeList></SW.Blocks.CompileUnit>";
+            string Sections(string section, string members) => "<Interface><Sections xmlns=\"" + V5 + "\"><Section Name=\"" + section + "\">" + members + "</Section></Sections></Interface>";
+            string Release(string start = "") => "<Member Name=\"Release\" Datatype=\"Bool\">" + (start == "" ? "" : "<StartValue>" + start + "</StartValue>") + "</Member>";
+            string Symbol(int uid, bool local, params string[] path) => "<Access Scope=\"" + (local ? "LocalVariable" : "GlobalVariable") + "\" UId=\"" + uid + "\"><Symbol>" + string.Concat(path.Select(c => "<Component Name=\"" + c + "\" />")) + "</Symbol></Access>";
+            string Coil(bool local, params string[] path) => Network(Symbol(21, local, path) + "<Part Name=\"Coil\" UId=\"22\" />",
+                "<Wire UId=\"31\"><Powerrail /><NameCon UId=\"22\" Name=\"in\" /></Wire><Wire UId=\"32\"><IdentCon UId=\"21\" /><NameCon UId=\"22\" Name=\"operand\" /></Wire>");
+            string Lock(string instance, string wiring)
+            {
+                var call = "<Call UId=\"50\"><CallInfo Name=\"Lock_Box\" BlockType=\"FB\"><Instance Scope=\"" + (multi ? "LocalVariable" : "GlobalVariable") + "\" UId=\"51\"><Component Name=\"" + instance +
+                           "\" /></Instance><Parameter Name=\"Release\" Section=\"Input\" Type=\"Bool\" /></CallInfo>" + (wiring == "own inverted" ? "<Negated Name=\"Release\" />" : "") + "</Call>";
+                if (wiring == "open") return Network(call, "<Wire UId=\"60\"><OpenCon UId=\"61\" /><NameCon UId=\"50\" Name=\"Release\" /></Wire>");
+                var from = wiring.StartsWith("own") ? Symbol(21, multi, instance, "Release") : wiring == "another's" ? Symbol(21, multi, "Other_DB", "Release") : wiring == "tag" ? Symbol(21, false, "Door_Closed")
+                         : "<Access Scope=\"LiteralConstant\" UId=\"21\"><Constant><ConstantType>Bool</ConstantType><ConstantValue>" + wiring + "</ConstantValue></Constant></Access>";
+                return Network(from + call, "<Wire UId=\"60\"><IdentCon UId=\"21\" /><NameCon UId=\"50\" Name=\"Release\" /></Wire>");
+            }
+            Block("Lock_Box", "FB", language, Sections("Input", Release(how == "TRUE" ? "true" : "")), how == "block writes" ? Coil(true, "Release") : "");
+            var calls = Lock("Lock_1", others) + Lock("Lock_2", others) + Lock("Lock_3", "open");
+            string Inside(string name) => "<Member Name=\"" + name + "\" Datatype=\"&quot;Lock_Box&quot;\"><Sections><Section Name=\"Input\">" + Release() + "</Section></Sections></Member>";
+            Block("Locks", multi ? "FB" : "FC", language, multi ? Sections("Static", Inside("Lock_1") + Inside("Lock_2") + Inside("Lock_3")) : "", calls);
+            void Db(string name, string of, string sections) => Block(name, "InstanceDB", "DB", "<InstanceOfName>" + of + "</InstanceOfName>" + sections, "");
+            if (multi && how != "multi, no DBs") Db("Locks_DB", "Locks", Sections("Static", Inside("Lock_1") + Inside("Lock_2") + Inside("Lock_3")));
+            if (!multi && how != "no DBs") foreach (var db in new[] { "Lock_1", "Lock_2", "Lock_3" }) Db(db, "Lock_Box", Sections("Input", Release()));
+            var written = how == "written" ? Coil(false, "Lock_1", "Release") + Coil(false, "Lock_2", "Release") : how == "open written" ? Coil(false, "Lock_3", "Release")
+                        : how == "multi, written" ? Coil(false, "Locks_DB", "Lock_1", "Release") + Coil(false, "Locks_DB", "Lock_2", "Release") : "";
+            if (written != "") Block("Writer", "FC", language, "", written);
+
+            Call("offline_open", new JsonObject { ["folder"] = export });
+            var all = Call("offline_check", new JsonObject { ["what"] = "all" })["most_important_first"]!.AsArray().Select(l => l!.GetValue<string>()).ToList();
+            var line = all.SingleOrDefault(l => l.Contains("Lock_Box") && l.Contains("the input Release is not wired"));
+            var head = all.Single(l => l.StartsWith("interlock, release, enable or bypass inputs not wired"));
+            var interlocks = Call("offline_check", new JsonObject { ["what"] = "interlocks" });
+            var open = interlocks["left_open"]!.AsArray().Select(l => l!.GetValue<string>()).Single(l => l.StartsWith("Lock_Box: Release"));
+            if (said == "left out")
+            {
+                Assert.Null(line);
+                // still counted, with the reason, and once per block in the full list
+                Assert.Contains("1 of them not named because the calls that wire the input do not change it, as far as the export shows: an HMI or another PLC can", head);
+                Assert.Equal("Lock_Box: Release not wired in 1 call" + (others == "own" ? " and wired only to its own instance DB in 2 calls, keeps FALSE" : ", keeps FALSE; wired to a constant equal to that in 2") + " (Locks)", open);
+                Assert.Contains("an HMI or another PLC can", interlocks["same_as_open_note"]!.GetValue<string>());
+                return;
+            }
+            Assert.DoesNotContain("not named because", listed ? head : "");
+            if (!listed) { Assert.Null(line); Assert.Contains("Writer, network 1 writes it in the instance DB", open); return; }
+            Assert.EndsWith("the input Release is not wired, " + said, line);
+        }
+
+        /// <summary>What the network says about the input stands beside the finding.</summary>
+        [Fact]
+        public void The_comment_that_names_an_open_input_is_shown()
+        {
+            var net = new TiaMcpBridge.Viewer.Network { Title = "Gate 3", Comment = "Lock of the gate\nRelease: only from the robot, else open\nReleased is another word" };
+            Assert.Equal("Release: only from the robot, else open", TiaMcpBridge.Offline.OfflineInterlocks.Says(net, "Release"));
+            Assert.Null(TiaMcpBridge.Offline.OfflineInterlocks.Says(net, "Enable"));
+        }
+
         [Fact]
         public void A_limit_shows_the_comment_of_what_it_is_compared_with()
         {
