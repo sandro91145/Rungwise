@@ -183,7 +183,7 @@ details.fin[open] summary::before{content:"▾ "}
 {
 /* ===== DATA: edit here when items finish. An item: [text, who ("vm" | "you"), done day or ""] ===== */
 const ASOF="29 Dec, 02:42 UTC · work now in Rungwise";
-const FIGS=[["863","tests passing"],["432","backlog items done"],["21","open for the VM"],["2","of your tasks holds up 1.0"],["864","commits since v0.14.2"]];
+const FIGS=[["863","tests passing"],["433","backlog items done"],["21","open for the VM"],["2","of your tasks holds up 1.0"],["865","commits since v0.14.2"]];
 const DAYS=[["4 Dec",48],["5 Dec",3],["6 Dec",17],["7 Dec",139],["8 Dec",23],["9 Dec",7],["10 Dec",73],["13 Dec",3],["14 Dec",95],["17 Dec",55],["18 Dec",92],["19 Dec",13],["20 Dec",21],["21 Dec",27],["22 Dec",13],["23 Dec",13],["24 Dec",16],["28 Dec",16],["29 Dec",2]];
 const OPEN=1;
 const COLS=[
@@ -203,7 +203,6 @@ const COLS=[
 /* Your list: the open items under "Needs the owner" in docs/BACKLOG.md, in plain words.
    [what to do, how long, group, what it unlocks for the VM ("" when nothing)] */
 const YOU=[
- ["Claude Desktop on the VM starts two bridges, one of them old: run the newest build, Setup, Uninstall","5 min","2",""],
 ];
 const YOU_GROUPS={"1":"On the VM: unblocks the VM's work","2":"Short tests with the newest build (C:\\TIA-MCP-builds, the newest folder)","3":"Decisions"};
 /* VM items that cannot finish before one of yours */
@@ -233,7 +232,7 @@ const clean=t=>esc(t.replace(/ \(new\)$/,''));
 const li=(t,where,you)=>`<li class="${you?'you':''}"><span class="box"></span><span class="txt">${you?`<b>${clean(t)}</b>`:clean(t)}</span><span class="where">${where}</span></li>`;
 document.getElementById('now').innerHTML=
  `<div class="card you"><h2>Your list (${YOU.length})</h2><div class="sub">Everything that waits on you. Nothing else on this page is yours.</div>`+
- Object.keys(YOU_GROUPS).map(k=>{const items=YOU.filter(y=>y[2]===k);return items.length?`<h3 class="yg">${esc(YOU_GROUPS[k])}</h3><ul>${items.map(y=>`<li class="you"><span class="box"></span><span class="txt"><b>${esc(y[0])}</b>${y[3]?`<span class="unl">lets the VM: ${esc(y[3])}</span>`:''}</span><span class="where">${esc(y[1])}</span></li>`).join('')}</ul>`:''}).join('')+`</div>`+
+ Object.keys(YOU_GROUPS).map(k=>{const items=YOU.filter(y=>y[2]===k);return items.length?`<h3 class="yg">${esc(YOU_GROUPS[k])}</h3><ul>${items.map(y=>`<li class="you"><span class="box"></span><span class="txt"><b>${esc(y[0])}</b>${y[3]?`<span class="unl">lets the VM: ${esc(y[3])}</span>`:''}</span><span class="where">${esc(y[1])}</span></li>`).join('')}</ul>`:''}).join('')+(YOU.length?'':'<div class="none">Nothing right now. Next: a yes to the new release candidate, then two weeks of daily use.</div>')+`</div>`+
  `<div class="card"><h2>The VM's open list (${openVm.length})</h2><div class="sub">Worked through in order; it finishes several an hour</div><ul>${openVm.map(([t,g])=>li(t,(WAITS.find(w=>w[0]===t.replace(/ \(new\)$/,''))||['',''])[1],0)).join('')||'<div class="none">Nothing</div>'}</ul></div>`;
 FIGS.forEach(f=>{if(f[1]==='open for the VM')f[0]=String(openVm.length);if(f[1].startsWith('of your tasks'))f[0]=String(YOU.length)});
 FIGS.forEach(f=>{if(f[1].startsWith('of your tasks'))f[1]='waiting on you'});
