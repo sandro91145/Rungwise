@@ -314,7 +314,7 @@ namespace TiaMcpBridge.Offline
                     var whole = words.Brief.Say(needs, operands);
                     text = Shorten(whole, out var cut);
                     if (cut) sheet.CutConditions++;
-                    sheet.Words.When[transition] = (InLines(whole, out var cutDrawn), false);
+                    sheet.Words.When[transition] = (InBoxes(whole, out var cutDrawn), false);
                     if (cutDrawn) sheet.CutDrawn.Add(transition);
                 }
                 else sheet.Words.When[transition] = (Viewer.ConditionPart.One(text), needs == "FALSE" || needs == "(open)");
@@ -435,55 +435,78 @@ namespace TiaMcpBridge.Offline
         /// </summary>
         internal static string Shorten(string text, out bool cut)
         {
-            var said = Shorten(text, Shown, out cut, out var left);
-            return said + (left == 0 ? "" : ", + " + left + " more");
-        }
-
-        const int Drawn = 4;
-
-        /// <summary>For the drawing (item 66): the same rule with at most four signals, taken apart into one part for each. AND binds before OR, so an AND between ORs is a group of its own.</summary>
-        internal static List<Viewer.ConditionPart> InLines(string text, out bool cut)
-        {
-            List<Viewer.ConditionPart> Parts(string whole)
-            {
-                var (op, terms) = Split(whole);
-                return (terms ?? new List<string> { whole }).Select((term, i) =>
-                {
-                    var not = term.StartsWith("NOT ", StringComparison.Ordinal);
-                    var inner = Bare(not ? term.Substring(4) : term);
-                    var part = new Viewer.ConditionPart { Op = (i == 0 ? "" : op) + (not ? (i == 0 ? "NOT" : " NOT") : "") };
-                    if (Split(inner).op != null || inner.StartsWith("NOT ", StringComparison.Ordinal)) part.Group = Parts(inner); else part.Text = inner;
-                    return part;
-                }).ToList();
-            }
-            var parts = Parts(Shorten(text, Drawn, out cut, out var left));
-            if (left > 0) parts.Add(new Viewer.ConditionPart { Text = "+ " + left + " more", More = true });
-            return parts;
-        }
-
-        static string Shorten(string text, int most, out bool cut, out int left)
-        {
             cut = false;
-            left = 0;
             var all = Signals(text);
-            if (all <= most) return text;
+            if (all <= Shown) return text;
             var (op, terms) = Split(text);
             if (op == null) { var group = Group(text); cut = group != text; return group; }
             cut = true;
             if (op != "AND") return Counted(op, terms);
             var said = new List<string>();
-            var used = 0;
-            left = all;
+            int used = 0, left = all;
             foreach (var term in terms)
             {
-                if (used >= most) break;
+                if (used >= Shown) break;
                 var n = Signals(term);
-                var whole = used + n <= most;
+                var whole = used + n <= Shown;
                 said.Add(whole ? term : Group(term));
                 used += whole ? n : 1;
                 left -= n;
             }
-            return string.Join(" AND ", said);
+            return string.Join(" AND ", said) + (left == 0 ? "" : ", + " + left + " more");
+        }
+
+        const int Drawn = 8;
+
+        /// <summary>
+        /// For the drawing (item 67): the condition as FBD boxes, at most a box in a box; what is deeper is counted in words. At most eight signals: each part of the outer box
+        /// gets one line, then the groups fill up in turn. What a box does not show it says itself, so nobody takes the shown ones of an OR for all.
+        /// </summary>
+        internal static Viewer.ConditionPart InBoxes(string text, out bool cut)
+        {
+            var counted = new HashSet<Viewer.ConditionPart>();
+            var sizes = new Dictionary<Viewer.ConditionPart, int>();
+            string Said(string op, int parts, int signals) => op == "&" ? "all of " + signals + " signals" : op == "X" ? "an odd number of " + parts + " conditions" : "one of " + parts + " conditions" + (signals > parts ? " with " + signals + " signals" : "");
+            Viewer.ConditionPart Tree(string term, int depth)
+            {
+                var part = new Viewer.ConditionPart();
+                sizes[part] = Signals(term);
+                while (true)
+                {
+                    var inner = Bare(term);
+                    if (Split(inner).op == null && inner.StartsWith("NOT ", StringComparison.Ordinal)) { part.Not = !part.Not; inner = inner.Substring(4).Trim(); }
+                    if (inner == term) break;
+                    term = inner;
+                }
+                var (op, terms) = Split(term);
+                if (op == null) { part.Text = term; return part; }
+                IEnumerable<string> Flat(string t) { var (o, inner) = Split(Bare(t)); return o == op && op != "XOR" ? inner.SelectMany(Flat) : new[] { t }; }     // a AND (b AND c) is one box
+                terms = terms.SelectMany(Flat).ToList();
+                var box = op == "AND" ? "&" : op == "OR" ? "≥1" : "X";
+                if (depth > 2) { counted.Add(part); part.Text = Said(box, terms.Count, sizes[part]); return part; }
+                part.Box = box;
+                part.Parts = terms.Select(t => Tree(t, depth + 1)).ToList();
+                if (depth == 2 && part.Parts.All(counted.Contains)) { counted.Add(part); part.Text = Said(box, part.Parts.Count, sizes[part]); part.Box = null; part.Parts.Clear(); }      // "all of 2 signals" six times says less than one line
+                return part;
+            }
+            var root = Tree(text, 1);
+            var lines = root.Parts.Select(p => Math.Max(1, p.Parts.Count)).ToList();
+            cut = counted.Count > 0 || lines.Sum() > Drawn;
+            if (lines.Sum() <= Drawn) return root;
+            var given = lines.Select((_, i) => i < Drawn ? 1 : 0).ToList();
+            for (var left = Drawn - given.Sum(); left > 0;)
+                for (var i = 0; i < given.Count && left > 0; i++) if (given[i] > 0 && given[i] < lines[i]) { given[i]++; left--; }
+            root.More = root.Parts.Skip(Drawn).Sum(p => sizes[p]);
+            root.Parts = root.Parts.Take(Drawn).ToList();
+            for (var i = 0; i < root.Parts.Count; i++)
+            {
+                var p = root.Parts[i];
+                if (p.Box == null || given[i] >= p.Parts.Count) continue;
+                if (given[i] == 1) { p.Text = Said(p.Box, p.Parts.Count, sizes[p]); p.Box = null; p.Parts.Clear(); continue; }      // one signal of a group says nothing: the group in words
+                p.More = p.Parts.Skip(given[i]).Sum(x => sizes[x]);
+                p.Parts = p.Parts.Take(given[i]).ToList();
+            }
+            return root;
         }
 
         /// <summary>"NOT (a OR b OR c OR d)" as "NOT (one of 4 conditions)".</summary>

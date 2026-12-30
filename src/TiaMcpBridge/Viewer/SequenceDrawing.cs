@@ -11,18 +11,21 @@ namespace TiaMcpBridge.Viewer
     {
         /// <summary>By "S7": its actions, one line each; the last one may say how many are not shown.</summary>
         public readonly Dictionary<string, List<string>> Does = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        /// <summary>By "T7": the condition, one signal each; a fault is one text.</summary>
-        public readonly Dictionary<string, (List<ConditionPart> parts, bool fault)> When = new Dictionary<string, (List<ConditionPart>, bool)>(StringComparer.Ordinal);
+        /// <summary>By "T7": the condition; a fault is one text.</summary>
+        public readonly Dictionary<string, (ConditionPart part, bool fault)> When = new Dictionary<string, (ConditionPart, bool)>(StringComparer.Ordinal);
     }
 
-    /// <summary>A signal of a condition, or a group in brackets, with the operator in front of it (item 66): "", "NOT", "AND", "AND NOT", "OR" ...</summary>
+    /// <summary>A signal of a condition, or a box with what it needs (item 67). Not: turned round.</summary>
     internal sealed class ConditionPart
     {
-        public string Op = "", Text;
-        public List<ConditionPart> Group;
-        /// <summary>"+ 2 more": no signal, it stands below the operators.</summary>
-        public bool More;
-        public static List<ConditionPart> One(string text) => new List<ConditionPart> { new ConditionPart { Text = text } };
+        /// <summary>"&amp;", "≥1", "X"; null for one signal (or what is said in words).</summary>
+        public string Box;
+        public string Text;
+        public bool Not;
+        public List<ConditionPart> Parts = new List<ConditionPart>();
+        /// <summary>Signals of this box that are not shown.</summary>
+        public int More;
+        public static ConditionPart One(string text) => new ConditionPart { Text = text };
     }
 
     /// <summary>
@@ -247,39 +250,68 @@ namespace TiaMcpBridge.Viewer
 
         float StepH(string key, Style st) => StepName(key, st, out var beside) is var name && (beside || name.Count == 0) ? 38 : 30 + name.Count * st.Line;
 
-        /// <summary>The lines of a condition, each with its pieces and where they begin: the operators in a column, the signals exactly below each other.</summary>
-        (List<List<(float x, string text, string css)>> lines, bool fault) When(string key, Style st)
+        /// <summary>A condition as FBD boxes, the other way round than in the editor: the box stands at the transition and its signals to the right of it, so the names stand below each other.</summary>
+        sealed class Fbd
         {
-            var (parts, fault) = words.When.TryGetValue(key, out var w) ? w : (new List<ConditionPart>(), false);
-            return (Lay(parts, 0, st.W - st.Text - 8 - (fault ? 20 : 0), st.Font, ""), fault);
+            public readonly List<(string kind, float x, float y, float x2, float y2, string text)> Pieces = new List<(string, float, float, float, float, string)>();
+            public float Height, Left;
+            public bool Boxed;
         }
 
-        static List<List<(float x, string text, string css)>> Lay(List<ConditionPart> parts, float x, float width, float size, string close)
+        Fbd When(string key, Style st, out bool fault)
         {
-            var lines = new List<List<(float x, string text, string css)>>();
-            var column = parts.Where(p => p.Op.Length > 0).Select(p => Width(p.Op, size, false) + 7).DefaultIfEmpty(0).Max();
-            // a word that would be broken in the middle: then each operator has a line of its own and the signals the width beside it
-            var word = parts.Where(p => p.Text != null && !p.More).SelectMany(p => System.Text.RegularExpressions.Regex.Split(p.Text, @"\s+|(?<=[_.\-/),])")).Select(t => Width(t, size, true)).DefaultIfEmpty(0).Max();
-            var apart = column > 14 && width - x - column < word;
-            if (apart) column = 14;
-            for (var i = 0; i < parts.Count; i++)
+            var (part, bad) = words.When.TryGetValue(key, out var w) ? w : (ConditionPart.One(""), false);
+            fault = bad;
+            var d = new Fbd();
+            float boxW = st.Font < 13 ? 20 : 30, wire = st.Font < 13 ? 11 : 14, right = st.W - 8, y = 0;
+            void Signal(string text, float x)
             {
-                var p = parts[i];
-                var end = i == parts.Count - 1 ? close : "";                                   // the bracket closes behind the last signal of the group
-                var at = p.More ? x : x + column;
-                List<List<(float x, string text, string css)>> own;
-                if (p.Group != null)
-                {
-                    own = Lay(p.Group, at + Width("(", size, true) + 2, width, size, ")" + end);
-                    // directly in front of the first signal; in front of its NOT when it has one, as NOT ( is something else
-                    own[0].Insert(0, (own[0][0].css == "c" || own[0][0].text == "(" ? own[0][0].x - Width("(", size, true) - 1 : at, "(", "o"));
-                }
-                else own = Wrap(p.Text + end, size, true, Math.Max(40, width - at)).Select(t => new List<(float x, string text, string css)> { (at, t, "c") }).ToList();
-                if (p.Op.Length > 0 && apart) own.Insert(0, new List<(float x, string text, string css)> { (x, p.Op, "o") });
-                else if (p.Op.Length > 0 && own.Count > 0) own[0].Insert(0, (x, p.Op, "o"));
-                lines.AddRange(own);
+                foreach (var t in Wrap(text, st.Font, true, Math.Max(40, right - x))) { y += st.Line; d.Pieces.Add(("text", x, y - 3, 0, 0, t)); }
             }
-            return lines;
+            void Wire(float x, float at, float to, bool not)
+            {
+                if (not) d.Pieces.Add(("not", x + 3.5f, at, 0, 0, null));
+                d.Pieces.Add(("wire", x + (not ? 7 : 0), at, to, at, null));
+            }
+            void Box(ConditionPart p, float x)
+            {
+                float top = y, inside = x + boxW;
+                foreach (var c in p.Parts)
+                {
+                    var from = y;
+                    if (c.Box != null)
+                    {
+                        Box(c, inside + wire);
+                        Wire(inside, (from + y) / 2, inside + wire, c.Not);
+                        continue;
+                    }
+                    Wire(inside, y + st.Line - 7, inside + wire, c.Not);
+                    Signal(c.Text, inside + wire + 5);
+                    y += 3;
+                }
+                if (p.More > 0)
+                {
+                    y += st.Line;
+                    foreach (var t in Wrap("+ " + p.More + (p.More == 1 ? " more signal" : " more signals"), st.Font, false, Math.Max(40, right - inside - wire - 5))) { d.Pieces.Add(("more", inside + wire + 5, y - 3, 0, 0, t)); y += st.Line; }
+                    y += 3 - st.Line;
+                }
+                d.Pieces.Add(("box", x, top + 1, x + boxW, y - 1, p.Box));
+            }
+            if (part.Box != null)
+            {
+                d.Boxed = true;
+                d.Left = st.Text + 4;
+                Box(part, d.Left);
+                if (part.Not) d.Pieces.Add(("not", d.Left - 3.5f, y / 2, 0, 0, null));
+                d.Pieces.Add(("wire", st.Axis + 14, y / 2, d.Left - (part.Not ? 7 : 0), y / 2, null));
+            }
+            else
+            {
+                if (part.Not) { Wire(st.Axis + 14, st.Line / 2, st.Axis + 25, true); d.Boxed = true; }
+                Signal(part.Text, part.Not ? st.Text + 8 : st.Text + (fault ? 20 : 0));
+            }
+            d.Height = y;
+            return d;
         }
 
         float Height(Node n, Style st)
@@ -287,7 +319,7 @@ namespace TiaMcpBridge.Viewer
             switch (n.Kind)
             {
                 case Kind.Step: { var does = Doing(n.Key, st); return Math.Max(StepH(n.Key, st), ActionsH(does, st)); }
-                case Kind.Transition: return Math.Max(34, When(n.Key, st).lines.Count * st.Line + 12);
+                case Kind.Transition: return Math.Max(34, When(n.Key, st, out _).Height + 12);
                 case Kind.Goto: return Math.Max(24, 8 + Wrap(GotoText(n, true), st.Font, false, st.W - st.Text - 8).Count * st.Line);
                 case Kind.End: return 24;
                 case Kind.Fault: return Math.Max(24, 8 + Wrap(n.Text, st.Font, true, st.W - st.Text - 28).Count * st.Line);
@@ -310,6 +342,8 @@ namespace TiaMcpBridge.Viewer
         /// <summary>What names a page is written when all pages are known.</summary>
         readonly List<Action> last = new List<Action>();
         StringBuilder svg;
+        /// <summary>Whether a box or a circle was drawn, and an X: then the first page explains them.</summary>
+        bool signs, odd;
         int page;
         float y;
 
@@ -391,6 +425,7 @@ namespace TiaMcpBridge.Viewer
                 d.svg = d.pages[i];
                 var of = "page " + (firstPage + i);
                 d.Text(PageW - 3 - Width(of, 11, false), d.heights[i] - 4, of, 11, false, "m");
+                if (i == 0 && d.signs) d.Text(2, d.heights[i] - 4, "&: all of these signals are needed.  ≥1: one of them is enough.  " + (d.odd ? "X: an odd number of them.  " : "") + "Small circle: NOT.", 11, false, "m");
                 if (i > 0) d.Text(2, 12, Wrap(title, 11, false, PageW - 20)[0], 11, false, "m");
             }
             return d.pages.Select((p, i) => (p.ToString(), d.heights[i])).ToList();
@@ -546,15 +581,28 @@ namespace TiaMcpBridge.Viewer
                 case Kind.Transition:
                 {
                     pageOf[n.Key] = page;
-                    var (lines, fault) = When(n.Key, st);
+                    var drawn = When(n.Key, st, out var fault);
                     var mid = at + h / 2;
                     Line(axis, at, axis, mid);
                     Line(axis, mid, axis, at + h);
                     svg.Append("<path id=\"" + prefix + n.Key + "\" class=\"t\" d=\"M" + N(axis - 14) + " " + N(mid) + "H" + N(axis + 14) + "\"/>");
                     Text(axis - 17 - Width(n.Key, 10, false), mid + 3.5f, n.Key, 10, false, "m");
-                    var line = mid - lines.Count * st.Line / 2;
                     if (fault) Bang(x + st.Text + 7, mid);
-                    foreach (var pieces in lines) { line += st.Line; foreach (var (px, t, css) in pieces) Text(x + st.Text + (fault ? 20 : 0) + px, line - 4, t, st.Font, css == "c" || t == "(", css); }
+                    var top = mid - drawn.Height / 2;
+                    signs |= drawn.Boxed;
+                    foreach (var p in drawn.Pieces)
+                        switch (p.kind)
+                        {
+                            case "text": Text(x + p.x, top + p.y, p.text, st.Font, true, "c"); break;
+                            case "more": Text(x + p.x, top + p.y, p.text, st.Font, false, "m"); break;
+                            case "wire": Line(x + p.x, top + p.y, x + p.x2, top + p.y2, "f"); break;
+                            case "not": svg.Append("<circle class=\"n\" cx=\"" + N(x + p.x) + "\" cy=\"" + N(top + p.y) + "\" r=\"3.5\"/>"); break;
+                            default:
+                                odd |= p.text == "X";
+                                Rect(x + p.x, top + p.y, p.x2 - p.x, p.y2 - p.y, "b");
+                                Text(x + (p.x + p.x2 - Width(p.text == "≥1" ? "=1" : p.text, 12, true)) / 2, top + p.y + 13, p.text, 12, true, "o");
+                                break;
+                        }
                     break;
                 }
                 case Kind.Goto:
@@ -713,7 +761,7 @@ namespace TiaMcpBridge.Viewer
         {
             var b = new StringBuilder("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>" + Escape(title) + "</title><style>" +
                 "body{margin:0;background:#dfe3e6}svg{display:block;box-sizing:content-box;width:186mm;height:271.5mm;margin:6mm auto;padding:12mm;background:#fff}" +
-                "text{font-family:Arial,'Liberation Sans',Helvetica,sans-serif;font-kerning:none;fill:#111}.m{fill:#4a545b}.c{fill:#0b4d30}.o{fill:#111}a:hover .m{text-decoration:underline}" +
+                "text{font-family:Arial,'Liberation Sans',Helvetica,sans-serif;font-kerning:none;fill:#111}.m{fill:#4a545b}.c{fill:#0b4d30}.o{fill:#111}.b{fill:#f3f6f4;stroke:#0b4d30;stroke-width:1.4}.f{stroke:#0b4d30;stroke-width:1.4}.n{fill:#fff;stroke:#111;stroke-width:1.4}a:hover .m{text-decoration:underline}" +
                 "path{fill:none;stroke:#111;stroke-width:1.5}.t{stroke-width:4;stroke:#0b4d30}.e{stroke-width:3}.r{stroke:#b4bcc1;stroke-width:.8}.r2{stroke-width:1}" +
                 "rect{fill:#fff;stroke:#111}.s{fill:#e6efe9;stroke-width:1.6}.i{fill:none;stroke-width:1}.a{stroke:#6d7a82}.x{fill:#fff;font-weight:700;font-size:12px;text-anchor:middle}g:target .s{stroke-width:4}" +
                 "@page{size:A4;margin:12mm}@media print{body{background:#fff}svg{margin:0;padding:0;break-after:page}svg:last-of-type{break-after:auto}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style></head><body>\n");

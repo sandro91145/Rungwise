@@ -181,21 +181,29 @@ namespace TiaMcpBridge.Tests
         [Theory]
         [InlineData("\"a\"", "\"a\"")]
         [InlineData("NOT \"a\"", "NOT \"a\"")]
-        [InlineData("\"a\" AND NOT \"b\" AND \"c\" AND \"d\"", "\"a\" | AND NOT \"b\" | AND \"c\" | AND \"d\"")]
-        [InlineData("\"a\" AND NOT \"b\" AND \"c\" AND \"d\" AND \"e\" AND \"f\"", "\"a\" | AND NOT \"b\" | AND \"c\" | AND \"d\" | + 2 more")]
-        [InlineData("\"a\" OR \"b\"", "\"a\" | OR \"b\"")]
-        [InlineData("\"a\" AND \"b\" OR \"c\"", "[\"a\" | AND \"b\"] | OR \"c\"")]                                     // AND binds before OR: seen, not to be known
-        [InlineData("\"a\" AND (\"b\" OR NOT \"c\")", "\"a\" | AND [\"b\" | OR NOT \"c\"]")]
-        [InlineData("NOT (\"a\" OR \"b\") AND \"c\"", "NOT [\"a\" | OR \"b\"] | AND \"c\"")]
-        [InlineData("(NOT \"a\" OR \"b\") AND \"c\"", "[NOT \"a\" | OR \"b\"] | AND \"c\"")]
-        [InlineData("\"a\" AND (\"b\" OR \"c\" OR \"d\" OR \"e\")", "\"a\" | AND one of 4 conditions")]
-        [InlineData("\"a\" OR \"b\" OR \"c\" OR \"d\" OR \"e\"", "one of 5 conditions")]
-        [InlineData("“x AND (y” >= 5 AND \"b\"", "“x AND (y” >= 5 | AND \"b\"")]
-        public void In_the_drawing_each_signal_of_a_condition_has_its_own_line(string whole, string lines)
+        [InlineData("NOT (NOT \"a\")", "\"a\"")]
+        [InlineData("\"a\" AND NOT \"b\" AND \"c\"", "&[\"a\", NOT \"b\", \"c\"]")]
+        [InlineData("\"a\" OR \"b\"", "≥1[\"a\", \"b\"]")]
+        [InlineData("\"a\" XOR \"b\"", "X[\"a\", \"b\"]")]
+        [InlineData("\"a\" AND \"b\" OR \"c\"", "≥1[&[\"a\", \"b\"], \"c\"]")]
+        [InlineData("\"a\" AND (\"b\" OR NOT \"c\")", "&[\"a\", ≥1[\"b\", NOT \"c\"]]")]
+        [InlineData("NOT (\"a\" OR \"b\") AND \"c\"", "&[NOT ≥1[\"a\", \"b\"], \"c\"]")]
+        [InlineData("NOT (\"a\" AND \"b\")", "NOT &[\"a\", \"b\"]")]
+        [InlineData("\"a\" AND (\"b\" AND (\"c\" AND \"d\"))", "&[\"a\", \"b\", \"c\", \"d\"]")]
+        [InlineData("\"a\" AND NOT (\"b\" AND \"c\")", "&[\"a\", NOT &[\"b\", \"c\"]]")]
+        [InlineData("\"a\" AND (\"b\" OR (\"c\" AND \"d\"))", "&[\"a\", ≥1[\"b\", all of 2 signals]]")]
+        [InlineData("\"a\" AND (\"b\" OR NOT (\"c\" OR \"d\" AND \"e\"))", "&[\"a\", ≥1[\"b\", NOT one of 2 conditions with 3 signals]]")]
+        [InlineData("\"s1\" AND \"s2\" AND \"s3\" AND \"s4\" AND \"s5\" AND \"s6\" AND \"s7\" AND \"s8\" AND \"s9\" AND \"s10\"", "&[\"s1\", \"s2\", \"s3\", \"s4\", \"s5\", \"s6\", \"s7\", \"s8\", + 2]")]
+        [InlineData("\"s1\" OR \"s2\" OR \"s3\" OR \"s4\" OR \"s5\" OR \"s6\" OR \"s7\" OR \"s8\" OR \"s9\"", "≥1[\"s1\", \"s2\", \"s3\", \"s4\", \"s5\", \"s6\", \"s7\", \"s8\", + 1]")]
+        [InlineData("\"a\" AND (\"s1\" OR \"s2\" OR \"s3\" OR \"s4\" OR \"s5\" OR \"s6\" OR \"s7\" OR \"s8\" OR \"s9\" OR \"s10\")", "&[\"a\", ≥1[\"s1\", \"s2\", \"s3\", \"s4\", \"s5\", \"s6\", \"s7\", + 3]]")]
+        [InlineData("\"s1\" AND \"s2\" AND \"s3\" AND \"s4\" AND \"s5\" AND \"s6\" AND \"s7\" AND (\"x\" OR \"y\" OR \"z\")", "&[\"s1\", \"s2\", \"s3\", \"s4\", \"s5\", \"s6\", \"s7\", one of 3 conditions]")]
+        [InlineData("“x AND (y” >= 5 AND \"b\"", "&[“x AND (y” >= 5, \"b\"]")]
+        [InlineData("\"a\" AND (\"b\" AND \"c\" OR \"d\" AND \"e\" OR \"f\" AND \"g\")", "&[\"a\", one of 3 conditions with 6 signals]")]
+        public void In_the_drawing_a_condition_is_a_box_with_its_signals(string whole, string boxes)
         {
-            string Said(IEnumerable<Viewer.ConditionPart> parts) => string.Join(" | ", parts.Select(p => p.Op + (p.Op.Length > 0 ? " " : "") + (p.Group == null ? p.Text : "[" + Said(p.Group) + "]")));
-            Assert.Equal(lines, Said(OfflineWhyOff.InLines(whole, out var cut)));
-            Assert.Equal(lines.Contains("more") || lines.Contains(" of "), cut);
+            string Said(Viewer.ConditionPart p) => (p.Not ? "NOT " : "") + (p.Box == null ? p.Text : p.Box + "[" + string.Join(", ", p.Parts.Select(Said)) + (p.More > 0 ? ", + " + p.More : "") + "]");
+            Assert.Equal(boxes, Said(OfflineWhyOff.InBoxes(whole, out var cut)));
+            Assert.Equal(boxes.Contains("+ ") || boxes.Contains(" of "), cut);
         }
 
         [Fact]

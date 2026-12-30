@@ -296,34 +296,66 @@ namespace TiaMcpBridge.Tests
             Assert.DoesNotContain("http", html.Replace("http://www.w3.org/2000/svg", ""));
         }
 
-        [Fact]
-        public void The_signals_of_a_condition_stand_below_each_other_with_the_operators_in_front()
+        static ConditionPart P(string text, bool not = false) => new ConditionPart { Text = text, Not = not };
+        static ConditionPart Box(string box, bool not, int more, params ConditionPart[] parts) => new ConditionPart { Box = box, Not = not, More = more, Parts = parts.ToList() };
+
+        static (string first, string t1) Drawn(string links, string branches, ConditionPart part)
         {
-            ConditionPart P(string op, string text) => new ConditionPart { Op = op, Text = text };
-            List<(string x, string y, string css, string text)> Of(string links, string branches, params ConditionPart[] parts)
-            {
-                var q = Sequence(links, branches);
-                var w = Words(q);
-                w.When["T1"] = (parts.ToList(), false);
-                var svg = Draw(q, w)[0];
-                svg = svg.Substring(svg.IndexOf("id=\"T1\"", StringComparison.Ordinal));
-                return System.Text.RegularExpressions.Regex.Matches(svg, "<text x=\"([^\"]*)\" y=\"([^\"]*)\"[^>]* class=\"([oc])\">([^<]*)").Cast<System.Text.RegularExpressions.Match>()
-                    .Select(m => (m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value, m.Groups[4].Value)).ToList();
-            }
-            var wide = Of("S1>T1 T1>S1!", "", P("", "Part there"), P("AND NOT", "Robot in area " + string.Concat(Enumerable.Repeat("of the long name ", 8))), new ConditionPart { Op = "AND", Group = new List<ConditionPart> { P("", "a"), P("OR", "b") } }, new ConditionPart { Text = "+ 2 more", More = true });
-            var there = wide.Single(t => t.text == "Part there");
-            var robot = wide.Single(t => t.text.StartsWith("Robot in area"));
+            var q = Sequence(links, branches);
+            var w = Words(q);
+            w.When["T1"] = (part, false);
+            var svg = Draw(q, w)[0];
+            var from = svg.IndexOf("id=\"T1\"", StringComparison.Ordinal);
+            return (svg, svg.Substring(from, svg.IndexOf("id=\"S", from, StringComparison.Ordinal) - from));
+        }
+
+        static List<(float x, float y, string css, string text)> Marks(string svg) => Regex.Matches(svg, "<text x=\"([^\"]*)\" y=\"([^\"]*)\"[^>]* class=\"([com])\">([^<]*)").Cast<Match>()
+            .Select(m => (F(m.Groups[1].Value), F(m.Groups[2].Value), m.Groups[3].Value, System.Net.WebUtility.HtmlDecode(m.Groups[4].Value))).ToList();
+        static List<(float x, float y, float w, float h)> Boxes(string svg) => Regex.Matches(svg, "<rect [^>]*class=\"b\"[^>]*>").Cast<Match>().Select(m =>
+        {
+            float A(string n) => F(Regex.Match(m.Value, " " + n + "=\"([^\"]*)\"").Groups[1].Value);
+            return (A("x"), A("y"), A("width"), A("height"));
+        }).ToList();
+        static List<(float x, float y)> Circles(string svg) => Regex.Matches(svg, "<circle class=\"n\" cx=\"([^\"]*)\" cy=\"([^\"]*)\"").Cast<Match>().Select(m => (F(m.Groups[1].Value), F(m.Groups[2].Value))).ToList();
+
+        [Fact]
+        public void A_condition_is_drawn_as_FBD_boxes_with_the_signals_to_the_right()
+        {
+            var (page, t) = Drawn("S1>T1 T1>S2 S2>T2 T2>S1!", "", Box("&", false, 2, P("Part there"), P("Robot in area " + string.Concat(Enumerable.Repeat("of the long name ", 8)), true), Box("≥1", true, 0, P("a"), P("b"))));
+            var texts = Marks(t);
+            var there = texts.Single(x => x.text == "Part there");
+            var robot = texts.Single(x => x.text.StartsWith("Robot in area"));
             Assert.Equal(there.x, robot.x);
-            Assert.Equal(there.x, wide[wide.IndexOf(robot) + 1].x);                                          // a long one goes on below its own beginning
-            Assert.Equal(robot.y, wide.Single(t => t.text == "AND NOT").y);
-            Assert.Equal(wide.Single(t => t.text == "a").x, wide.Single(t => t.text == "b)").x);              // the bracket closes behind the last one
-            Assert.Equal(wide.Single(t => t.text == "a").y, wide.Single(t => t.text == "(").y);
-            Assert.Equal(wide.Single(t => t.text == "AND NOT").x, wide.Single(t => t.text == "+ 2 more").x);
-            // three paths side by side: a word that would be broken puts the operators on lines of their own
-            var narrow = Of("S1>B1 B1>T1 B1>T2 B1>T3 T1>S2 T2>S3 T3>S4 S2>T4 S3>T5 S4>T6 T4>S1! T5>S1! T6>S1!", "B1:AltBegin", P("", "Here"), P("AND NOT", "Temperaturmessung"));
-            Assert.Equal(new[] { "Here", "AND NOT", "Temperaturmessung" }, narrow.Take(3).Select(t => t.text));
-            Assert.NotEqual(narrow[1].y, narrow[2].y);
-            Assert.Equal(narrow[0].x, narrow[2].x);
+            Assert.Equal(there.x, texts[texts.IndexOf(robot) + 1].x);                                        // a long one goes on below its own beginning
+            Assert.Equal(there.x, texts.Single(x => x.text == "+ 2 more signals").x);
+            Assert.Equal(new[] { "≥1", "&" }, texts.Where(x => x.css == "o").Select(x => x.text));
+            var boxes = Boxes(t);
+            Assert.Equal(2, boxes.Count);
+            var (inner, outer) = (boxes[0], boxes[1]);
+            Assert.True(inner.x > outer.x + outer.w && inner.y >= outer.y && inner.y + inner.h <= outer.y + outer.h);
+            var circles = Circles(t);
+            Assert.Equal(2, circles.Count);
+            Assert.All(circles, c => Assert.Equal(outer.x + outer.w + 3.5f, c.x, 1));                         // both stand at the outer box: one signal, one group
+            Assert.InRange(circles[0].y, robot.y - 10, robot.y);
+            Assert.InRange(circles[1].y, inner.y, inner.y + inner.h);
+            Assert.True(texts.Single(x => x.text == "a").x > there.x);
+            Assert.Contains("&amp;: all of these signals are needed.  ≥1: one of them is enough.  Small circle: NOT.", page);
+        }
+
+        [Fact]
+        public void One_signal_has_no_box_and_an_inverted_condition_has_its_circle_at_the_transition()
+        {
+            const string links = "S1>T1 T1>S2 S2>T2 T2>S1!";
+            var (page, one) = Drawn(links, "", P("Part there"));
+            Assert.Empty(Boxes(one));
+            Assert.Empty(Circles(one));
+            Assert.DoesNotContain("Small circle", page);                                                      // nothing to explain
+            var (_, not) = Drawn(links, "", P("Part there", true));
+            Assert.Empty(Boxes(not));
+            Assert.True(Assert.Single(Circles(not)).x < Marks(not).Single(x => x.text == "Part there").x);
+            var (odd, all) = Drawn(links, "", Box("X", true, 0, P("a"), P("b")));
+            Assert.True(Assert.Single(Circles(all)).x < Assert.Single(Boxes(all)).x);
+            Assert.Contains("X: an odd number of them.", odd);
         }
 
         [Fact]
