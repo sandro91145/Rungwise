@@ -54,6 +54,8 @@ namespace TiaMcpBridge.Viewer
         public bool IsModule;
         /// <summary>Only for an IO-Link port or a socket: the module it is on; null when that is the device itself.</summary>
         public ModulePicture On;
+        /// <summary>Only for an IO-Link port: the sub-slot of its module.</summary>
+        public string SubSlot;
         /// <summary>Only for an IO-Link port: how many ranges of inputs and outputs it has.</summary>
         public int Addresses;
         public bool IoLink => Master != null;
@@ -69,7 +71,7 @@ namespace TiaMcpBridge.Viewer
         public bool PartnerCanChange;
 
         /// <summary>For a screen reader and the tip: everything the picture says, in words.</summary>
-        public string InWords => IsModule ? "I/O module in " + Title + ", " + string.Join(", ", Channels.Select(c => c.Address)) + ", its sockets are not known here" : IsSocket ? "Socket " + Label + " of slot " + On?.Slot + ", " + string.Join(", ", Channels.Select(c => "pin " + c.Pin + " " + (c.Address ?? "address not known"))) : IoLink ? "Port " + Label + ", set to " + SetTo : "Port " + Label + (Partner == null ? ", free" : ", connected to " + Partner) + (Off ? ", off" : "") + (Check ? ", worth a look" : "");
+        public string InWords => IsModule ? "I/O module in " + Title + ", " + string.Join(", ", Channels.Select(c => c.Address)) + (On?.Front?.Whole != null ? ", a module without sockets" : ", its sockets are not known here") : IsSocket ? "Socket " + Label + " of slot " + On?.Slot + ", " + string.Join(", ", Channels.Select(c => "pin " + c.Pin + " " + (c.Address ?? "address not known"))) : IoLink ? "Port " + Label + ", set to " + SetTo : "Port " + Label + (Partner == null ? ", free" : ", connected to " + Partner) + (Off ? ", off" : "") + (Check ? ", worth a look" : "");
     }
 
     internal sealed class PortChoice
@@ -106,16 +108,18 @@ namespace TiaMcpBridge.Viewer
         public List<Mark> Marks = new List<Mark>();
         /// <summary>What it was drawn after, and when that was looked up.</summary>
         public string Source;
+        /// <summary>A sentence for the line under the picture: what no document says, such as which of two sockets is port 1.</summary>
+        public string NotKnown;
 
         /// <summary>For the line under the picture: is this the device, or a general shape?</summary>
-        public string Says => Spots == null ? (Closed ? "General shape of a field block, one housing: on the real device the sockets are in other places." : "General shape: on the real device the ports may be in other places.") : "Drawn after the manual of " + Words + ", " + (With ?? Article) + ".";
+        public string Says => Spots == null ? (Closed ? "General shape of a field block, one housing: on the real device the sockets are in other places." : "General shape: on the real device the ports may be in other places.") : "Drawn after the manual of " + Words + ", " + (With ?? Article) + "." + (NotKnown == null ? "" : " " + NotKnown);
 
         bool Fits(DevicePicture d) => d.Article != null && d.Article.StartsWith(Article, StringComparison.OrdinalIgnoreCase) &&
-            (With == null || d.Modules.Any(m => Is(m, With))) && (Spots == null || SpotsFit(d.Ports.Where(p => p.On == null).ToList()));
+            (With == null || d.Modules.Any(m => Is(m, With))) && (Spots == null || SpotsFit(d.Ports.Where(p => Closed || p.On == null).ToList()));
 
         /// <summary>Every port has one place, and no name is missing: a combo port has two places, for its RJ45 socket and its SFP slot, and the project uses one of them.</summary>
         bool SpotsFit(List<PortPicture> ports) =>
-            ports.Count == Spots.Select(s => s.Port).Distinct().Count() && ports.All(p => Spots.Count(s => s.Is(p)) == 1) && ports.Select(p => Spots.Find(s => s.Is(p)).Port).Distinct().Count() == ports.Count;
+            ports.Count(p => !p.IoLink) == Spots.Where(s => s.SubSlot == null).Select(s => s.Port).Distinct().Count() && ports.All(p => Spots.Count(s => s.Is(p)) == 1) && ports.Select(p => Spots.Find(s => s.Is(p)).Port).Distinct().Count() == ports.Count;
 
         internal static bool Is(ModulePicture module, string article) => (module.Article ?? "").IndexOf(article, StringComparison.OrdinalIgnoreCase) >= 0;
 
@@ -253,6 +257,39 @@ namespace TiaMcpBridge.Viewer
             },
         };
 
+        /// <summary>
+        /// Murrelektronik MVK 55516, 225 x 63 mm, with the network sockets at the top: X0 to X3 go down the right row, X4 to X7 down the left one. The places are read from the dimension drawing at an angle, about 4 mm;
+        /// the network sockets stand lower than on the device, so that their names have room.
+        /// </summary>
+        static DeviceShape Mvk55516()
+        {
+            var shape = new DeviceShape
+            {
+                Article = "55516", Words = "field block MVK MPNIO DI6 DO6 IOL2", Kind = DeviceKind.Other, Closed = true, Scale = 3, Width = 63 * 3, Height = 225 * 3,
+                NotKnown = "Which network socket is port 1, and which of X6 and X7 is IO-Link port 1, is not known.",
+                Source = "Murrelektronik, data sheet for article 55516, version 2022-11-13, page 1 (photo and dimension drawing of this number), https://appliedautomationstoragepublic.s3-us-west-1.amazonaws.com/PartAttachment/2162420/DataSheet.pdf, 2026-12-30; " +
+                         "the maker's product PDF of 2026-12-30 (connector table: X0 to X2 outputs, X3 to X5 inputs, X6 and X7 IO-Link); GSD file 0125 of 2020-04-17 (sub-slots 1 and 2 are IO-Link ports 1 and 2)",
+                Spots = new List<PortSpot>
+                {
+                    new PortSpot { Port = "P1", Printed = "", Plain = true, Box = new Box(3, 10, 28, 33), Socket = new Box(9.5f, 21, 15, 19) },
+                    new PortSpot { Port = "P2", Printed = "", Plain = true, Box = new Box(32, 10, 28, 33), Socket = new Box(38.5f, 21, 15, 19) },
+                    new PortSpot { Port = "IO-Link 1", Printed = "", SubSlot = "1", Round = true, Box = new Box(5, 167, 24, 26), Socket = new Box(9.7f, 169.7f, 14.6f, 14.6f) },
+                    new PortSpot { Port = "IO-Link 2", Printed = "", SubSlot = "2", Round = true, Box = new Box(5, 193.1f, 24, 25.9f), Socket = new Box(9.7f, 196.2f, 14.6f, 14.6f) },
+                },
+                Marks = new List<Mark>
+                {
+                    Mark.Screw(31.5f, 5.5f), Mark.Screw(31.5f, 222), Mark.Label(3, 45.5f, 57, 5, "24 V"), Mark.Panel(5, 51, 24, 38), Mark.Panel(34, 51, 24, 38),
+                    Mark.Line(0, 98, 63, 98), Mark.Line(0, 111, 63, 111), Mark.Led(12, 104.5f, "", true), Mark.Led(22, 104.5f, "", true), Mark.Led(41, 104.5f, "", true), Mark.Led(51, 104.5f, "", true),
+                },
+            };
+            for (var i = 0; i < 6; i++)
+            {
+                float x = i < 4 ? 46 : 17, y = 123.5f + i % 4 * 26.5f;
+                shape.Marks.Add(Mark.Round(x, y, 7)); shape.Marks.Add(Mark.Label(x - 8, y + 7.8f, 16, 5, "X" + i));
+            }
+            return shape;
+        }
+
         public static readonly List<DeviceShape> All = new List<DeviceShape>
         {
             new DeviceShape { Kind = DeviceKind.Controller, Words = "Controller", Width = 190, Height = 300, Top = 160, Display = true, PortsPerRow = 2 },
@@ -261,6 +298,7 @@ namespace TiaMcpBridge.Viewer
             new DeviceShape { Kind = DeviceKind.Drive, Words = "Drive", Width = 160, Height = 340, Top = 200, Display = true, PortsPerRow = 2 },
             new DeviceShape { Kind = DeviceKind.Other, Words = "Device", Width = 260, Height = 240, Top = 60, PortsPerRow = 3 },
 
+            Mvk55516(),                                        // before the general block of this number, which stays for a use that does not fit the drawing
             // Murrelektronik MVK (225 x 63 mm; product PDFs of 55510, 55516, 55557, 55562, 55563 and 54600, sources in backlog item 33) and Siemens ET 200eco PN
             Block("55510"), Block("55516"), Block("55557"), Block("55562"), Block("55563"), Block("54600"), Block("6ES7 148-6"),
 
@@ -402,6 +440,8 @@ namespace TiaMcpBridge.Viewer
     {
         /// <summary>"P1": the project says "P1R (Port 1)", or "X1 P1R" when there are several interfaces.</summary>
         public string Port, Printed;
+        /// <summary>For an IO-Link port on the housing itself: its sub-slot in the project. One that the project does not use is only an outline.</summary>
+        public string SubSlot;
         public Box Box, Socket;
         /// <summary>A round M12 socket; otherwise a push-pull one.</summary>
         public bool Round;
@@ -414,6 +454,7 @@ namespace TiaMcpBridge.Viewer
 
         public bool Is(PortPicture port)
         {
+            if (SubSlot != null || port.IoLink) return port.IoLink && SubSlot != null && port.SubSlot == SubSlot;
             var label = (port.Label ?? "").Split(' ').Last();
             return (label == Port || label == Port + "R") && (Sfp == null || Sfp == (port.Title ?? "").Contains("SFP"));
         }

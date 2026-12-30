@@ -99,6 +99,7 @@ namespace TiaMcpBridge.Viewer
                     foreach (var unused in (layout.Shape.Spots ?? new List<PortSpot>()).Where(s => !layout.Ports.Any(o => s.Is(o.port))))
                     {
                         var s = layout.OnFront(unused.Socket);
+                        if (unused.Round) { g.DrawEllipse(line, s.X, s.Y, s.W, s.H); continue; }
                         using (var fill = new SolidBrush(plate)) g.FillRectangle(fill, s.X, s.Y, s.W, s.H);
                         g.DrawRectangle(line, s.X, s.Y, s.W, s.H);
                     }

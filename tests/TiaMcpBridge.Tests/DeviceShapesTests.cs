@@ -360,6 +360,36 @@ namespace TiaMcpBridge.Tests
             Assert.Null(DeviceLayout.Of(device).FailSafe);
         }
 
+        [Theory]
+        [InlineData("1", "2")]
+        [InlineData("2")]
+        [InlineData()]
+        public void The_block_55516_has_its_IO_Link_sockets_at_the_end_of_the_left_row(params string[] used)
+        {
+            var device = new DevicePicture { Name = "Block_1", Article = "55516" };
+            device.Ports.Add(new PortPicture { Key = "2", Label = "P2R" });
+            device.Ports.Add(new PortPicture { Key = "1", Label = "P1R", Partner = "Switch_1, P3" });
+            var master = new ModulePicture { Slot = "2", Name = "IO-Link master_1" };
+            device.Modules.Add(master);
+            foreach (var sub in used) device.Ports.Add(new PortPicture { Key = "IO-Link " + sub, Label = "IO-Link 2 P" + sub, Master = "IO-Link master_1, slot 2", SetTo = "IO-Link 2/2", On = master, SubSlot = sub });
+            var layout = DeviceLayout.Of(device);
+            Assert.NotNull(layout.Shape.Spots);
+            Assert.Empty(layout.Modules);
+            AllInPlace(layout, device);
+            Assert.EndsWith("which of X6 and X7 is IO-Link port 1, is not known.", layout.Says);
+            Assert.All(layout.Ports.Where(p => p.port.IoLink), p => Assert.True(p.box.Right < layout.Head.X + layout.Head.W / 2 && p.box.Y > layout.Head.Y + layout.Head.H * .7f));
+            Assert.All(layout.Shape.Marks, m => Assert.True(layout.Ports.All(p => !p.box.Overlaps(layout.OnFront(m.Box))), m.Kind + " " + m.Text + " covers a port"));
+#if NETFRAMEWORK
+            var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+            foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                using (var chosen = Draw(layout, palette, 1.3f, device.Ports.Last()))
+                    if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "mvk55516-" + used.Length + (palette.Dark ? "-dark" : "") + ".png"));
+#endif
+            device.Ports.Add(new PortPicture { Key = "IO-Link 9", Label = "IO-Link 2 P9", Master = "IO-Link master_1, slot 2", On = master, SubSlot = "9" });
+            Assert.Null(DeviceLayout.Of(device).Shape.Spots);                                  // a port without a place: the general block, with all of them
+            AllInPlace(DeviceLayout.Of(device), device);
+        }
+
         [Fact]
         public void Sockets_that_no_module_carries_are_on_the_front_and_a_drawing_without_a_place_for_them_is_not_used()
         {

@@ -148,7 +148,7 @@ namespace TiaMcpBridge.Tia
             var picture = new PortPicture
             {
                 Key = KeyOf(master, port), On = on, Label = "IO-Link " + at, Title = "IO-Link " + at + " (" + master.Name + ")",
-                Master = master.Name + ", slot " + master.Slot, SetTo = port.Set, Off = port.Off, Addresses = port.Addresses.Count,
+                Master = master.Name + ", slot " + master.Slot, SetTo = port.Set, Off = port.Off, SubSlot = port.SubSlot, Addresses = port.Addresses.Count,
             };
             picture.Settings.Add(("Set to", port.Set));
             picture.Settings.Add(("Addresses", port.Addresses.Count == 0 ? "None of its own" : string.Join(", ", port.Addresses)));
