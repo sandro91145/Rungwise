@@ -71,9 +71,9 @@ Rules:
                 {
                     Name = "tia_status",
                     Title = "TIA Portal status",
-                    Description = "Shows the installed TIA Portal versions (V17+) and the one the bridge uses, running TIA Portals, the connection, the open project and setup problems. A call over about 40 s goes on in the background and other calls answer 'busy': call tia_status with wait_seconds to get its result.",
+                    Description = "Shows the TIA Portal versions, the connection, the open project and setup problems. A call over about 40 s goes on in the background and other calls answer 'busy': call tia_status with wait_seconds to get its result.",
                     InputSchema = new Schema()
-                        .Int("wait_seconds", "Wait up to this many seconds (max 50) for an action in the background.")
+                        .Int("wait_seconds", "Max 50: wait for the action in the background.")
                         .Build(),
                     Handler = a => Diagnostics.Report(s),
                 },
@@ -81,7 +81,7 @@ Rules:
                 {
                     Name = "tia_open_dashboard",
                     Title = "Open dashboard",
-                    Description = "Opens the bridge's dashboard on the user's PC, when they ask to see what happened: actions in TIA Portal, backups with restore, the log.",
+                    Description = "Opens the dashboard on the user's PC, when they ask to see what happened: actions, backups with restore, the log.",
                     InputSchema = new Schema().Build(),
                     Handler = a => Setup.SetupActions.OpenDashboard(),
                 },
@@ -89,7 +89,7 @@ Rules:
                 {
                     Name = "tia_open_app",
                     Title = "Open TIA app",
-                    Description = "Opens the TIA MCP Bridge app on the user's PC, when they want to look themselves: project tree, blocks, tag tables, ports.",
+                    Description = "Opens the app on the user's PC, when they want to look themselves: blocks, tag tables, ports.",
                     InputSchema = new Schema().Build(),
                     Handler = a => Setup.SetupActions.OpenApp(),
                 },
@@ -97,7 +97,7 @@ Rules:
                 {
                     Name = "tia_list_processes",
                     Title = "List running TIA Portal instances",
-                    Description = "Lists running TIA Portal instances of the loaded version with their process id and open project.",
+                    Description = "Lists running TIA Portals with process id and open project.",
                     InputSchema = new Schema().Build(),
                     Handler = a =>
                     {
@@ -112,7 +112,7 @@ Rules:
                     Title = "Connect to TIA Portal",
                     Description = "Attaches to a running TIA Portal (default) or, with mode='start', starts one that keeps running on its own (with_ui=false: a " +
                                   "hidden one that closes with the bridge). The first attach shows an Openness access prompt inside TIA Portal that the user " +
-                                  "must allow. tia_open_project starts TIA Portal by itself when none runs.",
+                                  "must allow.",
                     InputSchema = new Schema()
                         .Str("mode", "'attach' to a running TIA Portal or 'start' a new one.", false, "attach", "start")
                         .Int("process_id", "From tia_list_processes.")
@@ -136,7 +136,7 @@ Rules:
                 {
                     Name = "tia_disconnect",
                     Title = "Disconnect from TIA Portal",
-                    Description = "Releases the connection. A TIA Portal that the bridge started itself is closed; an attached one keeps running.",
+                    Description = "Releases the connection. A TIA Portal the bridge started is closed, an attached one keeps running.",
                     InputSchema = new Schema().Build(),
                     Handler = a => { s.Disconnect(); return "Disconnected."; },
                 },
@@ -175,7 +175,7 @@ Rules:
                 {
                     Name = "tia_create_project",
                     Title = "Create project",
-                    Description = "Creates a new, empty TIA Portal project in <directory>\\<name>. Use tia_add_device to add a PLC.",
+                    Description = "Creates a new, empty project in <directory>\\<name>. Use tia_add_device to add a PLC.",
                     Writes = true,
                     InputSchema = new Schema()
                         .Str("directory", "Parent directory, e.g. C:\\Projects", true)
@@ -228,7 +228,7 @@ Rules:
                 {
                     Name = "tia_list_plcs",
                     Title = "List PLCs",
-                    Description = "Lists the PLCs (devices with PLC software) in the open project.",
+                    Description = "Lists the PLCs of the open project.",
                     InputSchema = new Schema().Build(),
                     Handler = a => s.Plcs.Count == 0 ? (object)new Dictionary<string, object> { ["count"] = 0, ["plcs"] = new object[0], ["note"] = s.NoPlcText() + " Add one with tia_add_device, or open another project with tia_open_project." } : DescribePlcs(s),
                 },
@@ -236,7 +236,7 @@ Rules:
                 {
                     Name = "tia_list_hardware",
                     Title = "List hardware",
-                    Description = "Lists the hardware in the project: its stations; with 'station' the modules (order number, firmware, I/O addresses, " +
+                    Description = "Lists the stations; with 'station' the modules (order number, firmware, I/O addresses, " +
                                   "fail-safe) and network (IP, PROFINET name, IO system).",
                     InputSchema = new Schema()
                         .Str("station", "Station or CPU name, or a part of it.")
@@ -250,7 +250,7 @@ Rules:
                 {
                     Name = "tia_write_io_list",
                     Title = "Write the I/O list",
-                    Description = "Writes the I/O list of a PLC as a CSV for Excel: address, tag, comment, station, module, socket, use; also free channels.",
+                    Description = "Writes the I/O list of a PLC as a CSV for Excel, with tags, modules, sockets, uses and free channels.",
                     WritesFiles = true,
                     InputSchema = new Schema()
                         .Str("file", "Full path, .csv.", true)
@@ -259,6 +259,20 @@ Rules:
                         .Bool("overwrite", "Only if the user agreed.", false)
                         .Build(),
                     Handler = a => PortSignals.WriteListAnswer(s, a.Str("plc"), a.Str("station"), a.Str("file", true), a.Bool("overwrite", false)),
+                },
+                new Tool
+                {
+                    Name = "tia_hardware_changes",
+                    Title = "What changed in the hardware",
+                    Description = "Keeps the hardware in a file (save), or says what changed since (compare): stations, modules, addresses, IPs, ports.",
+                    WritesFiles = true,
+                    InputSchema = new Schema()
+                        .Str("what", null, true, "save", "compare")
+                        .Str("file", "Full path, .json.", true)
+                        .Bool("overwrite", "Only if the user agreed.", false)
+                        .Int("from", null)
+                        .Build(),
+                    Handler = a => HardwareChanges.Answer(s, a.Str("what", true), a.Str("file", true), a.Bool("overwrite", false), a.Int("from"), null),
                 },
                 new Tool
                 {
@@ -737,8 +751,8 @@ Rules:
             {
                 Name = "tia_add_call",
                 Title = "Add a call network",
-                Description = "Adds ONE new LAD/FBD network that calls an FB or FC, built from its interface (backup first; also for an FB " +
-                              "that is still pending). Assign operands as in TIA Portal: \"Tag\", \"DB\".member, #local, \"DB\".values[3], " +
+                Description = "Adds ONE new LAD/FBD network that calls an FB or FC, built from its interface (backup first; also for a " +
+                              "pending FB). Assign operands as in TIA Portal: \"Tag\", \"DB\".member, #local, \"DB\".values[3], " +
                               "#list[#i], TRUE, 10, T#5s. An FC needs all its inputs and in/outs assigned; other parameters left out stay open. For an FB " +
                               "the instance DB is created when missing, or with multi_instance=true a static variable of the calling FB. Compile afterwards.",
                 Writes = true,
@@ -838,7 +852,7 @@ Rules:
                 Description = "Opens a folder TIA Portal exported, so the offline_ tools can answer about that PLC program without TIA Portal; call it " +
                               "first (the tia_ tools when TIA Portal has the project open). A VCI export or SimaticML files (.xml, .scl, .liblink; one " +
                               "folder per PLC). Only read; read again when it changed. Answers its PLCs, language, version and unreadable files.",
-                InputSchema = new Schema().Str("folder", "The export folder (with the PLC folders in it), or one PLC's folder.", true).Build(),
+                InputSchema = new Schema().Str("folder", "The export folder, or one PLC's folder in it.", true).Build(),
                 Handler = a => Offline.OfflineExports.Open(a.Str("folder", true)),
             });
             all.Add(new Tool

@@ -36,6 +36,8 @@ using Siemens.Engineering.SW;
 //                 "signals" is the same for item 44: one device at each controller, both with the same addresses, tags there on both PLCs, and cables between the devices.
 //                 "gsd" (item 50) adds to "signals" two field blocks and two CPX terminals, one with fibre ports, in the first PLC's IO system.
 // HwProbe <pid> portset V20|V21   for item 26, step 4: in an empty ZZ_ project, every value of every port setting and the partner port; what else changes, what comes back. Never saves.
+// HwProbe <pid> changes V20|V21 <folder>   for item 55 (tia_hardware_changes): in an empty ZZ_ project, stations of its own and one hardware change after the other, each when the bridge has
+//                 saved the state before as <n>.json in the folder. Takes its stations out again. No fail-safe module. Never saves.
 // HwProbe <pid> names V20|V21   for item 26, step 2: in an empty ZZ_ scratch project, writes PROFINET names, IP addresses and masks (good, taken and wrong ones) to stations of
 //                 its own, alone, in a subnet and in an IO system; says what else changed and whether writing the old value back brings everything back. Never saves.
 // HwProbe <pid> find <regex>   as show, for the first device of each kind of head that has a part whose name, type or identifier fits (backlog item 40: IO-Link masters),
@@ -73,6 +75,11 @@ static class Program
         if ((args.Length == 3 || args.Length == 4 && (args[3] == "keep" || args[3] == "signals" || args[3] == "links" || args[3] == "gsd")) && args[1] == "iosystem" && int.TryParse(args[0], out var bare))
         {
             try { return NamesProbe.RunIoSystem(bare, args[2], args.Length == 4 ? args[3] : null); }
+            catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
+        }
+        if (args.Length == 4 && args[1] == "changes" && int.TryParse(args[0], out var stepwise))
+        {
+            try { return NamesProbe.RunChanges(stepwise, args[2], args[3]); }
             catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
         }
         if (args.Length == 3 && args[1] == "portset" && int.TryParse(args[0], out var plain))

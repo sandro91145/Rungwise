@@ -263,6 +263,43 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(new[] { "F part", "F", "F", "F ?" }, TiaMcpBridge.Tia.Hardware.ModulesOf(device).Where(m => m.Item != (object)cpu).Select(PortPictures.FailSafe).ToArray());
         }
 
+        // ---------------------------------------------------------------- tia_hardware_changes (item 55)
+
+        [Fact]
+        public void The_hardware_is_kept_in_a_file_and_the_project_compared_with_it()
+        {
+            var station = IoStation("Station_A", "192.168.0.10", 10);
+            project.UngroupedDevicesGroup.Devices.Add(station);
+            project.UngroupedDevicesGroup.Devices.Add(Robot());
+            var ports = Ports("Switch_1", 2);
+            var others = Ports("Switch_2", 2);
+            Connect(ports[1], others[0]);
+            var file = JsonValue.Create(Path.Combine(workDir, "hw.json"))!.ToJsonString();
+            JsonNode Changes(string what) { var (error, text) = Ask(server, "tia_hardware_changes", "{\"what\":\"" + what + "\",\"file\":" + file + "}"); Assert.False(error, text); return JsonNode.Parse(text)!; }
+
+            var saved = Changes("save");
+            Assert.Equal("4 7 4", saved["stations"] + " " + saved["modules"] + " " + saved["ports"]);
+            Assert.Contains("exists already", Ask(server, "tia_hardware_changes", "{\"what\":\"save\",\"file\":" + file + "}").text);
+            Assert.Equal("Nothing changed in what is compared.", Changes("compare")["result"]!.GetValue<string>());
+
+            station.Name = "Station_B";
+            var head = station.DeviceItems.Single(i => i.Name == "Station_A");
+            head.DeviceItems.First().Interface!.Nodes.First().Attributes["Address"] = "192.168.0.77";
+            station.DeviceItems.Single(i => i.Name == "DI_1").TypeIdentifier = "OrderNumber:6ES7 131-6BF00-0CA0/V2.1";
+            ports[0].Attributes["PortActivation"] = false;
+            ports[1].ConnectedPorts.Clear();
+            others[0].ConnectedPorts.Clear();
+            var answer = Changes("compare");
+            Assert.Equal(new[]
+            {
+                "FAIL-SAFE: Station_B: the station was called 'Station_A' before (recognized by the same PROFINET device name, device number, I/O addresses, modules)",
+                "Station_B: slot 2 'DI_1': firmware V2.0 → V2.1",
+                "Station_B: interface X1: IP address 192.168.0.10 → 192.168.0.77",
+                "Switch_1: port X1 P2 (Port_2) is no longer connected to Switch_2 X1 P1 (Port_1)",
+                "Switch_1: port X1 P1 (Port_1): on → off",
+            }, answer["changes"]!.AsArray().Select(c => c!.GetValue<string>()).ToArray());
+        }
+
         // ---------------------------------------------------------------- tia_list_ports (item 28)
 
         JsonNode PortList(string args = "{}")

@@ -106,14 +106,14 @@ Tested in the test VM: uninstall, then install again, came back with the same Cl
 | "Export FB14 as XML." · "Import this LAD block." | `tia_export_xml`, `tia_import_xml` |
 | "Open the dashboard / the app." · "What is the TIA Portal status?" | `tia_open_dashboard`, `tia_open_app`, `tia_status` |
 
-All 53 tools:
+All 54 tools:
 
 | Area | Tools |
 |---|---|
 | Connection | `tia_status`, `tia_list_processes`, `tia_connect`, `tia_disconnect`, `tia_open_app`, `tia_open_dashboard` |
 | Review mode | `tia_pending_changes`, `tia_apply_pending_change`, `tia_discard_pending_change` |
 | Project | `tia_open_project`, `tia_create_project`, `tia_project_info`, `tia_save_project`, `tia_close_project` |
-| Hardware | `tia_list_plcs`, `tia_list_hardware`, `tia_write_io_list` (the I/O list as a file for Excel), `tia_list_ports`, `tia_add_device`, `tia_add_module` (a standard module into a free slot; an ET 200SP's server module makes room), `tia_set_network` (IP address, subnet mask, PROFINET device name), `tia_set_io_system` (into a controller's IO system, to another one, or out), `tia_set_port` (one setting of a port, or its partner) |
+| Hardware | `tia_list_plcs`, `tia_list_hardware`, `tia_write_io_list` (the I/O list as a file for Excel), `tia_hardware_changes` (what changed in the hardware since a file was saved), `tia_list_ports`, `tia_add_device`, `tia_add_module` (a standard module into a free slot; an ET 200SP's server module makes room), `tia_set_network` (IP address, subnet mask, PROFINET device name), `tia_set_io_system` (into a controller's IO system, to another one, or out), `tia_set_port` (one setting of a port, or its partner) |
 | Program | `tia_list_blocks` (with counts per type and language), `tia_read_block`, `tia_write_source` (SCL/DB/UDT/STL → blocks into a folder of your choice, then compiles those blocks), `tia_edit_source` (a few lines of an SCL block), `tia_compile`, `tia_find_references` |
 | Big blocks | `tia_read_networks` (overview, then single networks; GRAPH: single steps and transitions), `tia_edit_networks` (replace / insert / delete networks by number; GRAPH: replace a step or transition), `tia_copy_block` (copy under a new name and number), `tia_add_call` (a network calling an FB/FC, built from its interface, instance DB created), `tia_create_block` (a new LAD/FBD FC/FB with interface) |
 | Deleting | `tia_delete_block`, `tia_delete_tag_table`, `tia_delete_folder` (empty folders only); everything deleted is backed up first |
@@ -242,9 +242,9 @@ When TIA Portal refuses only some tags of a list, the answer names the tags that
 
 For someone who only looks at a project, for example to review it: switch on **Read-only mode** in Claude Desktop → Settings → Extensions → TIA Portal (with setup: *2. Choose settings*, then *Install / Update*; by hand: `--read-only`), then restart Claude Desktop.
 
-Claude is then offered these 32 tools, and no other:
+Claude is then offered these 33 tools, and no other:
 
-`tia_status`, `tia_open_dashboard`, `tia_open_app`, `tia_list_processes`, `tia_connect`, `tia_disconnect`, `tia_open_project`, `tia_project_info`, `tia_close_project`, `tia_list_plcs`, `tia_list_hardware`, `tia_write_io_list`, `tia_list_ports`, `tia_list_blocks`, `tia_read_block`, `tia_list_backups`, `tia_find_references`, `tia_list_tags`, `tia_export_xml`, `tia_read_networks`, `tia_pending_changes`, `tia_discard_pending_change`, `offline_open`, `offline_list_blocks`, `offline_read_networks`, `offline_find_references`, `offline_compare`, `offline_file_export`, `offline_history`, `offline_instances`, `offline_sequence_table`, `offline_check`
+`tia_status`, `tia_open_dashboard`, `tia_open_app`, `tia_list_processes`, `tia_connect`, `tia_disconnect`, `tia_open_project`, `tia_project_info`, `tia_close_project`, `tia_list_plcs`, `tia_list_hardware`, `tia_write_io_list`, `tia_hardware_changes`, `tia_list_ports`, `tia_list_blocks`, `tia_read_block`, `tia_list_backups`, `tia_find_references`, `tia_list_tags`, `tia_export_xml`, `tia_read_networks`, `tia_pending_changes`, `tia_discard_pending_change`, `offline_open`, `offline_list_blocks`, `offline_read_networks`, `offline_find_references`, `offline_compare`, `offline_file_export`, `offline_history`, `offline_instances`, `offline_sequence_table`, `offline_check`
 
 - **Refused, with the reason:** every tool that changes the project (writing, deleting, compiling, saving, applying a pending change, restoring a backup) is not offered at all; if Claude calls one anyway, the answer says the bridge is read-only, why, and that nothing was changed. Opening with `upgrade=true` and closing with `save` are refused too.
 - **The app and the dashboard** opened from that bridge follow it: they do not apply pending changes or restore backups, and say so.

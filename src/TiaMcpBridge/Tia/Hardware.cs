@@ -189,7 +189,7 @@ namespace TiaMcpBridge.Tia
             LeftOut(answer, "interfaces", first, shown.Count, rows.Count);
         }
 
-        static Dictionary<string, object> Interface(string station, object part, object net, out string ip, out string subnet, out bool deviceWithoutSystem)
+        internal static Dictionary<string, object> Interface(string station, object part, object net, out string ip, out string subnet, out bool deviceWithoutSystem)
         {
             var row = new Dictionary<string, object> { ["station"] = station, ["interface"] = Text(part, "Label") ?? Late.Str(part, "Name") };
             var node = Late.Items(Late.TryGet(net, "Nodes")).FirstOrDefault();
@@ -295,7 +295,7 @@ namespace TiaMcpBridge.Tia
         internal static bool IsA(object item, string kind) => (Late.Str(item, "Classification") ?? "").Split(',').Any(c => c.Trim() == kind);
 
         /// <summary>A CPU has no F-address of its own; its safety mode is an attribute that a standard CPU does not have.</summary>
-        static bool IsFCpu(object item) => IsA(item, "CPU") && Text(item, "Failsafe_FCapabilityActivated") == "True";
+        internal static bool IsFCpu(object item) => IsA(item, "CPU") && Text(item, "Failsafe_FCapabilityActivated") == "True";
 
         internal static (string order, string firmware) OrderNumber(object item)
         {
