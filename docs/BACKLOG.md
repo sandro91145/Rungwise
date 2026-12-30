@@ -687,7 +687,10 @@ They were written from the desk: where the project or TIA Portal shows something
     - **Going out loses the device number** and hides the update time and watchdog; in again it gets the lowest free number (77 became 1). The IP address and the I/O addresses stay. To another controller: the IP address follows into its network (192.168.0.50 -> 10.1.1.50), the I/O addresses stay.
     - **TIA Portal takes a device number another device has**, so the tool has to check it. It refuses a taken I/O address and names the next free one.
     - **The reviewer's question:** yes, `Equals` (and the hash code) say "the same" for one IO system reached through its controller, through a device and as created, and "not the same" for a second one with the same name and number in the same subnet. TIA Portal allows such a second one, so `Ports.NotInTopology` was wrong too: bug 177, fixed.
-    - *Progress:* next the same on V21, and whether a device's own update time and watchdog can be written back; then the tool.
+    - **V21 answers like V20.** A device's own update time and watchdog can be written back after it was out (V21): first the automatic update time off, then the time.
+    - **Built:** `tia_set_io_system` (in, to another controller, out), with review. All stations are read before and after: network settings, device numbers, connector settings, I/O addresses; if anything else changed the device goes back with its own settings. The old values are saved first, in the same file as those of step 2.
+      It refuses a taken device number or PROFINET name, a PLC as device, a device shared by two IO systems, a controller without an IO system, and a safety side on the device or on a controller, the old one too.
+    - *Progress:* next the tool itself on V21 and V20 (`HwProbe iosystem V21 keep` sets up the stations), then the owner's review build.
 - [ ] **27. Testing with PLCSIM Advanced** `simulation` `simulated PLC only` **No longer waits:** the owner installed PLCSIM Advanced V8 on 2026-12-29. Its turn comes after 28, 29 and 26; step 1 (read only) first. Before that, check that it starts and finds its licence, and write the exact version here.
   - **Testing with PLCSIM Advanced** (the owner, 2026-12-19): change values
     and test the code on a simulated PLC. Use S7-PLCSIM Advanced and its documented .NET API; plain S7-PLCSIM has no such
@@ -1184,6 +1187,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 22:56 UTC · V20 Whitelist refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge2\TiaMcpBridge.exe` · commit 155a58d (v0.15.0-rc.3-74-g155a58d)
 - 2026-12-29 22:56 UTC · V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge2\TiaMcpBridge.exe` · commit 155a58d (v0.15.0-rc.3-74-g155a58d)
 - 2026-12-30 02:16 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 018b94d (v0.15.0-rc.3-90-g018b94d)
+- 2026-12-30 02:23 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit a874470 (v0.15.0-rc.3-92-ga874470)
 
 ## Questions for the reviewer
 
@@ -1211,6 +1215,9 @@ before each item, act on the answers and delete answered questions once done. Cl
 
   **Reviewer, 2026-12-29, 21:12 UTC:** good facts, thank you, and the limits are said honestly. They show that plugging alone touches nothing, not what a compilation does afterwards. The owner decides (*Needs the owner*); the reviewer's advice is to keep refusing.
   **Do not wait for it:** it stays refused until the owner says otherwise, step 1 counts as finished, and step 2 (name and IP address) can begin, with the same refusal for stations with a safety side.
+
+- **Item 26, step 3, a standard device in the IO system of an F-CPU** (2026-12-30): `tia_set_io_system` refuses when the device or a controller has a safety side, so it does nothing in most of the owner's projects. The device itself would be a standard one; what changes for the F-CPU is its hardware configuration, as with
+  a standard module in its rack (step 1b, allowed by the owner after a test with compiling). Shall I run the same test (`HwProbe fbeside compile`, but with a standard device going into and out of the F-CPU's IO system, on a `_Test` copy, never saved), so that the owner can decide with facts? Until then it stays refused and I go on.
 
 ## Needs the owner
 

@@ -7,7 +7,7 @@ using System.Linq;
 /// <summary>HwProbe &lt;pid&gt; iosystem V20|V21, see Program.cs: putting a device into an IO system, taking it out, moving it to another controller, and what comes back (backlog item 26, step 3).</summary>
 static partial class NamesProbe
 {
-    public static int RunIoSystem(int pid, string version)
+    public static int RunIoSystem(int pid, string version, bool keep)
     {
         UndoProbe.Load(version);
         dynamic process = ((IEnumerable)UndoProbe.ApiType("Siemens.Engineering.TiaPortal").GetMethod("GetProcesses", Type.EmptyTypes).Invoke(null, null)).Cast<object>().FirstOrDefault(p => ((dynamic)p).Id == pid)
@@ -18,6 +18,7 @@ static partial class NamesProbe
             string path = project.Path.FullName;
             if (path.IndexOf("_Test", StringComparison.OrdinalIgnoreCase) < 0 || !Path.GetFileName(path).StartsWith("ZZ_", StringComparison.Ordinal) || project.Devices.Count > 0 || project.Subnets.Count > 0)
                 throw new InvalidOperationException("Refused: only an empty ZZ_ project whose path contains _Test.");
+            if (keep) { Keep(); return 0; }
             var subnets = new List<dynamic>();
             try
             {
@@ -106,6 +107,32 @@ static partial class NamesProbe
             Console.WriteLine("left in the project: " + project.Devices.Count + " devices, " + project.Subnets.Count + " subnets (never saved here)");
         }
         return 0;
+    }
+
+    static void Keep()
+    {
+        Add("OrderNumber:6ES7 516-3AN02-0AB0/V2.9", "ZZ_Cpu");
+        Add("OrderNumber:6ES7 513-1AL02-0AB0/V2.9", "ZZ_Cpu_2");
+        for (var i = 1; i < 4; i++)
+        {
+            Add("OrderNumber:6ES7 155-6AU01-0BN0/V4.2", "ZZ_Et_" + i);
+            Plug(made[i + 1], "OrderNumber:6ES7 131-6BH01-0BA0/V0.0", "DI", 1); Plug(made[i + 1], "OrderNumber:6ES7 132-6BH01-0BA0/V0.0", "DQ", 2);
+        }
+        dynamic Node(int i) => nodes.First(n => n.name.StartsWith((string)made[i].Name + "/", StringComparison.Ordinal)).node;
+        dynamic net = project.Subnets.Create("System:Subnet.Ethernet", "ZZ_Net"), net2 = project.Subnets.Create("System:Subnet.Ethernet", "ZZ_Net_2");
+        Node(0).ConnectToSubnet(net);
+        dynamic system = First(Interfaces(made[0]), "IoControllers").CreateIoSystem("ZZ_Io");
+        Node(1).SetAttribute("Address", "10.1.1.1");
+        Node(1).ConnectToSubnet(net2);
+        First(Interfaces(made[1]), "IoControllers").CreateIoSystem("ZZ_Io");
+        foreach (var i in new[] { 2, 3 }) { Node(i).ConnectToSubnet(net); First(Interfaces(made[i]), "IoConnectors").ConnectToIoSystem(system); }
+        dynamic own = First(Interfaces(made[2]), "IoConnectors");
+        own.SetAttribute("PnDeviceNumber", 77);
+        own.SetAttribute("PnUpdateTimeAutoCalculation", false);
+        own.SetAttribute("PnUpdateTime", 8000000L);
+        own.SetAttribute("PnWatchdogFactor", 5);
+        foreach (var line in State().OrderBy(s => s.Key, StringComparer.Ordinal)) if (line.Key.StartsWith("ZZ_Et", StringComparison.Ordinal)) Console.WriteLine(line.Key + " = " + line.Value);
+        Console.WriteLine("left there: " + project.Devices.Count + " devices, " + project.Subnets.Count + " subnets, not saved");
     }
 
     static void Do(string what, Action act)

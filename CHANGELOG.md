@@ -75,6 +75,12 @@ The review page says so, and that you check the collective F-signature in TIA Po
 outside the controller's network, and a new network for a controller, because all its devices would follow. It waits for review with old and new values; every other interface of the project is read before and after, and if one changed too the old values are put back.
 Stations with a safety side stay yours.
 
+**Claude can put a device into a controller's IO system** (`tia_set_io_system`), move it to another controller or take it out, in the project only. It waits for review with what will change: subnet, IP address, device number, and which I/O bytes
+the old controller loses. TIA Portal accepts a device number that another device has; the bridge refuses it. All other stations are read before and after, their I/O addresses too, and if one changed the device goes back where it was, with its number, update time and watchdog.
+The controller must have an IO system already. Stations and controllers with a safety side stay yours.
+
+**Ports worth a look: two IO systems of the same name are no longer counted as one.** Stations could be named as left out of the topology although nobody had drawn one for their IO system.
+
 **A few lines of an SCL block are changed without writing the whole block again** (`tia_edit_source`). The old lines must be there exactly once, if needed within one `REGION`; everything
 else stays the same to the letter, and the compare shows only those lines. Several changes to a block wait for review together. If someone changes the block in TIA Portal before you apply, the
 change is refused instead of undoing that work.

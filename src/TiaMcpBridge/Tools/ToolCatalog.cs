@@ -45,7 +45,7 @@ Rules:
 - GRAPH blocks: tia_read_block lists their steps and transitions; the bridge does not change their steps, transitions or actions (that is done in TIA Portal's GRAPH editor).
 - This bridge never downloads to a PLC. Testing on real hardware is the engineer's decision.";
 
-        const string PlcArg = "PLC, CPU or device name; optional when the project has one PLC.";
+        const string PlcArg = "PLC, CPU or device name; optional if only one.";
 
         const string ReadOnlyRefusal = "Nothing was changed: the bridge runs in read-only mode. ";
 
@@ -241,7 +241,7 @@ Rules:
                     InputSchema = new Schema()
                         .Str("station", "Station or CPU name, or a part of it.")
                         .Str("what", "network: also IPs used twice.", false, "stations", "modules", "network", "all")
-                        .Int("from", "First row, for the next page.")
+                        .Int("from", "First row (next page).")
                         .Int("limit", "Most rows.")
                         .Build(),
                     Handler = a => Hardware.List(s, a.Str("station"), a.Str("what"), a.Int("from"), a.Int("limit")),
@@ -255,7 +255,7 @@ Rules:
                     InputSchema = new Schema()
                         .Str("station", "As for tia_list_hardware; gives every setting.")
                         .Bool("only_to_check", "Only ports worth a look.", false)
-                        .Int("from", "First row, for the next page.")
+                        .Int("from", "First row (next page).")
                         .Int("limit", "Most rows.")
                         .Build(),
                     Handler = a => Ports.List(s, a.Str("station"), a.Bool("only_to_check", false), a.Int("from"), a.Int("limit")),
@@ -315,6 +315,22 @@ Rules:
                         .Build(),
                     Handler = a => NetworkSettings.Set(s, a.Str("station", true), a.Str("interface"), a.Str("ip"), a.Str("mask"), a.Str("profinet_name"), Staging.ReviewMode),
                 },
+                new Tool
+                {
+                    Name = "tia_set_io_system",
+                    Title = "Put a device into an IO system",
+                    Description = "Puts a PROFINET device into a controller's IO system, moves it to another's or takes it out. Refused: stations with a safety side.",
+                    Writes = true,
+                    InputSchema = new Schema()
+                        .Str("station", null, true)
+                        .Str("controller", "Station or CPU; '(none)': take it out.", true)
+                        .Str("interface", null)
+                        .Str("controller_interface", null)
+                        .Int("device_number", "Default: a free one.")
+                        .Bool("leave_subnet", "With '(none)'.")
+                        .Build(),
+                    Handler = a => IoSystems.Set(s, a.Str("station", true), a.Str("interface"), a.Str("controller", true), a.Str("controller_interface"), a.Int("device_number"), a.BoolOrNull("leave_subnet") ?? false, Staging.ReviewMode),
+                },
 
                 // ------------------------------------------------------------ program
                 new Tool
@@ -366,10 +382,10 @@ Rules:
                         .Str("source", null, true)
                         .Str("plc", PlcArg)
                         .Str("source_type", "scl (default) also takes TYPE and DATA_BLOCK; awl = STL.", false, "scl", "db", "udt", "awl")
-                        .Str("source_name", "Name for the external source.")
+                        .Str("source_name", null)
                         .Bool("keep_source", "Keep it in the project.", false)
                         .Bool("compile", "Compile the written blocks.", true)
-                        .Bool("compile_all", "The whole PLC (slower; also checks callers).", false)
+                        .Bool("compile_all", "The whole PLC, callers too (slower).", false)
                         .Str("folder", "Folder (created if missing); a replaced block is moved there once it compiles.")
                         .Int("number", "Number for the one NEW block (default: the next free one).")
                         .Bool("allow_language_change", "Replace a LAD/FBD/GRAPH/STL block (its networks are lost). Only after the user explicitly confirmed it.", false)
@@ -697,7 +713,7 @@ Rules:
                 Writes = true,
                 InputSchema = new Schema()
                     .Str("block", "The LAD/FBD block that gets the network.", true)
-                    .Str("call", "The FB or FC to call.", true)
+                    .Str("call", null, true)
                     .Add("parameters", new System.Text.Json.Nodes.JsonObject
                     {
                         ["type"] = "object",
@@ -705,10 +721,10 @@ Rules:
                         ["additionalProperties"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string" },
                     }, false)
                     .Str("instance", "FB only: name of the instance DB (default <FB>_DB) or of the static variable.")
-                    .Bool("multi_instance", "FB only: a static variable of the calling FB instead of an instance DB.", false)
+                    .Bool("multi_instance", "FB only.", false)
                     .Str("instance_folder", "For a new instance DB (default: the FB's folder).")
                     .Int("after_network", "0 = at the start. Default: at the end.")
-                    .Str("title", "Network title (default: 'Call <block>').")
+                    .Str("title", "Default: 'Call <block>'.")
                     .Str("comment", null)
                     .Str("plc", PlcArg)
                     .Build(),
@@ -801,7 +817,7 @@ Rules:
                 Description = "What is in an opened export: its blocks, data types, tag tables and library links; use it to find a name for offline_read_networks. Per item folder, type, " +
                               "number, language, networks (GRAPH: steps; SCL: lines), an instance DB's block, and the file. Library links hold no code.",
                 InputSchema = new Schema()
-                    .Str("export", "Export name or path, when several are open.")
+                    .Str("export", "Export name or path, when several.")
                     .Str("plc", "PLC folder, when several.")
                     .Str("folder", "Only this folder and below, e.g. 'Line A/Conveyors'.")
                     .Str("name_contains", "Only items whose name contains this text.")
@@ -819,7 +835,7 @@ Rules:
                 Description = "What one block, DB, data type or tag table of an opened export holds (where it is used: offline_find_references). A block: its interface and an overview of its networks, then with from/to the networks you need (SCL and STL: numbered lines, LAD and FBD: SimaticML). GRAPH: steps and transitions with their actions and tags. DBs and data types: members. Safety (F) blocks show their code.",
                 InputSchema = new Schema()
                     .Str("name", "Block, data type, tag table or library link name.", true)
-                    .Str("export", "Export name or path, when several are open.")
+                    .Str("export", "Export name or path, when several.")
                     .Str("plc", "PLC folder, when several.")
                     .Int("from", "First network (SCL: line, DB: member, tag table: tag).")
                     .Int("to", "Last one (default: networks from, others the end).")
@@ -837,7 +853,7 @@ Rules:
                               "other_export: one operand on two lines side by side, per block the uses on both and on one side only (a missing interlock stands out).",
                 InputSchema = new Schema()
                     .Str("operand", "E.g. Conveyor_Run, \"Line_Data\".cycleCount, %Q10.0 or a block name; #Fault: only locals.", true)
-                    .Str("export", "Export name or path, when several are open.")
+                    .Str("export", "Export name or path, when several.")
                     .Str("plc", "Only this PLC folder (default: all).")
                     .Bool("contains", "Also operands that only contain the text.", true)
                     .Int("limit", "Most usages (default 200).", 200)
@@ -855,15 +871,15 @@ Rules:
                 Description = "What in an opened export is worth a look, one kind per call (a list to check, not a verdict); start with what='all', then one kind for its full list; for one operand use offline_find_references. 'written_twice': outputs, memory and data written in more than one place. 'never_used': tags, blocks, DBs and data types the program does not use. 'timers_and_limits': timer presets, GRAPH supervision times and compared constants per block; with other_plc or other_export a second PLC side by side. 'graph': steps no transition leads to or with no way out, transitions always true, false or empty. 'why_off' with operand=…: what writes an output and its conditions in words, 3 levels back (no live values). 'call_tree': which OB calls which block, with instance DBs and cycles; paged with from. 'safety': the safety program for review only: what it calls, its ESTOP, ACK and muting boxes and their tags, where acknowledgement comes from. 'interlocks': interlock, release or bypass inputs fixed to TRUE/FALSE or left open. 'odd_logic': timers with time 0, outputs set and never reset or never on, double assignments, overlapping limits, timers called twice.",
                 InputSchema = new Schema()
                     .Str("what", null, true, "written_twice", "never_used", "timers_and_limits", "graph", "why_off", "call_tree", "safety", "interlocks", "odd_logic", "all")
-                    .Str("export", "Export name or path, when several are open.")
+                    .Str("export", "Export name or path, when several.")
                     .Str("plc", "PLC folder, when several.")
                     .Int("limit", "Most rows (default: 100; call_tree: 200).")
-                    .Int("from", "call_tree: the first line to show, for the next page.")
+                    .Int("from", "call_tree: first line of the next page.")
                     .Str("operand", "why_off: the bit to trace: Conveyor_Run, %Q10.0, or a block's own Counter#fault.")
-                    .Str("other_plc", "timers_and_limits: a second PLC, side by side.")
-                    .Str("other_export", "timers_and_limits: a second export, side by side.")
-                    .Bool("include_values", "written_twice: also moves, arithmetic and variable indexes; often on purpose.", false)
-                    .Str("format", "what='all' only: 'markdown' gives a short table for a ticket.", false, "json", "markdown")
+                    .Str("other_plc", "For timers_and_limits.")
+                    .Str("other_export", "For timers_and_limits.")
+                    .Bool("include_values", "written_twice: also moves, arithmetic, variable indexes.", false)
+                    .Str("format", "what='all' only; 'markdown': a table for a ticket.", false, "json", "markdown")
                     .Build(),
                 Handler = a =>
                 {
@@ -881,7 +897,7 @@ Rules:
                 Description = "Which instance DB of one function block is set unlike the others, in an opened export; for whole blocks or two exports use offline_compare. Per instance DB the start values that differ from the most common value of that member, fewest differences first.",
                 InputSchema = new Schema()
                     .Str("name", "The function block, e.g. Bypass_Ctrl.", true)
-                    .Str("export", "Export name or path, when several are open.")
+                    .Str("export", "Export name or path, when several.")
                     .Str("plc", "PLC folder, when several.")
                     .Int("limit", "Most instance DBs to list (default 50).")
                     .Build(),
@@ -897,7 +913,7 @@ Rules:
                               "on one side, with one line per changed object ('next' says where to go on). " +
                               "For a table or ticket always call this with format='markdown', also after a compare; never write your own.",
                 InputSchema = new Schema()
-                    .Str("left", "Export name or path, when several are open.")
+                    .Str("left", "Export name or path, when several.")
                     .Str("right", "The other export; leave out to compare two PLCs of the left one.")
                     .Str("left_plc", "PLC folder on the left, when several.")
                     .Str("right_plc", "PLC folder on the right.")
@@ -946,7 +962,7 @@ Rules:
                     .Str("plc", "PLC, when several.")
                     .Str("export", "'latest' or a date: the ticket report against the one before.")
                     .Str("block", "When this object changed; '*': the last change of each.")
-                    .Int("from", "First row, for the next page.")
+                    .Int("from", "First row (next page).")
                     .Build(),
                 Handler = a => Offline.OfflineHistory.History(a.Str("history", true), a.Str("plc"), a.Str("export"), a.Str("block"), a.Int("from")),
             });

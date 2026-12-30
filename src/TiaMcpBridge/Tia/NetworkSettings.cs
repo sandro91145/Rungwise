@@ -29,9 +29,9 @@ namespace TiaMcpBridge.Tia
         }
 
         /// <summary>One Ethernet interface as the project has it.</summary>
-        sealed class Port
+        internal sealed class Port
         {
-            public object Node;
+            public object Node, Net;
             public string Station, Interface, Subnet;
             /// <summary>The IO systems themselves: two controllers of a project can both have one called "PROFINET IO-System".</summary>
             public List<object> Controls, Controlled;
@@ -223,11 +223,12 @@ namespace TiaMcpBridge.Tia
         }
 
         /// <summary>The old values, on disk before anything is written: a direct change has no pending change that keeps them.</summary>
-        static string Keep(object project, Port target)
+        internal static string Keep(object project, Port target, JsonObject more = null)
         {
             var file = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(ActivityJournal.FilePath), "network-settings-before.jsonl");
             var line = new JsonObject { ["time"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), ["project"] = TiaSession.ProjectPath(project), ["station"] = target.Station, ["interface"] = target.Interface };
             foreach (var name in Watched) line[name] = target[name];
+            if (more != null) line["io"] = more;
             try { System.IO.File.AppendAllText(file, line.ToJsonString() + Environment.NewLine); }
             catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { throw Refused("the old values could not be saved first (" + Offline.PlainWords.Said(e) + ")."); }
             return file;
@@ -251,7 +252,7 @@ namespace TiaMcpBridge.Tia
         }
 
         /// <summary>What differs between two readings; with a plan, without what it was meant to change.</summary>
-        static List<string> Differences(List<Port> before, List<Port> now, Plan plan)
+        internal static List<string> Differences(List<Port> before, List<Port> now, Plan plan)
         {
             var found = new List<string>();
             for (var i = 0; i < before.Count; i++)
@@ -265,7 +266,7 @@ namespace TiaMcpBridge.Tia
             return found;
         }
 
-        static void Back(Port target)
+        internal static void Back(Port target)
         {
             var now = Values(target);
             if (now[SubnetMask] != target[SubnetMask]) Put(target, SubnetMask, target[SubnetMask]);
@@ -280,28 +281,32 @@ namespace TiaMcpBridge.Tia
 
         // ---------------------------------------------------------------- reading
 
+        internal static List<Port> PortsOf(string station, List<Hardware.Module> modules)
+        {
+            var found = new List<Port>();
+            foreach (var part in modules.SelectMany(m => m.Parts))
+            {
+                var net = Late.GetService(part, OpennessNames.NetworkInterface);
+                if (net == null) continue;
+                var node = Late.Items(Late.Get(net, "Nodes")).FirstOrDefault();
+                if (node == null || Hardware.Text(node, "NodeType") != "Ethernet") continue;
+                found.Add(Values(new Port
+                {
+                    Node = node, Net = net, Station = station, Interface = Hardware.Text(part, "Label") ?? Late.Str(part, "Name"), Subnet = Late.Str(Late.TryGet(node, "ConnectedSubnet"), "Name"),
+                    Controls = Late.Items(Late.TryGet(net, "IoControllers")).Select(c => Late.TryGet(c, "IoSystem")).Where(i => i != null).ToList(),
+                    Controlled = Late.Items(Late.TryGet(net, "IoConnectors")).Select(c => Late.TryGet(c, "ConnectedToIoSystem")).Where(i => i != null).ToList(),
+                }));
+            }
+            return found;
+        }
+
         static List<Port> Ports(object project, List<string> unread)
         {
             var found = new List<Port>();
             foreach (var (device, _) in Hardware.Each(Hardware.Devices(project).ToList(), "Reading the network interfaces"))
             {
                 var station = Late.Str(device, "Name");
-                try
-                {
-                    foreach (var part in Hardware.ModulesOf(device).SelectMany(m => m.Parts))
-                    {
-                        var net = Late.GetService(part, OpennessNames.NetworkInterface);
-                        if (net == null) continue;
-                        var node = Late.Items(Late.Get(net, "Nodes")).FirstOrDefault();
-                        if (node == null || Hardware.Text(node, "NodeType") != "Ethernet") continue;
-                        found.Add(Values(new Port
-                        {
-                            Node = node, Station = station, Interface = Hardware.Text(part, "Label") ?? Late.Str(part, "Name"), Subnet = Late.Str(Late.TryGet(node, "ConnectedSubnet"), "Name"),
-                            Controls = Late.Items(Late.TryGet(net, "IoControllers")).Select(c => Late.TryGet(c, "IoSystem")).Where(i => i != null).ToList(),
-                            Controlled = Late.Items(Late.TryGet(net, "IoConnectors")).Select(c => Late.TryGet(c, "ConnectedToIoSystem")).Where(i => i != null).ToList(),
-                        }));
-                    }
-                }
+                try { found.AddRange(PortsOf(station, Hardware.ModulesOf(device))); }
                 catch (Exception e) when (!(e is LateBindingException) && !(e is OperationCanceledException)) { Log.Warn("Network settings of " + station + " not read: " + e.Message); unread.Add(station); }
             }
             return found;
@@ -309,9 +314,9 @@ namespace TiaMcpBridge.Tia
 
         static List<Port> Again(List<Port> ports) => ports.Select(Values).ToList();
 
-        static Port Values(Port of)
+        internal static Port Values(Port of)
         {
-            var port = new Port { Node = of.Node, Station = of.Station, Interface = of.Interface, Subnet = of.Subnet, Controls = of.Controls, Controlled = of.Controlled };
+            var port = new Port { Node = of.Node, Net = of.Net, Station = of.Station, Interface = of.Interface, Subnet = of.Subnet, Controls = of.Controls, Controlled = of.Controlled };
             foreach (var name in Watched) port.Values[name] = Value(of.Node, name);
             return port;
         }
@@ -345,13 +350,13 @@ namespace TiaMcpBridge.Tia
         static List<(string what, string old, string now)> Changes(Plan plan, Port target) =>
             new[] { ("IP address", target[Address], plan.Ip), ("subnet mask", target[SubnetMask], plan.Mask), ("PROFINET device name", plan.Name == MadeByTia && target[Automatic] == "True" ? MadeByTia : target[Name], plan.Name) }.Where(c => c.Item3 != null && c.Item2 != c.Item3).ToList();
 
-        static UserError Refused(string why) => new UserError("Nothing was changed: " + why);
+        internal static UserError Refused(string why) => new UserError("Nothing was changed: " + why);
         static string Given(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
         static bool Same(string a, string b) => a != null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
         static string Dotted(uint n) => (n >> 24) + "." + (n >> 16 & 255) + "." + (n >> 8 & 255) + "." + (n & 255);
 
         /// <summary>Four numbers from 0 to 255 without leading zeros ("010" is 8 to some programs), else null.</summary>
-        static uint? Number(string text)
+        internal static uint? Number(string text)
         {
             var parts = (text ?? "").Split('.');
             if (parts.Length != 4) return null;

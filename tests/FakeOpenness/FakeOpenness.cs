@@ -387,8 +387,14 @@ namespace Siemens.Engineering.HW
 
     public sealed class DeviceItemComposition : Composition<DeviceItem> { }
     public sealed class UngroupedDevices { public string Name => "Ungrouped devices"; public List<Device> Devices { get; } = new List<Device>(); }
-    public sealed class Subnet { public string Name { get; set; } public string NetType { get; set; } = "Ethernet"; public List<IoSystem> IoSystems { get; } = new List<IoSystem>(); }
-    public sealed class IoSystem { public string Name { get; set; } }
+    public sealed class Subnet { public string Name { get; set; } public string NetType { get; set; } = "Ethernet"; public List<IoSystem> IoSystems { get; } = new List<IoSystem>(); internal readonly List<Siemens.Engineering.HW.Features.NetworkNode> Nodes = new List<Siemens.Engineering.HW.Features.NetworkNode>(); }
+    public sealed class IoSystem
+    {
+        public string Name { get; set; }
+        /// <summary>Tests: the controller's node; a device can only join in its subnet.</summary>
+        public Siemens.Engineering.HW.Features.NetworkNode Controller { get; set; }
+        internal readonly List<Siemens.Engineering.HW.Features.IoConnector> Members = new List<Siemens.Engineering.HW.Features.IoConnector>();
+    }
 
     public sealed class DeviceItem : INamed, IEngineeringServiceProvider
     {
@@ -575,7 +581,26 @@ namespace Siemens.Engineering.HW.Features
     {
         public readonly Dictionary<string, object> Attributes = new Dictionary<string, object>();
         public object GetAttribute(string name) => Attributes.TryGetValue(name, out var value) ? value : throw new EngineeringNotSupportedException("The attribute " + name + " is not supported");
-        public Siemens.Engineering.HW.Subnet ConnectedSubnet { get; set; }
+        Siemens.Engineering.HW.Subnet subnet;
+        public Siemens.Engineering.HW.Subnet ConnectedSubnet { get => subnet; set { subnet?.Nodes.Remove(this); subnet = value; subnet?.Nodes.Add(this); } }
+
+        // V20 and V21 (tools/HwProbe iosystem, 2026-12-30): in a new subnet a taken address becomes the next free one
+        public void ConnectToSubnet(Siemens.Engineering.HW.Subnet to)
+        {
+            if (subnet != null) throw new EngineeringTargetInvocationException("The node is already connected to a subnet.");
+            ConnectedSubnet = to;
+            Free();
+        }
+        public void DisconnectFromSubnet() => ConnectedSubnet = null;
+
+        internal void Free(string network = null)
+        {
+            var parts = ((string)Attributes["Address"]).Split('.');
+            var net = network ?? string.Join(".", parts.Take(3));
+            var last = int.Parse(parts[3]);
+            while (subnet.Nodes.Any(n => n != this && (string)n.Attributes["Address"] == net + "." + last)) last++;
+            Attributes["Address"] = net + "." + last;
+        }
         /// <summary>Tests: called after an attribute was written.</summary>
         public Action<string, object> Written { get; set; }
 
@@ -592,7 +617,56 @@ namespace Siemens.Engineering.HW.Features
         }
     }
     public sealed class IoController { public Siemens.Engineering.HW.IoSystem IoSystem { get; set; } }
-    public sealed class IoConnector { public Siemens.Engineering.HW.IoSystem ConnectedToIoSystem { get; set; } public int PnDeviceNumber { get; set; } }
+
+    /// <summary>
+    /// As seen on V20 and V21 (tools/HwProbe iosystem, 2026-12-30): it joins only in the controller's subnet and out of every other IO system, gets the lowest free
+    /// device number and its settings anew, and its address follows into the controller's network. A device number that is taken is taken all the same.
+    /// </summary>
+    public sealed class IoConnector
+    {
+        Siemens.Engineering.HW.IoSystem system;
+        readonly Dictionary<string, object> settings = new Dictionary<string, object>();
+        public Siemens.Engineering.HW.IoSystem ConnectedToIoSystem { get => system; set { system?.Members.Remove(this); system = value; system?.Members.Add(this); } }
+        public int PnDeviceNumber { get; set; }
+        /// <summary>Tests: the node beside it, and what happens after it joined or left.</summary>
+        public NetworkNode Node { get; set; }
+        public Action Joined { get; set; }
+        public Action Left { get; set; }
+
+        public void ConnectToIoSystem(Siemens.Engineering.HW.IoSystem to)
+        {
+            if (system != null) throw new EngineeringTargetInvocationException("The io connector is already connected to an io system.");
+            if (Node.ConnectedSubnet == null || Node.ConnectedSubnet != to.Controller.ConnectedSubnet) throw new EngineeringTargetInvocationException("The io connector is not connected to same subnet (as io system).");
+            PnDeviceNumber = Enumerable.Range(1, 1000).First(n => to.Members.All(m => m.PnDeviceNumber != n));
+            ConnectedToIoSystem = to;
+            settings.Clear();
+            Defaults();
+            Node.Free(string.Join(".", ((string)to.Controller.Attributes["Address"]).Split('.').Take(3)));
+            Joined?.Invoke();
+        }
+        public void DisconnectFromIoSystem() { ConnectedToIoSystem = null; settings.Clear(); Left?.Invoke(); }
+
+        void Defaults() { if (settings.Count == 0) { settings["PnUpdateTime"] = 2000000L; settings["PnUpdateTimeAutoCalculation"] = true; settings["PnWatchdogFactor"] = 3; } }
+        public IList<Siemens.Engineering.EngineeringAttributeInfo> GetAttributeInfos()
+        {
+            var infos = new List<Siemens.Engineering.EngineeringAttributeInfo> { new Siemens.Engineering.EngineeringAttributeInfo { Name = "ConnectedToIoSystem", AccessMode = "Read" } };
+            if (system == null) return infos;
+            Defaults();
+            return infos.Concat(new[] { "PnDeviceNumber" }.Concat(settings.Keys).Select(n => new Siemens.Engineering.EngineeringAttributeInfo { Name = n, AccessMode = "ReadWrite" })).ToList();
+        }
+        public object GetAttribute(string name)
+        {
+            if (system != null) Defaults();
+            return name == "ConnectedToIoSystem" ? system : system != null && name == "PnDeviceNumber" ? PnDeviceNumber : system != null && settings.TryGetValue(name, out var v) ? v : throw new EngineeringNotSupportedException("The attribute " + name + " is not supported");
+        }
+        public void SetAttribute(string name, object value)
+        {
+            GetAttribute(name);
+            if (name == "PnDeviceNumber") { PnDeviceNumber = (int)value; return; }
+            if (name == "PnUpdateTime" && settings["PnUpdateTimeAutoCalculation"] is true) throw new EngineeringNotSupportedException("PnUpdateTime cannot be written while it is automatic");
+            settings[name] = value;
+        }
+    }
 }
 
 namespace Siemens.Engineering.Compiler
@@ -1302,7 +1376,7 @@ namespace Siemens.Engineering.HW
     {
         internal DeviceItem Controller;
         public AddressIoType IoType { get; internal set; }
-        public int StartAddress { get; internal set; }
+        public int StartAddress { get; set; }
         public int Length { get; internal set; }
         // like V20: AddressController objects (a feature of the controller), not the device items themselves
         public IEnumerable<Siemens.Engineering.HW.Features.AddressController> AddressControllers =>
@@ -1332,6 +1406,7 @@ namespace Siemens.Engineering
     public sealed class EngineeringAttributeInfo
     {
         public string Name { get; internal set; }
+        public string AccessMode { get; internal set; } = "ReadWrite";
     }
 }
 
