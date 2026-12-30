@@ -220,6 +220,7 @@ namespace TiaMcpBridge.App
         void MarkMap()
         {
             if (network == null) return;
+            if (Complete()) Map.Canvas.Replace(network);
             var checks = pictures.Where(p => p != null).SelectMany(p => p.Ports).Where(p => p.Check && p.Key != null).GroupBy(p => p.Key).ToDictionary(g => g.Key, g => string.Join(" ", g.First().Checks));
             var changed = false;
             foreach (var cable in network.Cables)
@@ -230,6 +231,35 @@ namespace TiaMcpBridge.App
                 cable.Check = said;
             }
             if (changed) Map.Canvas.Again();
+        }
+
+        /// <summary>The map is read the quick way (NetworkReading); a cable or a controller only the full reading of the devices shows is added here.</summary>
+        bool Complete()
+        {
+            var known = new HashSet<string>(network.Devices.SelectMany(d => d.Ports).SelectMany(p => p.Partners.SelectMany(o => new[] { p.Key + "\n" + o, o + "\n" + p.Key })));
+            var read = pictures.Select((p, i) => (p, i)).Where(x => x.p != null && x.i < network.Devices.Count).ToList();
+            var all = new Dictionary<string, (int device, PortPicture port)>();
+            foreach (var (p, i) in read) foreach (var port in p.Ports.Where(o => o.Key != null && !o.IsSocket && !o.IoLink)) all[port.Key] = (i, port);
+            MapPort Of(int device, PortPicture port)
+            {
+                var there = network.Devices[device].Ports.Find(p => p.Key == port.Key);
+                if (there == null) network.Devices[device].Ports.Add(there = new MapPort { Key = port.Key, Label = (port.Label ?? "").Split(' ')[0] });
+                return there;
+            }
+            var more = false;
+            foreach (var (device, port) in all.Values)
+            {
+                if (port.PartnerKey == null || known.Contains(port.Key + "\n" + port.PartnerKey) || !all.TryGetValue(port.PartnerKey, out var other)) continue;
+                Of(other.device, other.port);
+                Of(device, port).Partners.Add(port.PartnerKey);
+                known.Add(port.Key + "\n" + port.PartnerKey);
+                known.Add(port.PartnerKey + "\n" + port.Key);
+                more = true;
+            }
+            foreach (var (p, i) in read)
+                if (p.Kind == DeviceKind.Controller && network.Devices[i].Kind != DeviceKind.Controller) { network.Devices[i].Kind = p.Kind; more = true; }
+            if (more) network = new NetworkMap(network.Devices);
+            return more;
         }
 
         void Say()

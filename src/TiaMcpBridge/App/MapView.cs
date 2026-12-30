@@ -99,6 +99,9 @@ namespace TiaMcpBridge.App
             Named();
         }
 
+        /// <summary>The same devices with more cables: what is chosen, found and seen stays.</summary>
+        internal void Replace(NetworkMap map) { Map = map; Fit(); Again(); }
+
         void Named()
         {
             AccessibleName = Map == null ? message : selected >= 0 ? Map.InWords(selected) : "Map of the network. " + Map.Says;

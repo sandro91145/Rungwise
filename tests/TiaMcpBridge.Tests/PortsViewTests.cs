@@ -75,8 +75,9 @@ namespace TiaMcpBridge.Tests
                 (done, failed) => MapsAsked.Enqueue(() => { if (Broken == null) done(Network()); else failed(Broken); }));
 
             public readonly Queue<Action> MapsAsked = new Queue<Action>();
+            public string? Missed;
             NetworkMap Network() => new NetworkMap(Devices.Select(d => new MapDevice { Name = d.Name, Kind = d.Kind, Systems = { "Line_IO" },
-                Ports = d.Ports.Where(p => !p.IsSocket && !p.IoLink).Select(p => { var port = new MapPort { Key = p.Key, Label = p.Label }; if (p.PartnerKey != null) port.Partners.Add(p.PartnerKey); return port; }).ToList() }).ToList());
+                Ports = d.Ports.Where(p => !p.IsSocket && !p.IoLink && (Missed == null || d.Name != Missed && p.PartnerDevice != Missed)).Select(p => { var port = new MapPort { Key = p.Key, Label = p.Label }; if (p.PartnerKey != null) port.Partners.Add(p.PartnerKey); return port; }).ToList() }).ToList());
 
             public readonly List<string> ListsWanted = new List<string>();
 
@@ -228,6 +229,27 @@ namespace TiaMcpBridge.Tests
                 Assert.Single(plant.MapsAsked).Invoke();
                 Assert.Equal("The network could not be read: TIA Portal is gone.", view.Map.Canvas.AccessibleName);
             }, scaling, dark: dark);
+        }
+
+        [Fact]
+        public void A_cable_the_quick_reading_did_not_reach_comes_with_the_devices()
+        {
+            OnUi((form, view, plant) =>
+            {
+                plant.Missed = "Drive_1";
+                Call(view.MapButton, "OnClick", EventArgs.Empty);
+                plant.MapsAsked.Dequeue()();
+                var before = view.Map.Canvas.Map;
+                Assert.Contains(4, before.Alone);
+                Key(view.Map.Canvas, Keys.Home);
+                Key(view.Map.Canvas, Keys.Right);
+                plant.Answer();
+                var after = view.Map.Canvas.Map;
+                Assert.Equal(before.Cables.Count + 1, after.Cables.Count);
+                Assert.DoesNotContain(4, after.Alone);
+                Assert.Equal("Switch_1", after.Devices[view.Map.Canvas.Selected].Name);                   // what was chosen stays
+                Assert.NotNull(Assert.Single(after.Cables, c => c.To == 4).Check);
+            });
         }
 
         static void Key(Control c, Keys key) => Call(c, "OnKeyDown", new KeyEventArgs(key));
