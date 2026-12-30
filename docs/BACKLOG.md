@@ -1145,13 +1145,35 @@ They were written from the desk: where the project or TIA Portal shows something
 
 - **Batch 6: work that needs nobody at the PC** (reviewer, 2026-12-30; the owner is away: "give him tasks that don't need me"). First the rest of item 41 (sockets of 555280 and 555290), then these in this order; a serious bug comes before all of them. Rules as in batch 4. What only the owner can look at goes on their list, and you go on.
 
-- [ ] **50. Everything built since rc.3, once on V21** `tests` `only scratch projects` (reviewer, 2026-12-30)
+- [x] **50. Everything built since rc.3, once on V21** `tests` `only scratch projects` (reviewer, 2026-12-30) **Done 2026-12-30:** the same calls in V20 and V21 gave the same answers; no bug found. Two places are left, with their reasons
   - *What it gives:* What works in the V20 plant works the same in V21.
   - *Today:* Since rc.3 the hardware changes, the port settings, the IO system, the port card, the tags behind a port and the GRAPH edit came in. Most were tried on V20 first, some on V21 only in part.
   - *What to build:* A list of each new tool and view with *V20* and *V21* beside it, from the items above. Then every gap on V21 with scratch projects that open without a log on. Fix what differs; each bug goes into `docs/BUGS.md`.
   - *What can go wrong:* A V21 attribute has another name or another value and the bridge says *not known* instead of failing; that is easy to overlook, so compare the answers and not only the absence of errors.
   - *Done when:* The table is filled, each empty place has a reason (for example *needs a log on*), and no difference is left unexplained.
   - *Not in it:* The F-CPU copies and Project C, which ask for a log on.
+  - *How (build 27a1cfc):* `HwProbe <pid> iosystem V20|V21 gsd` puts the same nine stations into an empty scratch project of each version: two PLCs with IO systems of the same name, three ET 200SP, the field blocks 555280 and 55516, a CPX terminal with
+    copper and one with fibre ports; tags and cables too. Then the same 27 calls in both, compared word for word without times and ids, and read once by hand. Nothing saved, both project files unchanged. The checks on exports ran on one real project exported by V20 and by V21.
+
+    | New since rc.3 | V20 | V21 |
+    |---|---|---|
+    | `tia_add_module` (26) | yes | the same, also the refusal in a field block |
+    | `tia_set_network` (26) | yes | the same, now also for stations in an IO system and a field block; a taken address refused |
+    | `tia_set_io_system` (26) | yes | the same, now also with other makers' devices: to the other PLC, out, in again. *Not tried:* a device the project already had |
+    | `tia_set_port`, also from the *Ports* tab (26) | yes | the same; the tool now also on a field block and with a partner |
+    | `tia_list_hardware`, `tia_list_ports` | yes | the same, word for word; what a port lacks is the same in both |
+    | A cable only where there is one | yes | the same, copper and fibre ports without a partner |
+    | Tags against hardware (46) | yes | the same: the two tags without a module were found, no other |
+    | *Ports* drawing, *I/O* button, sockets with addresses and tags (33, 41, 49) | yes | five pictures, drawing and card the same point for point. Not each drawn device was plugged: the drawing does not depend on the version |
+    | Tags behind a port (44), IO-Link ports (40) | yes | tried before, see there; the tags behind an IO-Link port only in tests |
+    | Tags beyond the CPU's memory (31), finding the PLCs (30) | yes | tried before; the time on a large project needs a log on |
+    | GRAPH: change one step or transition (48) | yes | tried before |
+    | `why_off` for a step, `built_alike`, open inputs and the other checks on exports | yes | ten checks, twelve steps and three GRAPH blocks: the same content |
+    | Fail-safe addresses named one by one (bug 170) | yes | **not tried:** needs a station with fail-safe modules, and those V21 copies ask for a log on. What marks a PROFIsafe part was read alike in both (`HwProbe coupler`) |
+    | Short message after a wrong password (45) | yes | **not tried:** needs a person at the log on window; V21's text is tested from its own resource file |
+    | Clean up old backups (34) | yes | does not depend on the version: it only reads the backup folder |
+
+  - *Looked wrong and was not:* the field block's pin showed *No tag* though a tag was made there. The calls had moved the block to the other PLC, which has no such tag.
 
 - [ ] **51. Planted faults, second round** `tests` `offline` (reviewer, 2026-12-30)
   - *What it gives:* A number for how well the tools find mistakes today, not a feeling.
@@ -1488,6 +1510,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-30 10:19 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit b771d0d (v0.15.0-rc.3-165-gb771d0d)
 - 2026-12-30 10:52 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 9960fbb (v0.15.0-rc.3-167-g9960fbb)
 - 2026-12-30 11:22 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 27a1cfc (v0.15.0-rc.3-169-g27a1cfc)
+- 2026-12-30 11:29 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 27a1cfc (v0.15.0-rc.3-169-g27a1cfc)
 
 ## Questions for the reviewer
 
