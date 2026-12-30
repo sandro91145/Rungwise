@@ -817,7 +817,11 @@ They were written from the desk: where the project or TIA Portal shows something
     | Line1, open for a while | 6.6 s (9 to 15 s before) | 5.6 s | 1.0 s (4.3 s before) |
     | Project B, just opened, then a new bridge | 11.3 s, 9.4 s | 10.3 s, 7.9 s | 1.0 s, 1.5 s (4.7 s before) |
 
-    What is left is listing the items, which stays. **Left:** V21; its F-CPU copies have no saved log on.
+    What is left is listing the items, which stays.
+  - *V21 (2026-12-30, bridge from b8977f8, probe `HwProbe <pid> plcs|kinds V21` at c4b3038):* the four small scratch projects that open without a log on (three with one PLC, one with none): the bridge's list and the full walk name the same PLCs. They have at most 11 items, so they say nothing about the time on a large V21 project.
+    In the empty one, 17 stations one after the other (S7-1500, S7-1200, S7-300, S7-400, ET 200SP with and without a CPU, ET 200pro, drive controller, redundant R and H, three software controllers, an open controller, a PC station, a panel): no item with a PLC program is missed. The second CPU of R and H is classified CPU and has no program of its own, which only costs one question.
+    Three of the entries were fail-safe variants (*TF*) that the probe's filter let through; they were taken out again, nothing was compiled or saved, and the filter now leaves them out.
+    **Left:** the V21 F-CPU copies and Project C, which ask for a log on: the same list of PLCs, and the time.
 - [x] **31. Tags beyond the CPU's own memory** (done 2026-12-29; V21 too: seven border cases on a CPU 1516 in a scratch project, all right) `changes` `safety guard` (from *Tag checks for the other types*, 2026-12-06): a Bool at `%M20000.0` is
   stored and then fails where used with "The entered address is not within the valid address range" on the V20 test
   CPU. The bridge refuses only byte addresses above 65535; checking against the CPU's real %M/%I/%Q sizes needs those
@@ -1370,6 +1374,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-30 07:44 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 4141c87 (v0.15.0-rc.3-153-g4141c87)
 - 2026-12-30 07:52 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit b8977f8 (v0.15.0-rc.3-154-gb8977f8)
 - 2026-12-30 09:05 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit e3fed10 (v0.15.0-rc.3-158-ge3fed10)
+- 2026-12-30 09:09 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit c4b3038 (v0.15.0-rc.3-159-gc4b3038)
 
 ## Questions for the reviewer
 

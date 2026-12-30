@@ -83,7 +83,7 @@ static class KindsAnyProbe
                 foreach (var (what, search) in wanted)
                 {
                     var found = ((IEnumerable)((dynamic)portal).HardwareCatalog.Find(search)).Cast<object>().Select(e => (id: (string)((dynamic)e).TypeIdentifier ?? "", name: (string)((dynamic)e).TypeName ?? ""))
-                        .Where(e => (e.id.StartsWith("OrderNumber:", StringComparison.Ordinal) || e.id.StartsWith("System:", StringComparison.Ordinal)) && !Regex.IsMatch(e.name, @"\d[A-Z]*F\b|\bF\b|fail-?safe", RegexOptions.IgnoreCase)).ToList();
+                        .Where(e => (e.id.StartsWith("OrderNumber:", StringComparison.Ordinal) || e.id.StartsWith("System:", StringComparison.Ordinal)) && !Regex.IsMatch(e.name, @"\d[A-Z]*F\b|\bT?F\b|fail-?safe", RegexOptions.IgnoreCase)).ToList();
                     Console.WriteLine("\n=== " + what + " (" + search + "): " + found.Count + " in the catalogue that are not fail-safe");
                     foreach (var (id, name) in found.AsEnumerable().Reverse().Take(4))
                         try
