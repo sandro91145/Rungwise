@@ -34,7 +34,7 @@ Rules:
 - Every replaced or deleted block is backed up automatically as XML. Tell the user the backup id when you replace something important. tia_list_backups / tia_restore_backup bring the original back, also after the project was saved.
 - To copy a block use tia_copy_block (never export and re-import it through the chat).
 - A new LAD/FBD block: tia_create_block (interface + empty network), then tia_add_call / tia_edit_networks. Never write a whole block's SimaticML by hand.
-- To call an FB/FC from a LAD/FBD block use tia_add_call (the bridge builds the network and the instance DB). To exchange one operand or constant, or invert a contact: tia_edit_networks with operand / negate, no SimaticML.
+- To call an FB/FC from a LAD/FBD block use tia_add_call (the bridge builds the network and the instance DB). For one operand, constant or condition: tia_edit_networks with operand / negate / add / remove, no SimaticML.
 - Big LAD/FBD/STL blocks (many networks): never rewrite or re-import the whole block for a change. Use tia_read_networks (overview, then only the networks you need) and tia_edit_networks with only the changed / new / deleted networks. Make big changes in several small steps.
 - Prefer SCL for generated logic. Write TIA Portal SCL (FUNCTION_BLOCK ""Name"", VERSION, VAR_INPUT ..., BEGIN ... END_FUNCTION_BLOCK), use #name for local variables and ""Name"" for global ones.
 - Use symbolic names; avoid absolute addresses except in tag tables.
@@ -45,7 +45,7 @@ Rules:
 - GRAPH blocks: tia_read_networks lists the steps and transitions and reads single ones (part 'S7' or 'T3'); tia_edit_networks replaces one. Adding or removing steps, transitions and branches is done in TIA Portal's GRAPH editor.
 - This bridge never downloads to a PLC. Testing on real hardware is the engineer's decision.";
 
-        const string PlcArg = "PLC, CPU or device name; optional if only one.";
+        const string PlcArg = "PLC, CPU or device; optional if only one.";
 
         const string ReadOnlyRefusal = "Nothing was changed: the bridge runs in read-only mode. ";
 
@@ -411,7 +411,7 @@ Rules:
                     Name = "tia_write_source",
                     Title = "Write SCL / STL / DB / UDT source",
                     Description = "Writes source text into the PLC: generates the blocks/types it declares (existing ones with the same name are REPLACED), " +
-                                  "compiles them and returns the errors. For a few lines of an SCL block use tia_edit_source. One source may hold several units; dependencies first. Refused, and nothing changed: " +
+                                  "compiles them and returns the errors. For a few lines of SCL use tia_edit_source. Several units: dependencies first. Refused, nothing changed: " +
                                   "replacing a block of another language (LAD/FBD/GRAPH/STL -> SCL) or type (FC vs FB), a know-how protected or a fail-safe (F) " +
                                   "block, a block number already taken. Members named like source keywords (name, title, version, author, family, type, time, " +
                                   "timer, counter) must be in quotes: \"name\" : String;\n\nExample:\nFUNCTION_BLOCK \"Motor\"\n{ S7_Optimized_Access := 'TRUE' " +
@@ -693,8 +693,8 @@ Rules:
                 Name = "tia_edit_networks",
                 Title = "Change networks of a block",
                 Description = "Replaces, inserts or deletes single networks of a LAD/FBD/STL block (backup first). Network numbers refer to the block " +
-                              "BEFORE this call. Replace/insert take one <SW.Blocks.CompileUnit> per network (from tia_read_networks, changed). LAD/FBD, just one operand or constant: " +
-                              "operand with old and new (\"Tag\", #x, T#5s); its contact or input inverted: negate with old. GRAPH: replace 'part' with the whole <Step> or <Transition>. Afterwards compile the block.",
+                              "BEFORE this call. Replace/insert take one <SW.Blocks.CompileUnit> per network (from tia_read_networks, changed). LAD/FBD, one operand or constant: " +
+                              "operand with old and new (\"Tag\", #x, T#5s); its contact or input inverted: negate with old; one condition more: add with new (or NOT \"Tag\"), at = coil, box input or signal (that branch only); less: remove with old. GRAPH: replace 'part' with the whole <Step> or <Transition>. Afterwards compile the block.",
                 Writes = true,
                 InputSchema = new Schema()
                     .Str("name", null, true)
@@ -707,12 +707,13 @@ Rules:
                             ["type"] = "object",
                             ["properties"] = new System.Text.Json.Nodes.JsonObject
                             {
-                                ["action"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["enum"] = new System.Text.Json.Nodes.JsonArray("replace", "insert_after", "insert_before", "delete", "operand", "negate") },
+                                ["action"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["enum"] = new System.Text.Json.Nodes.JsonArray("replace", "insert_after", "insert_before", "delete", "operand", "negate", "add", "remove") },
                                 ["network"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "integer", ["description"] = "insert_after 0 = at the start." },
                                 ["part"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["description"] = "GRAPH: S7 or T3." },
                                 ["xml"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["description"] = "Replace, insert." },
                                 ["old"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string" },
                                 ["new"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string" },
+                                ["at"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string" },
                                 ["all"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "boolean" },
                             },
                             ["required"] = new System.Text.Json.Nodes.JsonArray("action"),
@@ -916,10 +917,10 @@ Rules:
             {
                 Name = "offline_check",
                 Title = "Check a whole export (offline)",
-                Description = "What in an opened export is worth a look, one kind per call (a list to check, not a verdict); start with what='all'; for one " +
+                Description = "What in an opened export is worth a look, one kind per call (not a verdict); start with what='all'; for one " +
                               "operand use offline_find_references. 'written_twice': outputs, memory and data written in several places. 'never_used': what " +
                               "the program does not use. 'timers_and_limits': timer presets, GRAPH supervision times and compared constants per block; with " +
-                              "other_plc or other_export two PLCs side by side. 'graph': steps never reached or never left, transitions always true, false " +
+                              "other_plc or other_export two PLCs. 'graph': steps never reached or never left, transitions always true, false " +
                               "or empty. 'why_off' with operand=…: what writes an output and its conditions, 3 levels back (no live values), or what a " +
                               "GRAPH step waits for. 'call_tree': which OB calls which block, with instance DBs and cycles. 'safety': for review only: what " +
                               "the safety program calls, its ESTOP, ACK and muting boxes with their tags. 'interlocks': interlock, release or bypass inputs " +

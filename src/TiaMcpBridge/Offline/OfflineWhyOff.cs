@@ -633,6 +633,15 @@ namespace TiaMcpBridge.Offline
             return ("(" + context + ")", operands);
         }
 
+        /// <summary>What arrives at one pin of a network, in the words of this check.</summary>
+        internal static string ConditionAt(Viewer.FlgNet net, string uid, string pin)
+        {
+            var from = Feeding(net, uid, pin);
+            if (from == null) return "(open)";
+            var text = Fbd(net, null, "", from).Item1;
+            return text != "(open)" && net.Elements.TryGetValue(uid, out var e) && Inverted(e, pin) ? Not(text) : text;
+        }
+
         static bool Inverted(Viewer.Element e, string pin) => pin != null && e.Negated.Contains(pin, StringComparer.OrdinalIgnoreCase);
 
         /// <summary>The opposite: NOT "a", but NOT ("a" AND "b"): without the brackets it reads as (NOT "a") AND "b".</summary>

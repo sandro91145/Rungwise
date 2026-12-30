@@ -1,5 +1,7 @@
 # Unreleased
 
+**One condition more or less in LAD and FBD:** "The motor may only start when the guard is closed" now puts one contact (in FBD one input of the AND) in the right place, and "take the door out of that condition" removes one. The bridge builds the wires, evaluates the new network beside the old one, and shows the condition before and after. When it is not clear whether a whole coil or only one parallel branch is meant, it lists the choices and changes nothing.
+
 **Offline: comments in the language somebody maintains.** An export was shown in one language chosen for all of it, even when only a template had filled that one in, so a robot signal could carry a wrong meaning. Now the language with clearly more different texts in the tag tables is shown, and `offline_open` says which one and why ("comments in German: 714 different texts in the tag tables, English 453"). `language` there chooses another. Two exports are compared in one language.
 
 **Shorter words in a sequence:** a signal of a robot or device now reads "Robot_1: in position, take part 1" and no longer begins with the comment of its whole interface. A comment that many signals share says nothing about any of them, so their name stands there instead. The full table keeps everything.

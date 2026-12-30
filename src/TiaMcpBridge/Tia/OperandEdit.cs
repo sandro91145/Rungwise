@@ -14,16 +14,18 @@ namespace TiaMcpBridge.Tia
     /// contact or input turned into its opposite. Only the characters of that one element are cut out of the export and written
     /// anew, so nothing else in the block can change. In 19,479 of 19,479 uses in real exports each element belongs to one place.
     /// </summary>
-    internal static class OperandEdit
+    internal static partial class OperandEdit
     {
         const string Nothing = " Nothing was changed.";
 
         internal sealed class Edit
         {
-            public string Action;           // operand, negate
+            public string Action;           // operand, negate, add, remove
             public int Network;
             public string Old, New;
             public bool All;
+            public string At;               // add: the coil, box input or signal
+            public bool Closed;             // add: NOT in front of the new signal
         }
 
         /// <summary>What is known about a global name: its data type, or its members (a DB), or nothing.</summary>
@@ -48,11 +50,13 @@ namespace TiaMcpBridge.Tia
             public string Xml;
             public List<string> Done = new List<string>();
             public List<string> Notes = new List<string>();
+            /// <summary>add and remove: each condition that changed, before and after.</summary>
+            public List<Dictionary<string, object>> Conditions = new List<Dictionary<string, object>>();
             /// <summary>Operands written at a changed place, with their network.</summary>
             public List<(string operand, int network)> Written = new List<(string, int)>();
         }
 
-        internal static bool Is(JsonNode edit) => edit is JsonObject o && Action(o) is string a && (a == "operand" || a == "negate");
+        internal static bool Is(JsonNode edit) => edit is JsonObject o && Action(o) is string a && (a == "operand" || a == "negate" || IsCondition(a));
 
         static string Action(JsonObject o) => o["action"]?.ToString()?.Trim().ToLowerInvariant();
 
@@ -61,17 +65,27 @@ namespace TiaMcpBridge.Tia
             var list = new List<Edit>();
             foreach (var node in edits)
             {
-                if (!Is(node)) throw new UserError("'operand' and 'negate' cannot stand in one call with replace, insert or delete: network numbers could shift. Send them in a call of their own." + Nothing);
+                if (!Is(node)) throw new UserError("'operand', 'negate', 'add' and 'remove' cannot stand in one call with replace, insert or delete: network numbers could shift. Send them in a call of their own." + Nothing);
                 var o = (JsonObject)node;
                 var action = Action(o);
                 if (o["part"] != null) throw new UserError("'" + action + "' is for LAD and FBD networks. In a GRAPH block replace the whole part." + Nothing);
                 if (!int.TryParse(o["network"]?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var network)) throw new UserError("'" + action + "' needs 'network', a number." + Nothing);
                 string old = o["old"]?.ToString()?.Trim(), now = o["new"]?.ToString()?.Trim();
+                if (action == "add")
+                {
+                    var not = Regex.Match(now ?? "", @"^NOT\s+(.+)$", RegexOptions.IgnoreCase);
+                    if (not.Success) now = not.Groups[1].Value.Trim();
+                    if (string.IsNullOrEmpty(now)) throw new UserError("'add' needs 'new': the signal that comes on top, e.g. \"Tag\" or NOT \"Tag\"." + Nothing);
+                    var at = Regex.Replace(o["at"]?.ToString() ?? "", @"\s+", " ").Trim();
+                    list.Add(new Edit { Action = action, Network = network, New = now, Closed = not.Success, At = at.Length == 0 ? null : at });
+                    continue;
+                }
                 if (string.IsNullOrEmpty(old)) throw new UserError("'" + action + "' needs 'old': the operand as the network shows it, e.g. \"Tag\", \"DB\".member, #local or T#2s." + Nothing);
                 if (action == "operand" && string.IsNullOrEmpty(now)) throw new UserError("'operand' needs 'new': what takes the place of " + old + "." + Nothing);
                 if (action == "negate" && !string.IsNullOrEmpty(now)) throw new UserError("'negate' takes no 'new'. To exchange the operand as well, send an 'operand' edit for the same place." + Nothing);
                 list.Add(new Edit { Action = action, Network = network, Old = old, New = now, All = o["all"]?.ToString()?.ToLowerInvariant() == "true" });
             }
+            if (list.Any(e => IsCondition(e.Action)) && !list.All(e => IsCondition(e.Action))) throw new UserError("'add' and 'remove' cannot stand in one call with operand or negate: the places could change. Send them in a call of their own." + Nothing);
             return list;
         }
 
@@ -581,7 +595,7 @@ namespace TiaMcpBridge.Tia
             var xml = NetworkEdit.BlockXml(plc, name, review, out var found, out var pending, session, n => fromImport = n);
             if (GraphEdit.IsGraph(NetworkEdit.Language(NetworkEdit.BlockElement(XDocument.Parse(xml)))))
                 throw new UserError("'" + name + "' is a GRAPH block: replace 'part' (S7 or T3) instead." + Nothing);
-            var merged = Merge(xml, edits, InProject(plc));
+            var merged = IsCondition(edits[0].Action) ? MergeConditions(xml, edits, InProject(plc)) : Merge(xml, edits, InProject(plc));
 
             var notes = new List<string>(merged.Notes);
             if (fromImport != null) notes.Add(fromImport);
@@ -623,6 +637,7 @@ namespace TiaMcpBridge.Tia
                 if (!review) info["hint"] = "Compile the block (tia_compile with its name) to check it.";
             }
             info["edits"] = merged.Done;
+            if (merged.Conditions.Count > 0) info["conditions"] = merged.Conditions;
             NetworkEdit.AddChanges(info, xml, merged.Xml);
             if (notes.Count > 0) info["notes"] = notes;
             return info;

@@ -253,7 +253,7 @@ namespace TiaMcpBridge.Tia
                 if (!(node is JsonObject o)) throw new UserError("Nothing was changed: every edit must be an object with action, network and (for replace / insert) xml.");
                 var action = (o["action"]?.GetValue<string>() ?? "").Trim().ToLowerInvariant();
                 if (action != "replace" && action != "insert_after" && action != "insert_before" && action != "delete")
-                    throw new UserError("Unknown edit action '" + action + "'. Use replace, insert_after, insert_before, delete, operand or negate.");
+                    throw new UserError("Unknown edit action '" + action + "'. Use replace, insert_after, insert_before, delete, operand, negate, add or remove.");
                 int network;
                 try { network = o["network"]?.GetValue<int>() ?? -1; }
                 catch { throw new UserError("'network' must be a number."); }

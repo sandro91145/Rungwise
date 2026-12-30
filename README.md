@@ -115,14 +115,14 @@ All 54 tools:
 | Project | `tia_open_project`, `tia_create_project`, `tia_project_info`, `tia_save_project`, `tia_close_project` |
 | Hardware | `tia_list_plcs`, `tia_list_hardware`, `tia_write_io_list` (the I/O list as a file for Excel), `tia_hardware_changes` (what changed in the hardware since a file was saved), `tia_list_ports`, `tia_add_device`, `tia_add_module` (a standard module into a free slot; an ET 200SP's server module makes room), `tia_set_network` (IP address, subnet mask, PROFINET device name), `tia_set_io_system` (into a controller's IO system, to another one, or out), `tia_set_port` (one setting of a port, or its partner) |
 | Program | `tia_list_blocks` (with counts per type and language), `tia_read_block`, `tia_write_source` (SCL/DB/UDT/STL → blocks into a folder of your choice, then compiles those blocks), `tia_edit_source` (a few lines of an SCL block), `tia_compile`, `tia_find_references` |
-| Big blocks | `tia_read_networks` (overview, then single networks; GRAPH: single steps and transitions), `tia_edit_networks` (replace / insert / delete networks by number; LAD/FBD: exchange one operand or constant, invert one contact or input; GRAPH: replace a step or transition), `tia_copy_block` (copy under a new name and number), `tia_add_call` (a network calling an FB/FC, built from its interface, instance DB created), `tia_create_block` (a new LAD/FBD FC/FB with interface) |
+| Big blocks | `tia_read_networks` (overview, then single networks; GRAPH: single steps and transitions), `tia_edit_networks` (replace / insert / delete networks by number; LAD/FBD: exchange one operand or constant, invert one contact or input, add or take out one condition; GRAPH: replace a step or transition), `tia_copy_block` (copy under a new name and number), `tia_add_call` (a network calling an FB/FC, built from its interface, instance DB created), `tia_create_block` (a new LAD/FBD FC/FB with interface) |
 | Deleting | `tia_delete_block`, `tia_delete_tag_table`, `tia_delete_folder` (empty folders only); everything deleted is backed up first |
 | Backups | `tia_list_backups`, `tia_restore_backup` |
 | Tags | `tia_list_tags`, `tia_write_tags` |
 | XML (LAD/FBD/GRAPH) | `tia_export_xml`, `tia_import_xml` |
 | Offline (an export folder, no TIA Portal) | `offline_open`, `offline_list_blocks`, `offline_read_networks`, `offline_find_references`, `offline_compare`, `offline_instances`, `offline_sequence_table` (a GRAPH sequence as a table, or drawn to print), `offline_file_export` and `offline_history` (the change history of a PLC), `offline_check` (`what=`: `written_twice`, `never_used`, `timers_and_limits`, `graph`, `why_off`, `call_tree`, `safety`, `interlocks`, `odd_logic`, `built_alike`, `all`); see `docs/OFFLINE-MODE.md` |
 
-**Not possible yet:** downloading to a PLC or going online (watch values, forcing); free LAD/FBD logic such as contacts and coils (Claude can create a LAD/FBD block and add networks that call an FB or FC, writes other new logic in SCL, and asks before it would turn an existing LAD/FBD block into SCL); adding or removing GRAPH steps and transitions; changing the safety program (see [Safety](#safety)); HMI screens. See the [roadmap](#roadmap).
+**Not possible yet:** downloading to a PLC or going online (watch values, forcing); free LAD/FBD logic, whole new networks of contacts and coils (Claude can add or take out one condition, exchange an operand, create a LAD/FBD block and add networks that call an FB or FC, writes other new logic in SCL, and asks before it would turn an existing LAD/FBD block into SCL); adding or removing GRAPH steps and transitions; changing the safety program (see [Safety](#safety)); HMI screens. See the [roadmap](#roadmap).
 
 ---
 
@@ -651,7 +651,7 @@ tests/
 **Now:** release candidate 0.15.0-rc.3, and the features being built next:
 - **Hardware:** lists, standard modules, IP addresses, device names, the IO system, an I/O list for Excel and what changed in the hardware since last time are in.
 - **Ports:** the list, the checks, the drawing, changing settings and the map of the network are in; next come exact drawings for more device types.
-- **Small changes in LAD and FBD:** one operand or one condition, without writing the network anew.
+- **Small changes in LAD and FBD:** one operand, constant or condition, without writing the network anew.
 
 There is no fixed goal such as a 1.0: a new version comes when enough useful work is finished and tested.
 
