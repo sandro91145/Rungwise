@@ -57,6 +57,8 @@ namespace TiaMcpBridge.Tia
             [JsonPropertyName("compile_all")] public bool CompileAll { get; set; }
             /// <summary>tia_edit_source: what the block looked like when the change was made (<see cref="SourceEdit.Fingerprint"/>); another one by now is refused.</summary>
             [JsonPropertyName("based_on")] public string BasedOn { get; set; }
+            /// <summary>Chosen by a person in the app (the Ports tab), not proposed by Claude.</summary>
+            [JsonPropertyName("by_person")] public bool ByPerson { get; set; }
             [JsonPropertyName("summary")] public string Summary { get; set; }
             [JsonPropertyName("status")] public string Status { get; set; } = States.Pending;
             [JsonPropertyName("result")] public string Result { get; set; }

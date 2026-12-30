@@ -904,7 +904,7 @@ namespace TiaMcpBridge.App
             if (newOnes.Count > 0)
             {
                 bottomTabs.Selected = pendingPage;
-                SetStatus("Claude proposes " + newOnes.Count + (newOnes.Count == 1 ? " change" : " changes") + " for review: " + string.Join(", ", newOnes.SelectMany(n => n.Targets).Take(4)));
+                if (newOnes.Any(n => !n.ByPerson)) SetStatus("Claude proposes " + newOnes.Count + (newOnes.Count == 1 ? " change" : " changes") + " for review: " + string.Join(", ", newOnes.SelectMany(n => n.Targets).Take(4)));
             }
         }
 

@@ -388,7 +388,7 @@ namespace Siemens.Engineering.HW
     public sealed class DeviceItemComposition : Composition<DeviceItem> { }
     public sealed class UngroupedDevices { public string Name => "Ungrouped devices"; public List<Device> Devices { get; } = new List<Device>(); }
     /// <summary>The numbers are TIA Portal's own (tools/HwProbe portset).</summary>
-    public enum TransmissionRateAndDuplex { None = 0, AUI10Mbps = 1, Automatic = 2, TP10MbpsHalfDuplex = 10, TP10MbpsFullDuplex = 11, TP100MbpsFullDuplex = 16, X1000MbpsFullDuplex = 22, TP1000MbpsFullDuplex = 30 }
+    public enum TransmissionRateAndDuplex { None = 0, AUI10Mbps = 1, Automatic = 2, TP10MbpsHalfDuplex = 10, TP10MbpsFullDuplex = 11, TP100MbpsFullDuplex = 16, FO100MbpsFullDuplex = 18, X1000MbpsFullDuplex = 22, TP1000MbpsFullDuplex = 30 }
 
     public sealed class Subnet { public string Name { get; set; } public string NetType { get; set; } = "Ethernet"; public List<IoSystem> IoSystems { get; } = new List<IoSystem>(); internal readonly List<Siemens.Engineering.HW.Features.NetworkNode> Nodes = new List<Siemens.Engineering.HW.Features.NetworkNode>(); }
     public sealed class IoSystem

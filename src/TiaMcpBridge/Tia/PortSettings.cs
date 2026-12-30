@@ -65,15 +65,16 @@ namespace TiaMcpBridge.Tia
             return staged;
         }
 
-        static Staging.Item Stage(TiaSession session, Checked c) => Staging.Stage(session, null, "tia_set_port", Staging.Kinds.Port, c.Plan.Json(), i =>
+        static Staging.Item Stage(TiaSession session, Checked c, bool byPerson = false) => Staging.Stage(session, null, "tia_set_port", Staging.Kinds.Port, c.Plan.Json(), i =>
         {
+            i.ByPerson = byPerson;
             i.Targets = new List<string> { c.Plan.Station };
             i.Summary = Where(c.Target) + ": " + c.Plan.Setting + " " + c.Old + " -> " + c.New;
         });
 
         /// <summary>From the Ports tab: always as a change to review, also while Review first is off, so a person sees old and new value before it is applied.</summary>
         internal static Staging.Item Propose(TiaSession session, string station, string port, string setting, string value) =>
-            Stage(session, Check(session, new Plan { Station = station, Port = port, Setting = setting, Value = value }, exactly: true));
+            Stage(session, Check(session, new Plan { Station = station, Port = port, Setting = setting, Value = value }, exactly: true), byPerson: true);
 
         /// <summary>The stations whose ports the change can touch, as far as the plan says.</summary>
         internal static IEnumerable<string> StationsOf(Plan plan)
@@ -85,9 +86,14 @@ namespace TiaMcpBridge.Tia
 
         internal static bool Settable(string setting) => Ports.Settings.Any(s => s.name == setting && CanSet.Contains(s.attribute));
 
-        /// <summary>Every speed TIA Portal knows, in the words of tia_list_ports; which of them the port can do is only known by trying.</summary>
-        internal static List<string> Speeds(object service) =>
-            Value(service, Speed) is Enum now ? Enum.GetNames(now.GetType()).Where(n => n != "None").Select(Ports.Speed).Distinct().ToList() : new List<string>();
+        /// <summary>The speeds TIA Portal knows, in the words of tia_list_ports, for a copper port without those of fibre; which of them the port can do is only known by trying.</summary>
+        internal static List<string> Speeds(object service)
+        {
+            if (!(Value(service, Speed) is Enum now)) return new List<string>();
+            var all = Enum.GetNames(now.GetType()).Where(n => n != "None");
+            if (Text(Value(service, "MediumAttachmentType")) == "Copper") all = all.Where(n => !n.StartsWith("AUI", StringComparison.Ordinal) && !Ports.Speed(n).Contains("(fibre)"));
+            return all.Select(Ports.Speed).Distinct().ToList();
+        }
 
         internal static Dictionary<string, object> Apply(TiaSession session, Plan plan) => Write(session.Project, Check(session, plan, exactly: true));
 

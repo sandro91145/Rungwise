@@ -144,7 +144,7 @@ namespace TiaMcpBridge.App
         public Control CreateView()
         {
             if (Error != null) return new Label { Text = "The preview could not be built: " + Error, Padding = new Padding(24), UseMnemonic = false };
-            if (BeforeText != null) return new CompareView(Title, BeforeText, AfterText, BeforeLabel, "from Claude");
+            if (BeforeText != null) return new CompareView(Title, BeforeText, AfterText, BeforeLabel, Item.ByPerson ? "chosen in the app" : "from Claude");
             return new CompareView(Before, After, BeforeLabel, Item.Kind == Staging.Kinds.Delete ? "deleted" : "from Claude", "Now in TIA Portal", "Proposed");
         }
     }

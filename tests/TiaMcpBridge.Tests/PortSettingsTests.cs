@@ -203,12 +203,15 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(("Continues", "false"), port.Choices["Sync domain"].To.Single());
             Assert.DoesNotContain(port.Choices["Speed and duplex"].To, t => t.text == "Automatic" || t.value == "None");
             Assert.DoesNotContain("Topology discovery", picture.Ports[0].Choices.Keys);               // hidden by its partner
+            Assert.Contains(port.Choices["Speed and duplex"].To, t => t.text.Contains("(fibre)"));      // the medium is not known
+            et1[1].Attributes["MediumAttachmentType"] = "Copper";
+            Assert.DoesNotContain(PortSettings.Speeds(et1[1]), t => t.Contains("(fibre)") || t.Contains("AUI"));
             var before = All();
             var item = PortSettings.Propose(session, "ET_1", port.Address, "partner", "ET_2, X1 P1R (Port_1)");      // Review first is off here
             Assert.Equal(before, All());
-            Assert.Equal(Staging.States.Pending, item.Status);
+            Assert.Equal((Staging.States.Pending, true), (item.Status, item.ByPerson));
             Assert.Equal(new[] { "ET_1", "ET_2" }, PortSettings.StationsOf(PortSettings.Plan.Read(Staging.Payload(item))));
-            foreach (var to in port.Choices["Speed and duplex"].To.Where(t => t.value.StartsWith("100 ", StringComparison.Ordinal)))
+            foreach (var to in port.Choices["Speed and duplex"].To.Where(t => t.value == "100 Mbit/s full duplex"))
                 Staging.Apply(session, PortSettings.Propose(session, "ET_1", port.Address, "speed", to.value));
             Assert.Equal(TransmissionRateAndDuplex.TP100MbpsFullDuplex, et1[1].Attributes["TransmissionRateAndDuplex"]);
         }
@@ -222,6 +225,7 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(before, All());
             Assert.EndsWith("'ET_1' X1 P2R (Port_2): partner none -> ET_2, X1 P1R (Port_1)", waits["pending_change"]!["summary"]!.GetValue<string>());
             var item = Staging.List(pendingOnly: true).Single();
+            Assert.False(item.ByPerson);
             var page = PortSettings.Preview(session, PortSettings.Plan.Read(Staging.Payload(item)));
             Assert.Contains("partner  :  none", page.before);
             Assert.Contains("partner  :  ET_2, X1 P1R (Port_1)", page.after);
