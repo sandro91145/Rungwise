@@ -453,6 +453,35 @@ namespace TiaMcpBridge.Tests
 #endif
         }
 
+        [Theory]
+        [InlineData("X1")]
+        [InlineData("X2")]
+        public void Each_side_of_the_coupler_has_its_sockets_at_its_own_adapter(string side)
+        {
+            DevicePicture Half(string type, string adapter)
+            {
+                var device = new DevicePicture { Name = "Coupler_1", Type = type, Article = "6ES7 158-3AD10-0XA0" };
+                device.Ports.Add(new PortPicture { Key = "1", Label = "P1R", Title = "P1R (Port 1 (" + adapter + "))", Partner = "Switch_1, P3" });
+                device.Ports.Add(new PortPicture { Key = "2", Label = "P2R", Title = "P2R (Port 2 (" + adapter + "))" });
+                return device;
+            }
+            var half = Half("PN/PN Coupler " + side, "2xRJ45");
+            var layout = DeviceLayout.Of(half);
+            Assert.Contains("side " + side, layout.Says);
+            AllInPlace(layout, half);
+            Assert.All(layout.Ports, p => Assert.Equal(side == "X1", p.box.Right < layout.Head.X + layout.Head.W / 4));
+            Assert.True(layout.Ports[0].box.Bottom <= layout.Ports[1].box.Y);
+            Assert.All(layout.Shape.Marks, m => Assert.True(layout.Ports.All(p => !p.box.Overlaps(layout.OnFront(m.Box))), m.Kind + " " + m.Text + " covers a port"));
+            Assert.Null(DeviceLayout.Of(Half("PN/PN Coupler " + side, "2xFC")).Shape.Spots);     // another adapter
+            Assert.Null(DeviceLayout.Of(Half("PN/PN Coupler", "2xRJ45")).Shape.Spots);           // which side is not known
+#if NETFRAMEWORK
+            var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+            foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                using (var chosen = Draw(layout, palette, 1.4f, half.Ports[1]))
+                    if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "coupler-" + side + (palette.Dark ? "-dark" : "") + ".png"));
+#endif
+        }
+
         [Fact]
         public void Sockets_that_no_module_carries_are_on_the_front_and_a_drawing_without_a_place_for_them_is_not_used()
         {

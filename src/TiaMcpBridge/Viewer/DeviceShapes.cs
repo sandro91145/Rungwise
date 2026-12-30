@@ -102,6 +102,10 @@ namespace TiaMcpBridge.Viewer
         // ---- a drawing of one article (item 33): everything below is in millimetres of its front, from the top left corner
         /// <summary>Drawn only when a module with this in its order number is plugged in too: the ports of a modular device sit on its bus node. That module is then the front itself.</summary>
         public string With;
+        /// <summary>Drawn only when the type of the head ends with this, for two devices with one order number.</summary>
+        public string TypeEnds;
+        /// <summary>Drawn only when every network port names this, for a plug-in adapter that is known from the names of its ports only.</summary>
+        public string PortsSay;
         /// <summary>Units per millimetre; Width and Height are then the front in millimetres times this.</summary>
         public float Scale;
         public List<PortSpot> Spots;
@@ -117,6 +121,7 @@ namespace TiaMcpBridge.Viewer
         public string Says => Spots == null ? (Closed ? "General shape of a field block, one housing: on the real device the sockets are in other places." : "General shape: on the real device the ports may be in other places.") : "Drawn after the manual of " + Words + ", " + (With ?? Article) + "." + (NotKnown == null ? "" : " " + NotKnown);
 
         bool Fits(DevicePicture d) => d.Article != null && d.Article.StartsWith(Article, StringComparison.OrdinalIgnoreCase) &&
+            (TypeEnds == null || (d.Type ?? "").EndsWith(TypeEnds, StringComparison.OrdinalIgnoreCase)) && (PortsSay == null || d.Ports.Where(p => !p.IoLink && p.On == null).All(p => (p.Title ?? "").Contains(PortsSay))) &&
             (With == null || d.Modules.Any(m => Is(m, With))) && (Spots == null || SpotsFit(d.Ports.Where(p => Closed || p.On == null).ToList()));
 
         /// <summary>Every port has one place, and no name is missing: a combo port has two places, for its RJ45 socket and its SFP slot, and the project uses one of them.</summary>
@@ -329,6 +334,37 @@ namespace TiaMcpBridge.Viewer
             },
         };
 
+        /// <summary>
+        /// Siemens PN/PN coupler with two BusAdapters BA 2xRJ45, 100 x 117 mm. The project has its two sides as two devices, so each is drawn as the whole coupler with its own sockets; those of the other side are blank.
+        /// The adapter is the one of the IM 155-6: its sockets look down, port 1 is the front one, drawn above port 2.
+        /// </summary>
+        static DeviceShape Coupler(string side)
+        {
+            float at = side == "X1" ? 1.8f : 41.8f, other = side == "X1" ? 41.8f : 1.8f;
+            return new DeviceShape
+            {
+                Article = "6ES7 158-3AD10-0XA0", TypeEnds = " " + side, PortsSay = "2xRJ45", Words = "PN/PN coupler, side " + side + ", with BusAdapter BA 2xRJ45", Kind = DeviceKind.Other, Scale = 4.4f, Width = 100 * 4.4f, Height = 117 * 4.4f,
+                Source = "Siemens, PN/PN coupler, Hardware Installation and Operating Manual 09/2019, A5E00717043-AH, pages 18 (figure 2-5) and 21 (figure 2-6), https://docs.rs-online.com/48d8/A700000008774629.pdf; size from its data sheet; " +
+                         "Equipment Manual BusAdapter 02/2026, A5E41449003-AD, pages 19, 20 and 23, https://cache.industry.siemens.com/dl/files/716/109751716/att_942092/v3/et200sp_busadapter_manual_en-US_en-US.pdf; both 2026-12-30",
+                Spots = new List<PortSpot>
+                {
+                    new PortSpot { Port = "P1", Printed = "", Plain = true, Box = new Box(at, 74.4f, 21, 21), Socket = new Box(at + 4.2f, 81.4f, 12.6f, 12.6f) },
+                    new PortSpot { Port = "P2", Printed = "", Plain = true, Box = new Box(at, 95.6f, 21, 21), Socket = new Box(at + 4.2f, 102.6f, 12.6f, 12.6f) },
+                },
+                Marks = new List<Mark>
+                {
+                    Mark.Line(0, 73.4f, 100, 73.4f), Mark.Line(23, 0, 23, 73.4f), Mark.Line(42, 0, 42, 73.4f), Mark.Line(63, 0, 63, 73.4f),
+                    Mark.Screw(6, 7), Mark.Label(9.2f, 4.5f, 13.5f, 5, "2xRJ45"), Mark.Screw(46, 7), Mark.Label(49.2f, 4.5f, 13.5f, 5, "2xRJ45"),
+                    Mark.Label(1, 58, 21, 5, "X1"), Mark.Label(42.5f, 58, 20, 5, "X2"), Mark.Label(at, 66, 21, 5, "its lower side:"),
+                    Mark.Led(21, 50, "LK1", false), Mark.Led(21, 53.6f, "LK2", false), Mark.Led(61, 50, "LK1", false), Mark.Led(61, 53.6f, "LK2", false),
+                    Mark.Led(28, 11.4f, "", true), Mark.Led(31.4f, 11.4f, "", true), Mark.Led(34.8f, 11.4f, "", true), Mark.Panel(26, 15, 13, 33),
+                    Mark.Label(64, 4.5f, 35, 5, "PN/PN coupler"), Mark.Led(81.8f, 11.4f, "", true), Mark.Led(84.6f, 11.4f, "", true), Mark.Led(87.4f, 11.4f, "", true),
+                    Mark.Label(other, 84, 21, 5, "other side,"), Mark.Label(other, 89.5f, 21, 5, side == "X1" ? "X2" : "X1"),
+                    Mark.Label(23.2f, 84.5f, 18, 5, "24 V"), Mark.Panel(25, 90.5f, 14, 22.5f), Mark.Label(63.2f, 84.5f, 18, 5, "24 V"), Mark.Panel(65, 90.5f, 14, 22.5f),
+                },
+            };
+        }
+
         public static readonly List<DeviceShape> All = new List<DeviceShape>
         {
             new DeviceShape { Kind = DeviceKind.Controller, Words = "Controller", Width = 190, Height = 300, Top = 160, Display = true, PortsPerRow = 2 },
@@ -465,6 +501,7 @@ namespace TiaMcpBridge.Viewer
             MgbBus(),
             Caparoc(),
             Im155(),
+            Coupler("X1"), Coupler("X2"),
         };
 
         static DeviceShape Block(string article) =>
