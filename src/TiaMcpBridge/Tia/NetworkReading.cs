@@ -34,6 +34,8 @@ namespace TiaMcpBridge.Tia
         {
             var all = stations.Select(s => new Reading { Found = new MapDevice { Name = s.name }, Device = s.device }).ToList();
             foreach (var r in all) byDevice[r.Device] = r;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var took = new List<long>();
             try
             {
                 foreach (var subnet in Late.Items(Late.TryGet(project, "Subnets")))
@@ -41,9 +43,13 @@ namespace TiaMcpBridge.Tia
                         if (Late.TryGet(node, "Parent") is object net && Late.Has(net, "Ports")) Interface(net);
             }
             catch (Exception e) when (!(e is OutOfMemoryException)) { /* what it did not reach is walked below */ }
+            took.Add(clock.ElapsedMilliseconds);
             foreach (var r in all.Where(r => r.Controls || r.Ports.Count == 0)) Try(r, () => Walk(r));
+            took.Add(clock.ElapsedMilliseconds);
             Follow();
+            took.Add(clock.ElapsedMilliseconds);
             foreach (var r in all) if (r.Found.Problem == null) Try(r, () => Finish(r));
+            Log.Info("Network read in " + clock.ElapsedMilliseconds + " ms: " + ports.Count + " ports of " + all.Count + " devices; subnets " + took[0] + ", " + all.Count(r => r.Walked) + " devices part by part " + (took[1] - took[0]) + ", cables " + (took[2] - took[1]) + ", kinds " + (clock.ElapsedMilliseconds - took[2]));
             return new NetworkMap(all.Select(r => r.Found).ToList());
         }
 
@@ -92,7 +98,7 @@ namespace TiaMcpBridge.Tia
             if (r.Head == null) r.Head = Late.TryGet(item, "Parent") is object above && Late.Has(above, "PositionNumber") ? above : item;
             var label = Interface(r, item, net);
             foreach (var service in Late.Items(Late.TryGet(net, "Ports")))
-                if (Late.TryGet(service, "Parent") is object port) Port(r, label, port, service, Late.TryGet(port, "Parent") is object holder ? PathOf(holder) + "/" + Late.Str(port, "Name") : PathOf(port));
+                if (Late.TryGet(service, "Parent") is object port && Late.TryGet(port, "Parent") is object holder) Port(r, label, port, service, PathOf(holder), Late.Str(port, "Name"));
         }
 
         string Interface(Reading r, object item, object net)
@@ -117,10 +123,10 @@ namespace TiaMcpBridge.Tia
             return label;
         }
 
-        void Port(Reading r, string label, object item, object service, string path)
+        void Port(Reading r, string label, object item, object service, string path, string name)
         {
             if (ports.ContainsKey(item)) return;
-            var port = ports[item] = new MapPort { Key = path, Label = Ports.PortName(item) };
+            var port = ports[item] = new MapPort { Key = path + "/" + name, Label = Hardware.Text(item, "Label") ?? name ?? "" };
             r.Ports.Add((label, port));
             open.Enqueue((port, service));
         }
@@ -134,13 +140,14 @@ namespace TiaMcpBridge.Tia
                 foreach (var item in Late.Items(items))
                 {
                     if (Late.TryGet(item, "IsPlugged") is bool plugged && !plugged) continue;
-                    var at = path + "/" + Late.Str(item, "Name");
+                    var name = Late.Str(item, "Name");
+                    var at = path + "/" + name;
                     if (first == null) first = item;
                     if (head == null && (Hardware.IsA(item, "CPU") || Hardware.IsA(item, "HM"))) head = item;
                     var net = Late.GetService(item, OpennessNames.NetworkInterface);
-                    if (net != null) label = interfaces.Contains(item) ? Hardware.Text(item, "Label") ?? Late.Str(item, "Name") : Interface(r, item, net);
+                    if (net != null) label = interfaces.Contains(item) ? Hardware.Text(item, "Label") ?? name : Interface(r, item, net);
                     var service = Late.GetService(item, OpennessNames.NetworkPort);
-                    if (service != null) Port(r, label, item, service, at);
+                    if (service != null) Port(r, label, item, service, path, name);
                     Down(Late.Get(item, "DeviceItems"), at, label);
                 }
             }
