@@ -620,7 +620,7 @@ namespace Siemens.Engineering.HW.Features
 
     /// <summary>
     /// As seen on V20 and V21 (tools/HwProbe iosystem, 2026-12-30): it joins only in the controller's subnet and out of every other IO system, gets the lowest free
-    /// device number and its settings anew, and its address follows into the controller's network. A device number that is taken is taken all the same.
+    /// device number, keeps its other settings (hidden while it is out), and its address follows into the controller's network. A device number that is taken is taken all the same.
     /// </summary>
     public sealed class IoConnector
     {
@@ -639,12 +639,11 @@ namespace Siemens.Engineering.HW.Features
             if (Node.ConnectedSubnet == null || Node.ConnectedSubnet != to.Controller.ConnectedSubnet) throw new EngineeringTargetInvocationException("The io connector is not connected to same subnet (as io system).");
             PnDeviceNumber = Enumerable.Range(1, 1000).First(n => to.Members.All(m => m.PnDeviceNumber != n));
             ConnectedToIoSystem = to;
-            settings.Clear();
             Defaults();
             Node.Free(string.Join(".", ((string)to.Controller.Attributes["Address"]).Split('.').Take(3)));
             Joined?.Invoke();
         }
-        public void DisconnectFromIoSystem() { ConnectedToIoSystem = null; settings.Clear(); Left?.Invoke(); }
+        public void DisconnectFromIoSystem() { ConnectedToIoSystem = null; Left?.Invoke(); }
 
         void Defaults() { if (settings.Count == 0) { settings["PnUpdateTime"] = 2000000L; settings["PnUpdateTimeAutoCalculation"] = true; settings["PnWatchdogFactor"] = 3; } }
         public IList<Siemens.Engineering.EngineeringAttributeInfo> GetAttributeInfos()

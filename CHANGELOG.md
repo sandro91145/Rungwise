@@ -76,7 +76,7 @@ outside the controller's network, and a new network for a controller, because al
 Stations with a safety side stay yours.
 
 **Claude can put a device into a controller's IO system** (`tia_set_io_system`), move it to another controller or take it out, in the project only. It waits for review with what will change: subnet, IP address, device number, and which I/O bytes
-the old controller loses. TIA Portal accepts a device number that another device has; the bridge refuses it. All other stations are read before and after, their I/O addresses too, and if one changed the device goes back where it was, with its number, update time and watchdog.
+the old controller loses. TIA Portal accepts a device number that another device has; the bridge refuses it. All other stations are read before and after, their I/O addresses too, and if one changed the device goes back where it was, with its device number and settings.
 The controller must have an IO system already. Stations and controllers with a safety side stay yours.
 
 **Ports worth a look: two IO systems of the same name are no longer counted as one.** Stations could be named as left out of the topology although nobody had drawn one for their IO system.

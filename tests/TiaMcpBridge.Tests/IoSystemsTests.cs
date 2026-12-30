@@ -137,6 +137,8 @@ namespace TiaMcpBridge.Tests
         [Fact]
         public void To_the_other_controller_and_back_as_the_answer_says()
         {
+            et1.Connector.SetAttribute("PnUpdateTimeAutoCalculation", false);
+            et1.Connector.SetAttribute("PnUpdateTime", 8000000L);
             var before = All();
             var done = Set(Args("ET_1", "PLC_2"));
             Assert.Same(io2, et1.Connector.ConnectedToIoSystem);
@@ -144,7 +146,8 @@ namespace TiaMcpBridge.Tests
             Assert.Equal("77 -> 1", done["change"]!["device number"]!.GetValue<string>());
             var notes = done["notes"]!.ToJsonString().Replace("\\u0027", "'");
             Assert.Contains("Tags of 'PLC_1' on %I0", notes);
-            Assert.Contains("Its device number 77, update time and watchdog in the old IO system are not kept", notes);
+            Assert.Contains("Its device number 77 is not kept; TIA Portal gives a free one.", notes);
+            Assert.Null(done["change"]!["PnUpdateTime"]);                                            // V21: hidden while it is out, there again after it
             Assert.Contains("controller='PLC_1', controller_interface='X1', device_number=77", done["undo"]!.GetValue<string>());
             Set(Args("ET_1", "PLC_1", number: 77, where: "X1"));
             Assert.Equal(before, All());

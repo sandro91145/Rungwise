@@ -8,7 +8,7 @@ namespace TiaMcpBridge.Tia
 {
     /// <summary>
     /// tia_set_io_system (backlog item 26, step 3): puts a device into the IO system of a controller, moves it to another one or takes it out. As seen on V20 and V21
-    /// (tools/HwProbe iosystem, 2026-12-30): the device must be in the controller's subnet first; going out loses its device number, update time and watchdog; its IP
+    /// (tools/HwProbe iosystem, 2026-12-30): the device must be in the controller's subnet first; going out loses its device number (an own update time and watchdog are only hidden and come back); its IP
     /// address follows into the controller's network; TIA Portal takes a device number that another device has. Two IO systems of one subnet can have the same name, so
     /// they are compared as objects. Everything else is read before and after; when it changed, or the device is not where it should be, all is put back.
     /// Stations with a safety side are refused, as the device and as the controller.
@@ -187,7 +187,7 @@ namespace TiaMcpBridge.Tia
             var bytes = Bytes(c.Now.Addresses[c.Target.Station]);
             if (c.OldSystem != null)
             {
-                notes.Add("Its device number " + c.Connector.DeviceNumber + ", update time and watchdog in the old IO system are not kept" + (c.Controller == null ? "." : "; TIA Portal gives new ones."));
+                notes.Add("Its device number " + c.Connector.DeviceNumber + " is not kept" + (c.Controller == null ? "." : c.Plan.Number == null ? "; TIA Portal gives a free one." : "."));
                 if (bytes != "none") notes.Add("Tags of '" + c.OldController.Station + "' on " + bytes + " no longer reach a module.");
             }
             if (c.Controller != null)
@@ -271,7 +271,7 @@ namespace TiaMcpBridge.Tia
             if (c.OldSystem == null)
                 return "controller='" + Out + "'" + (c.Target.Subnet == null ? ", leave_subnet=true" : "") + "; then the old IP address with tia_set_network, if it changed. The I/O addresses stay.";
             return "controller='" + c.OldController.Station + "', controller_interface='" + c.OldController.Interface + "', device_number=" + c.Connector.DeviceNumber +
-                "; then the old IP address with tia_set_network, if it changed. An own update time or watchdog has to be set in TIA Portal again (the old ones are in 'old_values').";
+                "; then the old IP address with tia_set_network, if it changed.";
         }
 
         static void IntoSubnet(object node, object subnet)

@@ -684,10 +684,10 @@ They were written from the desk: where the project or TIA Portal shows something
     - *A V21 copy with an F-CPU that opens without a question:* an old V20 run copy opened with `upgrade=true` (319 s) uses the saved log on. The upgraded copy stays under `C:\Projects` (its name ends with `_Test_V21`); item 30's V21 times can be taken the same way.
   - **Step 3, the IO system: how it is undone** (V20, `tools/HwProbe iosystem`, 2026-12-30, own stations in an empty scratch project, nothing saved): out of the IO system, out of the subnet, and the old values written back; then everything read is as before.
     - A device has to be in the controller's subnet first; without it, and while it is in another IO system, TIA Portal refuses. Going into the subnet gives it a free IP address, going into the IO system a device number and its first I/O addresses.
-    - **Going out loses the device number** and hides the update time and watchdog; in again it gets the lowest free number (77 became 1). The IP address and the I/O addresses stay. To another controller: the IP address follows into its network (192.168.0.50 -> 10.1.1.50), the I/O addresses stay.
+    - **Going out loses the device number**; in again it gets the lowest free one (77 became 1). An own update time and watchdog are only hidden while it is out: in again they are there, also at another controller (V21). The IP address and the I/O addresses stay. To another controller: the IP address follows into its network (192.168.0.50 -> 10.1.1.50), the I/O addresses stay.
     - **TIA Portal takes a device number another device has**, so the tool has to check it. It refuses a taken I/O address and names the next free one.
     - **The reviewer's question:** yes, `Equals` (and the hash code) say "the same" for one IO system reached through its controller, through a device and as created, and "not the same" for a second one with the same name and number in the same subnet. TIA Portal allows such a second one, so `Ports.NotInTopology` was wrong too: bug 177, fixed.
-    - **V21 answers like V20.** A device's own update time and watchdog can be written back after it was out (V21): first the automatic update time off, then the time.
+    - **V21 answers like V20.**
     - **Built:** `tia_set_io_system` (in, to another controller, out), with review. All stations are read before and after: network settings, device numbers, connector settings, I/O addresses; if anything else changed the device goes back with its own settings. The old values are saved first, in the same file as those of step 2.
       It refuses a taken device number or PROFINET name, a PLC as device, a device shared by two IO systems, a controller without an IO system, and a safety side on the device or on a controller, the old one too.
     - *Progress:* next the tool itself on V21 and V20 (`HwProbe iosystem V21 keep` sets up the stations), then the owner's review build.
@@ -1188,6 +1188,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 22:56 UTC · V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge2\TiaMcpBridge.exe` · commit 155a58d (v0.15.0-rc.3-74-g155a58d)
 - 2026-12-30 02:16 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 018b94d (v0.15.0-rc.3-90-g018b94d)
 - 2026-12-30 02:23 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit a874470 (v0.15.0-rc.3-92-ga874470)
+- 2026-12-30 02:37 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 682f5ad (v0.15.0-rc.3-93-g682f5ad)
+- 2026-12-30 02:37 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 682f5ad (v0.15.0-rc.3-93-g682f5ad)
 
 ## Questions for the reviewer
 
