@@ -390,6 +390,41 @@ namespace TiaMcpBridge.Tests
             AllInPlace(DeviceLayout.Of(device), device);
         }
 
+        [Theory]
+        [InlineData("55510", 4, "F part")]
+        [InlineData("55562", 8, "F")]
+        [InlineData("55563", 8, "F")]
+        public void The_fail_safe_blocks_have_yellow_sockets_and_a_mark_that_covers_nothing(string article, int yellow, string says)
+        {
+            var device = new DevicePicture { Name = "Block_1", Article = article };
+            device.Ports.Add(new PortPicture { Key = "1", Label = "P1R", Partner = "Switch_1, P3" });
+            device.Ports.Add(new PortPicture { Key = "2", Label = "P2R" });
+            device.Modules.Add(new ModulePicture { Slot = "1", Name = "X0...X3", FailSafe = "F" });
+            if (article == "55510")
+                foreach (var name in new[] { "X7", "X6" })
+                {
+                    var master = new ModulePicture { Slot = name.Substring(1), Name = name + " IO-Link" };
+                    device.Modules.Add(master);
+                    device.Ports.Add(new PortPicture { Key = "IO-Link " + name, Label = "IO-Link " + name, Master = name + " IO-Link, slot " + master.Slot, SetTo = "IO-Link 2/2", On = master, SubSlot = "1" });
+                }
+            var layout = DeviceLayout.Of(device);
+            Assert.NotNull(layout.Shape.Spots);
+            AllInPlace(layout, device);
+            Assert.EndsWith("Which network socket is port 1 is not known.", layout.Says);
+            Assert.Equal(says, layout.FailSafe);
+            Assert.Equal(yellow, layout.Shape.Marks.Count(m => m.Yellow));
+            var mark = layout.OnFront(layout.Shape.FailSafeAt.Value);
+            Assert.All(layout.Ports, p => Assert.False(p.box.Overlaps(mark)));
+            Assert.All(layout.Shape.Marks, m => Assert.False(layout.OnFront(m.Box).Overlaps(mark), m.Kind + " " + m.Text));
+            if (article == "55510") Assert.True(layout.Ports.Single(p => p.port.Key == "IO-Link X6").box.Bottom <= layout.Ports.Single(p => p.port.Key == "IO-Link X7").box.Y);
+#if NETFRAMEWORK
+            var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+            foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                using (var chosen = Draw(layout, palette, 1.3f, device.Ports.Last()))
+                    if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "mvk" + article + (palette.Dark ? "-dark" : "") + ".png"));
+#endif
+        }
+
         [Fact]
         public void Sockets_that_no_module_carries_are_on_the_front_and_a_drawing_without_a_place_for_them_is_not_used()
         {

@@ -90,7 +90,8 @@ namespace TiaMcpBridge.Viewer
                         foreach (var (text, box) in layout.Continues) g.DrawString(text, small, beside, Rect(box.X, box.Y, box.W, box.H), left);
                     if (layout.FailSafe != null)
                     {
-                        var mark = Rect(layout.Head.X + 12, layout.Head.Y + 34, 60, 18);
+                        var at = layout.Shape.FailSafeAt is Box own ? layout.OnFront(own) : new Box(layout.Head.X + 12, layout.Head.Y + 34, 60, 18);
+                        var mark = Rect(at.X, at.Y, at.W, at.H);
                         using (var yellow = new SolidBrush(C(0xF2C230))) g.FillRectangle(yellow, mark);
                         using (var black = new SolidBrush(C(0x101214))) g.DrawString(layout.FailSafe, small, black, mark, centre);
                     }
@@ -257,7 +258,8 @@ namespace TiaMcpBridge.Viewer
                         g.DrawLine(line, b.X + b.W / 2, b.Y + b.H * .3f, b.X + b.W / 2, b.Y + b.H * .7f);
                         break;
                     case MarkKind.Round:
-                        g.FillEllipse(fill, r); g.DrawEllipse(line, r);
+                        using (var ring = new SolidBrush(mark.Yellow ? C(0xF2C230) : plate)) g.FillEllipse(ring, r);
+                        g.DrawEllipse(line, r);
                         g.FillEllipse(dark, Rect(b.X + b.W * .2f, b.Y + b.H * .2f, b.W * .6f, b.H * .6f));
                         foreach (var (x, y) in new[] { (.38f, .38f), (.62f, .38f), (.38f, .62f), (.62f, .62f), (.5f, .5f) })
                             g.FillEllipse(fill, Rect(b.X + b.W * x - 2, b.Y + b.H * y - 2, 4, 4));

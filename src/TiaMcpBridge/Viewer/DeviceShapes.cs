@@ -110,6 +110,8 @@ namespace TiaMcpBridge.Viewer
         public string Source;
         /// <summary>A sentence for the line under the picture: what no document says, such as which of two sockets is port 1.</summary>
         public string NotKnown;
+        /// <summary>For a closed housing with modules that are fail-safe: where the yellow mark covers nothing.</summary>
+        public Box? FailSafeAt;
 
         /// <summary>For the line under the picture: is this the device, or a general shape?</summary>
         public string Says => Spots == null ? (Closed ? "General shape of a field block, one housing: on the real device the sockets are in other places." : "General shape: on the real device the ports may be in other places.") : "Drawn after the manual of " + Words + ", " + (With ?? Article) + "." + (NotKnown == null ? "" : " " + NotKnown);
@@ -119,7 +121,7 @@ namespace TiaMcpBridge.Viewer
 
         /// <summary>Every port has one place, and no name is missing: a combo port has two places, for its RJ45 socket and its SFP slot, and the project uses one of them.</summary>
         bool SpotsFit(List<PortPicture> ports) =>
-            ports.Count(p => !p.IoLink) == Spots.Where(s => s.SubSlot == null).Select(s => s.Port).Distinct().Count() && ports.All(p => Spots.Count(s => s.Is(p)) == 1) && ports.Select(p => Spots.Find(s => s.Is(p)).Port).Distinct().Count() == ports.Count;
+            ports.Count(p => !p.IoLink) == Spots.Where(s => !s.Link).Select(s => s.Port).Distinct().Count() && ports.All(p => Spots.Count(s => s.Is(p)) == 1) && ports.Select(p => Spots.Find(s => s.Is(p)).Port).Distinct().Count() == ports.Count;
 
         internal static bool Is(ModulePicture module, string article) => (module.Article ?? "").IndexOf(article, StringComparison.OrdinalIgnoreCase) >= 0;
 
@@ -258,23 +260,18 @@ namespace TiaMcpBridge.Viewer
         };
 
         /// <summary>
-        /// Murrelektronik MVK 55516, 225 x 63 mm, with the network sockets at the top: X0 to X3 go down the right row, X4 to X7 down the left one. The places are read from the dimension drawing at an angle, about 4 mm;
-        /// the network sockets stand lower than on the device, so that their names have room.
+        /// Murrelektronik MVK, 225 x 63 mm, with the network sockets at the top: X0 to X3 go down the right row, X4 to X7 down the left one. The places are read from the dimension drawing of 55516 at an angle,
+        /// about 4 mm; the network sockets stand lower than on the device, so that their names have room. The other numbers have the same housing; what differs is which sockets are yellow and which are IO-Link.
         /// </summary>
-        static DeviceShape Mvk55516()
+        static DeviceShape Mvk(string article, string words, int yellow, string notKnown, string source, params (string port, string subSlot)[] links)
         {
             var shape = new DeviceShape
             {
-                Article = "55516", Words = "field block MVK MPNIO DI6 DO6 IOL2", Kind = DeviceKind.Other, Closed = true, Scale = 3, Width = 63 * 3, Height = 225 * 3,
-                NotKnown = "Which network socket is port 1, and which of X6 and X7 is IO-Link port 1, is not known.",
-                Source = "Murrelektronik, data sheet for article 55516, version 2022-11-13, page 1 (photo and dimension drawing of this number), https://appliedautomationstoragepublic.s3-us-west-1.amazonaws.com/PartAttachment/2162420/DataSheet.pdf, 2026-12-30; " +
-                         "the maker's product PDF of 2026-12-30 (connector table: X0 to X2 outputs, X3 to X5 inputs, X6 and X7 IO-Link); GSD file 0125 of 2020-04-17 (sub-slots 1 and 2 are IO-Link ports 1 and 2)",
+                Article = article, Words = "field block " + words, Kind = DeviceKind.Other, Closed = true, Scale = 3, Width = 63 * 3, Height = 225 * 3, NotKnown = notKnown, Source = source, FailSafeAt = new Box(21, 90.5f, 21, 6),
                 Spots = new List<PortSpot>
                 {
                     new PortSpot { Port = "P1", Printed = "", Plain = true, Box = new Box(3, 10, 28, 33), Socket = new Box(9.5f, 21, 15, 19) },
                     new PortSpot { Port = "P2", Printed = "", Plain = true, Box = new Box(32, 10, 28, 33), Socket = new Box(38.5f, 21, 15, 19) },
-                    new PortSpot { Port = "IO-Link 1", Printed = "", SubSlot = "1", Round = true, Box = new Box(5, 167, 24, 26), Socket = new Box(9.7f, 169.7f, 14.6f, 14.6f) },
-                    new PortSpot { Port = "IO-Link 2", Printed = "", SubSlot = "2", Round = true, Box = new Box(5, 193.1f, 24, 25.9f), Socket = new Box(9.7f, 196.2f, 14.6f, 14.6f) },
                 },
                 Marks = new List<Mark>
                 {
@@ -282,13 +279,32 @@ namespace TiaMcpBridge.Viewer
                     Mark.Line(0, 98, 63, 98), Mark.Line(0, 111, 63, 111), Mark.Led(12, 104.5f, "", true), Mark.Led(22, 104.5f, "", true), Mark.Led(41, 104.5f, "", true), Mark.Led(51, 104.5f, "", true),
                 },
             };
-            for (var i = 0; i < 6; i++)
+            for (var i = 0; i < links.Length; i++)
+                shape.Spots.Add(new PortSpot { Port = links[i].port, SubSlot = links[i].subSlot, Link = true, Printed = "", Round = true, Box = new Box(5, 167 + i * 26.1f, 24, 25.9f), Socket = new Box(9.7f, 169.8f + i * 26.4f, 14.6f, 14.6f) });
+            for (var i = 0; i < 8 - links.Length; i++)
             {
                 float x = i < 4 ? 46 : 17, y = 123.5f + i % 4 * 26.5f;
-                shape.Marks.Add(Mark.Round(x, y, 7)); shape.Marks.Add(Mark.Label(x - 8, y + 7.8f, 16, 5, "X" + i));
+                var socket = Mark.Round(x, y, 7);
+                socket.Yellow = i < yellow;
+                shape.Marks.Add(socket); shape.Marks.Add(Mark.Label(x - 8, y + 7.8f, 16, 5, "X" + i));
             }
             return shape;
         }
+
+        const string PortOneNotKnown = "Which network socket is port 1 is not known.";
+
+        static DeviceShape Mvk55516() => Mvk("55516", "MVK MPNIO DI6 DO6 IOL2", 0, "Which network socket is port 1, and which of X6 and X7 is IO-Link port 1, is not known.",
+            "Murrelektronik, data sheet for article 55516, version 2022-11-13, page 1 (photo and dimension drawing of this number), https://appliedautomationstoragepublic.s3-us-west-1.amazonaws.com/PartAttachment/2162420/DataSheet.pdf, 2026-12-30; " +
+            "the maker's product PDF of 2026-12-30 (connector table: X0 to X2 outputs, X3 to X5 inputs, X6 and X7 IO-Link); GSD file 0125 of 2020-04-17 (sub-slots 1 and 2 are IO-Link ports 1 and 2)",
+            ("IO-Link 1", "1"), ("IO-Link 2", "2"));
+
+        /// <summary>X6 and X7 are each a module of their own here, and named so by the maker.</summary>
+        static DeviceShape Mvk55510() => Mvk("55510", "MVK FDI6/3 FDO2/1 DIO4 IOL2", 4, PortOneNotKnown,
+            "Murrelektronik, product PDF of 55510 (photo, connector table: X0 to X2 fail-safe inputs, X3 fail-safe output, X4 and X5 inputs or outputs, X6 and X7 IO-Link), sent by the owner, 2026-12-30; GSD file 0126", ("X6", null), ("X7", null));
+
+        static DeviceShape Mvk55562() => Mvk("55562", "MVK-MPNIO F DI16/8", 8, PortOneNotKnown, "Murrelektronik, product PDF of 55562 (photo, eight yellow sockets with two fail-safe inputs each), sent by the owner, 2026-12-30");
+
+        static DeviceShape Mvk55563() => Mvk("55563", "MVK-MPNIO F DI8/4 F DO4", 8, PortOneNotKnown, "Murrelektronik, product PDF of 55563 (photo with the printed numbers, eight yellow sockets), sent by the owner, 2026-12-30");
 
         public static readonly List<DeviceShape> All = new List<DeviceShape>
         {
@@ -298,7 +314,7 @@ namespace TiaMcpBridge.Viewer
             new DeviceShape { Kind = DeviceKind.Drive, Words = "Drive", Width = 160, Height = 340, Top = 200, Display = true, PortsPerRow = 2 },
             new DeviceShape { Kind = DeviceKind.Other, Words = "Device", Width = 260, Height = 240, Top = 60, PortsPerRow = 3 },
 
-            Mvk55516(),                                        // before the general block of this number, which stays for a use that does not fit the drawing
+            Mvk55516(), Mvk55510(), Mvk55562(), Mvk55563(),    // before the general blocks of these numbers, which stay for a use that does not fit the drawing
             // Murrelektronik MVK (225 x 63 mm; product PDFs of 55510, 55516, 55557, 55562, 55563 and 54600, sources in backlog item 33) and Siemens ET 200eco PN
             Block("55510"), Block("55516"), Block("55557"), Block("55562"), Block("55563"), Block("54600"), Block("6ES7 148-6"),
 
@@ -440,7 +456,9 @@ namespace TiaMcpBridge.Viewer
     {
         /// <summary>"P1": the project says "P1R (Port 1)", or "X1 P1R" when there are several interfaces.</summary>
         public string Port, Printed;
-        /// <summary>For an IO-Link port on the housing itself: its sub-slot in the project. One that the project does not use is only an outline.</summary>
+        /// <summary>An IO-Link port on the housing itself. One that the project does not use is only an outline.</summary>
+        public bool Link;
+        /// <summary>Which IO-Link port it is: by its sub-slot in the project, or, without one, by the name the maker gives its module (Port).</summary>
         public string SubSlot;
         public Box Box, Socket;
         /// <summary>A round M12 socket; otherwise a push-pull one.</summary>
@@ -454,8 +472,8 @@ namespace TiaMcpBridge.Viewer
 
         public bool Is(PortPicture port)
         {
-            if (SubSlot != null || port.IoLink) return port.IoLink && SubSlot != null && port.SubSlot == SubSlot;
             var label = (port.Label ?? "").Split(' ').Last();
+            if (Link || port.IoLink) return Link && port.IoLink && (SubSlot == null ? label == Port : port.SubSlot == SubSlot);
             return (label == Port || label == Port + "R") && (Sfp == null || Sfp == (port.Title ?? "").Contains("SFP"));
         }
     }
@@ -469,6 +487,8 @@ namespace TiaMcpBridge.Viewer
         public Box Box;
         public string Text;
         public bool TextRight;
+        /// <summary>A round socket for fail-safe signals: yellow, as on the device.</summary>
+        public bool Yellow;
         public int Count;
 
         static Mark Around(MarkKind kind, float x, float y, float r) => new Mark { Kind = kind, Box = new Box(x - r, y - r, 2 * r, 2 * r) };
