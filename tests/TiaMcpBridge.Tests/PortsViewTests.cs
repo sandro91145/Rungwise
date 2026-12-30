@@ -523,6 +523,31 @@ namespace TiaMcpBridge.Tests
 
         static Control? Active(Form form) { Control? c = form.ActiveControl; while (c is ContainerControl cc && cc.ActiveControl != null) c = cc.ActiveControl; return c; }
 
+        [Fact]
+        public void A_drawing_that_fits_has_no_scroll_bars_also_after_the_window_was_small()
+        {
+            OnUi((form, view, plant) =>
+            {
+                plant.Answer();
+                view.Pick(1, null);
+                Application.DoEvents();
+                var big = form.Size;
+                form.Size = new Size(620, 260);
+                Application.DoEvents();
+                Assert.True(view.Canvas.HorizontalScroll.Visible || view.Canvas.VerticalScroll.Visible);
+                // step by step, as a hand pulls the window: at every size bars only when the drawing is larger than its place
+                for (var i = 1; i <= 40; i++)
+                {
+                    form.Size = new Size(620 + (big.Width - 620) * i / 40, 260 + (big.Height - 260) * i / 40);
+                    Application.DoEvents();
+                    var canvas = view.Canvas;
+                    var fits = canvas.DrawnSize.Width <= canvas.Width && canvas.DrawnSize.Height <= canvas.Height;
+                    Assert.True(!fits || !canvas.HorizontalScroll.Visible && !canvas.VerticalScroll.Visible, $"{canvas.DrawnSize} fits {canvas.Size}, but there are bars");
+                }
+                Assert.False(view.Canvas.HorizontalScroll.Visible || view.Canvas.VerticalScroll.Visible);
+            });
+        }
+
         /// <summary>The pictures of the README, from made-up devices: set BRIDGE_TEST_PICTURES to a folder.</summary>
         [Theory]
         [InlineData(1f, false, 1240, "ports-tab.png")]

@@ -372,6 +372,7 @@ namespace TiaMcpBridge.App
         PortPicture selected, tipped;
         string message;
         float zoom = 1f;
+        internal Size DrawnSize { get; private set; }
 
         /// <summary>Pressed, with the mouse or with Enter; and only gone to, with the arrow keys.</summary>
         public event Action<PortPicture> PortPicked, PortMoved;
@@ -463,6 +464,9 @@ namespace TiaMcpBridge.App
                 var room = Math.Min((float)Width / layout.Width, (float)Height / layout.Height);
                 zoom = Theme.UiScale * Math.Max(.6f, Math.Min(1f, room / Theme.UiScale));
                 var size = new Size((int)Math.Floor(layout.Width * zoom), (int)Math.Floor(layout.Height * zoom));
+                DrawnSize = size;
+                // a bar takes room itself: with an area that fits only without bars, two of them would keep each other alive
+                if (size.Width <= Width && size.Height <= Height) size = Size.Empty;
                 if (AutoScrollMinSize != size) AutoScrollMinSize = size;
             }
             else AutoScrollMinSize = Size.Empty;
