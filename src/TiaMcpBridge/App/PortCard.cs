@@ -35,7 +35,7 @@ namespace TiaMcpBridge.App
         CardButton more;
         bool open;
 
-        public event Action Closed, ToPartner;
+        public event Action Closed, ToPartner, Signals;
         /// <summary>A setting was pressed: its name, and the control to open a list at.</summary>
         public event Action<string, Control> Asked;
         /// <summary>A setting that waits was pressed: the id of its change.</summary>
@@ -51,7 +51,7 @@ namespace TiaMcpBridge.App
         internal List<string> Texts => Controls.Cast<Control>().Where(c => c.Tag as string != "hidden" && !(c is FlatButton)).Select(c => c is CardButton b && b.Caption != null ? b.Caption + ": " + b.Text : c is CardSwitch ? c.AccessibleName : c.Text).ToList();
         internal Control Part(string name) => Controls.Cast<Control>().FirstOrDefault(c => c.Name == name && c.Tag as string != "hidden");
 
-        public void Show(string device, PortPicture port, bool canChange, bool canChoosePartner, bool partnerThere, List<PortWaiting> waiting)
+        public void Show(string device, PortPicture port, bool canChange, bool canChoosePartner, bool partnerThere, List<PortWaiting> waiting, string signals = null, bool canList = false)
         {
             var focused = Controls.Cast<Control>().FirstOrDefault(c => c.Focused)?.Name;
             SuspendLayout();
@@ -85,6 +85,15 @@ namespace TiaMcpBridge.App
                     Press(choose, ConnectedTo, asked);
                 }
                 lines.Add(new Line { Left = go, Right = choose, Whole = true, Gap = 6, Below = asked == null ? null : Note(port.Partner ?? "Nothing", asked.Value == "(none)" ? "Nothing" : asked.Value) });
+            }
+
+            if (signals != null && !canList) lines.Add(new Line { Left = Words(signals, p => p.Muted, Theme.Font(8.5f)), Whole = true, Gap = 4 });
+            else if (signals != null)
+            {
+                var list = Add(new CardButton { Name = "Signals", Text = signals, Glyph = '>', Border = true });
+                list.AccessibleName = signals + ". Opens a window";
+                list.Click += (s, e) => Signals?.Invoke();
+                lines.Add(new Line { Left = list, Whole = true, Gap = 6 });
             }
 
             var first = port.IoLink ? FirstIoLink : First;

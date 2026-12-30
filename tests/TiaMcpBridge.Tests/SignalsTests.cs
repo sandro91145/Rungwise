@@ -1,0 +1,224 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+using Siemens.Engineering.HW;
+using TiaMcpBridge.Mcp;
+using TiaMcpBridge.Tia;
+using TiaMcpBridge.Tools;
+using TiaMcpBridge.Viewer;
+using Xunit;
+
+namespace TiaMcpBridge.Tests
+{
+    /// <summary>From the addresses behind a port to tags and uses (backlog item 44): the matching by bits.</summary>
+    public class SignalsTests
+    {
+        static SignalRange In(int start, int bytes, string plc = "PLC_1", char area = 'I') => new SignalRange { Module = "DI", Plc = plc, Area = area, Start = start, Bytes = bytes };
+        static SignalTag Tag(string name, string type, string address) => new SignalTag { Name = name, Type = type, Address = address };
+        static int Size(string type) => type == "Int" || type == "Word" ? 2 : type == "Real" ? 4 : type == "\"Telegram\"" ? 24 : type == "Byte" ? 1 : -1;
+        static List<SignalRow> Rows(SignalRange range, params SignalTag[] tags) => Signals.Rows(new[] { range }, _ => tags, (_, type) => Size(type));
+        static string[] Said(List<SignalRow> rows) => rows.Select(r => r.Address + " " + (r.Tag?.Name ?? "-") + (r.Note == null ? "" : " !")).ToArray();
+
+        [Fact]
+        public void Free_bits_and_bytes_are_rows_of_their_own() =>
+            Assert.Equal(new[] { "%I0.0 Start", "%I0.1…4 -", "%I0.5 Stop", "%I0.6…7 -", "%I1…3 -" }, Said(Rows(In(0, 4), Tag("Start", "Bool", "%I0.0"), Tag("Stop", "Bool", "%I0.5"), Tag("Out", "Bool", "%Q0.1"), Tag("Memory", "Bool", "%M0.1"), Tag("Next", "Bool", "%I4.0"))));
+
+        [Fact]
+        public void A_bit_in_a_word_is_listed_beside_the_word() =>
+            Assert.Equal(new[] { "%IW10 Status", "%I10.3 Fault" }, Said(Rows(In(10, 2), Tag("Fault", "Bool", "%I10.3"), Tag("Status", "Word", "%IW10"))));
+
+        [Fact]
+        public void A_tag_that_starts_before_the_module_or_ends_behind_it_lies_on_it_too()
+        {
+            Assert.Equal(new[] { "%IW9 Before !", "%IW11 Behind !" }, Said(Rows(In(10, 2), Tag("Before", "Int", "%IW9"), Tag("Behind", "Int", "%IW11"), Tag("Far", "Int", "%IW8"))));
+            Assert.Equal(new[] { "%I8.0 Telegram !" }, Said(Rows(In(10, 2), Tag("Telegram", "\"Telegram\"", "%I8.0"))));
+        }
+
+        [Fact]
+        public void A_type_of_unknown_size_is_marked_and_only_the_nearest_one_before_can_be_meant()
+        {
+            var rows = Rows(In(10, 2), Tag("Far", "\"Unknown\"", "%I2.0"), Tag("Near", "\"Unknown\"", "%I8.0"));
+            Assert.Equal(new[] { "%I8.0 Near !", "%I10…11 -" }, Said(rows));
+            Assert.True(rows[0].Unsure);
+            var inside = Assert.Single(Rows(In(10, 2), Tag("Here", "\"Unknown\"", "%I10.0")));
+            Assert.False(inside.Unsure);
+            Assert.Contains("is not known", inside.Note);
+        }
+
+        [Theory]
+        [InlineData("E 0.1", 'I', 1, 0)]
+        [InlineData("%IW64:P", 'I', 512, 16)]
+        [InlineData("PAW 4", 'Q', 32, 16)]
+        [InlineData("%QB2", 'Q', 16, 8)]
+        public void Addresses_are_read_in_both_languages(string text, char area, int from, int bits) => Assert.Equal((area, (long)from, bits), Signals.At(text));
+
+        [Theory]
+        [InlineData("%M0.0")]
+        [InlineData("%DB1.DBX0.0")]
+        [InlineData("Start")]
+        [InlineData("")]
+        [InlineData(null)]
+        public void What_is_no_input_or_output_is_no_address(string text) => Assert.Null(Signals.At(text));
+
+        [Fact]
+        public void Uses_are_found_by_tag_member_slice_and_plain_address_but_not_in_another_PLC_or_a_tag_table()
+        {
+            var rows = Signals.Rows(new[] { In(10, 4), In(10, 4, "PLC_2") }, plc => plc == "PLC_1" ? new[] { Tag("Status", "Word", "%IW10") } : new[] { Tag("Other", "Word", "%IW10") }, (_, t) => Size(t));
+            Usage U(string operand, string block, string access = "R", string type = "FC") => new Usage { Operand = operand, Block = block, Access = access, BlockType = type, Network = 1 };
+            var uses = Signals.UsesOf(rows, "PLC_1", new[]
+            {
+                U("\"status\"", "C"), U("\"Status\".%X3", "B"), U("\"Status\":P", "A"), U("%I10.3", "D"), U("%IW12", "E"), U("%QW10", "No"), U("\"Status2\"", "No"), U("#Status", "No"), U("\"Other\"", "No"),
+                U("\"Status\"", "Tags", "Declaration", "PlcTagTable"), U("%", "No"), U("", "No"), U(null, "No"),
+            });
+            Assert.Equal(2, uses.Count);
+            Assert.All(uses.Keys, r => Assert.Equal("PLC_1", r.Plc));
+            Assert.Equal(new[] { "A", "B", "C", "D" }, uses.Single(r => r.Key.Tag?.Name == "Status").Value.Select(u => u.Block));
+            Assert.Equal(new[] { "E" }, uses.Single(r => r.Key.Tag == null).Value.Select(u => u.Block));      // I/O reached by its address only
+        }
+
+        [Fact]
+        public void An_address_without_a_PLC_asks_for_no_tags()
+        {
+            var row = Assert.Single(Signals.Rows(new[] { In(0, 2, null) }, _ => throw new InvalidOperationException(), (_, t) => 0));
+            Assert.Contains("names no PLC", row.Note);
+            Assert.Equal("", Signals.UsedIn(row, false));
+        }
+
+        [Fact]
+        public void Not_used_is_said_only_once_the_uses_were_read()
+        {
+            var rows = Rows(In(0, 1), Tag("Start", "Bool", "%I0.0"), Tag("Rest", "Byte", "%IB0"));
+            var start = rows.Single(r => r.Tag?.Name == "Start");
+            Assert.False(Signals.Fits(start, "", Signals.Only.NoUse));
+            Assert.Equal("reading...", Signals.UsedIn(start, false));
+            Assert.Equal("not read", Signals.UsedIn(start, true));
+            start.Uses = new List<Usage>();
+            Assert.True(Signals.Fits(start, "sta", Signals.Only.NoUse));
+            Assert.False(Signals.Fits(start, "", Signals.Only.NoTag));
+            Assert.Equal("no use found", Signals.UsedIn(start, false));
+            start.Uses = new List<Usage> { new Usage { Block = "Main", Network = 3 }, new Usage { Block = "Pump", Network = 1 } };
+            Assert.Equal("Main, network 3 and 1 more", Signals.UsedIn(start, false));
+            Assert.True(Signals.Fits(start, "pump", Signals.Only.All));
+            Assert.False(Signals.Fits(start, "valve", Signals.Only.All));
+        }
+    }
+
+    /// <summary>The same through the project: whose tags they are, a shared device, an IO-Link port, and partners without I/O.</summary>
+    public class PortSignalsTests : IDisposable
+    {
+        readonly TiaSession session = new TiaSession();
+        readonly McpServer server;
+        readonly string dir = Path.Combine(Path.GetTempPath(), "tia-mcp-signals-tests", Guid.NewGuid().ToString("N"));
+
+        public PortSignalsTests()
+        {
+            OpennessRuntime.ConfiguredDll = Path.Combine(AppContext.BaseDirectory, "Siemens.Engineering.dll");
+            Late.CallStatic(OpennessRuntime.RequireType("Siemens.Engineering.TiaPortal"), "ResetSimulation");
+            Directory.CreateDirectory(dir);
+            Backups.Root = Path.Combine(dir, "backups");
+            XrefIndex.Root = Path.Combine(dir, "xref");
+            ActivityJournal.FilePath = Path.Combine(dir, "activity.jsonl");
+            ChangeLog.FilePath = Path.Combine(dir, "changes.jsonl");
+            server = new McpServer(ToolCatalog.Build(session, readOnly: false), ToolCatalog.Instructions);
+            Call("tia_connect", new JsonObject { ["mode"] = "start", ["with_ui"] = false });
+            Call("tia_create_project", new JsonObject { ["directory"] = dir, ["name"] = "Line1" });
+            foreach (var plc in new[] { "PLC_1", "PLC_2" })
+            {
+                Call("tia_add_device", new JsonObject { ["type_identifier"] = "OrderNumber:6ES7 516-3AN02-0AB0/V2.9", ["name"] = plc });
+                Call("tia_write_tags", new JsonObject { ["plc"] = plc, ["table"] = "Io", ["tags"] = new JsonArray(new JsonObject { ["name"] = "Start_" + plc, ["data_type"] = "Bool", ["address"] = "%I10.0", ["comment"] = "Start button" }) });
+            }
+            Call("tia_write_source", new JsonObject { ["plc"] = "PLC_1", ["source"] = "FUNCTION \"Conveyor\" : Void\nVAR_TEMP\n  run : Bool;\nEND_VAR\nBEGIN\n  #run := \"Start_PLC_1\";\nEND_FUNCTION\n" });
+        }
+
+        public void Dispose()
+        {
+            session.Dispose();
+            try { Directory.Delete(dir, true); } catch { }
+        }
+
+        JsonNode Call(string tool, JsonObject args)
+        {
+            var response = server.HandleLine(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call", ["params"] = new JsonObject { ["name"] = tool, ["arguments"] = args } }.ToJsonString());
+            Assert.False(response["result"]["isError"]?.GetValue<bool>() ?? false, response.ToJsonString());
+            return JsonNode.Parse(response["result"]["content"][0]["text"].GetValue<string>());
+        }
+
+        DeviceItem Cpu(string plc) => (DeviceItem)session.ResolvePlc(plc).DeviceItem;
+
+        object Plc(string name) => Hardware.Devices(session.Project).First(d => Late.Str(d.device, "Name") == name).device;
+
+        static Device Station(params DeviceItem[] controllers)
+        {
+            var device = new Device { Name = "ET_1" };
+            device.Add(new DeviceItem { Name = "ET_1", TypeIdentifier = "OrderNumber:HM/V1.0", PositionNumber = 0, Classification = "HM" });
+            device.Add(new DeviceItem { Name = "DI_1", TypeIdentifier = "OrderNumber:DI/V1.0", PositionNumber = 1 }.At("Input", 10, 8, controllers).At("Diagnosis", 5, 8, controllers));
+            return device;
+        }
+
+        [Theory]
+        [InlineData("PLC_1")]
+        [InlineData("PLC_2")]
+        public void Two_PLCs_with_the_same_address_only_the_tags_of_the_one_it_belongs_to(string plc)
+        {
+            var found = PortSignals.Read(session, Station(Cpu(plc)), null);
+            Assert.Null(found.Why);
+            Assert.Equal(new[] { plc }, found.Plcs);
+            Assert.Equal(new[] { "%I10.0 Start_" + plc, "%I10.1…7 " }, found.Rows.Select(r => r.Address + " " + r.Tag?.Name));
+            Assert.Equal("1  DI_1", found.Rows[0].Module);
+            Assert.Equal("Start button", found.Rows[0].Tag.Comment);
+            var uses = PortSignals.Where(session, found, null);
+            Assert.Equal(plc == "PLC_1" ? new[] { "Conveyor" } : new string[0], uses.ByRow[found.Rows[0]].Select(u => u.Block));
+            Assert.All(uses.ByRow[found.Rows[0]], u => Assert.Equal(plc, u.Plc));
+            Assert.Empty(uses.NotRead);
+        }
+
+        [Fact]
+        public void A_shared_device_has_the_tags_of_both_PLCs_each_under_its_own()
+        {
+            var found = PortSignals.Read(session, Station(Cpu("PLC_1"), Cpu("PLC_2")), null);
+            Assert.Equal(new[] { "PLC_1", "PLC_2" }, found.Plcs);
+            Assert.All(found.Rows.Where(r => r.Tag != null), r => Assert.Equal("Start_" + r.Plc, r.Tag.Name));
+            Assert.Equal(2, found.Rows.Count(r => r.Tag != null));
+        }
+
+        [Fact]
+        public void A_block_that_cannot_be_read_is_named_because_a_use_in_it_is_not_seen()
+        {
+            Call("tia_write_source", new JsonObject { ["plc"] = "PLC_1", ["source"] = "FUNCTION \"Hidden\" : Void\nBEGIN\nEND_FUNCTION\n" });
+            ((Siemens.Engineering.SW.Blocks.PlcBlock)PlcOps.FindBlockOrType(session.ResolvePlc("PLC_1"), "Hidden").Item).IsKnowHowProtected = true;
+            var uses = PortSignals.Where(session, PortSignals.Read(session, Station(Cpu("PLC_1")), null), null);
+            Assert.Contains(uses.NotRead, n => n.StartsWith("Hidden: "));
+        }
+
+        [Fact]
+        public void Partners_without_I_O_say_why_there_is_nothing()
+        {
+            Assert.Contains("is a PLC", PortSignals.Read(session, Plc("PLC_1"), null).Why);
+            var plain = new Device { Name = "Switch_1" };
+            plain.Add(new DeviceItem { Name = "Switch_1", TypeIdentifier = "OrderNumber:6GK5 208/V4", PositionNumber = 0, Classification = "HM" });
+            Assert.Equal("Switch_1 has no input or output addresses of its own.", PortSignals.Read(session, plain, null).Why);
+            var loose = PortSignals.Read(session, Station(), null);      // in no IO system: addresses, but nobody's
+            Assert.Null(loose.Why);
+            Assert.Empty(loose.Plcs);
+            Assert.Contains("names no PLC", Assert.Single(loose.Rows).Note);
+        }
+
+        [Fact]
+        public void An_IO_Link_port_gives_only_its_own_addresses()
+        {
+            var device = new Device { Name = "Eco_1" };
+            var head = device.Add(new DeviceItem { Name = "Eco_1", TypeIdentifier = "OrderNumber:6ES7 148-6JG00-0BB0/V5.2", PositionNumber = 0, Classification = "HM, CompactModule" }.With("TypeName", "ET 200eco PN 8IO-L 4xM12"));
+            for (var n = 1; n <= 2; n++)
+                head.Add(new DeviceItem { Name = "Port_" + n, PositionNumber = n, IsBuiltIn = true, Classification = "IoLinkModule" }.With("TypeName", "IO-Link 2I").With("PnSubslotNumber", n + 1).At("Input", 9 + n - 1, 8, Cpu("PLC_1")));
+            var picture = PortPictures.Read(device);
+            Assert.Equal(2, picture.Addresses);
+            Assert.All(picture.Ports, p => Assert.Equal(1, p.Addresses));
+            var found = PortSignals.Read(session, device, picture.Ports[1].Key);
+            Assert.Equal(new[] { "%I10.0 Start_PLC_1", "%I10.1…7 " }, found.Rows.Select(r => r.Address + " " + r.Tag?.Name));
+            Assert.Contains("not in the project any more", PortSignals.Read(session, device, "IO-Link 9 P9 gone").Why);
+        }
+    }
+}

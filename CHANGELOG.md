@@ -1,5 +1,8 @@
 # Unreleased
 
+**From the port to the program.** In the *Ports* tab, *Tags and addresses* on a port's card lists what hangs on it: the addresses of the partner device or of the IO-Link port, the tag on each with type and comment, and the networks where it is used; press one to open it. A word over two inputs, a bit in a word
+and a PLC data type over a whole telegram are found too, and with two PLCs only the tags of the one the device belongs to. Without a partner in the topology, or when it is a PLC or has no addresses, the card says so.
+
 **Fewer false alarms about open inputs.** An interlock or release input that nobody wired is named under *Worth a look* only when the other calls can really behave differently. A call that passes just its own instance DB's value, or a constant equal to
 the start value, counts as open. How many were left out, and why, stays in the answer; a safety block's input is never left out. The comment on the input stands beside the finding.
 

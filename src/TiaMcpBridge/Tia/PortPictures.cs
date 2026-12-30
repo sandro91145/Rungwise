@@ -22,7 +22,8 @@ namespace TiaMcpBridge.Tia
 
         public static DevicePicture Read(object device)
         {
-            var modules = Hardware.ModulesOf(device).Where(m => !m.IsRack).ToList();
+            var all = Hardware.ModulesOf(device);
+            var modules = all.Where(m => !m.IsRack).ToList();
             var head = Hardware.Head(modules);
             var ports = Ports.Of(device);
             Ports.CheckPorts(ports);
@@ -38,6 +39,7 @@ namespace TiaMcpBridge.Tia
             };
             var links = IoLink.Of(device);
             if (links.Unread.Count > 0) picture.Note = "IO-Link: " + string.Join("; ", links.Unread) + ".";
+            picture.Addresses = all.Sum(m => Hardware.Addresses(m).Count);
             picture.Kind = KindOf(head != null && Hardware.IsA(head.Item, "CPU"), picture.Article, picture.Modules.Count, picture.Ports.Count);
             foreach (var master in links.Masters) picture.Ports.AddRange(master.Ports.Select(p => Picture(master, p)));
             return picture;
@@ -74,13 +76,17 @@ namespace TiaMcpBridge.Tia
             catch (Exception) { return "F ?"; }
         }
 
+        static string At(IoLink.Master master, IoLink.Port port) => port.Number != null ? master.Slot + " P" + port.Number : master.Slot + "." + (port.SubSlot ?? "?");
+
+        internal static string KeyOf(IoLink.Master master, IoLink.Port port) => "IO-Link " + At(master, port) + " " + port.Name;
+
         static PortPicture Picture(IoLink.Master master, IoLink.Port port)
         {
-            var at = port.Number != null ? master.Slot + " P" + port.Number : master.Slot + "." + (port.SubSlot ?? "?");
+            var at = At(master, port);
             var picture = new PortPicture
             {
-                Key = "IO-Link " + at + " " + port.Name, Label = "IO-Link " + at, Title = "IO-Link " + at + " (" + master.Name + ")",
-                Master = master.Name + ", slot " + master.Slot, SetTo = port.Set, Off = port.Off,
+                Key = KeyOf(master, port), Label = "IO-Link " + at, Title = "IO-Link " + at + " (" + master.Name + ")",
+                Master = master.Name + ", slot " + master.Slot, SetTo = port.Set, Off = port.Off, Addresses = port.Addresses.Count,
             };
             picture.Settings.Add(("Set to", port.Set));
             picture.Settings.Add(("Addresses", port.Addresses.Count == 0 ? "None of its own" : string.Join(", ", port.Addresses)));

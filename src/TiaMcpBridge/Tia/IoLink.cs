@@ -19,6 +19,7 @@ namespace TiaMcpBridge.Tia
     {
         internal sealed class Port
         {
+            internal object Item;
             public string SubSlot, Name, Set;
             /// <summary>As printed at the socket; null when TIA Portal does not say it.</summary>
             public string Number;
@@ -140,7 +141,7 @@ namespace TiaMcpBridge.Tia
 
         static Port Read(object item, string set)
         {
-            var port = new Port { SubSlot = Hardware.Text(item, "PnSubslotNumber"), Name = Late.Str(item, "Name"), Set = set, Off = SaysOff.IsMatch(set) };
+            var port = new Port { Item = item, SubSlot = Hardware.Text(item, "PnSubslotNumber"), Name = Late.Str(item, "Name"), Set = set, Off = SaysOff.IsMatch(set) };
             var module = new Hardware.Module { Item = item };
             module.Parts.Add(item);
             module.Above.Add(null);

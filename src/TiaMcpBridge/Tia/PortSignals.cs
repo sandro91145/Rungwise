@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TiaMcpBridge.Viewer;
+
+namespace TiaMcpBridge.Tia
+{
+    /// <summary>
+    /// What hangs on a port (backlog item 44): the addresses of the partner device, or of the IO-Link port itself, the tags of the PLC they belong to, and, in a second step
+    /// because its index can take a minute, where those are used. Reads only.
+    /// </summary>
+    internal static class PortSignals
+    {
+        internal sealed class Found
+        {
+            /// <summary>Why there is nothing to list, in words; null when there is.</summary>
+            public string Why;
+            public List<SignalRow> Rows = new List<SignalRow>();
+            public int Ranges;
+            /// <summary>The PLCs whose tags these are: two for a shared device.</summary>
+            public List<string> Plcs = new List<string>();
+        }
+
+        internal sealed class Uses
+        {
+            public Dictionary<SignalRow, List<Usage>> ByRow = new Dictionary<SignalRow, List<Usage>>();
+            /// <summary>What could not be read, grouped by reason: a use in it is not seen.</summary>
+            public List<string> NotRead = new List<string>();
+        }
+
+        /// <param name="ioLink">The key of an IO-Link port of this device; null: the whole device.</param>
+        public static Found Read(TiaSession session, object device, string ioLink)
+        {
+            var found = new Found();
+            var name = Late.Str(device, "Name");
+            var modules = Hardware.ModulesOf(device);
+            var ranges = new List<SignalRange>();
+            if (ioLink != null)
+            {
+                var port = IoLink.Of(device).Masters.SelectMany(m => m.Ports.Select(p => (key: PortPictures.KeyOf(m, p), port: p))).FirstOrDefault(p => p.key == ioLink).port;
+                if (port == null) { found.Why = "This IO-Link port is not in the project any more. Read the devices again."; return found; }
+                ranges.AddRange(RangesOf(session, port.Set, new[] { port.Item }));
+                if (ranges.Count == 0) found.Why = "This IO-Link port has no addresses of its own.";
+            }
+            else
+            {
+                var head = Hardware.Head(modules.Where(m => !m.IsRack).ToList());
+                if (head != null && Hardware.IsA(head.Item, "CPU")) { found.Why = name + " is a PLC. The tags are at the ports of its devices."; return found; }
+                foreach (var module in modules)
+                    ranges.AddRange(RangesOf(session, (module.IsRack || module.Slot == null ? "" : module.Slot + "  ") + Late.Str(module.Item, "Name"), module.Parts));
+                if (ranges.Count == 0) found.Why = name + " has no input or output addresses of its own.";
+            }
+            found.Ranges = ranges.Count;
+            found.Plcs = ranges.Select(r => r.Plc).Where(p => p != null).Distinct().ToList();
+            var sizes = new Dictionary<string, TypeSizes>();
+            found.Rows = Signals.Rows(ranges, plc => TagsOf(session.ResolvePlc(plc)), (plc, type) =>
+            {
+                if (!sizes.TryGetValue(plc, out var of)) sizes[plc] = of = TypeSizes.For(session.ResolvePlc(plc));
+                return of.Bytes(type);
+            });
+            string culture = null;
+            try { culture = session.EditingCulture(); } catch { /* optional */ }
+            foreach (var tag in found.Rows.Select(r => r.Tag).Where(t => t != null).Distinct()) tag.Comment = PlcOps.ReadComment(Late.TryGet(tag.Item, "Comment"), culture);
+            return found;
+        }
+
+        public static Uses Where(TiaSession session, Found found, Action<string> progress)
+        {
+            var uses = new Uses();
+            foreach (var label in found.Plcs)
+            {
+                var plc = session.ResolvePlc(label);
+                var index = XrefIndex.Update(session, plc, progress);
+                foreach (var row in Signals.UsesOf(found.Rows, label, index.Usages)) uses.ByRow[row.Key] = row.Value;
+                foreach (var use in uses.ByRow.Where(r => r.Key.Plc == label).SelectMany(r => r.Value)) use.Plc = label;
+                uses.NotRead.AddRange((XrefIndex.NotIndexed(index.Failed) ?? new List<string>()).Select(f => (found.Plcs.Count > 1 ? label + ", " : "") + f));
+            }
+            return uses;
+        }
+
+        /// <summary>The input and output bytes of these device items, once for each PLC that has them.</summary>
+        static List<SignalRange> RangesOf(TiaSession session, string module, IEnumerable<object> parts)
+        {
+            var found = new List<SignalRange>();
+            foreach (var part in parts)
+                foreach (var address in Late.Has(part, "Addresses") ? Late.Items(Late.Get(part, "Addresses")) : new List<object>())
+                {
+                    var io = Late.Str(address, "IoType");
+                    var area = io == "Input" ? 'I' : io == "Output" ? 'Q' : '\0';      // Diagnosis and Substitute have no I/O bytes
+                    if (area == '\0' || !(Late.TryGet(address, "StartAddress") is int start) || start < 0) continue;
+                    var bytes = Late.TryGet(address, "Length") is int bits ? Math.Max(1, (bits + 7) / 8) : 1;
+                    var plcs = Late.Items(Late.TryGet(address, "AddressControllers")).Select(c => PlcOf(session, Late.TryGet(c, "OwnedBy") ?? c)).Where(p => p != null).Distinct().ToList();
+                    if (plcs.Count == 0) plcs.Add(null);
+                    foreach (var plc in plcs)
+                        if (!found.Any(r => r.Plc == plc && r.Area == area && r.Start == start && r.Bytes == bytes)) found.Add(new SignalRange { Module = module, Plc = plc, Area = area, Start = start, Bytes = bytes });
+                }
+            return found;
+        }
+
+        /// <summary>The PLC an address controller belongs to: the CPU itself, or one of its items (its PROFINET interface).</summary>
+        static string PlcOf(TiaSession session, object controller)
+        {
+            var path = Safety.PathOf(controller);
+            return session.Plcs.FirstOrDefault(p => Safety.PathOf(p.DeviceItem) is var own && own.Length > 0 && (path == own || path.StartsWith(own + "/", StringComparison.Ordinal)))?.Label;
+        }
+
+        static List<SignalTag> TagsOf(PlcRef plc) =>
+            PlcOps.AllTagTables(plc).SelectMany(t => Late.Items(Late.TryGet(t.item, "Tags")))
+                  .Select(t => new SignalTag { Item = t, Address = Late.TryGet(t, "LogicalAddress") as string }).Where(t => Signals.At(t.Address) != null)
+                  .Select(t => { t.Name = Late.Str(t.Item, "Name"); t.Type = Late.TryGet(t.Item, "DataTypeName") as string; return t; }).ToList();
+    }
+}

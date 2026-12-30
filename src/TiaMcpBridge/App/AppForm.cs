@@ -322,6 +322,7 @@ namespace TiaMcpBridge.App
             {
                 themeButton.SetIcon(Theme.IsDark ? "sun" : "moon");
                 Theme.Apply(this);
+                foreach (var w in signalWindows) w.Style();
                 Invalidate(true);
             };
             Theme.Changed += themeChanged;
@@ -474,6 +475,7 @@ namespace TiaMcpBridge.App
                 containsChange.Clear();
                 RefreshChangesList();
                 ReloadChangedTabs();
+                foreach (var w in signalWindows.Where(w => !Equals(w.Tag, root.Path)).ToList()) w.Close();
                 // another project than the one the tab was made for: its devices are not these
                 if (documents.Pages.FirstOrDefault(p => p.Name == PortsKey) is DocPage ports && !Equals(ports.Tag, root.Path)) OpenPorts(select: false);
             }, e =>
@@ -1332,9 +1334,39 @@ namespace TiaMcpBridge.App
                 SetContent(page, new PortsView(project.Name, stations.Select(x => x.name).ToList(), (index, done, failed) =>
                     worker.Run(s => PortPictures.Read(stations[index].device), done, e => failed("This device could not be read: " + Offline.PlainWords.Said(e)), PortsView.Doing),
                     () => OpenPorts(again: true), Switches.ReadOnly ? (Action<string, string, string, string>)null : ProposePort,
-                    id => PreviewPending(pendingItems.FirstOrDefault(i => i.Id == id))));
+                    id => PreviewPending(pendingItems.FirstOrDefault(i => i.Id == id)), (index, ioLink, from) => ListSignals(project.Path, stations[index].name, stations[index].device, index, ioLink, from)));
                 ShowWaitingPorts();
             }, e => { if (!page.IsDisposed) ShowMessage(page, "Could not read the devices: " + Offline.PlainWords.Said(e)); }, PortsView.Doing);
+        }
+
+        readonly List<SignalsWindow> signalWindows = new List<SignalsWindow>();
+
+        /// <summary>The window with the tags behind a port (item 44); pressed again, the one that is open comes to the front.</summary>
+        void ListSignals(string project, string name, object device, int index, string ioLink, string from)
+        {
+            var key = from + "|" + name + "|" + ioLink;
+            if (signalWindows.FirstOrDefault(w => w.Name == key) is SignalsWindow open) { open.Activate(); return; }
+            var window = new SignalsWindow(ioLink == null ? name : from, ioLink == null ? "On " + from : "IO-Link port", w =>
+            {
+                void Progress(string text) { try { BeginInvoke(new Action(() => w.Progress(text))); } catch { /* closed */ } }
+                worker.Run(s => PortSignals.Read(s, device, ioLink), found =>
+                {
+                    if (w.IsDisposed) return;
+                    w.Show(found);
+                    if (found.Plcs.Count > 0) worker.Run(s => PortSignals.Where(s, found, Progress), w.Show, e => w.Failed(Offline.PlainWords.Said(e)), "reading the blocks to find uses");
+                }, e => w.Failed("The addresses could not be read: " + Offline.PlainWords.Said(e)), "reading the addresses and tags of " + name);
+            }, use =>
+            {
+                if (!connected || projectRoot == null || !Equals(projectRoot.Path, project)) return "The project is not open any more";
+                return OpenAt(use) ? null : use.Block + " is not in the project tree any more. Press Refresh in the main window";
+            }, () => { if (OpenPortsView is PortsView ports) { documents.Selected = documents.Pages.First(p => p.Name == PortsKey); ports.Pick(index, null); } }) { Name = key, StartPosition = FormStartPosition.Manual };
+            var screen = Screen.FromControl(this).WorkingArea;      // at the lower right of the main window: the drawing stays in view
+            window.Size = new Size(Math.Min(window.Width, screen.Width), Math.Min(window.Height, screen.Height));
+            window.Location = new Point(Math.Max(screen.Left, Math.Min(Right, screen.Right) - window.Width - Theme.Px(16)), Math.Max(screen.Top, Math.Min(Bottom, screen.Bottom) - window.Height - Theme.Px(16)));
+            signalWindows.Add(window);
+            window.Tag = project;
+            window.FormClosed += (s, e) => signalWindows.Remove(window);
+            window.Show(this);
         }
 
         /// <summary>A change chosen in the Ports tab: checked as Claude's are, then opened for review; Apply there writes it.</summary>
@@ -1428,14 +1460,15 @@ namespace TiaMcpBridge.App
             FindReferences(next.query, next.contains);
         }
 
-        static string AccessText(string access) =>
+        internal static string AccessText(string access) =>
             access == "R" ? "Read" : access == "W" ? "Write" : access == "RW" ? "Read/Write" : access == "Call" ? "Call" : access == "Param" ? "Parameter" : access;
 
-        void OpenAt(Usage usage)
+        bool OpenAt(Usage usage)
         {
             var item = projectRoot == null ? null : Flatten(projectRoot).FirstOrDefault(i => i.Kind == TreeKind.Block && i.Name == usage.Block && (usage.Plc == null || i.Plc == usage.Plc));
-            if (item == null) { xrefStatus.Text = usage.Block + " is not in the project tree any more. Press Refresh."; return; }
+            if (item == null) { xrefStatus.Text = usage.Block + " is not in the project tree any more. Press Refresh."; return false; }
             OpenItem(item, usage);
+            return true;
         }
 
         // ==================================================================== compile

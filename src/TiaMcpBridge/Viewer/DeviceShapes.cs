@@ -14,6 +14,8 @@ namespace TiaMcpBridge.Viewer
         /// <summary>What is plugged in beside the head, by slot.</summary>
         public List<ModulePicture> Modules = new List<ModulePicture>();
         public List<PortPicture> Ports = new List<PortPicture>();
+        /// <summary>How many ranges of inputs and outputs it has, for the button that lists their tags (item 44).</summary>
+        public int Addresses;
         /// <summary>What the drawing leaves out, in words; null when nothing.</summary>
         public string Note;
     }
@@ -35,6 +37,8 @@ namespace TiaMcpBridge.Viewer
         public bool Off, Check;
         /// <summary>Only for an IO-Link port (item 40): the master it is on, and what it is set to. It has no partner.</summary>
         public string Master, SetTo;
+        /// <summary>Only for an IO-Link port: how many ranges of inputs and outputs it has.</summary>
+        public int Addresses;
         public bool IoLink => Master != null;
         /// <summary>For the settings beside the drawing: "X1, P1R (Port_1)", where the partner is, what to check, and each setting in words.</summary>
         public string Title, PartnerKey, PartnerDevice;

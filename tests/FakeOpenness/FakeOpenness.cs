@@ -492,9 +492,10 @@ namespace Siemens.Engineering.HW
         /// <summary>Tests: adds an item below this one.</summary>
         public DeviceItem Add(DeviceItem item) { DeviceItems.List.Add(item); item.Parent = this; return item; }
         public DeviceItem With(string attribute, object value) { Attributes[attribute] = value; return this; }
-        public DeviceItem At(string io, int start, int bits)
+        /// <summary>Tests: several controllers for a shared device.</summary>
+        public DeviceItem At(string io, int start, int bits, params DeviceItem[] controllers)
         {
-            addresses.List.Add(new Address { IoType = (AddressIoType)Enum.Parse(typeof(AddressIoType), io), StartAddress = start, Length = bits });
+            addresses.List.Add(new Address { IoType = (AddressIoType)Enum.Parse(typeof(AddressIoType), io), StartAddress = start, Length = bits, Controller = controllers.FirstOrDefault(), Others = controllers.Skip(1).ToArray() });
             return this;
         }
 
@@ -1422,12 +1423,13 @@ namespace Siemens.Engineering.HW
     public sealed class Address
     {
         internal DeviceItem Controller;
+        internal DeviceItem[] Others = new DeviceItem[0];
         public AddressIoType IoType { get; internal set; }
         public int StartAddress { get; set; }
         public int Length { get; internal set; }
         // like V20: AddressController objects (a feature of the controller), not the device items themselves
         public IEnumerable<Siemens.Engineering.HW.Features.AddressController> AddressControllers =>
-            Controller == null ? new Siemens.Engineering.HW.Features.AddressController[0] : new[] { new Siemens.Engineering.HW.Features.AddressController(Controller) };
+            Controller == null ? new Siemens.Engineering.HW.Features.AddressController[0] : new[] { Controller }.Concat(Others).Select(c => new Siemens.Engineering.HW.Features.AddressController(c)).ToArray();
     }
 }
 

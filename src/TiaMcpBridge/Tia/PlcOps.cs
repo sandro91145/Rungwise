@@ -2767,7 +2767,7 @@ namespace TiaMcpBridge.Tia
         }
 
         /// <summary>The comment in the project's editing language, else the first one that has a text.</summary>
-        static string ReadComment(object multilingualText, string culture)
+        internal static string ReadComment(object multilingualText, string culture)
         {
             string first = null;
             foreach (var item in Late.Items(Late.TryGet(multilingualText, "Items")))

@@ -25,7 +25,8 @@ namespace TiaMcpBridge.Tests
             public int Again;
             public readonly List<string> Proposed = new List<string>();
             public readonly List<string> Reviewed = new List<string>();
-            public bool CanChange = true;
+            public bool CanChange = true, Lists;
+            public readonly List<string> Listed = new List<string>();
 
             public Plant()
             {
@@ -69,12 +70,12 @@ namespace TiaMcpBridge.Tests
             {
                 Asked.Add(index);
                 Waiting.Enqueue(() => { if (Broken == null) done(Devices[index]); else failed(Broken); });
-            }, () => Again++, CanChange ? (station, port, setting, value) => Proposed.Add(station + " | " + port + " | " + setting + " | " + value) : (Action<string, string, string, string>?)null, id => Reviewed.Add(id));
+            }, () => Again++, CanChange ? (station, port, setting, value) => Proposed.Add(station + " | " + port + " | " + setting + " | " + value) : (Action<string, string, string, string>?)null, id => Reviewed.Add(id), Lists ? (device, ioLink, from) => Listed.Add(Devices[device].Name + " | " + (ioLink ?? "-") + " | " + from) : (Action<int, string, string>?)null);
 
             public void Answer(int count = 100) { while (count-- > 0 && Waiting.Count > 0) { Assert.Single(Waiting); Waiting.Dequeue()(); } }
         }
 
-        static void OnUi(Action<Form, PortsView, Plant> body, float scaling = 1f, bool canChange = true, bool dark = false)
+        static void OnUi(Action<Form, PortsView, Plant> body, float scaling = 1f, bool canChange = true, bool dark = false, bool lists = false)
         {
             Exception? failed = null;
             var ui = new Thread(() =>
@@ -83,7 +84,7 @@ namespace TiaMcpBridge.Tests
                 {
                     TiaMcpBridge.App.Theme.ScaleForTest = scaling;
                     TiaMcpBridge.App.Theme.PaletteForTest = dark ? TiaMcpBridge.App.Theme.Dark : TiaMcpBridge.App.Theme.Light;
-                    var plant = new Plant { CanChange = canChange };
+                    var plant = new Plant { CanChange = canChange, Lists = lists };
                     using (var form = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000), ShowInTaskbar = false, Font = TiaMcpBridge.App.Theme.Font(9f), ClientSize = new Size((int)(1240 * scaling), (int)(620 * scaling)) })
                     {
                         var view = plant.View();
@@ -533,6 +534,7 @@ namespace TiaMcpBridge.Tests
             OnUi((form, view, plant) =>
             {
                 form.Width = (int)(width * scaling);
+                plant.Devices.First(d => d.Name == "Drive_1").Addresses = 2;
                 plant.Answer();
                 view.Pick(1, null);
                 if (dark) { Press(view, "More"); view.ShowWaiting(Waits("7", "Switch_1", 4, "on", "true")); }
@@ -548,7 +550,31 @@ namespace TiaMcpBridge.Tests
                     }
                     Assert.True(Enumerable.Range(0, picture.Width).Select(x => picture.GetPixel(x, picture.Height / 4).ToArgb()).Distinct().Count() > 5);
                 }
-            }, scaling, dark: dark);
+            }, scaling, dark: dark, lists: true);
+        }
+
+        [Fact]
+        public void The_card_leads_to_the_tags_of_the_partner_and_says_when_there_are_none()
+        {
+            OnUi((form, view, plant) =>
+            {
+                plant.Devices.First(d => d.Name == "IO_1").Addresses = 4;
+                plant.Devices.First(d => d.Name == "Robot_1").Addresses = 1;
+                string Line(string device, int port) { view.Pick(plant.Devices.FindIndex(d => d.Name == device), plant.Port(device, port).Key); return view.Card.Texts.Single(t => t.Contains("ags")); }
+                plant.Answer(2);
+                Assert.Equal("Tags and addresses", Line("Switch_1", 2));                   // the partner was not read yet: no number
+                plant.Answer();
+                Assert.Equal("Tags and addresses (4 ranges)", Line("Switch_1", 2));
+                Assert.StartsWith("Tags and addresses (4 ranges). Opens", view.Card.Part("Signals")!.AccessibleName);
+                Press(view, "Signals");
+                Assert.Equal("IO_1 | - | Switch_1, P2", Assert.Single(plant.Listed));
+                Assert.Equal("Tags and addresses (1 range)", Line("Switch_1", 3));
+                Assert.Equal("PLC_1 is a PLC: the tags are at the ports of its devices.", Line("Switch_1", 1));
+                Assert.StartsWith("Tags: not known here, because the topology", Line("Switch_1", 5));
+                Assert.Null(view.Card.Part("Signals"));
+                view.Pick(1, plant.Port("Switch_1", 4).Key);
+                Assert.Contains("Drive_1 has no input or output addresses of its own.", view.Card.Texts);
+            }, lists: true);
         }
     }
 }

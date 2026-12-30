@@ -26,6 +26,7 @@ namespace TiaMcpBridge.App
         readonly FlatButton stop;
         readonly Panel side;
         readonly Action<string, string, string, string> propose;
+        readonly Action<int, string, string> signals;
         List<PortWaiting> waiting = new List<PortWaiting>();
         int current = -1, failed, readingAt = -1;
         bool outdated, reading, stopped, filling, closed;
@@ -39,8 +40,9 @@ namespace TiaMcpBridge.App
         internal string Shape => shape.Text;
         internal bool CardOpen => side.Visible;
 
-        public PortsView(string project, List<string> names, Action<int, Action<DevicePicture>, Action<string>> read, Action again, Action<string, string, string, string> propose = null, Action<string> review = null)
+        public PortsView(string project, List<string> names, Action<int, Action<DevicePicture>, Action<string>> read, Action again, Action<string, string, string, string> propose = null, Action<string> review = null, Action<int, string, string> signals = null)
         {
+            this.signals = signals;
             this.propose = propose;
             this.names = names;
             this.read = read;
@@ -71,6 +73,7 @@ namespace TiaMcpBridge.App
             Card.Closed += CloseCard;
             Card.ToPartner += GoToPartner;
             Card.Asked += Ask;
+            Card.Signals += ListSignals;
             Card.Review += id => review?.Invoke(id);
             side = new Panel { Dock = DockStyle.Right, Width = PortCard.Wide + 28, AutoScroll = true, AutoScrollMargin = new Size(0, 12), Visible = false, BackColor = Theme.Light.Window };
             side.Controls.Add(Card);
@@ -206,8 +209,9 @@ namespace TiaMcpBridge.App
         {
             Canvas.Selected = port;
             if (closed) return;
+            var (text, canList) = SignalsOf(port);
             Card.Show(names[current], port, propose != null, Choices(PortCard.ConnectedTo).Count > 0 || port.PartnerCanChange && port.Partner == null, Partner(port) >= 0,
-                      waiting.Where(w => w.Station == names[current] && w.Port == port.Address).ToList());
+                      waiting.Where(w => w.Station == names[current] && w.Port == port.Address).ToList(), text, canList);
             side.Visible = true;
             side.AutoScrollPosition = Point.Empty;
             PlaceCard();
@@ -303,6 +307,29 @@ namespace TiaMcpBridge.App
             }
             if (current >= 0 && pictures[current] == null) { ShowDevice(); wantedPort = port; }
             Next();
+        }
+
+        /// <summary>The line about tags and addresses (item 44): the button, or why there is none. A partner that was not read yet gets the button without a number.</summary>
+        (string text, bool canList) SignalsOf(PortPicture port)
+        {
+            string Button(int? ranges) => "Tags and addresses" + (ranges == null ? "" : " (" + ranges + (ranges == 1 ? " range)" : " ranges)"));
+            if (signals == null) return (null, false);
+            if (port.IoLink) return port.Addresses == 0 ? ("No addresses of its own, so no tags.", false) : (Button(port.Addresses), true);
+            if (port.Partner == null) return ("Tags: not known here, because the topology of the project names no partner.", false);
+            var at = Partner(port);
+            if (at < 0) return ("Tags: not known here, because the partner is not among the devices.", false);
+            var partner = pictures[at];
+            return partner == null ? (Button(null), true)
+                 : partner.Kind == DeviceKind.Controller ? (names[at] + " is a PLC: the tags are at the ports of its devices.", false)
+                 : partner.Addresses == 0 ? (names[at] + " has no input or output addresses of its own.", false) : (Button(partner.Addresses), true);
+        }
+
+        void ListSignals()
+        {
+            var port = Canvas.Selected;
+            if (port == null) return;
+            if (port.IoLink) signals(current, port.Key, names[current] + ", " + port.Label);
+            else signals(Partner(port), null, names[current] + ", " + port.Label);
         }
 
         int Partner(PortPicture port) => port?.PartnerDevice == null ? -1 : names.IndexOf(port.PartnerDevice);

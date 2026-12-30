@@ -163,6 +163,10 @@ Open it with **Start → TIA MCP Bridge**, by double-clicking `TiaMcpBridge.exe`
 
   ![The Ports tab: the devices on the left, a switch drawn with its eight ports, and the card of the chosen port beside it](docs/images/ports-tab.png)
 
+  **Tags and addresses** on the card opens a window that can stay open: every address of the device at the other end (or of the IO-Link port itself), the tag on it with type and comment, and where it is used. Press a use and its block opens at that network. The tags are those of the PLC the device belongs to; you can search, and show only addresses with no tag or with no use found. The first time, the uses take about a minute; what could not be read is named, and *no use found* is no proof that a tag is not used.
+
+  ![The window with the tags behind a port: address, tag, type, comment and where it is used, and below the uses of the chosen tag](docs/images/port-signals.png)
+
   Each device is drawn as one of five general shapes: controller, switch, I/O station, other device, drive.
 
   ![The five general shapes, with made-up devices](docs/images/ports-shapes.png)
