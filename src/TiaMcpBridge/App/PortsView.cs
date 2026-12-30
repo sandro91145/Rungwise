@@ -9,7 +9,7 @@ using TiaMcpBridge.Viewer;
 namespace TiaMcpBridge.App
 {
     /// <summary>
-    /// The Ports tab (backlog item 29, after docs/port-view-sketch.html): pick a device, press a port on its drawing, read its settings, follow the cable.
+    /// The Ports tab (backlog item 29, after docs/port-view-sketch.html): pick a device, press a port on its drawing, read what matters on a small card (item 43), follow the cable. Press the port again, or Esc, and the drawing has the room.
     /// A change (item 26, step 4) is only proposed here: the app opens it for review, with old and new value, and nothing is written before Apply there. The devices are read one at a time, the picked one first, so that other work of the app gets its turn in between and Stop acts at once.
     /// </summary>
     internal sealed class PortsView : UserControl, IThemed
@@ -22,26 +22,24 @@ namespace TiaMcpBridge.App
         readonly Action<int, Action<DevicePicture>, Action<string>> read;
         readonly DevicePicture[] pictures;
         readonly string[] problems;
-        readonly Label head, title, checks, shape;
-        readonly FlatButton stop, go, change;
+        readonly Label head, shape;
+        readonly FlatButton stop;
+        readonly Panel side;
         readonly Action<string, string, string, string> propose;
+        List<PortWaiting> waiting = new List<PortWaiting>();
         int current = -1, failed, readingAt = -1;
-        bool outdated, reading, stopped, filling;
+        bool outdated, reading, stopped, filling, closed;
         string wantedPort;
 
         internal ListView Devices { get; }
-        internal ListView PortList { get; }
-        internal ListView Settings { get; }
         internal DeviceCanvas Canvas { get; }
-        internal FlatButton Go => go;
+        internal PortCard Card { get; }
         internal FlatButton Stop => stop;
-        internal FlatButton Change => change;
         internal string Head => head.Text;
-        internal string Title => title.Text;
-        internal string Checks => checks.Text;
         internal string Shape => shape.Text;
+        internal bool CardOpen => side.Visible;
 
-        public PortsView(string project, List<string> names, Action<int, Action<DevicePicture>, Action<string>> read, Action again, Action<string, string, string, string> propose = null)
+        public PortsView(string project, List<string> names, Action<int, Action<DevicePicture>, Action<string>> read, Action again, Action<string, string, string, string> propose = null, Action<string> review = null)
         {
             this.propose = propose;
             this.names = names;
@@ -64,52 +62,38 @@ namespace TiaMcpBridge.App
             Devices.SelectedIndexChanged += (s, e) => { if (!filling && Devices.SelectedIndices.Count > 0) Pick(Devices.SelectedIndices[0], null); };
 
             Canvas = new DeviceCanvas { Dock = DockStyle.Fill };
-            Canvas.PortPicked += Show;
+            Canvas.PortPicked += port => { if (port == Canvas.Selected && CardOpen) CloseCard(); else { closed = false; Show(port); } };
+            Canvas.PortMoved += Show;
             // a general shape must not pass for the real front (item 33)
             shape = new Label { Dock = DockStyle.Bottom, Height = 28, Padding = new Padding(12, 4, 8, 0), Font = Theme.Font(9f), UseMnemonic = false, AutoEllipsis = true };
 
-            PortList = List("Ports of the device", ("Port", 90), ("Connected to", 200), ("", 60));
-            PortList.SelectedIndexChanged += (s, e) =>
-            {
-                if (!filling && PortList.SelectedIndices.Count > 0) Show(pictures[current].Ports[PortList.SelectedIndices[0]]);
-            };
-            title = new Label { Dock = DockStyle.Top, Height = 34, Padding = new Padding(8, 8, 0, 0), Font = Theme.Semibold(11f), UseMnemonic = false, AutoEllipsis = true };
-            checks = new Label { Dock = DockStyle.Top, Height = 0, Padding = new Padding(8, 2, 8, 2), Font = Theme.Font(9f), UseMnemonic = false };
-            checks.SizeChanged += (s, e) => FitChecks();
-            go = new FlatButton("Go to the partner", "link", (s, e) => GoToPartner(), "Show the port at the other end of the cable");
-            var goRow = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 40, WrapContents = false, Padding = new Padding(6, 4, 0, 0) };
-            goRow.Controls.Add(go);
-            change = new FlatButton("Change...", "gear", (s, e) => OpenChoices(), "Choose another value for the selected setting; you see old and new before it is applied") { Enabled = false };
-            if (propose != null) goRow.Controls.Add(change);
-            Settings = List("Settings of the port", ("Setting", 190), ("Value", 170));
-            Settings.SelectedIndexChanged += (s, e) => change.Enabled = Choices().Count > 0;
-            Settings.ItemActivate += (s, e) => OpenChoices();
-            var details = new Panel { Dock = DockStyle.Fill };
-            details.Controls.Add(Settings);
-            details.Controls.Add(goRow);
-            details.Controls.Add(checks);
-            details.Controls.Add(title);
-
-            var right = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterWidth = 6 };
-            right.Panel1.Controls.Add(PortList);
-            right.Panel2.Controls.Add(details);
-            var middle = new SplitContainer { Dock = DockStyle.Fill, SplitterWidth = 6, FixedPanel = FixedPanel.Panel2 };
-            middle.Panel1.Controls.Add(Canvas);
-            middle.Panel1.Controls.Add(shape);
-            middle.Panel2.Controls.Add(right);
+            Card = new PortCard();
+            Card.Closed += CloseCard;
+            Card.ToPartner += GoToPartner;
+            Card.Asked += Ask;
+            Card.Review += id => review?.Invoke(id);
+            side = new Panel { Dock = DockStyle.Right, Width = PortCard.Wide + 28, AutoScroll = true, AutoScrollMargin = new Size(0, 12), Visible = false, BackColor = Theme.Light.Window };
+            side.Controls.Add(Card);
+            side.Layout += (s, e) => PlaceCard();
+            var middle = new Panel { Dock = DockStyle.Fill };
+            middle.Controls.Add(Canvas);
+            middle.Controls.Add(shape);
+            middle.Controls.Add(side);
+            Canvas.TabIndex = 0; side.TabIndex = 1;
             var all = new SplitContainer { Dock = DockStyle.Fill, SplitterWidth = 6, FixedPanel = FixedPanel.Panel1 };
             all.Panel1.Controls.Add(Devices);
             all.Panel2.Controls.Add(middle);
             Controls.Add(all);
             Controls.Add(top);
             top.TabIndex = 1; all.TabIndex = 0;
-            ExportView.PlaceSplit(this, all, width => Math.Min(Theme.Px(300), width / 4));
-            ExportView.PlaceSplit(this, middle, width => width - Math.Min(Theme.Px(380), width * 45 / 100));
+            // a quarter at most, also when the window gets narrow later: the drawing needs the room; unless somebody moved the bar
+            var moved = false;
+            void Quarter() { if (!moved && all.Width > Theme.Px(200)) { var wide = Math.Min(Theme.Px(300), all.Width / 4); if (all.SplitterDistance != wide) all.SplitterDistance = wide; } }
+            all.SplitterMoving += (s, e) => moved = true;
+            all.SizeChanged += (s, e) => Quarter();
+            Quarter();
             // the mark "to check" must not be pushed out of a narrow list: the names give way, and are whole in the hover text
             KeepInView(Devices, 0);
-            KeepInView(PortList, 1);
-            KeepInView(Settings, 1);
-            foreach (var list in new[] { Devices, PortList, Settings }) CellTips.Attach(list);
 
             Clear();
             if (names.Count == 0) { head.Text = "This project has no devices."; stop.Enabled = false; }
@@ -120,6 +104,7 @@ namespace TiaMcpBridge.App
         {
             var list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false, BorderStyle = BorderStyle.None, AccessibleName = name };
             foreach (var (text, width) in columns) list.Columns.Add(text, width);
+            CellTips.Attach(list);
             return list;
         }
 
@@ -198,28 +183,20 @@ namespace TiaMcpBridge.App
 
         void Clear()
         {
-            filling = true;
-            PortList.Items.Clear();
-            filling = false;
-            Settings.Items.Clear();
-            title.Text = "";
-            checks.Text = "";
             shape.Text = "";
-            FitChecks();
-            go.Enabled = change.Enabled = false;
+            side.Visible = false;
         }
 
         void ShowDevice()
         {
+            var inCard = side.ContainsFocus;                // the card goes away for a moment: the keyboard stays in the tab
             Clear();
+            if (inCard) Canvas.Focus();
             var picture = pictures[current];
             Canvas.Show(picture, picture != null ? null : problems[current] ?? "Reading " + names[current] + "...");
             if (picture == null) return;
-            shape.Text = (picture.Note == null ? "" : picture.Note + " ") + Canvas.Says;
-            filling = true;
-            foreach (var port in picture.Ports) PortList.Items.Add(new ListViewItem(new[] { port.Label + (port.Off ? " (off)" : ""), port.SetTo ?? port.Partner ?? "nothing", port.Check ? "check" : "" }));
-            filling = false;
-            if (picture.Ports.Count == 0) { title.Text = "No ports in this device"; return; }
+            shape.Text = (picture.Ports.Count == 0 ? "No ports in this device. " : "") + (picture.Note == null ? "" : picture.Note + " ") + Canvas.Says;
+            if (picture.Ports.Count == 0) return;
             var wanted = picture.Ports.FirstOrDefault(p => p.Key == wantedPort) ?? picture.Ports.FirstOrDefault(p => p.Check) ?? picture.Ports[0];
             wantedPort = null;
             Show(wanted);
@@ -227,64 +204,87 @@ namespace TiaMcpBridge.App
 
         void Show(PortPicture port)
         {
-            var index = pictures[current].Ports.IndexOf(port);
-            filling = true;
-            PortList.Items[index].Selected = PortList.Items[index].Focused = true;
-            if (PortList.IsHandleCreated) PortList.EnsureVisible(index);
-            filling = false;
             Canvas.Selected = port;
-            title.Text = names[current] + ", " + port.Title;
-            checks.Text = string.Join("\n", port.Checks.Select(c => "Check: " + c));
-            FitChecks();
-            Settings.BeginUpdate();
-            Settings.Items.Clear();
-            if (!port.IoLink) Settings.Items.Add(new ListViewItem(new[] { ConnectedTo, port.Partner ?? "Nothing in the topology" }));
-            foreach (var (name, value) in port.Settings) Settings.Items.Add(new ListViewItem(new[] { name, value }) { ForeColor = value == NotThere ? Theme.Current.Muted : Settings.ForeColor });
-            Settings.EndUpdate();
-            change.Enabled = false;
-            go.Enabled = Partner(port) >= 0;
+            if (closed) return;
+            Card.Show(names[current], port, propose != null, Choices(PortCard.ConnectedTo).Count > 0 || port.PartnerCanChange && port.Partner == null, Partner(port) >= 0,
+                      waiting.Where(w => w.Station == names[current] && w.Port == port.Address).ToList());
+            side.Visible = true;
+            side.AutoScrollPosition = Point.Empty;
+            PlaceCard();
         }
 
-        const string NotThere = "not available", ConnectedTo = "Connected to";
+        void PlaceCard()
+        {
+            Card.Arrange();
+            Card.Location = new Point(Theme.Px(8) + side.AutoScrollPosition.X, Theme.Px(12) + side.AutoScrollPosition.Y);
+        }
+
+        internal void CloseCard()
+        {
+            closed = true;
+            var inCard = side.ContainsFocus;
+            side.Visible = false;
+            if (inCard) Canvas.Focus();
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData != Keys.Escape || !CardOpen) return base.ProcessCmdKey(ref msg, keyData);
+            CloseCard();
+            return true;
+        }
+
+        /// <summary>The changes of ports that wait for review now, of a person or of Claude: the card marks them, and falls back when one is gone.</summary>
+        internal void ShowWaiting(List<PortWaiting> now)
+        {
+            string Print(List<PortWaiting> all) => string.Join("\n", all.Select(w => w.Id + " " + w.Value));
+            if (Print(now) == Print(waiting)) return;
+            waiting = now;
+            if (CardOpen && Canvas.Selected != null) Show(Canvas.Selected);
+        }
 
         // ---------------------------------------------------------------- changing
 
-        /// <summary>What the selected setting can be set to: words, the value for tia_set_port, and for a partner its device. Empty: it cannot be changed here.</summary>
-        internal List<(string device, string text, string setting, string value)> Choices()
+        /// <summary>What a setting of the selected port can be set to: words, the value for tia_set_port, and for a partner its device. Empty: it cannot be changed here.</summary>
+        internal List<(string device, string text, string setting, string value)> Choices(string row)
         {
             var found = new List<(string, string, string, string)>();
             var port = Canvas.Selected;
-            if (propose == null || port == null || Settings.SelectedItems.Count == 0) return found;
-            var row = Settings.SelectedItems[0].Text;
+            if (propose == null || port == null) return found;
             if (port.Choices.TryGetValue(row, out var choice)) found.AddRange(choice.To.Select(t => ((string)null, t.text, choice.Setting, t.value)));
-            if (row != ConnectedTo || !port.PartnerCanChange) return found;
-            if (port.Partner != null) { found.Add((null, "Nothing (take the partner off)", "partner", "(none)")); return found; }
+            if (row != PortCard.ConnectedTo || !port.PartnerCanChange) return found;
+            if (port.Partner != null) { found.Add((null, "Nothing (remove the partner)", "partner", "(none)")); return found; }
             for (var i = 0; i < names.Count; i++)
                 if (pictures[i] != null)
                     found.AddRange(pictures[i].Ports.Where(p => p != port && p.PartnerCanChange && p.Partner == null).Select(p => (names[i], p.Label + (p.Off ? " (off)" : ""), "partner", names[i] + ", " + p.Address)));
             return found;
         }
 
-        internal ContextMenuStrip Menu()
+        internal ContextMenuStrip Menu(string row)
         {
             var menu = new ContextMenuStrip();
             string station = names[current], port = Canvas.Selected?.Address;
-            foreach (var group in Choices().GroupBy(c => c.device ?? ""))
+            foreach (var group in Choices(row).GroupBy(c => c.device ?? ""))
             {
                 var at = menu.Items;
                 if (group.Key.Length > 0) { var device = new ToolStripMenuItem(group.Key.Replace("&", "&&")); menu.Items.Add(device); at = device.DropDownItems; }
                 foreach (var c in group) at.Add(new ToolStripMenuItem(c.text.Replace("&", "&&"), null, (s, e) => propose(station, port, c.setting, c.value)));
             }
-            if (menu.Items.Count > 0 && menu.Items[0] is ToolStripMenuItem first && first.HasDropDownItems && pictures.Any(p => p == null))
+            if (row == PortCard.ConnectedTo && Canvas.Selected?.Partner == null && pictures.Any(p => p == null))
                 menu.Items.Add(new ToolStripMenuItem("Devices that are not read yet are missing here") { Enabled = false });
+            else if (menu.Items.Count == 0) menu.Items.Add(new ToolStripMenuItem("No other port is free") { Enabled = false });
             return menu;
         }
 
-        void OpenChoices()
+        /// <summary>A switch and "Remove" have one answer; the rest is a list. Either way the change only goes to the review.</summary>
+        void Ask(string row, Control at)
         {
-            if (Choices().Count == 0) return;
-            var row = Settings.SelectedItems[0].Bounds;
-            Menu().Show(Settings, new Point(row.Left + Settings.Columns[0].Width, row.Bottom));
+            var choices = Choices(row);
+            if (at is CardSwitch || row == PortCard.ConnectedTo && Canvas.Selected?.Partner != null)
+            {
+                if (choices.Count == 1) propose(names[current], Canvas.Selected.Address, choices[0].setting, choices[0].value);
+            }
+            else Menu(row).Show(at, new Point(0, at.Height));
         }
 
         /// <summary>After a change was applied: these devices once more, and those at the other end of their cables.</summary>
@@ -314,25 +314,16 @@ namespace TiaMcpBridge.App
             if (at >= 0) Pick(at, port.PartnerKey);
         }
 
-        void FitChecks()
-        {
-            var height = checks.Text.Length == 0 ? 0 : checks.Padding.Vertical + TextRenderer.MeasureText(checks.Text, checks.Font, new Size(Math.Max(40, checks.Width - checks.Padding.Horizontal), 0),
-                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
-            if (checks.Height != height) checks.Height = height;
-        }
-
         public void ApplyTheme(Palette p)
         {
             BackColor = p.Surface;
             head.ForeColor = p.Muted;
             shape.ForeColor = p.Muted;
             Canvas.Invalidate();
-            // the general restyling of labels comes after this and maps the original colour
-            checks.ForeColor = p.Error;
         }
     }
 
-    /// <summary>The drawing of one device: a click or the arrow keys choose a port.</summary>
+    /// <summary>The drawing of one device: a click or the arrow keys choose a port, Home and End the first and the last; Enter, or a click on the same port, opens and closes its card.</summary>
     internal sealed class DeviceCanvas : Panel, IThemed
     {
         static readonly ToolTip Tips = new ToolTip();
@@ -341,7 +332,8 @@ namespace TiaMcpBridge.App
         string message;
         float zoom = 1f;
 
-        public event Action<PortPicture> PortPicked;
+        /// <summary>Pressed, with the mouse or with Enter; and only gone to, with the arrow keys.</summary>
+        public event Action<PortPicture> PortPicked, PortMoved;
         internal string Says => layout == null ? "" : layout.Shape.Says + (layout.Masters.Count == 0 ? "" : " The IO-Link ports are below it, by slot: where they are on the real device is not known.");
 
         public DeviceCanvas()
@@ -374,8 +366,11 @@ namespace TiaMcpBridge.App
             Fit();
         }
 
-        void Name4Readers() =>
+        void Name4Readers()
+        {
             AccessibleName = layout == null ? message : layout.Shape.Words + " " + layout.Device.Name + (selected == null ? "" : ". " + selected.InWords) + ". " + Says;
+            if (IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.NameChange, -1);      // so that a screen reader says each port
+        }
 
         /// <summary>As big as there is room for, up to 100 % of this screen; below 60 % the labels could not be read, so then it scrolls.</summary>
         void Fit()
@@ -431,7 +426,7 @@ namespace TiaMcpBridge.App
         }
 
         protected override bool IsInputKey(Keys keyData) =>
-            keyData == Keys.Left || keyData == Keys.Right || keyData == Keys.Up || keyData == Keys.Down || base.IsInputKey(keyData);
+            keyData == Keys.Left || keyData == Keys.Right || keyData == Keys.Up || keyData == Keys.Down || keyData == Keys.Enter || base.IsInputKey(keyData);
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
@@ -440,7 +435,17 @@ namespace TiaMcpBridge.App
             {
                 e.Handled = true;
                 var next = layout.Next(selected, dx, dy);
-                if (next != null && next != selected) PortPicked?.Invoke(next);
+                if (next != null && next != selected) PortMoved?.Invoke(next);
+            }
+            else if (layout != null && layout.Ports.Count > 0 && e.Modifiers == Keys.None && (e.KeyCode == Keys.Home || e.KeyCode == Keys.End))
+            {
+                e.Handled = true;
+                PortMoved?.Invoke((e.KeyCode == Keys.Home ? layout.Ports.First() : layout.Ports.Last()).port);
+            }
+            else if (selected != null && e.Modifiers == Keys.None && (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space))
+            {
+                e.Handled = e.SuppressKeyPress = true;
+                PortPicked?.Invoke(selected);
             }
             base.OnKeyDown(e);
         }

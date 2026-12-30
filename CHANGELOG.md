@@ -60,7 +60,7 @@ with their I/O addresses and whether they are fail-safe, and the network: IP add
 **The PROFINET ports as a list, read only.** `tia_list_ports` shows which ports are off, their speed and their partner in the topology, and what is worth a look: a port that is off but connected, speeds that
 differ, a station left out of the topology, monitoring on for only some ports. One station by name gives every setting of its ports. It reads the project, not the real cables.
 
-**The ports of a device, to press on.** The app has a *Ports* button: pick a device, press a port on its drawing, and its settings and what is worth a look stand next to it; *Go to the partner* follows the
+**The ports of a device, to press on.** The app has a *Ports* button: pick a device, press a port on its drawing, and a small card beside it shows what matters and what is worth a look (press the port again and it closes); *Connected to* follows the
 cable. The drawings are general shapes, not pictures of the product. It reads the devices one after the other in the background, can be stopped, and changes nothing.
 
 **What is still used is no longer deleted by mistake.** `tia_delete_block` and `tia_delete_tag_table` refuse and name the users, unless you want it anyway (`allow_in_use=true`; the review page then says so).
@@ -83,7 +83,7 @@ the fail-safe values of all stations are read before and after, and if one diffe
 **Claude can change a PROFINET port** (`tia_set_port`), in the project only: on or off, speed, monitoring, the boundaries, and its partner in the topology. One setting at a time, with old and new value in the review.
 TIA Portal changes speed and monitoring at the partner's port too, and can switch monitoring on with a fixed speed; Claude says so. All ports of the stations concerned are read before and after, and if anything else changed the old values are written back.
 Cables, signal delay and alternative partners are not changed. Stations with a safety side stay yours.
-You can do the same in the *Ports* tab: select a setting, press *Change...*, and the change opens as a review with old and new value. It is written when you press *Apply* there, also while *Review first* is off.
+You can do the same in the *Ports* tab, with the switches and lists on the port's card: the change opens as a review with old and new value, and the card marks it until you apply or discard it. It is written when you press *Apply* there, also while *Review first* is off.
 
 **Ports worth a look: two IO systems of the same name are no longer counted as one.** Stations could be named as left out of the topology although nobody had drawn one for their IO system.
 

@@ -901,6 +901,7 @@ namespace TiaMcpBridge.App
             containsChange.Clear();
             tree.Invalidate();
             bottomTabs.Invalidate(true);
+            ShowWaitingPorts();
             if (newOnes.Count > 0)
             {
                 bottomTabs.Selected = pendingPage;
@@ -912,8 +913,25 @@ namespace TiaMcpBridge.App
         {
             foreach (var page in documents.Pages.ToList())
                 if (page.Tag is TreeItem t && t.Plc == item.Plc && item.Targets.Contains(t.Name)) OpenItem(t);
-            if (item.Kind == Staging.Kinds.Port && documents.Pages.FirstOrDefault(p => p.Name == PortsKey)?.Controls.OfType<PortsView>().FirstOrDefault() is PortsView ports)
+            if (item.Kind == Staging.Kinds.Port && OpenPortsView is PortsView ports)
                 ports.ReadAgain(PortSettings.StationsOf(PortSettings.Plan.Read(Staging.Payload(item))));
+        }
+
+        PortsView OpenPortsView => documents.Pages.FirstOrDefault(p => p.Name == PortsKey)?.Controls.OfType<PortsView>().FirstOrDefault();
+
+        /// <summary>The Ports tab marks what waits for review, until it is applied or discarded.</summary>
+        void ShowWaitingPorts()
+        {
+            if (!(OpenPortsView is PortsView ports)) return;
+            var waiting = new List<PortWaiting>();
+            foreach (var i in pendingItems.Where(i => i.Kind == Staging.Kinds.Port && (i.Status == Staging.States.Pending || i.Status == Staging.States.Failed)))
+                try
+                {
+                    var plan = PortSettings.Plan.Read(Staging.Payload(i));
+                    waiting.Add(new PortWaiting { Id = i.Id, Station = plan.Station, Port = plan.Port, Setting = plan.Setting, Value = plan.Value });
+                }
+                catch (Exception e) { Log.Warn("Ports tab: the waiting change " + i.Id + " could not be read: " + e.Message); }
+            ports.ShowWaiting(waiting);
         }
 
         Staging.Item SelectedPending() => pendingList.SelectedItems.Count > 0 ? pendingList.SelectedItems[0].Tag as Staging.Item : null;
@@ -1313,7 +1331,9 @@ namespace TiaMcpBridge.App
                 if (page.IsDisposed || !Equals(page.Tag, project.Path)) return;
                 SetContent(page, new PortsView(project.Name, stations.Select(x => x.name).ToList(), (index, done, failed) =>
                     worker.Run(s => PortPictures.Read(stations[index].device), done, e => failed("This device could not be read: " + Offline.PlainWords.Said(e)), PortsView.Doing),
-                    () => OpenPorts(again: true), ProposePort));
+                    () => OpenPorts(again: true), Switches.ReadOnly ? (Action<string, string, string, string>)null : ProposePort,
+                    id => PreviewPending(pendingItems.FirstOrDefault(i => i.Id == id))));
+                ShowWaitingPorts();
             }, e => { if (!page.IsDisposed) ShowMessage(page, "Could not read the devices: " + Offline.PlainWords.Said(e)); }, PortsView.Doing);
         }
 

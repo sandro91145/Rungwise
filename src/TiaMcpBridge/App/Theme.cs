@@ -58,7 +58,9 @@ namespace TiaMcpBridge.App
             CodeGlobal = C(0xE0C27A), CodeLocal = C(0x7DCFFF), CodeType = C(0x4EC9B0),
         };
 
-        public static Palette Current { get; private set; } = Light;
+        static Palette current = Light;
+        [ThreadStatic] internal static Palette PaletteForTest;
+        public static Palette Current { get => PaletteForTest ?? current; private set => current = value; }
         public static bool IsDark => Current.Dark;
 
         /// <summary>"system", "light" or "dark" (saved in settings.json).</summary>
@@ -109,6 +111,7 @@ namespace TiaMcpBridge.App
 
         public static Font Font(float size = 9f, FontStyle style = FontStyle.Regular, string family = "Segoe UI")
         {
+            size *= ScaleForTest ?? 1f;            // a real screen makes the text bigger by itself
             var key = family + size + style;
             if (!fonts.TryGetValue(key, out var f)) fonts[key] = f = new Font(family, size, style);
             return f;

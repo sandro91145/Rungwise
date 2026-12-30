@@ -24,6 +24,7 @@ namespace TiaMcpBridge.Tests
             public string? Broken;
             public int Again;
             public readonly List<string> Proposed = new List<string>();
+            public readonly List<string> Reviewed = new List<string>();
             public bool CanChange = true;
 
             public Plant()
@@ -68,12 +69,12 @@ namespace TiaMcpBridge.Tests
             {
                 Asked.Add(index);
                 Waiting.Enqueue(() => { if (Broken == null) done(Devices[index]); else failed(Broken); });
-            }, () => Again++, CanChange ? (station, port, setting, value) => Proposed.Add(station + " | " + port + " | " + setting + " | " + value) : (Action<string, string, string, string>?)null);
+            }, () => Again++, CanChange ? (station, port, setting, value) => Proposed.Add(station + " | " + port + " | " + setting + " | " + value) : (Action<string, string, string, string>?)null, id => Reviewed.Add(id));
 
             public void Answer(int count = 100) { while (count-- > 0 && Waiting.Count > 0) { Assert.Single(Waiting); Waiting.Dequeue()(); } }
         }
 
-        static void OnUi(Action<Form, PortsView, Plant> body, float scaling = 1f, bool dark = false)
+        static void OnUi(Action<Form, PortsView, Plant> body, float scaling = 1f, bool canChange = true, bool dark = false)
         {
             Exception? failed = null;
             var ui = new Thread(() =>
@@ -81,7 +82,8 @@ namespace TiaMcpBridge.Tests
                 try
                 {
                     TiaMcpBridge.App.Theme.ScaleForTest = scaling;
-                    var plant = new Plant();
+                    TiaMcpBridge.App.Theme.PaletteForTest = dark ? TiaMcpBridge.App.Theme.Dark : TiaMcpBridge.App.Theme.Light;
+                    var plant = new Plant { CanChange = canChange };
                     using (var form = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000), ShowInTaskbar = false, Font = TiaMcpBridge.App.Theme.Font(9f), ClientSize = new Size((int)(1240 * scaling), (int)(620 * scaling)) })
                     {
                         var view = plant.View();
@@ -122,7 +124,7 @@ namespace TiaMcpBridge.Tests
                 Assert.Single(plant.Waiting);
                 plant.Answer(2);
                 Assert.Equal(new[] { 0, 4, 1 }, plant.Asked);
-                Assert.Equal("Drive_1, X1, P1 (Port_1)", view.Title);
+                Assert.Contains("Drive_1, X1, P1 (Port_1)", view.Card.Texts);
                 Assert.StartsWith("General shape: ", view.Shape);             // never passes for the real front
                 Assert.EndsWith(view.Shape, view.Canvas.AccessibleName);
                 plant.Answer();
@@ -133,34 +135,109 @@ namespace TiaMcpBridge.Tests
             });
         }
 
-        static void Select(PortsView view, string row)
+        static void Key(Control c, Keys key) => Call(c, "OnKeyDown", new KeyEventArgs(key));
+        static void Press(PortsView view, string part) => Call(view.Card.Part(part)!, "OnClick", EventArgs.Empty);
+        static void Click(PortsView view, PortPicture port) { var at = view.Canvas.Middle(port); Call(view.Canvas, "OnMouseDown", new MouseEventArgs(MouseButtons.Left, 1, at.X, at.Y, 0)); }
+        static List<PortWaiting> Waits(string id, string station, int port, string setting, string value) => new List<PortWaiting> { new PortWaiting { Id = id, Station = station, Port = "X1 P" + port + " (Port_" + port + ")", Setting = setting, Value = value } };
+
+        [Fact]
+        public void The_card_says_what_matters_and_keeps_the_rest_behind_more_settings()
         {
-            foreach (ListViewItem i in view.Settings.Items) i.Selected = i.Text == row;
-            Application.DoEvents();
+            OnUi((form, view, plant) =>
+            {
+                plant.Answer();
+                view.Pick(1, null);
+                Assert.Equal(new[] { "P4", "Off", "Switch_1, X1, P4 (Port_4)", "Check: This port is off, but has a partner in the topology: Drive_1, P1 (Port_1).", "Connected to: Drive_1, P1 (Port_1)", "Remove",
+                                     "Port: Off", "Port", "Speed and duplex: Automatic", "Speed and duplex", "Off", "Port monitoring", "2 more settings" }.OrderBy(t => t), view.Card.Texts.Select(t => t == "Automatic" ? "Speed and duplex: Automatic" : t).OrderBy(t => t));
+                var small = view.Card.Height;
+                Press(view, "More");
+                Assert.True(view.Card.Height > small);
+                Assert.Contains("Topology discovery", view.Card.Texts);
+                Assert.Contains("1 setting is not available on this port: Cable length.", view.Card.Texts);
+                Click(view, plant.Port("Switch_1", 5));
+                Assert.Contains("Free", view.Card.Texts);
+                Assert.Contains("Connected to: Nothing in the topology", view.Card.Texts);
+                Assert.Contains("Topology discovery", view.Card.Texts);                             // stays open from port to port
+                Assert.DoesNotContain(view.Card.Texts, t => t.StartsWith("Check: "));
+                Assert.False(view.Card.Part("Connected to")!.Enabled);
+                Click(view, plant.Port("Switch_1", 1));
+                Assert.Contains("Connected", view.Card.Texts);
+            });
         }
 
         [Fact]
-        public void A_setting_is_only_proposed_and_what_the_port_lacks_is_grey_and_stays()
+        public void An_IO_Link_port_shows_what_it_is_set_to_and_its_addresses_first()
+        {
+            OnUi((form, view, plant) =>
+            {
+                var link = new PortPicture { Key = "IO-Link 3 P1", Label = "IO-Link 3 P1", Title = "IO-Link 3 P1 (Master)", Master = "Master, slot 3", SetTo = "IO-Link, 8 bytes" };
+                link.Settings.AddRange(new[] { ("Master", "Master, slot 3"), ("Set to", "IO-Link, 8 bytes"), ("Addresses", "%I20…27, %Q20…27"), ("Fail-safe", "not available") });
+                plant.Devices[2].Ports.Add(link);
+                plant.Answer();
+                view.Pick(2, link.Key);
+                Assert.Same(link, view.Canvas.Selected);
+                foreach (var text in new[] { "IO-Link port", "Set to", "IO-Link, 8 bytes", "Addresses", "%I20…27, %Q20…27", "1 more setting" }) Assert.Contains(text, view.Card.Texts);
+                Assert.DoesNotContain("Master, slot 3", view.Card.Texts);
+                Assert.Null(view.Card.Part("Connected to"));
+            });
+        }
+
+        [Fact]
+        public void A_switch_only_proposes_is_marked_while_it_waits_and_falls_back_when_the_change_is_gone()
         {
             OnUi((form, view, plant) =>
             {
                 plant.Answer();
                 view.Pick(0, null);
-                Assert.False(view.Change.Enabled);                                                  // nothing selected
-                Select(view, "Cable length");
-                Assert.False(view.Change.Enabled);
-                Assert.Equal(TiaMcpBridge.App.Theme.Current.Muted, view.Settings.SelectedItems[0].ForeColor);
-                Select(view, "Speed and duplex");
-                Assert.True(view.Change.Enabled);
-                Assert.NotEqual(TiaMcpBridge.App.Theme.Current.Muted, view.Settings.SelectedItems[0].ForeColor);
-                using (var menu = view.Menu())
+                CardSwitch Port() => (CardSwitch)view.Card.Part("Port")!;
+                Key(Port(), Keys.Space);
+                Assert.Equal(new[] { "PLC_1 | X1 P1 (Port_1) | on | false" }, plant.Proposed);
+                Assert.True(Port().On && !Port().Waiting);                                          // still what is in TIA Portal; a refused change leaves nothing behind
+                view.ShowWaiting(Waits("7", "PLC_1", 1, "on", "false"));
+                Assert.True(!Port().On && Port().Waiting);
+                Assert.Equal("Port: Off, waits for review", Port().AccessibleName);
+                Assert.Contains("Waits for review: On → Off", view.Card.Texts);
+                Press(view, "Port");                                                                // no second change behind the first
+                Assert.Single(plant.Proposed);
+                Assert.Equal(new[] { "7" }, plant.Reviewed);
+                Key(view.Canvas, Keys.Right);
+                Assert.False(Port().Waiting);                                                       // another port
+                Key(view.Canvas, Keys.Left);
+                Assert.True(Port().Waiting);
+                view.ShowWaiting(new List<PortWaiting>());                                          // discarded
+                Assert.True(Port().On && !Port().Waiting);
+                Assert.DoesNotContain(view.Card.Texts, t => t.StartsWith("Waits"));
+
+                using (var menu = view.Menu("Speed and duplex"))
                 {
                     Assert.Equal(new[] { "100 Mbit/s full duplex", "10 Mbit/s half duplex" }, menu.Items.Cast<ToolStripItem>().Select(i => i.Text));
                     menu.Items[0].PerformClick();
                 }
-                Assert.Equal(new[] { "PLC_1 | X1 P1 (Port_1) | speed | 100 Mbit/s full duplex" }, plant.Proposed);
-                Assert.Equal("Automatic", view.Settings.SelectedItems[0].SubItems[1].Text);         // still what is in TIA Portal
+                Assert.Equal("PLC_1 | X1 P1 (Port_1) | speed | 100 Mbit/s full duplex", plant.Proposed.Last());
+                view.ShowWaiting(Waits("8", "PLC_1", 1, "speed", "100 Mbit/s full duplex"));
+                Assert.Contains("Waits for review: Automatic → 100 Mbit/s full duplex", view.Card.Texts);
+                view.ShowWaiting(Waits("9", "PLC_1", 1, "partner", "(none)"));
+                Assert.Contains("Waits for review: Switch_1, P1 (Port_1) → Nothing", view.Card.Texts);
+                Press(view, "Partner");
+                Assert.Equal(new[] { "7", "9" }, plant.Reviewed);
             });
+        }
+
+        [Fact]
+        public void In_read_only_mode_everything_is_plain_text()
+        {
+            OnUi((form, view, plant) =>
+            {
+                plant.Answer();
+                view.Pick(0, null);
+                Press(view, "More");
+                Assert.Empty(view.Card.Controls.OfType<CardSwitch>());
+                Assert.Null(view.Card.Part("Partner"));
+                Assert.Null(view.Card.Part("Speed and duplex"));
+                foreach (var text in new[] { "On", "Automatic", "Continues" }) Assert.Contains(text, view.Card.Texts);
+                view.GoToPartner();                                                                 // reading goes on as before
+                Assert.Same(plant.Port("Switch_1", 1), view.Canvas.Selected);
+            }, canChange: false);
         }
 
         [Fact]
@@ -169,23 +246,88 @@ namespace TiaMcpBridge.Tests
             OnUi((form, view, plant) =>
             {
                 plant.Answer(1);
-                Select(view, "Connected to");
-                Assert.Equal(new[] { ("partner", "(none)") }, view.Choices().Select(c => (c.setting, c.value)));
-                Call(view.Canvas, "OnKeyDown", new KeyEventArgs(Keys.Right));
+                Press(view, "Partner");
+                Assert.Equal(new[] { "PLC_1 | X1 P1 (Port_1) | partner | (none)" }, plant.Proposed);
+                Key(view.Canvas, Keys.Right);
                 Assert.Same(plant.Port("PLC_1", 2), view.Canvas.Selected);
-                Select(view, "Connected to");
-                Assert.False(view.Change.Enabled);                                                  // no other device read yet
+                using (var menu = view.Menu("Connected to")) Assert.Equal("Devices that are not read yet are missing here", Assert.Single(menu.Items.Cast<ToolStripItem>()).Text);
                 plant.Answer();
                 plant.Port("Switch_1", 5).PartnerCanChange = false;
-                Select(view, "Port");
-                Select(view, "Connected to");
-                using (var menu = view.Menu())
+                using (var menu = view.Menu("Connected to"))
                 {
                     Assert.Equal(new[] { "Switch_1", "IO_1", "Drive_1" }, menu.Items.Cast<ToolStripItem>().Select(i => i.Text));
                     Assert.Equal(new[] { "P6", "P7", "P8" }, ((ToolStripMenuItem)menu.Items[0]).DropDownItems.Cast<ToolStripItem>().Select(i => i.Text));
                     ((ToolStripMenuItem)menu.Items[1]).DropDownItems[0].PerformClick();
                 }
-                Assert.Equal(new[] { "PLC_1 | X1 P2 (Port_2) | partner | IO_1, X1 P2 (Port_2)" }, plant.Proposed);
+                Assert.Equal("PLC_1 | X1 P2 (Port_2) | partner | IO_1, X1 P2 (Port_2)", plant.Proposed.Last());
+            });
+        }
+
+        [Fact]
+        public void The_card_closes_with_its_button_Esc_Enter_or_the_same_port_and_the_drawing_gets_the_room()
+        {
+            OnUi((form, view, plant) =>
+            {
+                plant.Answer();
+                view.Pick(1, null);
+                Application.DoEvents();
+                var narrow = view.Canvas.Width;
+                void Closed()
+                {
+                    Application.DoEvents();
+                    Assert.False(view.CardOpen);
+                    Assert.True(view.Canvas.Width >= narrow + PortCard.Wide);
+                }
+                Click(view, plant.Port("Switch_1", 4));                                             // it was picked already
+                Closed();
+                Key(view.Canvas, Keys.Up);
+                Closed();                                                                           // the arrows only move
+                var port = view.Canvas.Selected;
+                Key(view.Canvas, Keys.Enter);
+                Assert.True(view.CardOpen);
+                Assert.Contains("Switch_1, " + port!.Title, view.Card.Texts);
+                Key(view.Canvas, Keys.Enter);
+                Closed();
+                Click(view, plant.Port("Switch_1", 2));
+                Assert.True(view.CardOpen);
+                Press(view, "Close");
+                Closed();
+                view.Pick(0, null);
+                Closed();                                                                           // stays closed on the next device
+                view.Pick(1, plant.Port("Switch_1", 2).Key);
+                Key(view.Canvas, Keys.Space);
+                Assert.True(view.CardOpen);
+                var esc = Message.Create(view.Handle, 0x100, (IntPtr)Keys.Escape, IntPtr.Zero);
+                Assert.True((bool)typeof(PortsView).GetMethod("ProcessCmdKey", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(view, new object[] { esc, Keys.Escape })!);
+                Closed();
+                Assert.False((bool)typeof(PortsView).GetMethod("ProcessCmdKey", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(view, new object[] { esc, Keys.Escape })!);
+            });
+        }
+
+        [Fact]
+        public void The_arrow_keys_reach_every_port_of_every_device()
+        {
+            OnUi((form, view, plant) =>
+            {
+                for (var i = 1; i <= 3; i++) plant.Devices[2].Ports.Add(new PortPicture { Key = "L" + i, Label = "IO-Link 3 P" + i, Title = "IO-Link 3 P" + i, Master = "M, slot 3", SetTo = "IO-Link" });
+                var big = new Plant().Devices[1];
+                while (big.Ports.Count < 24) big.Ports.Add(new PortPicture { Key = "P" + (big.Ports.Count + 1), Label = "P" + (big.Ports.Count + 1), Title = "P" + (big.Ports.Count + 1) });
+                foreach (var device in plant.Devices.Concat(new[] { big }).Where(d => d.Ports.Count > 0))
+                {
+                    var layout = DeviceLayout.Of(device);
+                    var reached = new List<PortPicture> { device.Ports[0] };
+                    for (var i = 0; i < reached.Count; i++)
+                        foreach (var (x, y) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                            if (layout.Next(reached[i], x, y) is PortPicture next && !reached.Contains(next)) reached.Add(next);
+                    Assert.Equal(device.Ports.Count, reached.Count);
+                }
+                plant.Answer();
+                view.Pick(1, null);
+                Key(view.Canvas, Keys.Home);
+                Assert.Same(plant.Port("Switch_1", 1), view.Canvas.Selected);
+                Assert.Contains("Port P1, connected to PLC_1", view.Canvas.AccessibleName);
+                Key(view.Canvas, Keys.End);
+                Assert.Same(plant.Port("Switch_1", 8), view.Canvas.Selected);
             });
         }
 
@@ -210,30 +352,25 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
-        public void A_click_an_arrow_key_and_the_list_choose_the_same_port_and_its_settings_follow()
+        public void A_click_and_an_arrow_key_choose_a_port_and_the_card_follows()
         {
             OnUi((form, view, plant) =>
             {
                 plant.Answer();
                 view.Pick(1, null);
                 Assert.Same(plant.Port("Switch_1", 4), view.Canvas.Selected);       // the one to check first
-                Assert.Equal("Check: This port is off, but has a partner in the topology: Drive_1, P1 (Port_1).", view.Checks);
                 foreach (var port in plant.Devices[1].Ports)
                 {
-                    var at = view.Canvas.Middle(port);
-                    Call(view.Canvas, "OnMouseDown", new MouseEventArgs(MouseButtons.Left, 1, at.X, at.Y, 0));
+                    Click(view, port);
                     Assert.Same(port, view.Canvas.Selected);
-                    Assert.Equal(new[] { plant.Devices[1].Ports.IndexOf(port) }, view.PortList.SelectedIndices.Cast<int>());
-                    Assert.Equal(port.Partner ?? "Nothing in the topology", view.Settings.Items[0].SubItems[1].Text);
-                    Assert.Equal(1 + port.Settings.Count, view.Settings.Items.Count);
-                    Assert.Equal(port.Partner != null, view.Go.Enabled);
+                    Assert.Contains("Switch_1, " + port.Title, view.Card.Texts);
+                    Assert.Contains("Connected to: " + (port.Partner ?? "Nothing in the topology"), view.Card.Texts);
+                    Assert.Equal(port.Partner != null, view.Card.Part("Connected to")!.Enabled);
                 }
-                Call(view.Canvas, "OnKeyDown", new KeyEventArgs(Keys.Up));
+                Key(view.Canvas, Keys.Up);
                 Assert.Same(plant.Port("Switch_1", 4), view.Canvas.Selected);
+                Assert.Contains("Switch_1, X1, P4 (Port_4)", view.Card.Texts);
                 Assert.Contains("Port P4, connected to Drive_1, P1 (Port_1), off, worth a look", view.Canvas.AccessibleName);
-                view.PortList.Items[4].Selected = true;
-                Assert.Same(plant.Port("Switch_1", 5), view.Canvas.Selected);
-                Assert.Equal("", view.Checks);
             });
         }
 
@@ -251,9 +388,10 @@ namespace TiaMcpBridge.Tests
                 view.GoToPartner();
                 Assert.Same(plant.Port("PLC_1", 1), view.Canvas.Selected);
                 view.Pick(5, null);
-                Assert.Equal("No ports in this device", view.Title);
+                Assert.StartsWith("No ports in this device. ", view.Shape);
+                Assert.False(view.CardOpen);
                 view.GoToPartner();                                                 // nothing to go to: stays
-                Assert.Equal("No ports in this device", view.Title);
+                Assert.StartsWith("No ports in this device. ", view.Shape);
             });
         }
 
@@ -310,13 +448,20 @@ namespace TiaMcpBridge.Tests
                 plant.Answer();
                 view.Pick(1, null);
                 Application.DoEvents();
-                // the marks are in view, also in a narrow window
+                Press(view, "More");
+                view.ShowWaiting(Waits("7", "Switch_1", 4, "speed", "100 Mbit/s full duplex"));
                 foreach (var width in new[] { form.Width, (int)(900 * scaling) })
                 {
                     form.Width = width;
                     Application.DoEvents();
-                    foreach (var list in new[] { view.Devices, view.PortList, view.Settings })
-                        Assert.True(list.Columns.Cast<ColumnHeader>().Sum(c => c.Width) <= list.ClientSize.Width, list.AccessibleName + ": " + string.Join("+", list.Columns.Cast<ColumnHeader>().Select(c => c.Width)) + " in " + list.ClientSize.Width);
+                    Assert.True(view.Devices.Columns.Cast<ColumnHeader>().Sum(c => c.Width) <= view.Devices.ClientSize.Width);      // the marks are in view
+                    var parts = view.Card.Controls.Cast<Control>().Where(c => c.Visible).ToList();
+                    foreach (var c in parts)
+                    {
+                        Assert.True(view.Card.ClientRectangle.Contains(c.Bounds), c.Name + " '" + c.Text + "' " + c.Bounds + " in " + view.Card.Size);
+                        Assert.All(parts.Where(o => o != c), o => Assert.False(o.Bounds.IntersectsWith(c.Bounds), "'" + o.Text + "' " + o.Bounds + " over '" + c.Text + "' " + c.Bounds));
+                    }
+                    Assert.True(view.Canvas.Width > 300 * scaling, "drawing " + view.Canvas.Width + " wide");
                 }
                 form.Width = (int)(1240 * scaling);
                 Application.DoEvents();
@@ -327,10 +472,8 @@ namespace TiaMcpBridge.Tests
                     if (order.Contains(Active(form)!)) break;
                     order.Add(Active(form)!);
                 }
-                foreach (var part in new Control[] { view.Devices, view.Canvas, view.PortList, view.Go, view.Settings }) Assert.Contains(part, order);
+                foreach (var part in new[] { view.Devices, view.Canvas, view.Card.Part("Connected to")!, view.Card.Part("Partner")!, view.Card.Part("Port")!, view.Card.Part("Speed and duplex")!, view.Card.Part("More")!, view.Card.Part("Close")! }) Assert.Contains(part, order);
                 Assert.All(order, c => Assert.False(string.IsNullOrEmpty(c.AccessibleName), c.GetType().Name + " without a name"));
-                Assert.True(view.Canvas.Width > 300 * scaling && view.Settings.Height > 100 * scaling && view.PortList.Height > 100 * scaling && view.Devices.Width > 200 * scaling,
-                    view.Canvas.Size + " " + view.Settings.Size + " " + view.PortList.Size + " " + view.Devices.Size);
             }, scaling);
         }
 
@@ -354,26 +497,32 @@ namespace TiaMcpBridge.Tests
         static Control? Active(Form form) { Control? c = form.ActiveControl; while (c is ContainerControl cc && cc.ActiveControl != null) c = cc.ActiveControl; return c; }
 
         /// <summary>The pictures of the README, from made-up devices: set BRIDGE_TEST_PICTURES to a folder.</summary>
-        [Fact]
-        public void The_tab_can_be_drawn()
+        [Theory]
+        [InlineData(1f, false, 1240, "ports-tab.png")]
+        [InlineData(1f, true, 1240, "ports-tab-dark.png")]
+        [InlineData(1.5f, false, 1240, "ports-tab-150.png")]
+        [InlineData(1f, true, 800, "ports-tab-narrow.png")]
+        public void The_tab_can_be_drawn(float scaling, bool dark, int width, string file)
         {
             OnUi((form, view, plant) =>
             {
+                form.Width = (int)(width * scaling);
                 plant.Answer();
                 view.Pick(1, null);
-                Select(view, "Speed and duplex");
+                if (dark) { Press(view, "More"); view.ShowWaiting(Waits("7", "Switch_1", 4, "on", "true")); }
+                Application.DoEvents();
                 using (var picture = new Bitmap(view.Width, view.Height))
                 {
                     view.DrawToBitmap(picture, new Rectangle(Point.Empty, view.Size));
                     var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
                     if (!string.IsNullOrEmpty(folder))
                     {
-                        picture.Save(System.IO.Path.Combine(folder, "ports-tab.png"));
-                        SaveShapes(plant.Devices.Where(d => d.Ports.Count > 0).ToList(), System.IO.Path.Combine(folder, "ports-shapes.png"));
+                        picture.Save(System.IO.Path.Combine(folder, file));
+                        if (file == "ports-tab.png") SaveShapes(plant.Devices.Where(d => d.Ports.Count > 0).ToList(), System.IO.Path.Combine(folder, "ports-shapes.png"));
                     }
-                    Assert.True(Enumerable.Range(0, picture.Width).Select(x => picture.GetPixel(x, picture.Height / 2).ToArgb()).Distinct().Count() > 5);
+                    Assert.True(Enumerable.Range(0, picture.Width).Select(x => picture.GetPixel(x, picture.Height / 4).ToArgb()).Distinct().Count() > 5);
                 }
-            });
+            }, scaling, dark: dark);
         }
     }
 }

@@ -159,9 +159,9 @@ Open it with **Start → TIA MCP Bridge**, by double-clicking `TiaMcpBridge.exe`
 
   ![Compare with before: the backup and the block now side by side, the changed operand highlighted on both sides](docs/images/compare-view.png)
 
-- **Ports** (the button in the header): pick a device of the project, press a PROFINET port on its drawing, and read its settings and what is worth a look. **Go to the partner** follows the cable to the device at the other end. It works with the keyboard too, and shows the project, not the real cables. **Change...** (or a double-click on a setting) sets another speed, turns the port on or off, or chooses its partner: the change opens as a review with old and new value, and nothing is written before you press *Apply*. A setting the port lacks is grey. Stations with a safety side are refused.
+- **Ports** (the button in the header): pick a device of the project, press a port on its drawing, and a small card shows what matters about it and what is worth a look; the rest is behind *more settings*. Press the port again, or Esc, and the card closes. **Connected to** follows the cable to the device at the other end. It works with the keyboard too (arrows, Home, End, Enter), and shows the project, not the real cables. The switches and lists on the card only propose a change (on or off, speed, monitoring, partner): it opens as a review with old and new value, the card marks it *Waits for review*, and nothing is written before you press *Apply*. Stations with a safety side are refused.
 
-  ![The Ports tab: the devices on the left, a switch drawn with its eight ports, and the settings of the chosen port on the right](docs/images/ports-tab.png)
+  ![The Ports tab: the devices on the left, a switch drawn with its eight ports, and the card of the chosen port beside it](docs/images/ports-tab.png)
 
   Each device is drawn as one of five general shapes: controller, switch, I/O station, other device, drive.
 
