@@ -18,6 +18,15 @@ static partial class NamesProbe
             string path = project.Path.FullName;
             if (path.IndexOf("_Test", StringComparison.OrdinalIgnoreCase) < 0 || !Path.GetFileName(path).StartsWith("ZZ_", StringComparison.Ordinal) || project.Devices.Count > 0 || project.Subnets.Count > 0)
                 throw new InvalidOperationException("Refused: only an empty ZZ_ project whose path contains _Test.");
+            if (keep == "links")
+            {
+                Add("OrderNumber:6ES7 148-6JG00-0BB0/V5.2", "ZZ_Eco_1");
+                Add("OrderNumber:6ES7 155-6AU01-0BN0/V4.2", "ZZ_Et_1");
+                Plug(made[1], "OrderNumber:6ES7 131-6BH01-0BA0/V0.0", "DI", 1);
+                Plug(made[1], "OrderNumber:6ES7 137-6BD00-0BA0/V2.2", "IOL", 2);
+                Console.WriteLine("stations are there, not saved");
+                return 0;
+            }
             if (keep != null) { Keep(); if (keep == "signals") Signals(); return 0; }
             var subnets = new List<dynamic>();
             try
