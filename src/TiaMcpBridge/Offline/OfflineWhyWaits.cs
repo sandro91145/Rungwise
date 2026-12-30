@@ -172,7 +172,7 @@ namespace TiaMcpBridge.Offline
                 if (transition != null && kind == "TT") return "true while the condition of transition " + Named(transition) + " is fulfilled";
                 if (step != null || transition != null) return "kept by the sequence itself for " + (step != null ? "step " + Named(step) : "transition " + Named(transition));
             }
-            var member = doc.Interface.FirstOrDefault(m => !m.IsSection && m.Depth == 0 && Same("#" + m.Name, operand));
+            var member = doc.Interface.FirstOrDefault(m => !m.IsSection && m.Depth == 1 && Same("#" + m.Name, operand));
             return member != null && member.Section == "Static" ? "a stored value of the block" + (string.IsNullOrEmpty(member.StartValue) ? "" : " (start value " + member.StartValue + ")") + " that its own networks do not write" : null;
         }
 

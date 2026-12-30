@@ -851,10 +851,10 @@ Rules:
                     .Str("export", "Export name or path, when several.")
                     .Str("plc", "PLC folder, when several.")
                     .Str("folder", "Only this folder and below, e.g. 'Line A/Conveyors'.")
-                    .Str("name_contains", "Only items whose name contains this text.")
-                    .Bool("include_types", "Also list PLC data types (and library types).", true)
-                    .Bool("include_tag_tables", "Also list tag tables.", true)
-                    .Int("limit", "Most items (default 500).", 500)
+                    .Str("name_contains", null)
+                    .Bool("include_types", "Data types too.", true)
+                    .Bool("include_tag_tables", "Tag tables too.", true)
+                    .Int("limit", null, 500)
                     .Build(),
                 Handler = a => Offline.OfflineExports.ListBlocks(a.Str("export"), a.Str("plc"), a.Str("folder"), a.Str("name_contains"),
                     a.Bool("include_types", true), a.Bool("include_tag_tables", true), a.Int("limit")),
@@ -865,9 +865,9 @@ Rules:
                 Title = "Read a block of an export folder (offline)",
                 Description = "What one block, DB, data type or tag table of an opened export holds (where it is used: offline_find_references). A block: its interface and an overview of its networks, then with from/to the networks you need (SCL and STL: numbered lines, LAD and FBD: SimaticML). GRAPH: steps and transitions with their actions and tags. DBs and data types: members. Safety (F) blocks show their code.",
                 InputSchema = new Schema()
-                    .Str("name", "Block, data type, tag table or library link name.", true)
-                    .Str("export", "Export name or path, when several.")
-                    .Str("plc", "PLC folder, when several.")
+                    .Str("name", null, true)
+                    .Str("export", "Name or path.")
+                    .Str("plc", "When several.")
                     .Int("from", "First network (SCL: line, DB: member, tag table: tag).")
                     .Int("to", "Last one (default: networks from, others the end).")
                     .Int("from_line", "In one long STL network (from): first line.")
@@ -884,13 +884,13 @@ Rules:
                               "other_export: two lines side by side, per block the uses on both and on one side.",
                 InputSchema = new Schema()
                     .Str("operand", "E.g. Conveyor_Run, \"Line_Data\".cycleCount, %Q10.0 or a block name; #Fault: only locals.", true)
-                    .Str("export", "Export name or path, when several.")
-                    .Str("plc", "Only this PLC folder (default: all).")
+                    .Str("export", "Name or path.")
+                    .Str("plc", "Default: all.")
                     .Bool("contains", "Also operands that only contain the text.", true)
                     .Bool("words", "operand is words (door station 3) in names, titles, comments", false)
-                    .Int("limit", "Most usages (default 200).", 200)
+                    .Int("limit", null, 200)
                     .Str("other_plc", "Side by side: a second PLC (of other_export, if given).")
-                    .Str("other_export", "Side by side: a second export (name or path).")
+                    .Str("other_export", "Side by side: a second export.")
                     .Build(),
                 Handler = a => a.Bool("words", false) ? Offline.OfflineExports.FindWords(a.Str("export"), a.Str("plc"), a.Str("operand", true), a.Int("limit"))
                     : string.IsNullOrWhiteSpace(a.Str("other_plc")) && string.IsNullOrWhiteSpace(a.Str("other_export"))
@@ -912,8 +912,8 @@ Rules:
                               "overlapping limits. 'built_alike': where one of the copies differs.",
                 InputSchema = new Schema()
                     .Str("what", null, true, "written_twice", "never_used", "timers_and_limits", "graph", "why_off", "call_tree", "safety", "interlocks", "odd_logic", "built_alike", "all")
-                    .Str("export", "Export name or path, when several.")
-                    .Str("plc", "PLC folder, when several.")
+                    .Str("export", "Name or path.")
+                    .Str("plc", "When several.")
                     .Int("limit", "Most rows (default: 100; call_tree: 200).")
                     .Int("from", "call_tree: next page.")
                     .Str("operand", "why_off: the bit to trace: Conveyor_Run, %Q10.0, a block's own Counter#fault, a GRAPH step Sequence_A#S12.")
@@ -935,12 +935,12 @@ Rules:
             {
                 Name = "offline_instances",
                 Title = "How are the instances of a block set (offline)",
-                Description = "Which instance DB of one function block is set unlike the others, in an opened export; for whole blocks or two exports use offline_compare. Per instance DB the start values that differ from the most common value of that member, fewest differences first.",
+                Description = "Which instance DB of one function block is set unlike the others, in an opened export; for whole blocks or two exports use offline_compare. Per instance DB the start values that differ from the most common value.",
                 InputSchema = new Schema()
                     .Str("name", "The function block, e.g. Bypass_Ctrl.", true)
-                    .Str("export", "Export name or path, when several.")
-                    .Str("plc", "PLC folder, when several.")
-                    .Int("limit", "Most instance DBs to list (default 50).")
+                    .Str("export", "Name or path.")
+                    .Str("plc", "When several.")
+                    .Int("limit", "Default 50.")
                     .Build(),
                 Handler = a => Offline.OfflineCompare.Instances(a.Str("export"), a.Str("plc"), a.Str("name", true), a.Int("limit")),
             });
@@ -953,9 +953,9 @@ Rules:
                               "only on one side; one line per changed object ('next': where to go on). For a table or ticket always call this with " +
                               "format='markdown', also after a compare; never write your own.",
                 InputSchema = new Schema()
-                    .Str("left", "Export (name or path).")
+                    .Str("left", null)
                     .Str("right", "Leave out to compare two PLCs of the left one.")
-                    .Str("left_plc", "PLC folder on the left, when several.")
+                    .Str("left_plc", null)
                     .Str("right_plc", null)
                     .Str("name", "One object: list its differences.")
                     .Str("match", "'folder' (default): pair by folder and name; 'name': by name in any folder.", false, "folder", "name")
@@ -977,6 +977,22 @@ Rules:
             });
             all.Add(new Tool
             {
+                Name = "offline_sequence_table",
+                Title = "A GRAPH sequence as a table (offline)",
+                Description = "One GRAPH block of an opened export, or all of a folder, as a table to print: per step what it does, waits for and where it goes; one step alone: offline_check. " +
+                              "Short ones come in the answer, longer ones need 'file'.",
+                WritesFiles = true,
+                InputSchema = new Schema()
+                    .Str("name", "Block or folder.", true)
+                    .Str("file", "Full path, .html or .csv.")
+                    .Bool("overwrite", "Only if the user agreed.", false)
+                    .Str("export", null)
+                    .Str("plc", null)
+                    .Build(),
+                Handler = a => Offline.OfflineExports.SequenceTable(a.Str("export"), a.Str("plc"), a.Str("name", true), a.Str("file"), a.Bool("overwrite", false)),
+            });
+            all.Add(new Tool
+            {
                 Name = "offline_file_export",
                 Title = "File an export in the history",
                 Description = "Keeps a checked copy of one PLC's export in a history folder, by PLC and date, and says what changed since the one before (then see offline_history). " +
@@ -984,8 +1000,8 @@ Rules:
                 WritesFiles = true,
                 InputSchema = new Schema()
                     .Str("export", "Export name or path.", true)
-                    .Str("history", "Full path of the history folder.", true)
-                    .Str("plc", "PLC folder, when several.")
+                    .Str("history", "Full path.", true)
+                    .Str("plc", "When several.")
                     .Str("as", "Another name for the PLC in the history.")
                     .Str("date", "Day of the export, if the files lost it: 2026-12-29.")
                     .Bool("complete", "The user says: what is not in it was deleted.", false)

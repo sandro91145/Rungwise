@@ -52,7 +52,7 @@ namespace TiaMcpBridge.Tests
 
                 // every tool is listed with a one-line description
                 var tools = manifest["tools"]!.AsArray();
-                Assert.Equal(52, tools.Count);
+                Assert.Equal(53, tools.Count);
                 Assert.All(tools, t => Assert.DoesNotContain("\n", t!["description"]!.GetValue<string>()));
 
                 var png = zip.GetEntry("icon.png")!;

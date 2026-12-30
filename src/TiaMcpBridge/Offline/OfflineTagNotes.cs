@@ -21,6 +21,10 @@ namespace TiaMcpBridge.Offline
         internal static IEnumerable<KeyValuePair<string, Viewer.TagAt>> AddressesOf(OfflineExport export, string plc) =>
             TagsOf(export, plc).Select(t => new KeyValuePair<string, Viewer.TagAt>(t.Key, new Viewer.TagAt { Address = t.Value.Address, Type = t.Value.Type }));
 
+        /// <summary>Comment and data type of every tag of the PLC, by name.</summary>
+        internal static Dictionary<string, (string comment, string type)> CommentsOf(OfflineExport export, string plc) =>
+            TagsOf(export, plc).ToDictionary(t => t.Key, t => (string.IsNullOrWhiteSpace(t.Value.Comment) ? null : t.Value.Comment, t.Value.Type), StringComparer.OrdinalIgnoreCase);
+
         static readonly ConditionalWeakTable<OfflineExport, Dictionary<string, Dictionary<string, Tag>>> Cache =
             new ConditionalWeakTable<OfflineExport, Dictionary<string, Dictionary<string, Tag>>>();
 

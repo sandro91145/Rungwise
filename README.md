@@ -106,7 +106,7 @@ Tested in the test VM: uninstall, then install again, came back with the same Cl
 | "Export FB14 as XML." · "Import this LAD block." | `tia_export_xml`, `tia_import_xml` |
 | "Open the dashboard / the app." · "What is the TIA Portal status?" | `tia_open_dashboard`, `tia_open_app`, `tia_status` |
 
-All 52 tools:
+All 53 tools:
 
 | Area | Tools |
 |---|---|
@@ -120,7 +120,7 @@ All 52 tools:
 | Backups | `tia_list_backups`, `tia_restore_backup` |
 | Tags | `tia_list_tags`, `tia_write_tags` |
 | XML (LAD/FBD/GRAPH) | `tia_export_xml`, `tia_import_xml` |
-| Offline (an export folder, no TIA Portal) | `offline_open`, `offline_list_blocks`, `offline_read_networks`, `offline_find_references`, `offline_compare`, `offline_instances`, `offline_file_export` and `offline_history` (the change history of a PLC), `offline_check` (`what=`: `written_twice`, `never_used`, `timers_and_limits`, `graph`, `why_off`, `call_tree`, `safety`, `interlocks`, `odd_logic`, `built_alike`, `all`); see `docs/OFFLINE-MODE.md` |
+| Offline (an export folder, no TIA Portal) | `offline_open`, `offline_list_blocks`, `offline_read_networks`, `offline_find_references`, `offline_compare`, `offline_instances`, `offline_sequence_table` (a GRAPH sequence as a table to print), `offline_file_export` and `offline_history` (the change history of a PLC), `offline_check` (`what=`: `written_twice`, `never_used`, `timers_and_limits`, `graph`, `why_off`, `call_tree`, `safety`, `interlocks`, `odd_logic`, `built_alike`, `all`); see `docs/OFFLINE-MODE.md` |
 
 **Not possible yet:** downloading to a PLC or going online (watch values, forcing); free LAD/FBD logic such as contacts and coils (Claude can create a LAD/FBD block and add networks that call an FB or FC, writes other new logic in SCL, and asks before it would turn an existing LAD/FBD block into SCL); adding or removing GRAPH steps and transitions; changing the safety program (see [Safety](#safety)); HMI screens. See the [roadmap](#roadmap).
 
@@ -242,9 +242,9 @@ When TIA Portal refuses only some tags of a list, the answer names the tags that
 
 For someone who only looks at a project, for example to review it: switch on **Read-only mode** in Claude Desktop → Settings → Extensions → TIA Portal (with setup: *2. Choose settings*, then *Install / Update*; by hand: `--read-only`), then restart Claude Desktop.
 
-Claude is then offered these 31 tools, and no other:
+Claude is then offered these 32 tools, and no other:
 
-`tia_status`, `tia_open_dashboard`, `tia_open_app`, `tia_list_processes`, `tia_connect`, `tia_disconnect`, `tia_open_project`, `tia_project_info`, `tia_close_project`, `tia_list_plcs`, `tia_list_hardware`, `tia_write_io_list`, `tia_list_ports`, `tia_list_blocks`, `tia_read_block`, `tia_list_backups`, `tia_find_references`, `tia_list_tags`, `tia_export_xml`, `tia_read_networks`, `tia_pending_changes`, `tia_discard_pending_change`, `offline_open`, `offline_list_blocks`, `offline_read_networks`, `offline_find_references`, `offline_compare`, `offline_file_export`, `offline_history`, `offline_instances`, `offline_check`
+`tia_status`, `tia_open_dashboard`, `tia_open_app`, `tia_list_processes`, `tia_connect`, `tia_disconnect`, `tia_open_project`, `tia_project_info`, `tia_close_project`, `tia_list_plcs`, `tia_list_hardware`, `tia_write_io_list`, `tia_list_ports`, `tia_list_blocks`, `tia_read_block`, `tia_list_backups`, `tia_find_references`, `tia_list_tags`, `tia_export_xml`, `tia_read_networks`, `tia_pending_changes`, `tia_discard_pending_change`, `offline_open`, `offline_list_blocks`, `offline_read_networks`, `offline_find_references`, `offline_compare`, `offline_file_export`, `offline_history`, `offline_instances`, `offline_sequence_table`, `offline_check`
 
 - **Refused, with the reason:** every tool that changes the project (writing, deleting, compiling, saving, applying a pending change, restoring a backup) is not offered at all; if Claude calls one anyway, the answer says the bridge is read-only, why, and that nothing was changed. Opening with `upgrade=true` and closing with `save` are refused too.
 - **The app and the dashboard** opened from that bridge follow it: they do not apply pending changes or restore backups, and say so.
@@ -275,6 +275,7 @@ tool answers and what it cannot see: [docs/OFFLINE-MODE.md](docs/OFFLINE-MODE.md
 | `offline_find_references` | Where a tag, block or member is used; library blocks through their callers and instance DBs. With `words=true`: finds a place by words (*door station 3*) in names, titles and comments of every language |
 | `offline_compare` | Two exports, or two PLCs of one: what is the same, changed, only on one side; safety blocks listed first. `format=markdown` gives a table to paste into a ticket |
 | `offline_instances` | Every instance DB of one function block, and which one is set unlike the others (start values that differ from the rest) |
+| `offline_sequence_table` | One GRAPH sequence, or all of a folder, as a table: what each step does and waits for, its supervision, where it goes. Longer ones as a page to print (`.html`) or for Excel (`.csv`) |
 | `offline_file_export` | Keeps a checked copy of an export in a history folder you name, by PLC and date, and says what changed since the one before |
 | `offline_history` | What changed in each filed export, since when a block is as it is, and the report of one export for a ticket |
 | `offline_check` | What in the whole export is worth a look: written twice, GRAPH, never used, timers and limits; also *why is this output off*. A list to check, not a verdict |

@@ -60,7 +60,7 @@ namespace TiaMcpBridge.Tests
         public void Each_offline_tool_says_first_what_it_answers_and_when_to_use_another()
         {
             var offline = Tools().Where(t => t.Name.StartsWith("offline_", StringComparison.Ordinal)).ToList();
-            Assert.Equal(9, offline.Count);
+            Assert.Equal(10, offline.Count);
             foreach (var tool in offline)
             {
                 var first = Regex.Match(tool.Description, @"^.*?\.(?=\s|$)").Value;

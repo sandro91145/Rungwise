@@ -136,9 +136,10 @@ namespace TiaMcpBridge.Viewer
         /// <summary>
         /// One cell. Excel runs a text that starts with = + - @ as a formula (names such as -KF1 or =A1+B2 are common in plants) and makes dates of others: an apostrophe before it keeps it a text.
         /// </summary>
-        internal static string Cell(string value, char separator)
+        /// <param name="blanks">Keep several blanks in a row: in a program they can belong to a text constant.</param>
+        internal static string Cell(string value, char separator, bool blanks = false)
         {
-            var text = Regex.Replace(value ?? "", @"[\s\x00-\x1f]+", " ").Trim();
+            var text = Regex.Replace(value ?? "", blanks ? @"[\r\n\t\x00-\x1f]+" : @"[\s\x00-\x1f]+", " ").Trim();
             if (text.Length == 0) return "";
             if ("=+-@".IndexOf(text[0]) >= 0 || "＝＋－＠".IndexOf(text[0]) >= 0 || LooksLikeNumber.IsMatch(text) && !PlainNumber.IsMatch(text)) text = "'" + text;
             return text.IndexOf(separator) >= 0 || text.IndexOfAny(new[] { '"', ',', ';' }) >= 0 ? "\"" + text.Replace("\"", "\"\"") + "\"" : text;
@@ -147,8 +148,9 @@ namespace TiaMcpBridge.Viewer
         internal static string FileName(string plc, string station) => Regex.Replace("IO list " + plc + (station == null ? "" : " " + station), "[\\x00-\\x1f<>:\"/\\\\|?*]+", "_").TrimEnd(' ', '.') + ".csv";
 
         /// <summary>Said before anything is read: that takes a minute in a big project.</summary>
-        internal static string CheckPath(string file, bool overwrite)
+        internal static string CheckPath(string file, bool overwrite, params string[] kinds)
         {
+            if (kinds.Length == 0) kinds = new[] { ".csv" };
             file = (file ?? "").Trim().Trim('"');
             string full;
             try
@@ -156,17 +158,19 @@ namespace TiaMcpBridge.Viewer
                 if (!Regex.IsMatch(file, @"^([A-Za-z]:[\\/]|\\\\[^\\/?.])")) throw new ArgumentException();
                 full = Path.GetFullPath(file);
             }
-            catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException) { throw new UserError("'file' must be the full path of the file to write, for example C:\\Lists\\Line1.csv."); }
-            if (!string.Equals(Path.GetExtension(full), ".csv", StringComparison.OrdinalIgnoreCase)) throw new UserError("The list is a CSV file, which Excel opens: 'file' must end with .csv.");
+            catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException) { throw new UserError("'file' must be the full path of the file to write, for example C:\\Lists\\Line1" + kinds[0] + "."); }
+            if (!kinds.Contains(Path.GetExtension(full), StringComparer.OrdinalIgnoreCase)) throw new UserError("'file' must end with " + string.Join(" or ", kinds) + ".");
             if (!Directory.Exists(Path.GetDirectoryName(full))) throw new UserError("There is no folder " + Path.GetDirectoryName(full) + ". Make it first, or name another one.");
             if (!overwrite && File.Exists(full)) throw new UserError(full + " exists already and was not changed. Name another file, or replace it (overwrite=true) when the user wants that.");
             return full;
         }
 
         /// <summary>UTF-8 with its mark at the start, or Excel shows umlauts as two signs. A file that is there is replaced only when that was asked for.</summary>
-        internal void Save(string file, bool overwrite)
+        internal void Save(string file, bool overwrite) => SaveText(file, Csv(Separator), overwrite);
+
+        internal static void SaveText(string file, string text, bool overwrite)
         {
-            var bytes = new UTF8Encoding(true).GetPreamble().Concat(new UTF8Encoding(false).GetBytes(Csv(Separator))).ToArray();
+            var bytes = new UTF8Encoding(true).GetPreamble().Concat(new UTF8Encoding(false).GetBytes(text)).ToArray();
             try { using (var stream = new FileStream(file, overwrite ? FileMode.Create : FileMode.CreateNew, FileAccess.Write, FileShare.None)) stream.Write(bytes, 0, bytes.Length); }
             catch (UnauthorizedAccessException) { throw new UserError(file + " could not be written: Windows does not allow it there, or the file is write-protected."); }
             catch (IOException e) { throw new UserError(file + " could not be written. If it is open in Excel, close it there first (" + Offline.PlainWords.Why(e) + ")."); }

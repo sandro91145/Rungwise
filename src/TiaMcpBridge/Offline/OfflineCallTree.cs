@@ -145,7 +145,7 @@ namespace TiaMcpBridge.Offline
                         var text = OfflineExport.ReadText(item.FullPath);
                         if (item.Lines.HasValue) { foreach (Match m in SclMember.Matches(text)) map[m.Groups["name"].Value] = m.Groups["type"].Value; }
                         else
-                            foreach (var member in Viewer.SimaticMl.Parse(text).Interface.Where(x => x.Depth == 0 && (x.Datatype ?? "").StartsWith("\"", StringComparison.Ordinal)))
+                            foreach (var member in Viewer.SimaticMl.Parse(text).Interface.Where(x => x.Depth == 1 && (x.Datatype ?? "").StartsWith("\"", StringComparison.Ordinal)))
                                 map[member.Name] = member.Datatype.Trim('"');
                     }
                     catch (Exception e) when (!(e is OutOfMemoryException)) { }

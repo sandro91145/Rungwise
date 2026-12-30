@@ -1061,6 +1061,13 @@ namespace TiaMcpBridge.Offline
             return answer;
         }
 
+        /// <summary>A GRAPH sequence as a table (backlog item 54).</summary>
+        public static Dictionary<string, object> SequenceTable(string exportName, string plcName, string name, string file, bool overwrite)
+        {
+            var export = Find(exportName);
+            return OfflineWhyOff.Sequence(export, ResolvePlc(export, plcName), name, file, overwrite);
+        }
+
         /// <summary>Places by words (backlog item 52): names, titles and comments in every language, best first, by block.</summary>
         public static Dictionary<string, object> FindWords(string exportName, string plcName, string query, int? limit)
         {
