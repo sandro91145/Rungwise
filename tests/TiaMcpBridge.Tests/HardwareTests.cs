@@ -557,16 +557,42 @@ namespace TiaMcpBridge.Tests
         {
             var picture = TiaMcpBridge.Tia.PortPictures.Read(Links());
             Assert.Equal(new[] { "X6 IO-Link" }, picture.Modules.Select(m => m.Name));
-            Assert.Equal(new[] { "IO-Link 1.2", "IO-Link 1.3", "IO-Link 1.10", "IO-Link 4.1" }, picture.Ports.Select(p => p.Label));
+            Assert.Equal(new[] { "IO-Link 1.2", "IO-Link 1.3", "IO-Link 1.10", "IO-Link X6" }, picture.Ports.Select(p => p.Label));
             Assert.Contains(("Set to", "IO-Link 2/2"), picture.Ports[0].Settings);
             Assert.Equal("Port IO-Link 1.2, set to IO-Link 2/2", picture.Ports[0].InWords);
             Assert.Null(picture.Note);
             var layout = TiaMcpBridge.Viewer.DeviceLayout.Of(picture);
-            Assert.Equal(new[] { "Device_1, slot 1", "X6 IO-Link, slot 4" }, layout.Masters.Select(m => m.name));
+            // the built-in master is the device itself, the other one a module beside it
+            Assert.Equal(new[] { true, true, true, false }, picture.Ports.Select(p => p.On == null));
+            Assert.Same(picture.Modules[0], picture.Ports[3].On);
             var boxes = layout.Ports.Select(p => p.box).ToList();
-            Assert.All(boxes, x => Assert.True(x.Bottom < layout.Height && x.Right < layout.Width && !x.Overlaps(layout.Head)));
+            Assert.All(boxes, x => Assert.True(x.Bottom < layout.Height && x.Right < layout.Width));
             Assert.All(boxes, x => Assert.Single(boxes, y => y.Overlaps(x)));
-            Assert.All(boxes, x => Assert.Single(layout.Masters, m => x.Inside(m.box)));
+            Assert.Equal(new[] { true, true, true, false }, picture.Ports.Select(p => layout.Ports.Single(x => x.port == p).box.Inside(layout.Head)));
+            Assert.True(layout.Ports.Single(p => p.port == picture.Ports[3]).box.Inside(layout.Modules.Single().box));
+        }
+
+        [Fact]
+        public void Modules_and_sockets_come_by_slot_and_a_socket_has_its_printed_name_only_when_it_is_sure()
+        {
+            const string gsd = "GSD:GSDML-LINKS.XML/";
+            Device Block(params (int slot, string type, string name, int ports)[] masters)
+            {
+                var device = new Device { Name = "Block_1", TypeIdentifier = gsd + "D" };
+                device.Add(Item("Block_1", gsd + "DAP/1", 0).With("TypeName", "DIO4 IOL2"));
+                foreach (var (slot, type, name, ports) in masters)
+                {
+                    var master = device.Add(Item(name, gsd + "M/" + slot, slot).With("TypeName", type));
+                    for (var i = 1; i <= ports; i++) device.Add(Item("IOL_" + slot + i, gsd + "SM/1", i).With("TypeName", "IO-Link 2/2").With("PnSubslotNumber", i).With("Container", master));
+                }
+                return device;
+            }
+            var picture = TiaMcpBridge.Tia.PortPictures.Read(Block((5, "X7 IO-Link", "X7 IO-Link", 1), (4, "X6 IO-Link", "X1 my name", 1), (10, "IO-Link", "X9 IO-Link_1", 1), (9, "X8 IO-Link", "Two", 2)));
+            Assert.Equal(new[] { "4", "5", "9", "10" }, picture.Modules.Select(m => m.Slot));
+            Assert.Equal(new[] { "IO-Link X6", "IO-Link X7", "IO-Link 9.1", "IO-Link 9.2", "IO-Link X9" }, picture.Ports.Select(p => p.Label));
+            Assert.Contains(("Master", "X1 my name, slot 4"), picture.Ports[0].Settings);
+            Assert.StartsWith("IO-Link 4.1 ", picture.Ports[0].Key);                          // the key stays as it was
+            Assert.Equal(new[] { "IO-Link 4.1", "IO-Link 5.1" }, TiaMcpBridge.Tia.PortPictures.Read(Block((4, "X6 IO-Link", "A", 1), (5, "X6 IO-Link", "B", 1))).Ports.Select(p => p.Label));
         }
 
         [Fact]

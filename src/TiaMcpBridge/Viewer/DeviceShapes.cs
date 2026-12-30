@@ -37,6 +37,8 @@ namespace TiaMcpBridge.Viewer
         public bool Off, Check;
         /// <summary>Only for an IO-Link port (item 40): the master it is on, and what it is set to. It has no partner.</summary>
         public string Master, SetTo;
+        /// <summary>Only for an IO-Link port: the module its socket is on; null when that is the device itself.</summary>
+        public ModulePicture On;
         /// <summary>Only for an IO-Link port: how many ranges of inputs and outputs it has.</summary>
         public int Addresses;
         public bool IoLink => Master != null;
@@ -77,6 +79,8 @@ namespace TiaMcpBridge.Viewer
         public float Top;
         public bool Display;
         public int PortsPerRow;
+        /// <summary>One closed housing (a field block): its slots exist only in the project, so no modules are drawn beside it and every socket is on its front (item 40).</summary>
+        public bool Closed;
 
         // ---- a drawing of one article (item 33): everything below is in millimetres of its front, from the top left corner
         /// <summary>Drawn only when a module with this in its order number is plugged in too: the ports of a modular device sit on its bus node. That module is then the front itself.</summary>
@@ -89,10 +93,10 @@ namespace TiaMcpBridge.Viewer
         public string Source;
 
         /// <summary>For the line under the picture: is this the device, or a general shape?</summary>
-        public string Says => Spots == null ? "General shape: on the real device the ports may be in other places." : "Drawn after the manual of " + Words + ", " + (With ?? Article) + ".";
+        public string Says => Spots == null ? (Closed ? "General shape of a field block, one housing: on" : "General shape: on the real device the ports may be in other places.") : "Drawn after the manual of " + Words + ", " + (With ?? Article) + ".";
 
         bool Fits(DevicePicture d) => d.Article != null && d.Article.StartsWith(Article, StringComparison.OrdinalIgnoreCase) &&
-            (With == null || d.Modules.Any(m => Is(m, With))) && (Spots == null || SpotsFit(d.Ports.Where(p => !p.IoLink).ToList()));
+            (With == null || d.Modules.Any(m => Is(m, With))) && (Spots == null || SpotsFit(d.Ports.Where(p => !p.IoLink || p.On == null).ToList()));
 
         /// <summary>Every port has one place, and no name is missing: a combo port has two places, for its RJ45 socket and its SFP slot, and the project uses one of them.</summary>
         bool SpotsFit(List<PortPicture> ports) =>
@@ -198,6 +202,9 @@ namespace TiaMcpBridge.Viewer
             new DeviceShape { Kind = DeviceKind.Switch, Words = "Switch", Width = 380, Height = 220, Top = 46, PortsPerRow = 4 },
             new DeviceShape { Kind = DeviceKind.Drive, Words = "Drive", Width = 160, Height = 340, Top = 200, Display = true, PortsPerRow = 2 },
             new DeviceShape { Kind = DeviceKind.Other, Words = "Device", Width = 260, Height = 240, Top = 60, PortsPerRow = 3 },
+
+            // Murrelektronik MVK (225 x 63 mm; product PDFs of 55510, 55516, 55557, 55562, 55563 and 54600, sources in backlog item 33) and Siemens ET 200eco PN
+            Block("55510"), Block("55516"), Block("55557"), Block("55562"), Block("55563"), Block("54600"), Block("6ES7 148-6"),
 
             new DeviceShape
             {
@@ -322,6 +329,9 @@ namespace TiaMcpBridge.Viewer
             Mgb("123012", "door safety system MGB-L2B-PNC-L", new[] { 52f, 83, 114 }, 74),
         };
 
+        static DeviceShape Block(string article) =>
+            new DeviceShape { Kind = DeviceKind.Other, Words = "field block", Article = article, Closed = true, Width = 260, Height = 240, Top = 60, PortsPerRow = 3 };
+
         public static DeviceShape For(DevicePicture device) =>
             All.Where(s => s.Article != null && s.Fits(device))
                .OrderByDescending(s => s.Article.Length).FirstOrDefault() ?? All.First(s => s.Article == null && s.Kind == device.Kind);
@@ -387,8 +397,8 @@ namespace TiaMcpBridge.Viewer
     {
         public const float Margin = 24, Depth = 34, Rise = 24;                 // room for the top and right side that give the depth
         const float PortW = 72, PortH = 80, Gap = 10, Pad = 14;
-        const float ModuleW = 46, ModuleH = 200, RailGap = 44;
-        const int ModulesBesideHead = 12, ModulesPerRail = 16;                 // more go on a rail below: 60 modules in one row would be unreadable
+        const float ModuleW = 46, ModuleH = 236, RailGap = 50, SocketsLeft = 40, SocketsTop = 34, MarkH = 30;
+        const float BesideHead = 14 * ModuleW, PerRail = 16 * ModuleW;         // more go on a rail below: 60 modules in one row would be unreadable
 
         public DevicePicture Device;
         public DeviceShape Shape;
@@ -398,8 +408,13 @@ namespace TiaMcpBridge.Viewer
         public readonly List<Box> Rails = new List<Box>();
         public readonly List<(ModulePicture module, Box box)> Modules = new List<(ModulePicture, Box)>();
         public readonly List<(PortPicture port, Box box)> Ports = new List<(PortPicture, Box)>();
-        /// <summary>One body per IO-Link master, below the device: where its sockets are on the real one is not known.</summary>
-        public readonly List<(string name, Box box)> Masters = new List<(string, Box)>();
+        /// <summary>Above each row of modules but the first: that it is the same station and no other device.</summary>
+        public readonly List<(string text, Box box)> Continues = new List<(string, Box)>();
+        /// <summary>The yellow mark of a closed housing, which has no modules to carry it: "F" when all of them are fail-safe. Null: none.</summary>
+        public string FailSafe;
+
+        /// <summary>For the line under the picture.</summary>
+        public string Says => Shape.Says + (Ports.Any(p => p.port.On != null) ? " The IO-Link sockets are on their module, by slot and sub-slot: their places on it are not known." : "");
         public float Width, Height;
         /// <summary>The device's name: on the general shapes in the head, under a drawn article, whose front has no room for it.</summary>
         public Box Title;
@@ -411,7 +426,8 @@ namespace TiaMcpBridge.Viewer
         {
             var shape = DeviceShape.For(device);
             var layout = new DeviceLayout { Device = device, Shape = shape };
-            var network = device.Ports.Where(p => !p.IoLink).ToList();
+            // on the front of the device: the network ports, then the IO-Link sockets that are not on a module of their own
+            var network = device.Ports.Where(p => !p.IoLink).Concat(device.Ports.Where(p => p.IoLink && (shape.Closed || p.On == null))).ToList();
             var count = network.Count;
             var perRow = Math.Max(1, count > 16 ? Math.Max(8, shape.PortsPerRow) : count > 8 ? Math.Max(6, shape.PortsPerRow) : shape.PortsPerRow);
             var rows = (count + perRow - 1) / perRow;
@@ -440,17 +456,18 @@ namespace TiaMcpBridge.Viewer
             }
 
             var front = shape.With == null ? null : device.Modules.First(m => DeviceShape.Is(m, shape.With));
-            var modules = device.Modules.Where(m => m != front).ToList();
-            var beside = Math.Min(modules.Count, ModulesBesideHead);
-            if (beside > 0) layout.Rail(modules.Take(beside), layout.Head.Right, top, height);
+            var modules = shape.Closed ? new List<ModulePicture>() : device.Modules.Where(m => m != front).ToList();
+            if (shape.Closed && device.Modules.Any(m => m.FailSafe != null))
+                layout.FailSafe = device.Modules.Any(m => m.FailSafe == "F ?") ? "F ?" : device.Modules.All(m => m.FailSafe == "F") ? "F" : "F part";
+            var next = layout.Rail(modules, 0, layout.Head.Right, top, height, BesideHead);
             var y = top + height + RailGap + (shape.Spots == null ? 0 : 26);
-            for (var i = beside; i < modules.Count; i += ModulesPerRail)
+            while (next < modules.Count)
             {
-                layout.Rail(modules.Skip(i).Take(ModulesPerRail), Margin, y, ModuleH);
+                layout.Continues.Add(("continues with slot " + modules[next].Slot, new Box(Margin, y - Rise - 19, 300, 17)));
+                next = layout.Rail(modules, next, Margin, y, ModuleH, PerRail);
                 y += ModuleH + RailGap;
             }
-            layout.BelowTheDevice(device.Ports.Where(p => p.IoLink).ToList(), y);
-            var bodies = layout.Rails.Concat(layout.Masters.Select(m => m.box)).Concat(new[] { layout.Head }).ToList();
+            var bodies = layout.Rails.Concat(new[] { layout.Head }).ToList();
             layout.Width = bodies.Max(b => b.Right) + Depth + Margin;
             layout.Height = bodies.Max(b => b.Bottom) + Margin;
             if (shape.Spots == null) return layout;
@@ -459,36 +476,26 @@ namespace TiaMcpBridge.Viewer
             return layout;
         }
 
-        const int SocketsPerRow = 8;
-        const float MasterTop = 34, MasterW = 190, MastersW = 760;
-
-        void BelowTheDevice(List<PortPicture> ports, float y)
-        {
-            float x = Margin, tallest = 0;
-            foreach (var master in ports.GroupBy(p => p.Master))
-            {
-                var all = master.ToList();
-                var inRow = Math.Min(all.Count, SocketsPerRow);
-                var w = Math.Max(MasterW, 2 * Pad + inRow * PortW + (inRow - 1) * Gap);
-                var h = MasterTop + (all.Count + SocketsPerRow - 1) / SocketsPerRow * (PortH + Gap) + 4;
-                if (x > Margin && x + w > Margin + MastersW) { x = Margin; y += tallest + RailGap; tallest = 0; }
-                Masters.Add((master.Key, new Box(x, y, w, h)));
-                for (var i = 0; i < all.Count; i++)
-                    Ports.Add((all[i], new Box(x + Pad + i % SocketsPerRow * (PortW + Gap), y + MasterTop + i / SocketsPerRow * (PortH + Gap), PortW, PortH)));
-                x += w + Depth + Gap;
-                tallest = Math.Max(tallest, h);
-            }
-        }
-
-        void Rail(IEnumerable<ModulePicture> modules, float x, float y, float height)
+        /// <summary>Modules side by side from this one on, as many as the row has room for, at least one. Gives the first that is left.</summary>
+        int Rail(List<ModulePicture> modules, int first, float x, float y, float height, float room)
         {
             var left = x;
-            foreach (var module in modules)
+            for (; first < modules.Count; first++)
             {
-                Modules.Add((module, new Box(x, y, ModuleW, height)));
-                x += ModuleW;
+                var module = modules[first];
+                var sockets = Device.Ports.Where(p => p.On == module).ToList();
+                var under = module.FailSafe == null ? Pad : MarkH;
+                var rows = Math.Max(1, (int)((height - SocketsTop - under + Gap) / (PortH + Gap)));
+                var columns = (sockets.Count + rows - 1) / rows;
+                var width = sockets.Count == 0 ? ModuleW : SocketsLeft + columns * (PortW + Gap);
+                if (x > left && x + width > left + room) break;
+                Modules.Add((module, new Box(x, y, width, height)));
+                for (var i = 0; i < sockets.Count; i++)
+                    Ports.Add((sockets[i], new Box(x + SocketsLeft + i % columns * (PortW + Gap), y + SocketsTop + i / columns * (PortH + Gap), PortW, PortH)));
+                x += width;
             }
-            Rails.Add(new Box(left, y, x - left, height));
+            if (x > left) Rails.Add(new Box(left, y, x - left, height));
+            return first;
         }
 
         /// <summary>The port at a point (in units), or null.</summary>

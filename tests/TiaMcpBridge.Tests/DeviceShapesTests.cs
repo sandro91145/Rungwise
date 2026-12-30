@@ -130,6 +130,123 @@ namespace TiaMcpBridge.Tests
             Assert.Equal("Port P2, connected to Switch_1 P3, off, worth a look", new PortPicture { Label = "P2", Partner = "Switch_1 P3", Off = true, Check = true }.InWords);
         }
 
+        static void Link(DevicePicture device, ModulePicture? on, int ports)
+        {
+            var slot = on?.Slot ?? "0";
+            for (var i = 1; i <= ports; i++)
+                device.Ports.Add(new PortPicture { Key = "L" + slot + "." + i, Label = "IO-Link " + slot + "." + i, Master = "M, slot " + slot, On = on, SetTo = i % 4 == 0 ? "Deactivated" : "IO-Link 2/2", Off = i % 4 == 0 });
+        }
+
+        /// <summary>The drawn terminal with masters of 2, 9 and 1 ports, the last one fail-safe.</summary>
+        static DevicePicture LinkTerminal()
+        {
+            var device = Terminal(5);
+            Link(device, device.Modules[2], 2);
+            Link(device, device.Modules[3], 9);
+            Link(device, device.Modules.First(m => m.FailSafe != null), 1);
+            return device;
+        }
+
+        static DevicePicture Block(string article)
+        {
+            var device = Device(DeviceKind.IoStation, 2, 8, "Block_1");
+            device.Article = article;
+            Link(device, device.Modules[5], 1);
+            Link(device, device.Modules[6], 1);
+            return device;
+        }
+
+        static DevicePicture LongStation()
+        {
+            var device = Device(DeviceKind.IoStation, 2, 40, "Station_1");
+            foreach (var at in new[] { 3, 11, 12, 30 }) Link(device, device.Modules[at], 4);
+            return device;
+        }
+
+        static void AllInPlace(DeviceLayout layout, DevicePicture device)
+        {
+            Assert.Equal(device.Ports.Count, layout.Ports.Count);
+            Assert.All(device.Ports, p => Assert.Single(layout.Ports, x => x.port == p));
+            for (var i = 0; i < layout.Ports.Count; i++)
+                for (var k = i + 1; k < layout.Ports.Count; k++) Assert.False(layout.Ports[i].box.Overlaps(layout.Ports[k].box), layout.Ports[i].port.Key + " and " + layout.Ports[k].port.Key + " overlap");
+            var reached = new HashSet<PortPicture> { layout.Ports[0].port };
+            var open = new Queue<PortPicture>(reached);
+            while (open.Count > 0)
+            {
+                var at = open.Dequeue();
+                foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                    if (layout.Next(at, dx, dy) is PortPicture next && reached.Add(next)) open.Enqueue(next);
+            }
+            Assert.Equal(layout.Ports.Count, reached.Count);
+        }
+
+        [Fact]
+        public void On_a_rail_every_IO_Link_socket_is_on_its_own_module_and_all_modules_touch()
+        {
+            foreach (var device in new[] { LinkTerminal(), LongStation() })
+            {
+                var layout = DeviceLayout.Of(device);
+                AllInPlace(layout, device);
+                foreach (var (port, box) in layout.Ports.Where(p => p.port.IoLink))
+                {
+                    var module = layout.Modules.Single(m => m.module == port.On);
+                    Assert.True(box.Inside(module.box));
+                    if (port.On.FailSafe != null) Assert.True(box.Bottom <= module.box.Bottom - 26, "the socket covers the F mark");
+                }
+                foreach (var rail in layout.Rails)
+                {
+                    var on = layout.Modules.Where(m => m.box.Y == rail.Y).ToList();
+                    for (var i = 1; i < on.Count; i++) Assert.Equal(on[i - 1].box.Right, on[i].box.X, 2);
+                }
+                Assert.Equal(layout.Head.Right, layout.Rails[0].X, 2);                         // the first row touches the head
+                Assert.Equal(device.Modules.Where(m => layout.Modules.Any(x => x.module == m)), layout.Modules.Select(m => m.module));   // in the order of the slots
+                Assert.Contains("on their module", layout.Says);
+                // a second row says that it is the same station
+                Assert.Equal(layout.Rails.Skip(1).Select(r => "continues with slot " + layout.Modules.First(m => m.box.Y == r.Y).module.Slot), layout.Continues.Select(c => c.text));
+            }
+            Assert.True(DeviceLayout.Of(LongStation()).Rails.Count > 1);
+            Assert.Single(DeviceLayout.Of(LinkTerminal()).Rails);                              // a short terminal stays in one row
+            var plain = Terminal(5);
+            Assert.Equal(DeviceLayout.Of(plain).Ports.Select(p => p.box), DeviceLayout.Of(LinkTerminal()).Ports.Take(2).Select(p => p.box));   // the drawn front stays
+        }
+
+        [Theory]
+        [InlineData("55510")]
+        [InlineData("55516")]
+        [InlineData("55562")]
+        [InlineData("54600")]
+        [InlineData("6ES7 148-6JG00-0BB0")]
+        public void A_field_block_is_one_housing_with_all_sockets_on_its_front(string article)
+        {
+            var device = Block(article);
+            var layout = DeviceLayout.Of(device);
+            Assert.Empty(layout.Modules);
+            Assert.Empty(layout.Rails);
+            AllInPlace(layout, device);
+            Assert.All(layout.Ports, p => Assert.True(p.box.Inside(layout.Head)));
+            Assert.Equal(device.Ports, layout.Ports.Select(p => p.port));                      // the network ports first, then by slot
+            Assert.Contains("one housing", layout.Says);
+            Assert.Equal("F part", layout.FailSafe);                                           // the mark of its modules is not lost
+            foreach (var module in device.Modules) module.FailSafe = "F";
+            Assert.Equal("F", DeviceLayout.Of(device).FailSafe);
+            device.Modules[0].FailSafe = "F ?";
+            Assert.Equal("F ?", DeviceLayout.Of(device).FailSafe);
+            foreach (var module in device.Modules) module.FailSafe = null;
+            Assert.Null(DeviceLayout.Of(device).FailSafe);
+        }
+
+        [Fact]
+        public void Sockets_that_no_module_carries_are_on_the_front_and_a_drawing_without_a_place_for_them_is_not_used()
+        {
+            var device = Terminal(5);
+            Assert.NotNull(DeviceLayout.Of(device).Shape.Spots);
+            Link(device, null, 2);
+            var layout = DeviceLayout.Of(device);
+            Assert.Null(layout.Shape.Spots);
+            AllInPlace(layout, device);
+            Assert.All(layout.Ports, p => Assert.True(p.box.Inside(layout.Head)));
+        }
+
 #if NETFRAMEWORK
         [Theory]
         [MemberData(nameof(Devices))]
@@ -332,18 +449,14 @@ namespace TiaMcpBridge.Tests
                     if (!string.IsNullOrEmpty(folder)) picture.Save(System.IO.Path.Combine(folder, "drawn-" + name.Split(' ').Last() + (palette.Dark ? "-dark" : "") + ".png"));
         }
 
-        [Fact]
-        public void IO_Link_ports_are_painted_below_a_drawn_article_and_do_not_change_its_front()
+        [Theory]
+        [InlineData("rail")]
+        [InlineData("block")]
+        [InlineData("long")]
+        public void IO_Link_sockets_are_painted_on_the_device_and_stand_out_when_chosen(string which)
         {
-            var device = Terminal(5);
-            var front = DeviceLayout.Of(device).Ports.Select(p => p.box).ToList();
-            foreach (var (master, ports) in new[] { ("CTEL-2-LK 8_1, slot 4", 2), ("Device_1, slot 1", 9), ("X6 IO-Link, slot 5", 1) })
-                for (var i = 1; i <= ports; i++)
-                    device.Ports.Add(new PortPicture { Key = master + i, Label = "IO-Link " + master.Last() + "." + i, Master = master, SetTo = i % 4 == 0 ? "Deactivated" : "IO-Link 2/2", Off = i % 4 == 0 });
-            var layout = DeviceLayout.Of(device);
-            Assert.NotNull(layout.Shape.Spots);
-            Assert.Equal(front, layout.Ports.Take(2).Select(p => p.box));
-            var link = layout.Ports[2];
+            var layout = DeviceLayout.Of(which == "rail" ? LinkTerminal() : which == "block" ? Block("55510") : LongStation());
+            var link = layout.Ports.First(p => p.port.IoLink);
             foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
                 using (var plain = Draw(layout, palette, 2f, null))
                 using (var chosen = Draw(layout, palette, 2f, link.port))
@@ -352,7 +465,7 @@ namespace TiaMcpBridge.Tests
                     Assert.NotEqual(plain.GetPixel(px, py).ToArgb(), chosen.GetPixel(px, py).ToArgb());
                     for (var x = 0; x < plain.Width; x += 3) Assert.Equal(palette.Window.ToArgb(), plain.GetPixel(x, plain.Height - 1).ToArgb());
                     var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
-                    if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "io-link" + (palette.Dark ? "-dark" : "") + ".png"));
+                    if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "io-link-" + which + (palette.Dark ? "-dark" : "") + ".png"));
                 }
         }
 

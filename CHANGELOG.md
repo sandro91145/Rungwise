@@ -17,8 +17,8 @@ module beside all its addresses, and the *Ports* drawing marks it *F part*. What
 **A tag beyond the CPU's memory is refused.** `%M20000.0` on a CPU with 16,384 bytes of bit memory was stored, and only failed later, where it was used. Now it is refused at once, with the CPU's last byte; for a CPU whose memory
 is not known to the bridge the answer carries a note instead.
 
-**IO-Link ports.** `tia_list_ports` and the *Ports* tab now show the IO-Link ports, of Siemens ET 200eco PN masters and of devices with a GSD file: by master, what each is set to (IO-Link with its size, digital input, off) and its addresses. In the drawing they are round sockets below
-the device. Of an ET 200SP master (CM 4xIO-Link) TIA Portal gives only all ports together: it is named, with its addresses. In the hardware list such a port no longer has slot 0 or 1, but that of its master, as in *4.2*.
+**IO-Link ports.** `tia_list_ports` and the *Ports* tab now show the IO-Link ports, of Siemens ET 200eco PN masters and of devices with a GSD file: by master, what each is set to (IO-Link with its size, digital input, off) and its addresses. In the drawing they are round sockets on the
+device itself: on their own module, all modules side by side by slot, or on the front of a field block, which is drawn as one housing. Of an ET 200SP master (CM 4xIO-Link) TIA Portal gives only all ports together: it is named, with its addresses. In the hardware list such a port no longer has slot 0 or 1, but that of its master, as in *4.2*.
 
 **The first drawings of real devices in *Ports*.** A Festo CPX terminal with bus node 8110370 is drawn after its manual, with its two sockets where they are on the device; so is the Siemens RFID reader RF685R, with the connectors of its lower side, the Euchner door safety systems 123011 and 123012, on which PN2 is left of PN1, the switches SCALANCE XF204, XC216,
 XC224 and XM416-4C, the code readers MV500, the gateway EU5C-SWD-PROFINET and the key panel KP32F, seen from behind. A combo port of the XM416-4C is drawn where the project has it, as RJ45 socket or as SFP slot. The line under the picture says whether you see

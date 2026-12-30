@@ -362,7 +362,7 @@ namespace TiaMcpBridge.App
 
         /// <summary>Pressed, with the mouse or with Enter; and only gone to, with the arrow keys.</summary>
         public event Action<PortPicture> PortPicked, PortMoved;
-        internal string Says => layout == null ? "" : layout.Shape.Says + (layout.Masters.Count == 0 ? "" : " The IO-Link ports are below it, by slot: where they are on the real device is not known.");
+        internal string Says => layout == null ? "" : layout.Says;
 
         public DeviceCanvas()
         {

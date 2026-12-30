@@ -67,10 +67,13 @@ namespace TiaMcpBridge.Viewer
                             for (var i = 0; i < 3; i++) g.DrawLine(text, screen.X + 14, screen.Y + 24 + i * 22, screen.X + 14 + screen.W * new[] { .45f, .3f, .38f }[i], screen.Y + 24 + i * 22);
                     }
 
-                    foreach (var (master, box) in layout.Masters)
+                    using (var beside = new SolidBrush(p.Text))
+                        foreach (var (text, box) in layout.Continues) g.DrawString(text, small, beside, Rect(box.X, box.Y, box.W, box.H), left);
+                    if (layout.FailSafe != null)
                     {
-                        Body(g, box, front, top, side, line);
-                        g.DrawString("IO-Link: " + master, small, inkBrush, Rect(box.X + 12, box.Y + 10, box.W - 20, 18), left);
+                        var mark = Rect(layout.Head.X + 12, layout.Head.Y + 34, 60, 18);
+                        using (var yellow = new SolidBrush(C(0xF2C230))) g.FillRectangle(yellow, mark);
+                        using (var black = new SolidBrush(C(0x101214))) g.DrawString(layout.FailSafe, small, black, mark, centre);
                     }
 
                     // the socket of a combo port that the project does not use: only its outline

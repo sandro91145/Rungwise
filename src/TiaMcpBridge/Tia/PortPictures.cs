@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using TiaMcpBridge.Viewer;
 
 namespace TiaMcpBridge.Tia
@@ -28,20 +29,28 @@ namespace TiaMcpBridge.Tia
             var ports = Ports.Of(device);
             Ports.CheckPorts(ports);
             var several = ports.Select(p => p.Interface).Distinct().Count() > 1;
+            // a module in a module ("1.1": a bus adapter, a submodule of a GSD device) has no slot of its own on the rail
+            var plugged = modules.Where(m => m != head && !(m.Slot ?? "").Contains(".") && !IsRail(m) && !IsPortOnly(m))
+                .OrderBy(m => BySlot(m.Slot)).Select(m => (item: m.Item, picture: new ModulePicture { Slot = m.Slot, Name = Late.Str(m.Item, "Name"), Article = Hardware.OrderNumber(m.Item).order, FailSafe = FailSafe(m) })).ToList();
             var picture = new DevicePicture
             {
                 Name = Late.Str(device, "Name"),
                 Type = head == null ? null : Hardware.Text(head.Item, "TypeName"),
                 Article = head == null ? null : Hardware.OrderNumber(head.Item).order,
-                // a module in a module ("1.1": a bus adapter, a submodule of a GSD device) has no slot of its own on the rail
-                Modules = modules.Where(m => m != head && !(m.Slot ?? "").Contains(".") && !IsRail(m) && !IsPortOnly(m)).Select(m => new ModulePicture { Slot = m.Slot, Name = Late.Str(m.Item, "Name"), Article = Hardware.OrderNumber(m.Item).order, FailSafe = FailSafe(m) }).ToList(),
+                Modules = plugged.Select(m => m.picture).ToList(),
                 Ports = ports.Select(p => Picture(p, several)).ToList(),
             };
             var links = IoLink.Of(device);
             if (links.Unread.Count > 0) picture.Note = "IO-Link: " + string.Join("; ", links.Unread) + ".";
             picture.Addresses = all.Sum(m => Hardware.Addresses(m).Count);
             picture.Kind = KindOf(head != null && Hardware.IsA(head.Item, "CPU"), picture.Article, picture.Modules.Count, picture.Ports.Count);
-            foreach (var master in links.Masters) picture.Ports.AddRange(master.Ports.Select(p => Picture(master, p)));
+            var sockets = links.Masters.ToDictionary(m => m, Printed);
+            foreach (var master in links.Masters.OrderBy(m => BySlot(m.Slot)))
+            {
+                var on = plugged.FirstOrDefault(m => m.item.Equals(master.Item)).picture;
+                var printed = sockets[master] != null && sockets.Values.Count(s => s == sockets[master]) == 1 ? sockets[master] : null;
+                picture.Ports.AddRange(master.Ports.Select(p => Picture(master, p, on, printed)));
+            }
             return picture;
         }
 
@@ -76,16 +85,25 @@ namespace TiaMcpBridge.Tia
             catch (Exception) { return "F ?"; }
         }
 
+        static int BySlot(string slot) => int.TryParse(slot, out var n) ? n : int.MaxValue;
+
+        /// <summary>"X6" when the module is named after its one socket ("X6 IO-Link"), first as the maker names it, else as the project does; null when it is not.</summary>
+        internal static string Printed(IoLink.Master master)
+        {
+            if (master.Ports.Count != 1) return null;
+            return new[] { Hardware.Text(master.Item, "TypeName"), master.Name }.Select(n => Regex.Match(n ?? "", @"^\s*(X\d+)(?![A-Za-z0-9])")).Where(m => m.Success).Select(m => m.Groups[1].Value).FirstOrDefault();
+        }
+
         static string At(IoLink.Master master, IoLink.Port port) => port.Number != null ? master.Slot + " P" + port.Number : master.Slot + "." + (port.SubSlot ?? "?");
 
         internal static string KeyOf(IoLink.Master master, IoLink.Port port) => "IO-Link " + At(master, port) + " " + port.Name;
 
-        static PortPicture Picture(IoLink.Master master, IoLink.Port port)
+        static PortPicture Picture(IoLink.Master master, IoLink.Port port, ModulePicture on, string printed)
         {
-            var at = At(master, port);
+            var at = printed ?? At(master, port);
             var picture = new PortPicture
             {
-                Key = KeyOf(master, port), Label = "IO-Link " + at, Title = "IO-Link " + at + " (" + master.Name + ")",
+                Key = KeyOf(master, port), On = on, Label = "IO-Link " + at, Title = "IO-Link " + at + " (" + master.Name + ")",
                 Master = master.Name + ", slot " + master.Slot, SetTo = port.Set, Off = port.Off, Addresses = port.Addresses.Count,
             };
             picture.Settings.Add(("Set to", port.Set));
