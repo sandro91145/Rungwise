@@ -78,8 +78,8 @@ They were written from the desk: where the project or TIA Portal shows something
     No order number and version came with two different sets of ports. The ports of a station are counted at its head device; those of a bus adapter or a plug-in are marked.
     **Result (2026-12-29, build dcf1453):** Project C read too, after the owner's log on (nothing changed, left open): 458 modules, 331 ports, nothing skipped. All four: 1,630 modules, 1,103 ports, 113 lines, still 31 with network ports of their own; Project C added one line, without ports, so the choice of drawings does not change.
     The *Fail-safe* column now has the couplers' PROFIsafe modules (bug 167) in all four. Port checks on Project C: 3 of 113 stations have no partner.
-- **The owner is back at the PC since 2026-12-29 12:10 UTC** and does the short tests under *Needs the owner* now, with Claude Desktop, the app and their own TIA Portal window. Leave windows alone that you did not start,
-  and start no second TIA Portal while memory is short. An access window or a log on can be asked for again: announce it under *Needs the owner* first, never answer it yourself.
+- **The owner is away since 2026-12-30 03:40 UTC ("i will be away keep going").** Nobody can click *Yes* in an *Openness access* window, type a password or answer a question. Work on in the order of the list; use only programs with a valid allow-list entry and projects that open without a log on. If a window waits for an answer, do not click it:
+  end your own program, write it down and take the next piece that needs nobody. Put questions and looks under *Needs the owner* and go on. Leave windows alone that you did not start.
 - **Note from the reviewer, 2026-12-28 22:00 UTC: the owner's tests with rc.2 are done, batch 3 is below.** All passed; what they found is in batch 3, items 1 to 3.
   The app fixes of today are read and good. Take the twelve items in order. Look first
   what is open, and close nothing you did not open. The Openness access window is the owner's to answer: never click it, never write a script that does.
