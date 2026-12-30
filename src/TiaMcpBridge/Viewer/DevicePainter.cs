@@ -56,9 +56,11 @@ namespace TiaMcpBridge.Viewer
                                 g.DrawEllipse(line, s.X, s.Y, s.W, s.H);
                                 g.DrawString(unused.Printed, small, inkBrush, Rect(s.X, s.Y, s.W, s.H), centre);
                             }
-                            g.FillRectangle(plateBrush, box.X + 32, box.Y + 9, 58, 20);
-                            g.DrawString(module.Slot ?? "", small, inkBrush, Rect(box.X + 32, box.Y + 9, 58, 20), centre);
-                            if (module.FailSafe == null) g.DrawString(module.Name ?? "", small, inkBrush, Rect(box.X + 4, box.Bottom - 21, box.W - 8, 18), centre);
+                            var slim = box.W < 100;                                   // no room for the module's name: it is in the card
+                            var slot = slim ? Rect(box.X + 5, box.Y + 9, box.W - 10, 20) : Rect(box.X + 32, box.Y + 9, 58, 20);
+                            g.FillRectangle(plateBrush, slot);
+                            g.DrawString(module.Slot ?? "", small, inkBrush, slot, centre);
+                            if (module.FailSafe == null && !slim) g.DrawString(module.Name ?? "", small, inkBrush, Rect(box.X + 4, box.Bottom - 21, box.W - 8, 18), centre);
                         }
                         else
                         {

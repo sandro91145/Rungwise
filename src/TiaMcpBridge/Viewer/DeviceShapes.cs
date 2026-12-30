@@ -233,6 +233,26 @@ namespace TiaMcpBridge.Viewer
             },
         };
 
+        /// <summary>
+        /// Phoenix Contact CAPAROC PM PN, 24.8 x 132.4 mm: two RJ45 above each other. The figure of this number prints X2 at the lower one, and the photo of the sister model 1687559, the same housing, X1 above X2: port 1 is the upper one.
+        /// </summary>
+        static DeviceShape Caparoc() => new DeviceShape
+        {
+            Article = "1110986", Words = "power module CAPAROC PM PN", Kind = DeviceKind.IoStation, Scale = 4.4f, Width = 24.8f * 4.4f, Height = 132.4f * 4.4f,
+            Source = "Phoenix Contact, user manual CAPAROC PROFINET 109745_en_02, 2023-06-19, page 18, figures 2-6 (design) and 2-7 (dimensional drawing), and page 34, figure 5-2 (front with its print, and the feed-in), https://docs.rs-online.com/9af9/A700000011065591.pdf; 2026-12-30",
+            Spots = new List<PortSpot>
+            {
+                new PortSpot { Port = "P1", Printed = "", Plain = true, Box = new Box(1, 18, 17, 19.6f), Socket = new Box(3.4f, 25, 12.2f, 12.2f) },
+                new PortSpot { Port = "P2", Printed = "", Plain = true, Box = new Box(1, 37.8f, 17, 19.6f), Socket = new Box(3.4f, 44.8f, 12.2f, 12.2f) },
+            },
+            Marks = new List<Mark>
+            {
+                Mark.Label(1, 3, 22.8f, 6, "PM PN"), Mark.Led(18.2f, 14, "PWR", false), Mark.Led(22.2f, 28.2f, "", true), Mark.Led(22.2f, 36.4f, "", true), Mark.Led(22.2f, 44.6f, "", true),
+                Mark.Label(18.1f, 23, 6.6f, 3.6f, "BF"), Mark.Label(18.1f, 31.2f, 6.6f, 3.6f, "SF"), Mark.Label(18.1f, 39.4f, 6.6f, 3.6f, "RDY"),
+                Mark.Line(0, 60, 24.8f, 60), Mark.Line(0, 69, 24.8f, 69), Mark.Button(18.4f, 87.5f, 5, "IN+"), Mark.Button(18.4f, 100.6f, 5, "IN-"), Mark.Panel(14.6f, 117.5f, 7.5f, 7),
+            },
+        };
+
         public static readonly List<DeviceShape> All = new List<DeviceShape>
         {
             new DeviceShape { Kind = DeviceKind.Controller, Words = "Controller", Width = 190, Height = 300, Top = 160, Display = true, PortsPerRow = 2 },
@@ -366,6 +386,7 @@ namespace TiaMcpBridge.Viewer
             Mgb("123011", "door safety system MGB-L2B-PNC-R", new[] { 65f, 100, 132 }, 113),
             Mgb("123012", "door safety system MGB-L2B-PNC-L", new[] { 52f, 83, 114 }, 74),
             MgbBus(),
+            Caparoc(),
         };
 
         static DeviceShape Block(string article) =>
@@ -551,12 +572,12 @@ namespace TiaMcpBridge.Viewer
                 var rows = Math.Max(1, (int)((height - SocketsTop - under + Gap) / (PortH + Gap)));
                 var columns = (sockets.Count + rows - 1) / rows;
                 var whole = sockets.Count == 1 && sockets[0].IsModule;
-                var real = module.Front != null && sockets.Count > 0 && sockets.All(p => p.Spot != null) && height >= module.Front.Height * FrontScale;
+                var real = module.Front != null && (sockets.Count > 0 || module.Front.Whole != null) && sockets.All(p => p.Spot != null || p.IsModule && module.Front.Whole != null) && height >= module.Front.Height * FrontScale;
                 if (real) fronts.Add(module);
                 var width = real ? module.Front.Width * height / module.Front.Height : sockets.Count == 0 || whole ? ModuleW : SocketsLeft + columns * (PortW + Gap);
                 if (x > left && x + width > left + room) break;
                 Modules.Add((module, new Box(x, y, width, height)));
-                if (whole) Ports.Add((sockets[0], new Box(x + 3, y + height - under - WholeH, ModuleW - 6, WholeH)));
+                if (whole) Ports.Add((sockets[0], real ? OnFront(module.Front, new Box(x, y, width, height), module.Front.Whole.Value) : new Box(x + 3, y + height - under - WholeH, ModuleW - 6, WholeH)));
                 else for (var i = 0; i < sockets.Count; i++)
                     Ports.Add((sockets[i], real ? OnFront(module.Front, new Box(x, y, width, height), sockets[i].Spot.Box) : new Box(x + SocketsLeft + i % columns * (PortW + Gap), y + SocketsTop + i / columns * (PortH + Gap), PortW, PortH)));
                 x += width;

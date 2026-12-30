@@ -44,8 +44,10 @@ namespace TiaMcpBridge.Viewer
         public float Width, Height;
         public List<SocketSpot> Spots;
         public List<Mark> Marks = new List<Mark>();
+        /// <summary>For a module without sockets of its own: where its inputs and outputs are pressed as a whole, on a place that is blank on the device.</summary>
+        public Box? Whole;
 
-        public static readonly List<ModuleFront> All = new List<ModuleFront> { Cpx16(), CpxLink() };
+        public static readonly List<ModuleFront> All = new List<ModuleFront> { Cpx16(), CpxLink(), Breaker(4), Breaker(2) };
 
         public static ModuleFront For(string type) => type == null ? null : All.FirstOrDefault(f => f.Type.IsMatch(type));
 
@@ -91,6 +93,29 @@ namespace TiaMcpBridge.Viewer
             var names = new[] { "X1", "X2", "X3", "X4" };
             var right = new[] { "PS", "PL", "", "SF" };
             for (var i = 0; i < 4; i++) { front.Marks.Add(Mark.Led(30, 13 + i * 5, names[i], false)); front.Marks.Add(Mark.Led(39.5f, 13 + i * 5, right[i], false)); }
+            return front;
+        }
+
+        /// <summary>
+        /// Phoenix Contact CAPAROC E2 and E4, circuit breakers with two or four channels, 12.4 x 132.4 mm: the lit buttons above, the load outputs below. On the E2 a rotary switch
+        /// is under each button, and each channel has two outputs. The current in the name ("1-10A") does not change the housing.
+        /// </summary>
+        static ModuleFront Breaker(int channels)
+        {
+            var front = new ModuleFront
+            {
+                Type = new Regex(@"^GSD:GSDML-[^/]*CAPAROC[^/]*/M/IDM_CAPAROC_E" + channels + @"_\w+$", RegexOptions.IgnoreCase), Words = "CAPAROC E" + channels, Width = 12.4f, Height = 132.4f,
+                Source = "Phoenix Contact, user manual CAPAROC PROFINET 109745_en_02, 2023-06-19, page " + (channels == 4 ? "22, figures 2-14 and 2-15" : "21, figures 2-12 and 2-13") + ", https://docs.rs-online.com/9af9/A700000011065591.pdf; 2026-12-30",
+                Spots = new List<SocketSpot>(), Whole = new Box(1, 59.3f, 10.4f, 11),
+                Marks = new List<Mark> { Mark.Line(0, 58.8f, 12.4f, 58.8f), Mark.Line(0, 70.8f, 12.4f, 70.8f), Mark.Label(.5f, 72, 11.4f, 5, "E" + channels) },
+            };
+            for (var i = 0; i < 4; i++)
+            {
+                var channel = (channels == 4 ? i + 1 : i / 2 + 1).ToString();
+                float y = 14.4f + i * 12.2f, below = 84 + i * 12.5f;
+                front.Marks.Add(channels == 2 && i % 2 == 1 ? Mark.Screw(5.9f, y) : Mark.Button(5.9f, y, 2.4f, channel));
+                front.Marks.Add(Mark.Panel(.8f, below - 2.6f, 4.6f, 5.2f)); front.Marks.Add(Mark.Button(9, below, 2.6f, channel));
+            }
             return front;
         }
 

@@ -214,6 +214,36 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void The_CAPAROC_station_has_port_1_above_port_2_and_slim_breakers()
+        {
+            const string gsd = "GSD:GSDML-V2.35-PHOENIX_CONTACT-CAPAROC_PM_PN-20210625.XML/M/IDM_";
+            var device = new DevicePicture { Name = "Power_1", Article = "1110986", Kind = DeviceKind.IoStation };
+            device.Ports.Add(new PortPicture { Key = "1", Label = "P1R", Partner = "Switch_1, P3" });
+            device.Ports.Add(new PortPicture { Key = "2", Label = "P2R" });
+            foreach (var (slot, type) in new[] { ("1", "CAPAROC_E4_12_24DC_1_10A"), ("2", "CAPAROC_E2_12_24DC_2_10A"), ("3", "CAPAROC_E4_12_24DC_1_4A") })
+            {
+                var module = new ModulePicture { Slot = slot, Name = type, Front = ModuleFront.For(gsd + type), HasIo = slot != "3" };
+                device.Modules.Add(module);
+                if (module.HasIo) device.Ports.Add(new PortPicture { Key = "Module " + slot, Label = "I/Q", Title = "slot " + slot, On = module, IsModule = true, Channels = new List<ChannelPicture>() });
+            }
+            var layout = DeviceLayout.Of(device);
+            AllInPlace(layout, device);
+            Assert.True(layout.Ports.Single(p => p.port.Key == "1").box.Bottom <= layout.Ports.Single(p => p.port.Key == "2").box.Y);
+            Assert.All(device.Modules, m => Assert.True(layout.ShowsFront(m), m.Slot));                          // also the one without I/O
+            Assert.Equal("CAPAROC E2", device.Modules[1].Front.Words);
+            Assert.Null(ModuleFront.For(gsd + "CAPAROC_E1_12_24DC_1A"));                                       // not looked up
+            foreach (var (module, box) in layout.Modules)
+                foreach (var (_, press) in layout.Ports.Where(p => p.port.On == module))
+                    Assert.All(module.Front.Marks.Where(m => m.Kind != MarkKind.Line), m => Assert.False(press.Overlaps(DeviceLayout.OnFront(module.Front, box, m.Box)), m.Kind + " " + m.Text));
+#if NETFRAMEWORK
+            var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+            foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                using (var chosen = Draw(layout, palette, 1.5f, device.Ports[2]))
+                    if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "caparoc" + (palette.Dark ? "-dark" : "") + ".png"));
+#endif
+        }
+
+        [Fact]
         public void The_sockets_of_a_module_are_on_its_real_front_and_every_one_can_be_reached()
         {
             foreach (var count in new[] { 1, 3, 9 })
