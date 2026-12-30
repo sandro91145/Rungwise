@@ -1712,6 +1712,64 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void Why_a_sequence_stands_still_is_answered_for_one_step()
+        {
+            // item 45: the transitions after a step in words, traced like an output; the branches, the supervision, the interlock and what switches the sequence from outside
+            var export = CopyFixture();
+            var blocks = Path.Combine(export, "PLC_Line_A", "Program blocks");
+            var tank = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Synthetic", "Tank_Sequence_GRAPH.xml"));
+            string Local(params string[] parts) => "<Access UId=\"21\" Scope=\"LocalVariable\"><Symbol>" + string.Concat(parts.Select(p => "<Component Name=\"" + p + "\" />")) + "</Symbol></Access>";
+            string Wide(string tag) => "<Access UId=\"21\" Scope=\"GlobalVariable\"><Symbol><Component Name=\"" + tag + "\" /></Symbol></Access>";
+            Assert.Contains(Wide("Level_High"), tank);
+            File.WriteAllText(Path.Combine(blocks, "Tank_Sequence.xml"), tank.Replace(Wide("Level_High"), Local("full")).Replace(Wide("Temp_OK"), Local("Heat", "U")).Replace(Wide("Start"), Wide("TRUE")));
+            string Global(int uid, params string[] parts) => "<Access Scope=\"GlobalVariable\" UId=\"" + uid + "\"><Symbol>" + string.Concat(parts.Select(p => "<Component Name=\"" + p + "\" />")) + "</Symbol></Access>";
+            string Wire(int id, string a, string b) => "<Wire UId=\"" + id + "\">" + a + b + "</Wire>";
+            string Con(int uid, string pin) => "<NameCon UId=\"" + uid + "\" Name=\"" + pin + "\" />";
+            string Op(int uid) => "<IdentCon UId=\"" + uid + "\" />";
+            string Unit(int id, string parts, params string[] wires) => "<SW.Blocks.CompileUnit ID=\"" + id + "\" CompositionName=\"CompileUnits\"><AttributeList><NetworkSource><FlgNet xmlns=\"http://www.siemens.com/automation/Openness/SW/NetworkSource/FlgNet/v5\"><Parts>" +
+                parts + "</Parts><Wires>" + string.Concat(wires) + "</Wires></FlgNet></NetworkSource><ProgrammingLanguage>FBD</ProgrammingLanguage></AttributeList></SW.Blocks.CompileUnit>";
+            var name = System.Text.RegularExpressions.Regex.Match(tank, "<Name>([^<]+)</Name>").Groups[1].Value;
+            File.WriteAllText(Path.Combine(blocks, "Tank_Call.xml"), "<?xml version=\"1.0\" encoding=\"utf-8\"?><Document><Engineering version=\"V20\" /><SW.Blocks.FC ID=\"0\"><AttributeList><Name>Tank_Call</Name><Number>431</Number><ProgrammingLanguage>FBD</ProgrammingLanguage></AttributeList><ObjectList>" +
+                Unit(1, Global(21, "Float_Switch") + Global(22, "Level_Ok") + "<Part Name=\"Coil\" UId=\"31\" />", Wire(50, Op(21), Con(31, "in")), Wire(51, Op(22), Con(31, "operand"))) +
+                Unit(2, Global(21, "Level_Ok") + Global(22, "Stop_All") + "<Call UId=\"31\"><CallInfo Name=\"" + name + "\" BlockType=\"FB\"><Instance Scope=\"GlobalVariable\" UId=\"32\"><Component Name=\"Tank_DB\" /></Instance>" +
+                        "<Parameter Name=\"OFF_SQ\" Section=\"Input\" Type=\"Bool\" /><Parameter Name=\"full\" Section=\"Input\" Type=\"Bool\" /></CallInfo></Call>", Wire(50, Op(21), Con(31, "full")), Wire(51, Op(22), Con(31, "OFF_SQ"))) +
+                Unit(3, Global(21, "Manual") + Global(22, "Tank_DB", "SW_MAN") + "<Part Name=\"Coil\" UId=\"31\" />", Wire(50, Op(21), Con(31, "in")), Wire(51, Op(22), Con(31, "operand"))) +
+                "</ObjectList></SW.Blocks.FC></Document>");
+            Call("offline_open", new JsonObject { ["folder"] = export });
+            JsonNode Ask(string step) => Call("offline_check", new JsonObject { ["what"] = "why_off", ["operand"] = name + "#" + step });
+            string[] Lines(JsonNode answer, string key) => answer[key]!.AsArray().Select(l => l!.GetValue<string>()).ToArray();
+            const string nothing = ": not written by the PLC program here (written by the HMI, another PLC, or online)";
+
+            var first = Ask("S1");                                                                       // an alternative branch
+            Assert.Equal(new[] { "T1 'Start_Fill', to S2 'Fill': needs \"TRUE\"", "T2 'Start_Drain', to S3 'Drain': needs \"Drain_Request\"" }, Lines(first, "goes_on"));
+            Assert.Contains("one of 2 transitions", first["result"]!.GetValue<string>());
+            Assert.Equal(name + ", S1 'Init' (initial step)", first["step"]!.GetValue<string>());
+            Assert.Contains("\"TRUE\"" + nothing, Lines(first, "trace"));                                 // a tag with that name is no constant
+            Assert.Null(first["held_by"]);                                                                // the power rail straight to the coil is no condition
+
+            var fill = Ask("Fill");                                                                       // by name; an input of the block, followed to its call
+            Assert.Equal(new[] { "T3 'Full', to S4 'Heat': needs #full" }, Lines(fill, "goes_on"));
+            Assert.Equal(new[] { "Interlock: fulfilled while \"Tank_Lid_Closed\"; no action of this step depends on it" }, Lines(fill, "held_by"));
+            Assert.Equal(new[]
+            {
+                "#full: an input of the block, wired to \"Level_Ok\" at its call in Tank_Call, network 2",
+                "  \"Level_Ok\": Tank_Call, network 1: on when \"Float_Switch\"",
+                "\"Tank_Lid_Closed\"" + nothing,
+            }, Lines(fill, "trace"));
+            Assert.Equal(new[] { "Tank_Call, network 2: OFF_SQ = \"Stop_All\"", "Tank_Call, network 3: \"Tank_DB\".SW_MAN on when \"Manual\"" }, Lines(fill, "switched_from_outside"));
+            Assert.Equal("T#10S, warning after T#7S", fill["supervision_time"]!.GetValue<string>());
+
+            var heat = Ask("4");                                                                          // a supervision, and two steps at once after it
+            Assert.Equal(new[] { "T5 'Hot', to S5 'Stir' and S6 'Cool': needs #Heat.U" }, Lines(heat, "goes_on"));
+            Assert.Equal(new[] { "Supervision: a supervision error while \"Overtemperature\"; the sequence then does not go on from this step" }, Lines(heat, "held_by"));
+            Assert.Equal("#Heat.U: how long step S4 'Heat' has been active without a disturbance", Lines(heat, "trace")[0]);
+
+            Assert.Equal(new[] { "T6 'Done', to S1 'Init': needs \"Cycle_Done\"; it switches only when S6 'Cool' is active too" }, Lines(Ask("Stir"), "goes_on"));      // the end of a simultaneous branch, and the jump back
+            Assert.Contains("NOT \"Level_Low\"", Lines(Ask("Drain"), "goes_on").Single());
+            Assert.Contains("has no step S77. Give one of its steps by number or name, e.g. " + name + "#S1: S1 'Init', S2 'Fill'", Error("offline_check", new JsonObject { ["what"] = "why_off", ["operand"] = name + "#S77" }));
+        }
+
+        [Fact]
         public void Why_an_output_is_off_is_traced_back_three_levels_in_words()
         {
             // reviewer, 2026-12-18: for one output, the networks that write it with their conditions, and where each condition is
@@ -3784,6 +3842,8 @@ namespace TiaMcpBridge.Tests
                 "No open export '…'. Open: …, …; offline_open opens another.",
                 "Several export folders are open: name one with 'export' (…, …).",
                 "The export … holds … PLCs: name one with 'plc' (…, …).",
+                "The sequence \"…\" could not be read (…): export the block again.",
+                "The sequence \"…\" has no step …. Give one of its steps by number or nam",
                 "The file … could not be read (…): if another program is writing it, wa",
                 "The folder … does not exist (or this user cannot see it): check the pa",
                 "To compare two PLCs of the export … name them with left_plc and right_",

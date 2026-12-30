@@ -152,6 +152,7 @@ TIA Portal; nothing is changed. The names below are made up: use your own.
    and where each condition comes from, 3 levels back: an input with its address, a value set inside an FB with where it
    is called, a memory bit no block writes. It never shows a live value: the export has none, so check the conditions
    online in TIA Portal. (`what=written_twice`, then `what=why_off`)
+   For a sequence that stands still: *"What does step 12 of Station_10 wait for?"* (`what=why_off`, `operand=Station_10#S12`)
 4. **Compare with the last export:** "compare it with C:\Exports\Line_A_2026-11, briefly". A good answer has at most 30
    lines: safety changes first, then logic, timers and start values, structure, comments last; a translated comment is
    not a code change. Then "what changed in Conveyor_Ctrl" shows that block's networks before and after. (`offline_compare`, `brief=true`)

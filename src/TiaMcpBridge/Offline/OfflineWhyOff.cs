@@ -10,7 +10,7 @@ namespace TiaMcpBridge.Offline
     /// networks that write it with their conditions in words, and for each condition where it is written in turn, up to 3 levels
     /// deep, as an indented list. It never claims a live value: the export has none.
     /// </summary>
-    internal static class OfflineWhyOff
+    internal static partial class OfflineWhyOff
     {
         const int MaxDepth = 3;
         const int MaxLines = 80;
@@ -43,6 +43,7 @@ namespace TiaMcpBridge.Offline
                 Instances = OfflineExports.AllUsages(export, plc).Where(u => u.Access == "Call" && (u.Context ?? "").EndsWith(" (instance)", StringComparison.Ordinal)).ToList(),
                 Addresses = Tags(export, plc),
             };
+            if (StepOf(c, inBlock, wanted) is var step && step != null) return Waits(c, step.Value.item, step.Value.sequence, step.Value.step, watch);
             // the name as the project writes it, not as the user typed it (2026-12-21: "LAMPE DÉFAUT" for "Lampe défaut")
             var local = wanted.StartsWith("#", StringComparison.Ordinal);
             if (local && inBlock == null)
@@ -149,7 +150,16 @@ namespace TiaMcpBridge.Offline
             {
                 // a timer's output is written by the timer itself (real PLC, 2026-12-20: "IDB_x_TON".Q read "not in this export")
                 var (at, text, operands) = InstanceOutput(c, operand, inBlock);
-                Add(c, depth, label + (text != null ? at.Block + ", " + at.Where + ": " + text : NotWritten(c, operand)));
+                // an input of the block: the call says what is wired to it (item 45)
+                var wired = text == null && operand.StartsWith("#", StringComparison.Ordinal) ? WiredTo(c, operand, inBlock) : new List<(Viewer.Usage at, string text, List<string> operands)>();
+                if (wired.Count > 0)
+                {
+                    foreach (var w in wired.Take(4)) Add(c, depth, label + "an input of the block, wired to " + w.text + " at its call in " + w.at.Block + ", " + w.at.Where);
+                    if (wired.Count > 4) Add(c, depth, label + "and " + (wired.Count - 4) + " more calls");
+                    if (depth + 1 < MaxDepth && wired.Count == 1) foreach (var o in wired[0].operands.Distinct(StringComparer.OrdinalIgnoreCase)) Trace(c, o, wired[0].at.Block, depth + 1);
+                    return;
+                }
+                Add(c, depth, label + (text != null ? at.Block + ", " + at.Where + ": " + text : OwnValue(c, operand, inBlock) ?? NotWritten(c, operand)));
                 if (text == null || depth + 1 >= MaxDepth) return;
                 foreach (var o in operands.Distinct(StringComparer.OrdinalIgnoreCase)) Trace(c, o, at.Block, depth + 1);
                 return;
@@ -160,8 +170,16 @@ namespace TiaMcpBridge.Offline
             var found = writes.Select(w => (write: w, condition: Condition(c, w, operand))).ToList();
             if (input == null && found.All(f => f.condition.text.StartsWith("reset (R) ", StringComparison.Ordinal)))
                 Add(c, depth, label + "the program only resets it; what sets it is not in this export (the HMI, another PLC, or a write of the whole structure)");
+            // one structure on the in/out parameters of a dozen calls filled a trace with the same line (real PLC, 2026-12-30)
+            var passed = found.Where(f => f.condition.text.StartsWith("is wired to the in/out parameter ", StringComparison.Ordinal)).Skip(3).ToList();
             foreach (var (w, condition) in found)
             {
+                if (passed.Any(p => p.write == w))
+                {
+                    if (passed[0].write == w) Add(c, depth, label + "and is wired to an in/out parameter of " + passed.Count + (passed.Count == 1 ? " more call: " : " more calls: ") +
+                                                  string.Join("; ", passed.Select(p => p.write.Block + ", " + p.write.Where).Distinct().Take(12)));
+                    continue;
+                }
                 Add(c, depth, label + w.Block + ", " + w.Where + ": " + condition.text);
                 if (depth + 1 >= MaxDepth) continue;
                 foreach (var o in condition.operands.Distinct(StringComparer.OrdinalIgnoreCase)) Trace(c, o, w.Block, depth + 1);

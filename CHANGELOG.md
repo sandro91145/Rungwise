@@ -1,5 +1,7 @@
 # Unreleased
 
+**What does this step wait for?** Ask about a step of a GRAPH sequence, for example *Station_10#S12*: you read the transitions after it, what each needs in words, and where every condition comes from, down to the input of the plant. Its supervision, its interlock and what switches the sequence from outside are named too. `offline_check` with `what='why_off'` does it, on an export, so it says what must be true and never what is. A block's own input is now followed to what its call wires there, for outputs too.
+
 **Press a socket of an input module.** In the *Ports* drawing the Festo module CPX-M-16DE-D (*16DI-D* in TIA Portal) has its real front with the eight sockets X1 to X8. Press one: the card shows for each pin the address, the tag with its comment or *No tag*, and a button to where
 it is used. On every other I/O module of a station with separate modules you can press *I*, *Q* or *I/Q*: its addresses, and the way to its tags. That its sockets are not known here is said; nothing is guessed. The Festo IO-Link master CPX-CTEL-2 has its real front too: its ports are now called *X1* and *X2*, as on the device, instead of *4.2* and *4.3*.
 
