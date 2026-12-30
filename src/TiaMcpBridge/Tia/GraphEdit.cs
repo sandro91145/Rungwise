@@ -45,11 +45,11 @@ namespace TiaMcpBridge.Tia
         // ------------------------------------------------------------- read
 
         /// <summary>Without parts an overview of the sequence, otherwise the elements as they stand in the export.</summary>
-        internal static Dictionary<string, object> Read(Dictionary<string, object> result, string xml, string name, string parts, string onlyRead)
+        internal static Dictionary<string, object> Read(Dictionary<string, object> result, string xml, string name, string parts, string onlyRead, string culture = null)
         {
             if (string.IsNullOrWhiteSpace(parts))
             {
-                var graph = SimaticMl.Parse(xml).Graph ?? throw new UserError("The sequence of '" + name + "' could not be read. Use tia_read_block.");
+                var graph = SimaticMl.Parse(xml, culture).Graph ?? throw new UserError("The sequence of '" + name + "' could not be read. Use tia_read_block.");
                 List<string> Uses(Network n) => n?.Graph?.Operands.Values.Select(o => o.Text).Where(t => !string.IsNullOrEmpty(t)).Distinct().ToList() ?? new List<string>();
                 result["steps"] = graph.Sequences.SelectMany(q => q.Steps.OrderBy(s => s.Number).Select(s =>
                 {
@@ -264,7 +264,7 @@ namespace TiaMcpBridge.Tia
                 if (!review) info["hint"] = "Compile the block (tia_compile with its name) to check it.";
             }
             info["edits"] = merged.Parts;
-            NetworkEdit.AddChanges(info, xml, merged.Xml);
+            NetworkEdit.AddChanges(info, xml, merged.Xml, session.ShownCulture());
             if (merged.Renamed.Count > 0)
                 info["interface_changed"] = "The step or transition is a structure in the instance DB, and it has a new name there. Tell the user: the next download initialises that DB, so the sequence starts anew; " +
                                             "and blocks that read the old name through the instance DB no longer compile (tia_find_references on the DB shows them).";

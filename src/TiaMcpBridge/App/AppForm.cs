@@ -658,7 +658,7 @@ namespace TiaMcpBridge.App
             else if (opened.Source != null) content = SourceView.Create(opened.Source);
             else
             {
-                try { content = BlockView(SimaticMl.Parse(opened.Xml)); }
+                try { content = BlockView(SimaticMl.Parse(opened.Xml, opened.Language)); }
                 catch (Exception e) { content = SourceView.Create("// This block could not be drawn (" + Offline.PlainWords.Said(e).TrimEnd('.') + "). This is the exported file.\n\n" + opened.Xml); }
             }
             var shown = content;

@@ -679,6 +679,16 @@ namespace TiaMcpBridge.Tia
             return Late.TryGet(language, "Culture")?.ToString();
         }
 
+        /// <summary>
+        /// The language in which titles and comments of a block are shown: the one TIA Portal itself shows, or null (then the first text there is).
+        /// Asked each time: the user can set another one at any moment, and it is quick.
+        /// </summary>
+        public string ShownCulture()
+        {
+            try { return EditingCulture(); }
+            catch (Exception e) { Log.Warn("The project's editing language could not be read: " + e.Message); return null; }
+        }
+
         /// <summary>The project's active languages (e.g. de-DE, en-US): network titles and comments are written in all of them.</summary>
         public List<string> ProjectCultures()
         {

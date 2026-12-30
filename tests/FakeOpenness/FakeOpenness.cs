@@ -310,8 +310,8 @@ namespace Siemens.Engineering
         public List<Language> ActiveLanguages { get; } = new List<Language>();
         public void Use(string cultures)
         {
-            foreach (var c in cultures.Split(',')) ActiveLanguages.Add(new Language { Culture = new System.Globalization.CultureInfo(c) });
-            EditingLanguage = ActiveLanguages[0];
+            foreach (var c in cultures.Split(',').Where(c => ActiveLanguages.All(l => l.Culture.Name != c))) ActiveLanguages.Add(new Language { Culture = new System.Globalization.CultureInfo(c) });
+            EditingLanguage = ActiveLanguages.First(l => l.Culture.Name == cultures.Split(',')[0]);
         }
     }
 

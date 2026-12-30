@@ -50,6 +50,8 @@ namespace TiaMcpBridge.Tia
             public string ProjectPath { get; set; }
             public string Plc { get; set; }
             public DateTime Updated { get; set; }
+            /// <summary>Of the network titles: the project's editing language when they were read (null in an index written before 2026-12-31).</summary>
+            public string Language { get; set; }
             public Dictionary<string, BlockEntry> Blocks { get; set; } = new Dictionary<string, BlockEntry>(StringComparer.Ordinal);
         }
 
@@ -102,7 +104,7 @@ namespace TiaMcpBridge.Tia
             void Say(string text) { if (progress != null) progress(text); else JobProgress.Set(text); }
             Say(what + ": listing the blocks, data types and tag tables of " + plc.Label);
 
-            var result = new Result { Index = new PlcIndex { Project = project, ProjectPath = plc.ProjectPath, Plc = plc.Label, Updated = DateTime.Now, Format = CurrentFormat } };
+            var result = new Result { Index = new PlcIndex { Project = project, ProjectPath = plc.ProjectPath, Plc = plc.Label, Updated = DateTime.Now, Format = CurrentFormat, Language = session.ShownCulture() } };
             // code blocks (their code and interface), DBs, PLC data types and tag tables (declarations naming a type or FB)
             List<(object item, string folder, string kind, string name)> Listed() => PlcOps.AllBlocks(plc).Select(x => (x.item, x.folder, kind: x.item.GetType().Name))
                 .Concat(PlcOps.AllTypes(plc).Select(x => (x.item, x.folder, kind: "PlcType")))
@@ -152,7 +154,9 @@ namespace TiaMcpBridge.Tia
 
                 // a failure is tried again only after a while: on V21 without a STEP 7 licence 561 sources failed, and
                 // trying them all again made every search take 5 minutes; an unchanged know-how protected block fails anyway
-                if (modified != null && old != null && old.Blocks.TryGetValue(key, out var cached) && cached.Modified == modified &&
+                // a title in another language than TIA Portal shows now: only the blocks that have titles are read again
+                bool OtherLanguage(BlockEntry b) => old.Language != result.Index.Language && b.Usages.Any(u => !string.IsNullOrEmpty(u.NetworkTitle));
+                if (modified != null && old != null && old.Blocks.TryGetValue(key, out var cached) && cached.Modified == modified && !OtherLanguage(cached) &&
                     (cached.Error == null ? type != "PlcTagTable" || cached.Tags != null : cached.NotCompiled ? PlcOps.LeaveUncompiled(item) != null && Late.TryGet(item, "IsConsistent") is bool consistent && !consistent
                                           : cached.Tried > DateTime.Now - RetryFailedAfter))
                 {
@@ -198,7 +202,7 @@ namespace TiaMcpBridge.Tia
                                  : type == "GlobalDB" || type == "ArrayDB" ? ReadDeclarations(plc, item, name, type, "db")
                                  : type == "InstanceDB" ? InstanceOf(item, name)
                                  : type == "PlcTagTable" ? TagDeclarations(item, name, entry.Tags = new Dictionary<string, TagAt>(StringComparer.OrdinalIgnoreCase))
-                                 : ReadBlock(plc, item, name, type);
+                                 : ReadBlock(plc, item, name, type, result.Index.Language);
                 }
                 catch (UserError e) when (e.Uncompiled != null)
                 {
@@ -230,7 +234,7 @@ namespace TiaMcpBridge.Tia
             // written only when something changed: the file of a big project is ~17 MB
             // ... or when the file went away while the search ran (Line1, 2026-12-21: deleted mid-search, it stayed gone and the
             // next search read all 937 blocks again, 48 s)
-            var changed = old == null || result.Read > 0 || old.Blocks.Count != result.Index.Blocks.Count || old.ProjectPath != result.Index.ProjectPath ||
+            var changed = old == null || result.Read > 0 || old.Blocks.Count != result.Index.Blocks.Count || old.ProjectPath != result.Index.ProjectPath || old.Language != result.Index.Language ||
                           !File.Exists(path);
             var beforeSave = clock.Elapsed;
             if (changed) result.NotSaved = Save(path, result.Index);
@@ -335,7 +339,7 @@ namespace TiaMcpBridge.Tia
             catch (Exception e) { Log.Warn("Could not save the cross-reference cache: " + e.Message); return Offline.PlainWords.Said(e); }
         }
 
-        static List<Usage> ReadBlock(PlcRef plc, object item, string name, string type)
+        static List<Usage> ReadBlock(PlcRef plc, object item, string name, string type, string culture)
         {
             if (Late.TryGet(item, "IsKnowHowProtected") is bool khp && khp) throw new UserError("know-how protected");
             var language = Late.Str(item, "ProgrammingLanguage") ?? "";
@@ -346,7 +350,7 @@ namespace TiaMcpBridge.Tia
                 var code = stl ? CrossReference.FromStl(source, name, type) : CrossReference.FromSource(source, name, type);
                 return CrossReference.WithIndexOperands(code).Concat(CrossReference.FromDeclarationSource(source, name, type)).ToList();
             }
-            var block = SimaticMl.Parse(PlcOps.ExportXml(item, withDefaults: false));
+            var block = SimaticMl.Parse(PlcOps.ExportXml(item, withDefaults: false), culture);
             var usages = CrossReference.FromBlock(block);
             foreach (var u in usages) { u.Block = name; u.BlockType = type; }
             return CrossReference.WithIndexOperands(usages).Concat(CrossReference.FromInterface(block.Interface, name, type)).ToList();

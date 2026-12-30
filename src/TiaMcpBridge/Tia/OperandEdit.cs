@@ -638,7 +638,7 @@ namespace TiaMcpBridge.Tia
             }
             info["edits"] = merged.Done;
             if (merged.Conditions.Count > 0) info["conditions"] = merged.Conditions;
-            NetworkEdit.AddChanges(info, xml, merged.Xml);
+            NetworkEdit.AddChanges(info, xml, merged.Xml, session.ShownCulture());
             if (notes.Count > 0) info["notes"] = notes;
             return info;
         }

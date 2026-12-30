@@ -39,6 +39,7 @@ namespace TiaMcpBridge.App
                 }
                 var plc = session.ResolvePlc(item.Plc);
                 var payload = Staging.Payload(item);
+                var language = session.ShownCulture();      // both sides in the language TIA Portal shows
                 switch (item.Kind)
                 {
                     case Staging.Kinds.Source:
@@ -62,16 +63,16 @@ namespace TiaMcpBridge.App
                     case Staging.Kinds.Restore:
                     {
                         if (item.XmlKind == "tagtable") { p.BeforeText = ""; p.AfterText = payload; break; }
-                        p.After = SimaticMl.Parse(payload);
+                        p.After = SimaticMl.Parse(payload, language);
                         var found = PlcOps.FindBlockOrType(plc, item.Targets.FirstOrDefault());
-                        if (found != null) p.Before = SimaticMl.Parse(PlcOps.ExportXml(found.Item, withDefaults: false));
+                        if (found != null) p.Before = SimaticMl.Parse(PlcOps.ExportXml(found.Item, withDefaults: false), language);
                         p.BeforeLabel = found == null ? "does not exist yet" : "current block";
                         break;
                     }
                     case Staging.Kinds.Delete:
                     {
                         var found = PlcOps.RequireBlockOrType(plc, item.Targets.FirstOrDefault());
-                        p.Before = SimaticMl.Parse(PlcOps.ExportXml(found.Item, withDefaults: false));
+                        p.Before = SimaticMl.Parse(PlcOps.ExportXml(found.Item, withDefaults: false), language);
                         p.BeforeLabel = "will be deleted";
                         break;
                     }

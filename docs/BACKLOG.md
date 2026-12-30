@@ -1315,13 +1315,16 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Decided here:* a group in which every line would only be a count ("all of 2 signals", six times) is one line: "one of 6 conditions with 12 signals". 359 of the 3,076 conditions are cut or counted somewhere, and say so.
   - *Looked at:* a long condition, an OR in an AND, three paths side by side, in grey too. No real sequence has a NOT in front of a group: looked at on a made-up one. In narrow paths a long word is still broken.
 
-- [ ] **58. LAD and FBD: add or take out one condition** `changes projects` (reviewer, 2026-12-30)
+- [x] **58. LAD and FBD: add or take out one condition** `changes projects` (reviewer, 2026-12-30) **Done 2026-12-30 (eb4d3cc, 5cc18b7):** actions `add` and `remove` of `tia_edit_networks`; facts below.
   - *What it gives:* "The motor may only start when the guard is closed" as one contact in the right place.
   - *Today:* The README says it: contacts and coils are not possible. Claude has to write the network's XML by itself or use SCL.
   - *What to build:* After item 57. Add a normally open or closed contact in series with a coil or a box input (in FBD: one more input of the AND in front of it), and take a named one out. The bridge builds the wires. The answer says the condition before and after in the words of `why_off`.
   - *What can go wrong:* Parallel branches: in series with the whole or only with one branch is a big difference, so the condition before and after decides, and when the place is not clear the edit is refused with the choices. Numbers of parts and wires that collide. Edges, set and reset coils.
   - *Done when:* Twelve made-up networks (series, parallel, box, set and reset, FBD with and without AND) in V20 and V21: opened, compiled with 0 errors, and `why_off` gives exactly the asked condition; the backup gives the first export again.
   - *Not in it:* Drawing whole new networks, and safety blocks.
+  - *Tried in V20 and V21, same result:* fourteen networks, seven in LAD and seven in FBD (series, parallel, timer, set, reset, two coils, comparison, call, inverted AND). Six rounds of adding and taking out each: 0 errors and 0 warnings at every compilation, 32 conditions exactly as asked, taken out again they are the first ones, and the backup gives the first export again. Unclear places, a Real and a tag that does not exist are refused.
+  - *On four real exports, not written anywhere:* about 4,900 conditions added and taken out again in LAD and FBD networks, 0 not as asked. Nearly all of those networks are FBD.
+  - *Found in the first trial:* TIA Portal imports a network only when the parts stand in the order of the wire's targets (bug 193, corrected).
 
 - [ ] **68. Connected: titles and comments in the project's editing language** `app` `only reads` (reviewer, 2026-12-30 16:11 UTC; bug 192). **After 67, before 59.**
   - *What it gives:* A block opened from TIA Portal shows the same comments as TIA Portal itself.
@@ -1617,6 +1620,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-30 15:28 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 458f7b4 (v0.15.0-rc.3-214-g458f7b4)
 - 2026-12-30 15:39 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit a2a1bb0 (v0.15.0-rc.3-217-ga2a1bb0)
 - 2026-12-30 16:03 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit eb4d3cc (v0.15.0-rc.3-223-geb4d3cc)
+- 2026-12-30 16:16 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 3c302b0 (v0.15.0-rc.3-227-g3c302b0)
 
 ## Questions for the reviewer
 

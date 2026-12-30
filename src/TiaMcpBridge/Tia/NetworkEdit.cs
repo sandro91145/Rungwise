@@ -111,7 +111,7 @@ namespace TiaMcpBridge.Tia
             var libraryType = Safety.LibraryTypeOf(found.Item);
             if (libraryType != null) result["library_type"] = libraryType + PlcOps.OnlyThroughType;
             var onlyRead = safety != null || libraryType != null ? "This block is only read: see '" + (safety != null ? "safety" : "library_type") + "'." : null;
-            return graph ? GraphEdit.Read(result, xml, name, part, onlyRead) : ReadUnits(result, xml, doc, name, from, to, overview, onlyRead);
+            return graph ? GraphEdit.Read(result, xml, name, part, onlyRead, session?.ShownCulture()) : ReadUnits(result, xml, doc, name, from, to, overview, onlyRead, culture: session?.ShownCulture());
         }
 
         /// <summary>
@@ -443,7 +443,7 @@ namespace TiaMcpBridge.Tia
                 staged["updated_pending_change"] = true;
                 staged["networks_before"] = before;
                 staged["networks_after"] = after;
-                AddChanges(staged, xml, merged);
+                AddChanges(staged, xml, merged, session.ShownCulture());
                 return staged;
             }
             var result = PlcOps.ImportXml(session, plc, "block", merged, found.Folder, review: review, reviewSummary: Summary(name, edits, before), tool: tool);
@@ -451,7 +451,7 @@ namespace TiaMcpBridge.Tia
             info["networks_before"] = before;
             info["networks_after"] = after;
             info["edits"] = edits.Select(e => e.Action + " " + e.Network).ToList();
-            AddChanges(info, xml, merged);
+            AddChanges(info, xml, merged, session.ShownCulture());
             if (fromImport != null) info["note"] = fromImport;
             if (!review) info["hint"] = "Compile the block (tia_compile with its name) to check the changed networks.";
             return info;
@@ -464,9 +464,9 @@ namespace TiaMcpBridge.Tia
         /// What changed, in the words the app's compare shows (reviewer, 2026-12-17: the answer said only "network 8 replaced",
         /// while the compare showed network 8 and 020 → 021). When it cannot be compared, the network is named as before.
         /// </summary>
-        internal static void AddChanges(Dictionary<string, object> answer, string before, string after)
+        internal static void AddChanges(Dictionary<string, object> answer, string before, string after, string culture)
         {
-            var lines = Changes(before, after);
+            var lines = Changes(before, after, culture);
             if (lines == null) { answer["changes_note"] = "Open the compare in the app for the details."; return; }
             answer["changes"] = lines;
         }
@@ -501,12 +501,12 @@ namespace TiaMcpBridge.Tia
             return lines;
         }
 
-        internal static List<string> Changes(string before, string after)
+        internal static List<string> Changes(string before, string after, string culture = null)
         {
             try
             {
-                var old = Viewer.SimaticMl.Parse(before);
-                var now = Viewer.SimaticMl.Parse(after);
+                var old = Viewer.SimaticMl.Parse(before, culture);
+                var now = Viewer.SimaticMl.Parse(after, culture);
                 var diff = Viewer.BlockDiff.Compare(old, now);
                 var lines = ChangeLines(diff, " (before the edit) removed", " added", "open the compare in the app for the details", old, now);
                 if (lines.Count > MaxChangeLines)

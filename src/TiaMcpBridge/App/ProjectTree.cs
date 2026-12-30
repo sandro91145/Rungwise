@@ -159,6 +159,7 @@ namespace TiaMcpBridge.App
             public string Source;       // SCL / STL / DB / UDT (generated source)
             public List<Dictionary<string, object>> Tags;   // tag table
             public string Error;
+            public string Language;     // of its titles and comments: the project's editing language
 
             // what Claude changed (filled when the block has an unseen change)
             public Viewer.BlockDocument Before, After;
@@ -181,12 +182,12 @@ namespace TiaMcpBridge.App
                     var plc = session.ResolvePlc(opened.Item.Plc);
                     xml = PlcOps.ExportXml(PlcOps.RequireBlockOrType(plc, opened.Item.Name).Item, withDefaults: false);
                 }
-                opened.After = Viewer.SimaticMl.Parse(xml);
+                opened.After = Viewer.SimaticMl.Parse(xml, opened.Language);
                 if (beforeBackup != null)
                 {
                     var entry = Backups.Find(beforeBackup);
                     if (entry.IsSource) throw new InvalidOperationException("the version before was saved as " + entry.Format.ToUpperInvariant() + " source (" + entry.XmlPath + ")");
-                    opened.Before = Viewer.SimaticMl.Parse(System.IO.File.ReadAllText(entry.XmlPath));
+                    opened.Before = Viewer.SimaticMl.Parse(System.IO.File.ReadAllText(entry.XmlPath), opened.Language);
                     opened.BeforeLabel = "backup " + entry.Created.ToString("yyyy-MM-dd HH:mm");
                 }
                 else opened.BeforeLabel = "did not exist";
@@ -198,7 +199,7 @@ namespace TiaMcpBridge.App
         /// <summary>Loads a block, type or tag table for viewing.</summary>
         public static OpenedItem Open(TiaSession session, TreeItem item)
         {
-            var opened = new OpenedItem { Item = item };
+            var opened = new OpenedItem { Item = item, Language = session.ShownCulture() };
             var plc = session.ResolvePlc(item.Plc);
             if (item.Kind == TreeKind.TagTable)
             {

@@ -1,5 +1,7 @@
 # Unreleased
 
+**Titles and comments in the language TIA Portal shows:** connected, a block in the app, its backup, a waiting change, the networks Claude reads and the titles in a list of uses now come in the project's editing language. Until now the first text of the export was shown, which could be a leftover of a template. Where a text is missing in that language, the first one there is stands in for it. What is written back to TIA Portal is unchanged.
+
 **One condition more or less in LAD and FBD:** "The motor may only start when the guard is closed" now puts one contact (in FBD one input of the AND) in the right place, and "take the door out of that condition" removes one. The bridge builds the wires, evaluates the new network beside the old one, and shows the condition before and after. When it is not clear whether a whole coil or only one parallel branch is meant, it lists the choices and changes nothing.
 
 **Offline: comments in the language somebody maintains.** An export was shown in one language chosen for all of it, even when only a template had filled that one in, so a robot signal could carry a wrong meaning. Now the language with clearly more different texts in the tag tables is shown, and `offline_open` says which one and why ("comments in German: 714 different texts in the tag tables, English 453"). `language` there chooses another. Two exports are compared in one language.

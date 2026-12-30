@@ -146,7 +146,7 @@ bridge on its own. In that VM, these rules replace the ones above where they dif
   `ProcessStartInfo`, from Bash or by double-click; never load its Openness code another way. `tools\Allow-Openness.ps1`
   stays the only way to add an entry, logged as before.
 - **What may connect to TIA Portal:** the bridge built here (`dist`, or a `dotnet publish` of a pushed commit into the session's
-  scratchpad, which leaves a `dist` in use alone) and the probes under `tools\` (`ArchiveProbe`, `CompileProbe`, `ExportProbe`, `GenProbe`, `HwProbe`,
+  scratchpad, which leaves a `dist` in use alone) and the probes under `tools\` (`ArchiveProbe`, `CompileProbe`, `ExportProbe`, `GenProbe`, `HwProbe`, `LanguageProbe`,
   `NameProbe`, `SettingsProbe`, `SizeProbe`, `UmacProbe`, `XrefProbe`): small programs that ask TIA Portal one question the bridge does
   not ask, with a `_Test` project open only (all but `ExportProbe` and `XrefProbe` refuse any other themselves), not shipped. A new probe is committed and pushed before it runs, like every allow-listed exe. When a
   scratchpad build is no longer used, take its entry away with `-Remove`. Review builds in `C:\TIA-MCP-builds` are for the owner; the

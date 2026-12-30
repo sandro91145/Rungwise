@@ -404,7 +404,7 @@ Rules:
                         .Bool("whole", "true: everything at once; otherwise a big block comes in parts or points to tia_read_networks.", false)
                         .Int("from_line", "Next part of a big source ('next' names it).")
                         .Build(),
-                    Handler = a => PlcOps.ReadBlock(s.ResolvePlc(a.Str("plc")), a.Str("name", true), a.Str("format"), a.Bool("whole", false), a.Int("from_line")),
+                    Handler = a => PlcOps.ReadBlock(s.ResolvePlc(a.Str("plc")), a.Str("name", true), a.Str("format"), a.Bool("whole", false), a.Int("from_line"), s.ShownCulture()),
                 },
                 new Tool
                 {
@@ -612,7 +612,7 @@ Rules:
                         .Bool("with_defaults", "Include default values (larger output).", false)
                         .Bool("whole", "Return it however big it is.", false)
                         .Build(),
-                    Handler = a => PlcOps.ExportXmlByName(s.ResolvePlc(a.Str("plc")), a.Str("kind") ?? "block", a.Str("name", true), a.Bool("with_defaults", false), a.Bool("whole", false)),
+                    Handler = a => PlcOps.ExportXmlByName(s.ResolvePlc(a.Str("plc")), a.Str("kind") ?? "block", a.Str("name", true), a.Bool("with_defaults", false), a.Bool("whole", false), culture: s.ShownCulture()),
                 },
                 new Tool
                 {

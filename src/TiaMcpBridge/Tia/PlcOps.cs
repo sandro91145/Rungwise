@@ -402,7 +402,7 @@ namespace TiaMcpBridge.Tia
         /// A big STL/LAD/FBD block in one answer floods the conversation, and it is changed network by network anyway
         /// (tia_read_networks / tia_edit_networks). SCL, DB and UDT sources over the limit come in parts (SourcePart).
         /// </summary>
-        internal static Dictionary<string, object> Capped(Dictionary<string, object> result, bool whole, int? fromLine = null)
+        internal static Dictionary<string, object> Capped(Dictionary<string, object> result, bool whole, int? fromLine = null, string culture = null)
         {
             var language = result.TryGetValue("language", out var l) ? l as string : null;
             // the fail-safe languages too (F_FBD, F_FBD_LIB, ...): seen on V20 (2026-12-14), an F_FBD block came back as 699 KB in one answer
@@ -429,7 +429,7 @@ namespace TiaMcpBridge.Tia
             {
                 // seen on V20: a 33-step sequence is 248 KB of XML, more than a client takes in one answer; GRAPH has no
                 // networks to read one by one, so list what is in it
-                GraphOutline(content, result);
+                GraphOutline(content, result, culture: culture);
                 result["content_left_out"] = "'" + result["name"] + "' is too big for one answer: its steps and transitions are listed here, with the tags each condition uses; " +
                                              "how a condition combines them (and, or, not) is in the XML, which whole=true returns. The bridge does not change GRAPH blocks.";
                 return result;
@@ -471,10 +471,10 @@ namespace TiaMcpBridge.Tia
         /// the steps and transitions were listed, so nobody could tell from the answer what a big sequence does.
         /// </summary>
         /// <param name="rest">Where everything is when the answer had to be shortened ("whole=true has them"): the offline tool has no such argument.</param>
-        internal static void GraphOutline(string xml, Dictionary<string, object> result, string rest = "whole=true has them")
+        internal static void GraphOutline(string xml, Dictionary<string, object> result, string rest = "whole=true has them", string culture = null)
         {
             Viewer.GraphBlock graph;
-            try { graph = Viewer.SimaticMl.Parse(xml).Graph; }
+            try { graph = Viewer.SimaticMl.Parse(xml, culture).Graph; }
             catch (Exception e) { Log.Warn("The GRAPH export of " + result["name"] + " could not be read: " + e.Message); return; }
             if (graph == null) return;
             var steps = new List<object>();
@@ -588,7 +588,7 @@ namespace TiaMcpBridge.Tia
                             : set + " set in this DB (after BEGIN); all others are the ones in its type's interface";
         }
 
-        public static object ReadBlock(PlcRef plc, string name, string format, bool whole = false, int? fromLine = null)
+        public static object ReadBlock(PlcRef plc, string name, string format, bool whole = false, int? fromLine = null, string culture = null)
         {
             format = string.IsNullOrEmpty(format) ? "auto" : format.ToLowerInvariant();
             var found = RequireBlockOrType(plc, name);
@@ -627,7 +627,7 @@ namespace TiaMcpBridge.Tia
             result.Remove("source_type");
             result["format"] = "xml";
             result["content"] = ExportXml(found.Item, withDefaults: false);
-            return Capped(result, whole);
+            return Capped(result, whole, culture: culture);
         }
 
         static string SourceExtension(Found f)
@@ -2814,7 +2814,7 @@ namespace TiaMcpBridge.Tia
 
         // ------------------------------------------------------------- XML import / export
 
-        public static object ExportXmlByName(PlcRef plc, string kind, string name, bool withDefaults, bool whole = false)
+        public static object ExportXmlByName(PlcRef plc, string kind, string name, bool withDefaults, bool whole = false, string culture = null)
         {
             Dictionary<string, object> result;
             if (kind == "tagtable")
@@ -2837,7 +2837,7 @@ namespace TiaMcpBridge.Tia
             result["format"] = "xml";
             // found while checking the tool descriptions: tia_read_block was capped after a 248 KB GRAPH export flooded the
             // answer, but this tool still returned any block whole
-            result = Capped(result, whole);
+            result = Capped(result, whole, culture: culture);
             if (!whole && result.TryGetValue("content", out var c) && c is string content && content.Length > MaxReadXmlChars)
             {
                 result.Remove("content");
