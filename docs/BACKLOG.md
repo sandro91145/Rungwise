@@ -80,6 +80,8 @@ They were written from the desk: where the project or TIA Portal shows something
     The *Fail-safe* column now has the couplers' PROFIsafe modules (bug 167) in all four. Port checks on Project C: 3 of 113 stations have no partner.
 - **The owner is away since 2026-12-30 03:40 UTC ("i will be away keep going").** Nobody can click *Yes* in an *Openness access* window, type a password or answer a question. Work on in the order of the list; use only programs with a valid allow-list entry and projects that open without a log on. If a window waits for an answer, do not click it:
   end your own program, write it down and take the next piece that needs nobody. Put questions and looks under *Needs the owner* and go on. Leave windows alone that you did not start.
+- **Order while the owner is away (the owner, 2026-12-30 04:59 UTC: "I'm not here yet give him tasks that don't need me"): 42, 40, 41, 33, 45, 46, 47, 30, 48.** None of them needs the owner to begin or to be built; where *Done when* says that the owner looks at it, build it, put the look under *Needs the owner* and go on.
+  In 33 the list of everything that looks blank comes first, then the drawings whose documents are there. In 30 only the copies that open without a log on; the rest stays open. 43 and 44 wait for the owner's look. **27 waits:** it needs a running simulated PLC, which the owner starts; do not start one.
 - **Note from the reviewer, 2026-12-28 22:00 UTC: the owner's tests with rc.2 are done, batch 3 is below.** All passed; what they found is in batch 3, items 1 to 3.
   The app fixes of today are read and good. Take the twelve items in order. Look first
   what is open, and close nothing you did not open. The Openness access window is the owner's to answer: never click it, never write a script that does.
@@ -1037,6 +1039,39 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* TIA Portal's texts come in its own language, so do not decide by English words alone; an error that is not about the password must not be called one. In doubt show TIA Portal's text.
   - *Done when:* Tests with the real text of V20 and V21 and with another error; the window looked at, light and dark.
   - *Not in it:* Changing how the log on works.
+
+- [ ] **45. Why does the sequence stand still?** `offline` `only reads` (reviewer, 2026-12-30; spotting logic problems is where the bridge is weakest)
+  - *What it gives:* You name a GRAPH sequence and a step, and read what it waits for, down to the sensors: "S12 waits for `Clamp_Closed`; that is written in FC20, network 4, from %I30.2 and no fault".
+  - *Today:* `why_off` explains an output, `graph` finds steps without a way out. Nobody follows the conditions of one step's transitions.
+  - *What to build:* A kind for `offline_check` (or a wider `why_off`, whichever keeps the tool list small): block and step in; out come the transitions after it, each condition in words, and for each operand where it is written and under which conditions, as deep as `why_off` goes. Also the step's interlock and supervision, and the supervision time. The same words online later, so keep the logic apart from the files.
+  - *What can go wrong:* Branches (one of several transitions, or all of them), jumps, conditions inside a called block or a data block that several blocks write, a sequence whose steps are switched from outside (`OFF_SQ`, `INIT_SQ`, manual mode). It has no live values: it says what must be true, never what is.
+  - *Done when:* Ten steps of real sequences from the exports on the PC, checked by hand against the code; made-up GRAPH blocks in the tests with branches, jump, interlock; what it could not follow is named.
+  - *Not in it:* Live values, a verdict on whose fault it is.
+
+- [ ] **46. Tags and hardware that do not fit together** `hardware` `only reads` (reviewer, 2026-12-30)
+  - *What it gives:* One list of what goes wrong in commissioning: tags on addresses no module has, inputs the program reads that do not exist, modules with no tag and no use at all.
+  - *Today:* The window of item 44 shows it for one device. Nobody looks at the whole PLC.
+  - *What to build:* On the matching of item 44 (`Viewer/Signals.cs`, by bits), for a whole PLC: (1) I and Q tags outside every module, (2) I and Q addresses used in the program without a module, (3) two tags with different names on the same bits, (4) modules nobody uses. In an existing tool, and in the app as a list with a way to the tag or device. Counts first, then the rows, within the size of an answer.
+  - *What can go wrong:* False alarms: addresses kept on purpose for a later station, areas of data exchange, a word tag over single bits on purpose (that is common: say "also", not "wrong"), a shared device, process images, addresses reached by pointer. What cannot be read is named and never counts as missing.
+  - *Done when:* Counted by hand on two `_Test` copies that open without a log on, false alarms written down as in the earlier checks; tests for each of the four; no fail-safe address is called free or wrong because of its PROFIsafe bytes.
+  - *Not in it:* Changing addresses or tags.
+
+- [ ] **47. Blocks built alike: where does one differ?** `offline` `only reads` (reviewer, 2026-12-30)
+  - *What it gives:* A plant has forty valves and six stations built from the same pattern. The one that differs is often the mistake: "39 valve blocks ask for the guard, this one does not".
+  - *Today:* `offline_instances` compares start values of one function block. `offline_compare` needs two exports or two names. Nobody finds the group by itself.
+  - *What to build:* Group the blocks of a PLC by their shape (kind of network, called blocks, number of parts), not by their names; within a group, replace what follows from the name (station and device number), then list what is left: a missing condition, another constant, a negated contact, a parameter wired to something else. Groups of three or more, the rarest difference first.
+  - *What can go wrong:* Differences on purpose are the rule in a real plant, so say "differs", never "wrong", and give the count on both sides. Groups too wide (everything differs) or too narrow (the odd one falls out of its group and is not seen: say which blocks nearly fit). Time on 750 blocks.
+  - *Done when:* On two exports on the PC the ten first differences are judged by hand and the useful share is written here; made-up blocks in the tests with one planted difference of each kind; under a minute for the largest export.
+  - *Not in it:* Correcting anything.
+
+- [ ] **48. GRAPH: change one step or transition** `changes projects` (from the README's plan; reviewer, 2026-12-30)
+  - *What it gives:* "Add the sensor to the transition after step 7" without a new block, as it works for networks today.
+  - *Today:* `tia_edit_networks` changes LAD, FBD and STL. A GRAPH block has to go through the full XML.
+  - *What to build:* First look (own scratch project, V20 and V21): what of a GRAPH block comes back unchanged after export and import: step numbers, comments, languages, supervision, view. Write it down here. Then change the conditions of one existing transition, or interlock, supervision, actions and name of one existing step; everything else in the block byte for byte as before. With backup, review and compile, like networks.
+    Adding or removing steps and branches only if the first look shows that it is safe; otherwise a later item.
+  - *What can go wrong:* Import can renumber steps or change the instance DB's structure, so the sequence starts anew after a download: say so in the review whenever the interface changes. The version of the GRAPH block; know-how protection; several languages; fail-safe programs hold no GRAPH, but a block that a safety block reads from does matter: name it.
+  - *Done when:* On scratch copies in V20 and V21 one transition and one step changed, the rest of the export identical, compiled without errors, backup restored; tests for each refusal. Never saved, never in one of the owner's originals.
+  - *Not in it:* Drawing a new sequence, downloading.
 
 ## Openness allow-list log
 
