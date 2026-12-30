@@ -31,6 +31,7 @@ using Siemens.Engineering.SW;
 // HwProbe <pid> hwcompile V20|V21 <station, | for a space>   for item 26: compiles the hardware of one station in a _Test project and shows what the compiler says. Never saves.
 // HwProbe <pid> iosystem V20|V21   for item 26, step 3: in an empty ZZ_ project, a device into an IO system, out, to another controller, and what comes back. Never saves. With "keep" it only sets up two controllers with
 //                 an IO system of the same name and three devices, and leaves them there, unsaved, to try tia_set_io_system on.
+//                 "signals" is the same for item 44: one device at each controller, both with the same addresses, tags there on both PLCs, and cables between the devices.
 // HwProbe <pid> portset V20|V21   for item 26, step 4: in an empty ZZ_ project, every value of every port setting and the partner port; what else changes, what comes back. Never saves.
 // HwProbe <pid> names V20|V21   for item 26, step 2: in an empty ZZ_ scratch project, writes PROFINET names, IP addresses and masks (good, taken and wrong ones) to stations of
 //                 its own, alone, in a subnet and in an IO system; says what else changed and whether writing the old value back brings everything back. Never saves.
@@ -66,9 +67,9 @@ static class Program
             try { return UndoProbe.CompileStation(any, args[2], args[3].Replace("|", " ")); }
             catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
         }
-        if ((args.Length == 3 || args.Length == 4 && args[3] == "keep") && args[1] == "iosystem" && int.TryParse(args[0], out var bare))
+        if ((args.Length == 3 || args.Length == 4 && (args[3] == "keep" || args[3] == "signals")) && args[1] == "iosystem" && int.TryParse(args[0], out var bare))
         {
-            try { return NamesProbe.RunIoSystem(bare, args[2], args.Length == 4); }
+            try { return NamesProbe.RunIoSystem(bare, args[2], args.Length == 4 ? args[3] : null); }
             catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
         }
         if (args.Length == 3 && args[1] == "portset" && int.TryParse(args[0], out var plain))

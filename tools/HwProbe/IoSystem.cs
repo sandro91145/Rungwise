@@ -7,7 +7,7 @@ using System.Linq;
 /// <summary>HwProbe &lt;pid&gt; iosystem V20|V21, see Program.cs: putting a device into an IO system, taking it out, moving it to another controller, and what comes back (backlog item 26, step 3).</summary>
 static partial class NamesProbe
 {
-    public static int RunIoSystem(int pid, string version, bool keep)
+    public static int RunIoSystem(int pid, string version, string keep)
     {
         UndoProbe.Load(version);
         dynamic process = ((IEnumerable)UndoProbe.ApiType("Siemens.Engineering.TiaPortal").GetMethod("GetProcesses", Type.EmptyTypes).Invoke(null, null)).Cast<object>().FirstOrDefault(p => ((dynamic)p).Id == pid)
@@ -18,7 +18,7 @@ static partial class NamesProbe
             string path = project.Path.FullName;
             if (path.IndexOf("_Test", StringComparison.OrdinalIgnoreCase) < 0 || !Path.GetFileName(path).StartsWith("ZZ_", StringComparison.Ordinal) || project.Devices.Count > 0 || project.Subnets.Count > 0)
                 throw new InvalidOperationException("Refused: only an empty ZZ_ project whose path contains _Test.");
-            if (keep) { Keep(); return 0; }
+            if (keep != null) { Keep(); if (keep == "signals") Signals(); return 0; }
             var subnets = new List<dynamic>();
             try
             {
@@ -133,6 +133,47 @@ static partial class NamesProbe
         own.SetAttribute("PnWatchdogFactor", 5);
         foreach (var line in State().OrderBy(s => s.Key, StringComparer.Ordinal)) if (line.Key.StartsWith("ZZ_Et", StringComparison.Ordinal)) Console.WriteLine(line.Key + " = " + line.Value);
         Console.WriteLine("left there: " + project.Devices.Count + " devices, " + project.Subnets.Count + " subnets, not saved");
+    }
+
+    /// <summary>For the window with the tags behind a port (item 44): ZZ_Et_2 has ZZ_Et_1 (first PLC) at its first port and ZZ_Et_3 (second PLC) at its second, both with %I100 and %Q100.</summary>
+    static void Signals()
+    {
+        dynamic Node(int i) => nodes.First(n => n.name.StartsWith((string)made[i].Name + "/", StringComparison.Ordinal)).node;
+        dynamic system = First(Interfaces(made[1]), "IoControllers").IoSystem;
+        Node(4).SetAttribute("Address", "10.1.1.2");
+        Node(4).ConnectToSubnet(Node(1).ConnectedSubnet);
+        First(Interfaces(made[4]), "IoConnectors").ConnectToIoSystem(system);
+        foreach (var i in new[] { 2, 4 }) { Start(made[i], "DI", 100); Start(made[i], "DQ", 100); }
+        for (var i = 0; i < 2; i++)
+        {
+            dynamic tags = SoftwareOf(made[i].DeviceItems).TagTableGroup.TagTables.Create("ZZ_Io").Tags;
+            string of = made[i].Name;
+            tags.Create(of + "_Bit", "Bool", "%I100.3");
+            tags.Create(of + "_Byte", "Byte", "%IB100");
+            tags.Create(of + "_Out", "Bool", "%Q100.0");
+            tags.Create(of + "_Elsewhere", "Bool", "%I50.0");
+        }
+        foreach (var i in new[] { 2, 3, 4 }) PortsOf(made[i].DeviceItems, (string)made[i].Name);
+        Console.WriteLine(string.Join(", ", ports.Select(p => p.name)));
+        dynamic P(string device, int nth) => ports.Where(p => p.name.StartsWith(device + "/", StringComparison.Ordinal)).ElementAt(nth).port;
+        P("ZZ_Et_2", 0).ConnectToPort(P("ZZ_Et_1", 0));
+        P("ZZ_Et_2", 1).ConnectToPort(P("ZZ_Et_3", 0));
+        Console.WriteLine("tags and cables are there, not saved");
+    }
+
+    static dynamic SoftwareOf(dynamic items)
+    {
+        var type = UndoProbe.ApiType("Siemens.Engineering.HW.Features.SoftwareContainer");
+        foreach (object item in (IEnumerable)items)
+        {
+            var get = new[] { item.GetType() }.Concat(item.GetType().GetInterfaces()).SelectMany(t => t.GetMethods()).First(m => m.Name == "GetService" && m.IsGenericMethodDefinition && m.GetParameters().Length == 0);
+            dynamic container = get.MakeGenericMethod(type).Invoke(item, null);
+            object software = container == null ? null : container.Software;
+            if (software != null) return software;
+            software = SoftwareOf(((dynamic)item).DeviceItems);
+            if (software != null) return software;
+        }
+        return null;
     }
 
     static void Do(string what, Action act)
