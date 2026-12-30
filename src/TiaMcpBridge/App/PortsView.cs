@@ -369,7 +369,49 @@ namespace TiaMcpBridge.App
         void Name4Readers()
         {
             AccessibleName = layout == null ? message : layout.Shape.Words + " " + layout.Device.Name + (selected == null ? "" : ". " + selected.InWords) + ". " + Says;
-            if (IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.NameChange, -1);      // so that a screen reader says each port
+            if (!IsHandleCreated) return;
+            AccessibilityNotifyClients(AccessibleEvents.NameChange, -1);
+            var at = layout == null || selected == null ? -1 : layout.Ports.FindIndex(p => p.port == selected);
+            if (at >= 0 && Focused) AccessibilityNotifyClients(AccessibleEvents.Focus, at);      // so that a screen reader says each port
+        }
+
+        protected override AccessibleObject CreateAccessibilityInstance() => new Drawing(this);
+
+        /// <summary>For a screen reader: the drawing, with every port in it as a button.</summary>
+        sealed class Drawing : ControlAccessibleObject
+        {
+            readonly DeviceCanvas canvas;
+            public Drawing(DeviceCanvas canvas) : base(canvas) { this.canvas = canvas; }
+            int Count => canvas.layout?.Ports.Count ?? 0;
+            public override int GetChildCount() => Count;
+            public override AccessibleObject GetChild(int index) => index >= 0 && index < Count ? new OnePort(this, canvas, canvas.layout.Ports[index].port) : null;
+            AccessibleObject Chosen => canvas.selected == null ? null : new OnePort(this, canvas, canvas.selected);
+            public override AccessibleObject GetSelected() => Chosen;
+            public override AccessibleObject GetFocused() => canvas.Focused ? Chosen ?? this : null;
+            public override AccessibleObject HitTest(int x, int y) => canvas.PortAt(canvas.PointToClient(new Point(x, y))) is PortPicture port ? new OnePort(this, canvas, port) : base.HitTest(x, y);
+        }
+
+        sealed class OnePort : AccessibleObject
+        {
+            readonly AccessibleObject parent;
+            readonly DeviceCanvas canvas;
+            readonly PortPicture port;
+            public OnePort(AccessibleObject parent, DeviceCanvas canvas, PortPicture port) { this.parent = parent; this.canvas = canvas; this.port = port; }
+            public override string Name => port.InWords;
+            public override AccessibleRole Role => AccessibleRole.PushButton;
+            public override AccessibleObject Parent => parent;
+            public override string DefaultAction => "Press";
+            public override void DoDefaultAction() => canvas.PortPicked?.Invoke(port);
+            public override AccessibleStates State => AccessibleStates.Focusable | AccessibleStates.Selectable | (canvas.selected != port ? 0 : AccessibleStates.Selected | (canvas.Focused ? AccessibleStates.Focused : 0));
+            public override Rectangle Bounds
+            {
+                get
+                {
+                    if (canvas.layout == null || !canvas.layout.Ports.Any(p => p.port == port)) return Rectangle.Empty;       // another device by now
+                    var box = canvas.layout.Ports.First(p => p.port == port).box;
+                    return canvas.RectangleToScreen(new Rectangle((int)(box.X * canvas.zoom) + canvas.AutoScrollPosition.X, (int)(box.Y * canvas.zoom) + canvas.AutoScrollPosition.Y, (int)(box.W * canvas.zoom), (int)(box.H * canvas.zoom)));
+                }
+            }
         }
 
         /// <summary>As big as there is room for, up to 100 % of this screen; below 60 % the labels could not be read, so then it scrolls.</summary>

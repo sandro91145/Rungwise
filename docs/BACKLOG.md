@@ -1245,6 +1245,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-30 03:43 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 4b7af7d (v0.15.0-rc.3-109-g4b7af7d)
 - 2026-12-30 03:55 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 984f846 (v0.15.0-rc.3-111-g984f846)
 - 2026-12-30 03:55 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 984f846 (v0.15.0-rc.3-111-g984f846)
+- 2026-12-30 04:14 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit b66fa1c (v0.15.0-rc.3-114-gb66fa1c)
 
 ## Questions for the reviewer
 

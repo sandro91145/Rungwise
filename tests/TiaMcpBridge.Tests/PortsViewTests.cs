@@ -375,6 +375,32 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_screen_reader_finds_every_port_and_every_part_of_the_card_with_name_and_role()
+        {
+            OnUi((form, view, plant) =>
+            {
+                plant.Answer();
+                view.Pick(1, null);
+                var drawing = view.Canvas.AccessibilityObject;
+                var ports = Enumerable.Range(0, drawing.GetChildCount()).Select(i => drawing.GetChild(i)!).ToList();
+                Assert.Equal(plant.Devices[1].Ports.Select(p => p.InWords).OrderBy(n => n), ports.Select(p => p.Name!).OrderBy(n => n));
+                Assert.All(ports, p => Assert.Equal(AccessibleRole.PushButton, p.Role));
+                Assert.Equal("Port P4, connected to Drive_1, P1 (Port_1), off, worth a look", drawing.GetSelected()!.Name);
+                var second = ports.Single(p => p.Name!.StartsWith("Port P2,"));
+                var middle = new Point(second.Bounds.X + second.Bounds.Width / 2, second.Bounds.Y + second.Bounds.Height / 2);
+                Assert.Equal(second.Name, drawing.HitTest(middle.X, middle.Y)!.Name);
+                second.DoDefaultAction();
+                Assert.Same(plant.Port("Switch_1", 2), view.Canvas.Selected);
+                Assert.Equal("Port P2 of Switch_1", view.Card.AccessibilityObject.Name);
+                Assert.Equal("Devices", view.Devices.AccessibilityObject.Name);
+                var on = view.Card.Part("Port")!.AccessibilityObject;
+                Assert.Equal(("Port: On", AccessibleRole.CheckButton, true), (on.Name, on.Role, (on.State & AccessibleStates.Checked) != 0));
+                foreach (var (part, name) in new[] { ("Connected to", "Connected to: IO_1, P1 (Port_1). Go to the partner"), ("Partner", "Remove the partner"), ("Speed and duplex", "Speed and duplex: Automatic"), ("More", "2 more settings, hidden"), ("Close", "Close the card (Esc)") })
+                    Assert.Equal((name, AccessibleRole.PushButton), (view.Card.Part(part)!.AccessibilityObject.Name, view.Card.Part(part)!.AccessibilityObject.Role));
+            });
+        }
+
+        [Fact]
         public void Connected_to_goes_to_the_port_at_the_other_end_also_when_that_device_is_not_read_yet()
         {
             OnUi((form, view, plant) =>
