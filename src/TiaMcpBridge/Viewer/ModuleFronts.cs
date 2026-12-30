@@ -27,6 +27,10 @@ namespace TiaMcpBridge.Viewer
         /// <summary>For the port of an IO-Link master: the sub-slot it is in the project. It has no pins here: its bytes belong to the device plugged in.</summary>
         public string SubSlot;
         public Box Box, Socket;
+        /// <summary>'Q' or 'I' on a module that has both; else the area of the module.</summary>
+        public char? Area;
+        /// <summary>A terminal for one wire, not a round socket: its pin is the number of the terminal.</summary>
+        public bool Terminal;
     }
 
     /// <summary>
@@ -41,13 +45,15 @@ namespace TiaMcpBridge.Viewer
         public char Area;
         /// <summary>The module has exactly this many bytes of that area, or the channels get no address.</summary>
         public int Bytes;
+        /// <summary>For a module with inputs and outputs: how many bytes of outputs, beside those inputs.</summary>
+        public int OutBytes;
         public float Width, Height;
         public List<SocketSpot> Spots;
         public List<Mark> Marks = new List<Mark>();
         /// <summary>For a module without sockets of its own: where its inputs and outputs are pressed as a whole, on a place that is blank on the device.</summary>
         public Box? Whole;
 
-        public static readonly List<ModuleFront> All = new List<ModuleFront> { Cpx16(), CpxLink(), Breaker(4), Breaker(2) };
+        public static readonly List<ModuleFront> All = new List<ModuleFront> { Cpx16(), CpxLink(), Breaker(4), Breaker(2), PowerF() };
 
         public static ModuleFront For(string type) => type == null ? null : All.FirstOrDefault(f => f.Type.IsMatch(type));
 
@@ -119,8 +125,45 @@ namespace TiaMcpBridge.Viewer
             return front;
         }
 
+        /// <summary>
+        /// Siemens F-PM-E 24VDC/8A PPM ST, 20 x 72 mm: a fail-safe power module without sockets; its wires are on the BaseUnit C0 below it, odd terminals left, even ones right.
+        /// The order of the terminals is the manual's, their size and distance are not: the manual has no figure of the BaseUnit.
+        /// </summary>
+        static ModuleFront PowerF()
+        {
+            const float first = 73.6f, row = 5.8f;
+            Box At(int terminal) => new Box(terminal % 2 == 1 ? .6f : 10.2f, first + (terminal - 1) / 2 * row, 9.2f, row - .3f);
+            SocketSpot Wire(int terminal, string printed, char area, int bit) =>
+                new SocketSpot { Printed = printed, Terminal = true, Area = area, Pins = new[] { (terminal.ToString(), bit) }, Box = At(terminal), Socket = At(terminal) };
+            var front = new ModuleFront
+            {
+                Type = new Regex(@"^OrderNumber:6ES7 ?136-6PA00-0BC0(/|$)", RegexOptions.IgnoreCase), Words = "F-PM-E 24VDC/8A PPM ST", Area = 'I', Bytes = 7, OutBytes = 5, Width = 20, Height = 117,
+                Source = "Siemens, manual Power Module F-PM-E 24VDC/8A PPM ST, 07/2013, A5E03857933-01, pages 13 (terminals), 36 (addresses), 65 (figure 6-1, front and lamps) and 80 (size), at a distributor (adegis.com); 2026-12-30",
+                Spots = new List<SocketSpot> { Wire(1, "DI0", 'I', 0), Wire(2, "DI1", 'I', 1), Wire(5, "DQ0", 'Q', 0) },
+                Marks = new List<Mark>
+                {
+                    Mark.Led(1.6f, 12, "DIAG", true), Mark.Panel(4.2f, 20.7f, 12.4f, 28), Mark.Led(1.6f, 65.2f, "PWR", true), Mark.Line(0, 72, 20, 72),
+                    Mark.Led(1.6f, 53, "", true), Mark.Led(1.6f, 55.8f, "", true), Mark.Led(5.4f, 53, "", true), Mark.Led(5.4f, 55.8f, "", true), Mark.Led(1.6f, 58.8f, "", true), Mark.Led(1.6f, 61.6f, "", true),
+                },
+            };
+            foreach (var (terminal, text) in new[] { (3, "VS0"), (4, "VS1"), (6, "M0"), (7, "AUX"), (8, "AUX"), (9, "L+"), (10, "M"), (11, "L+"), (12, "M") })
+            {
+                var box = At(terminal);
+                front.Marks.Add(Mark.Label(box.X, box.Y, box.W, box.H, text));
+            }
+            return front;
+        }
+
+        internal char AreaOf(SocketSpot spot) => spot?.Area ?? Area;
+
         /// <summary>The address of a bit of the module, or null when the module does not have the bytes this front stands for.</summary>
-        internal string AddressOf(int bit, List<(char area, int start, int bytes)> ranges) =>
-            ranges.Count == 1 && ranges[0].area == Area && ranges[0].bytes == Bytes ? "%" + Area + (ranges[0].start + bit / 8) + "." + bit % 8 : null;
+        internal string AddressOf(SocketSpot spot, int bit, List<(char area, int start, int bytes)> ranges)
+        {
+            var own = ranges.Where(r => r.area == Area).ToList();
+            var others = ranges.Where(r => r.area != Area).ToList();
+            if (own.Count != 1 || own[0].bytes != Bytes || (OutBytes == 0 ? others.Count > 0 : others.Count != 1 || others[0].area != 'Q' || others[0].bytes != OutBytes)) return null;
+            var area = AreaOf(spot);
+            return "%" + area + ((area == Area ? own : others)[0].start + bit / 8) + "." + bit % 8;
+        }
     }
 }

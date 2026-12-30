@@ -73,7 +73,7 @@ namespace TiaMcpBridge.Viewer
         public bool PartnerCanChange;
 
         /// <summary>For a screen reader and the tip: everything the picture says, in words.</summary>
-        public string InWords => IsModule ? "I/O module in " + Title + ", " + string.Join(", ", Channels.Select(c => c.Address)) + (On?.Front?.Whole != null ? ", a module without sockets" : ", its sockets are not known here") : IsSocket ? "Socket " + Label + " of slot " + On?.Slot + ", " + string.Join(", ", Channels.Select(c => "pin " + c.Pin + " " + (c.Address ?? "address not known"))) : IoLink ? "Port " + Label + ", set to " + SetTo : "Port " + Label + (Partner == null ? ", free" : ", connected to " + Partner) + (Off ? ", off" : "") + (Check ? ", worth a look" : "");
+        public string InWords => IsModule ? "I/O module in " + Title + ", " + string.Join(", ", Channels.Select(c => c.Address)) + (On?.Front?.Whole != null ? ", a module without sockets" : ", its sockets are not known here") : IsSocket ? (Spot?.Terminal == true ? "Terminal " : "Socket ") + Label + " of slot " + On?.Slot + ", " + string.Join(", ", Channels.Select(c => (Spot?.Terminal == true ? "terminal " : "pin ") + c.Pin + " " + (c.Address ?? "address not known"))) : IoLink ? "Port " + Label + ", set to " + SetTo : "Port " + Label + (Partner == null ? ", free" : ", connected to " + Partner) + (Off ? ", off" : "") + (Check ? ", worth a look" : "");
     }
 
     internal sealed class PortChoice

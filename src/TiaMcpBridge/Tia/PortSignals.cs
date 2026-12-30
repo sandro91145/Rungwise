@@ -102,7 +102,7 @@ namespace TiaMcpBridge.Tia
                 if (!(ModuleFront.For(Late.Str(module.Item, "TypeIdentifier")) is ModuleFront front) || front.Spots.All(s => s.Pins.Length == 0)) continue;
                 ranges.AddRange(RangesOf(session, module.Slot, module.Parts, module.IsFailSafe));
                 var own = Hardware.Ranges(module);
-                channels.AddRange(front.Spots.SelectMany(s => s.Pins).Select(p => front.AddressOf(p.bit, own)).Where(a => a != null));
+                channels.AddRange(front.Spots.SelectMany(s => s.Pins.Select(p => front.AddressOf(s, p.bit, own))).Where(a => a != null));
             }
             var rows = RowsOf(session, ranges);
             var on = channels.Distinct().ToDictionary(c => c, c => Signals.OnBits(rows, new List<string> { c }).Where(r => r.Plc != null).ToList());

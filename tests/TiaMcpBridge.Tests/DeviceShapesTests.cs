@@ -179,7 +179,9 @@ namespace TiaMcpBridge.Tests
             {
                 Assert.False(string.IsNullOrEmpty(front.Source));
                 Assert.All(front.Spots, s => Assert.NotEqual(s.SubSlot == null, s.Pins.Length == 0));               // a channel or an IO-Link port
-                Assert.Equal(Enumerable.Range(0, front.Bytes * 8), front.Spots.SelectMany(s => s.Pins).Select(p => p.bit).OrderBy(b => b));
+                var bits = front.Spots.SelectMany(s => s.Pins.Select(p => (front.AreaOf(s), p.bit))).ToList();
+                Assert.Equal(bits.Count, bits.Distinct().Count());
+                if (front.Spots.All(s => !s.Terminal)) Assert.Equal(Enumerable.Range(0, front.Bytes * 8), bits.Select(b => b.bit).OrderBy(b => b));     // a fail-safe module has bytes of its own beside the channels
                 var plate = new Box(0, 0, front.Width, front.Height);
                 Assert.All(front.Spots, s => Assert.True(s.Box.Inside(plate) && s.Socket.Inside(s.Box), s.Printed));
                 Assert.All(front.Marks, m => Assert.True(m.Box.Inside(plate) && !front.Spots.Any(s => s.Box.Overlaps(m.Box))));
@@ -739,7 +741,7 @@ namespace TiaMcpBridge.Tests
                 }
         }
 
-        static System.Drawing.Bitmap Draw(DeviceLayout layout, TiaMcpBridge.App.Palette palette, float scale, PortPicture? selected)
+        internal static System.Drawing.Bitmap Draw(DeviceLayout layout, TiaMcpBridge.App.Palette palette, float scale, PortPicture? selected)
         {
             var bitmap = new System.Drawing.Bitmap((int)Math.Ceiling(layout.Width * scale), (int)Math.Ceiling(layout.Height * scale));
             using (var g = System.Drawing.Graphics.FromImage(bitmap))

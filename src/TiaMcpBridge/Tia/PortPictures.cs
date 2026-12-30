@@ -83,7 +83,7 @@ namespace TiaMcpBridge.Tia
             var picture = new PortPicture
             {
                 Key = SocketKey + module.Slot + " " + spot.Printed, Label = spot.Printed, Title = "slot " + module.Slot + ", " + module.Name, On = module, Spot = spot,
-                Channels = spot.Pins.Select(p => new ChannelPicture { Pin = p.pin, Address = module.Front.AddressOf(p.bit, ranges) }).ToList(),
+                Channels = spot.Pins.Select(p => new ChannelPicture { Pin = p.pin, Address = module.Front.AddressOf(spot, p.bit, ranges) }).ToList(),
             };
             picture.Addresses = picture.Channels.Count(c => c.Address != null);
             picture.Settings.Add(("Module", module.Front.Words));
@@ -95,7 +95,7 @@ namespace TiaMcpBridge.Tia
         {
             foreach (var module in Hardware.ModulesOf(device).Where(m => !m.IsRack))
                 if (ModuleFront.For(Late.Str(module.Item, "TypeIdentifier")) is ModuleFront front && front.Spots.Find(s => s.Pins.Length > 0 && SocketKey + module.Slot + " " + s.Printed == key) is SocketSpot spot)
-                    return (module, spot.Pins.Select(p => front.AddressOf(p.bit, Hardware.Ranges(module))).Where(a => a != null).ToList());
+                    return (module, spot.Pins.Select(p => front.AddressOf(spot, p.bit, Hardware.Ranges(module))).Where(a => a != null).ToList());
             return null;
         }
 

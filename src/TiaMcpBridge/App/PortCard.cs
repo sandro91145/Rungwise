@@ -58,10 +58,10 @@ namespace TiaMcpBridge.App
             foreach (var c in Controls.Cast<Control>().ToList()) { Controls.Remove(c); c.Dispose(); }
             lines.Clear();
             more = null;
-            AccessibleName = (port.IsModule ? "I/O module, " : port.IsSocket ? "Socket " : "Port ") + port.Label + " of " + device;
+            AccessibleName = (port.IsModule ? "I/O module, " : port.Spot?.Terminal == true ? "Terminal " : port.IsSocket ? "Socket " : "Port ") + port.Label + " of " + device;
 
             title = Words(port.IsModule ? "Slot " + port.On.Slot : port.Label, p => p.Text, Theme.Semibold(13f));
-            pill = Words(port.IsModule ? "I/O module" : port.IsSocket ? (port.On.Front.Area == 'I' ? "Inputs" : "Outputs") : port.Off ? "Off" : port.IoLink ? "IO-Link port" : port.Partner != null ? "Connected" : "Free", p => !port.Off && (port.IoLink || port.Partner != null) ? p.Success : p.Muted, Theme.Semibold(8.5f));
+            pill = Words(port.IsModule ? "I/O module" : port.IsSocket ? (port.On.Front.AreaOf(port.Spot) == 'I' ? "Inputs" : "Outputs") : port.Off ? "Off" : port.IoLink ? "IO-Link port" : port.Partner != null ? "Connected" : "Free", p => !port.Off && (port.IoLink || port.Partner != null) ? p.Success : p.Muted, Theme.Semibold(8.5f));
             where = Words(device + ", " + port.Title, p => p.Muted, Theme.Font(8.5f));
             if (port.Checks.Count > 0)
             {
@@ -72,7 +72,7 @@ namespace TiaMcpBridge.App
             }
 
             foreach (var channel in port.Channels ?? new List<ChannelPicture>())
-                lines.Add(new Line { Left = Words(port.IsModule ? channel.Pin : "Pin " + channel.Pin, p => p.Muted, Theme.Font(9f)), Right = Words(channel.Address ?? NotThere, p => channel.Address == null ? p.Muted : p.Text, Theme.Semibold(9f)),
+                lines.Add(new Line { Left = Words(port.IsModule ? channel.Pin : (port.Spot?.Terminal == true ? "Terminal " : "Pin ") + channel.Pin, p => p.Muted, Theme.Font(9f)), Right = Words(channel.Address ?? NotThere, p => channel.Address == null ? p.Muted : p.Text, Theme.Semibold(9f)),
                                      Below = tagOf == null || port.IsModule ? null : Words(tagOf(channel), p => p.Text, Theme.Font(9f)) });
 
             if (port.IsModule) lines.Add(new Line { Left = Words(port.On?.Front?.Whole != null ? "This module has no sockets for sensors: the addresses are those of the whole module." : "Where its sockets are and which channel each has is not known here.", p => p.Muted, Theme.Font(8.5f)), Whole = true, Gap = 4 });

@@ -475,6 +475,39 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(picture.Ports.Count, layout.Ports.Count);
         }
 
+        [Theory]
+        [InlineData(56, 40, "%I200.0", "%I200.1", "%Q300.0")]
+        [InlineData(48, 40, null, null, null)]                    // not the bytes of the manual: no address is shown
+        [InlineData(56, 0, null, null, null)]
+        public void The_terminals_of_the_fail_safe_power_module_have_the_addresses_of_its_manual(int inputs, int outputs, string? di0, string? di1, string? dq0)
+        {
+            var device = IoStation("Station_P", "192.168.0.40", 40);
+            var plug = device.Add(Item("Adapter_1", "OrderNumber:6ES7 193-6AR00-0AA0/V0.0", 127).With("TypeName", "BusAdapter"));
+            foreach (var n in new[] { 1, 2 })
+            {
+                var item = plug.Add(Item("Port_" + n, null!, n, builtIn: true).With("Label", "P" + n + "R"));
+                item.Port = new NetworkPort(item);
+            }
+            var power = device.Add(Item("F-PM-E_1", "OrderNumber:6ES7 136-6PA00-0BC0/V2.0", 1).With("TypeName", "F-PM-E 24VDC/8A PPM ST"));
+            var part = Item("F-PM-E_1", null!, 1, builtIn: true).With("Failsafe_FDestinationAddress", 101).At("Input", 200, inputs);
+            power.Add(outputs == 0 ? part : part.At("Output", 300, outputs));
+            var picture = PortPictures.Read(device);
+            var wires = picture.Ports.Where(p => p.On?.Slot == "1").ToList();
+            Assert.Equal(new[] { ("DI0", "1", di0), ("DI1", "2", di1), ("DQ0", "5", dq0) }, wires.Select(p => (p.Label, p.Channels.Single().Pin, (string?)p.Channels.Single().Address)));
+            Assert.StartsWith("Terminal DI0 of slot 1, terminal 1 ", wires[0].InWords);
+            Assert.Equal(dq0 == null ? new string[0] : new[] { dq0 }, PortPictures.SocketAt(device, wires[2].Key)!.Value.addresses);
+            var layout = TiaMcpBridge.Viewer.DeviceLayout.Of(picture);
+            Assert.True(layout.ShowsFront(wires[0].On));
+            TiaMcpBridge.Viewer.Box At(int i) => layout.Ports.Single(p => p.port == wires[i]).box;
+            Assert.True(At(0).Right <= At(1).X && At(0).Y == At(1).Y && At(2).X == At(0).X && At(2).Y > At(0).Bottom);
+#if NETFRAMEWORK
+            var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+            foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                using (var chosen = DeviceShapesTests.Draw(layout, palette, 1.4f, wires[1]))
+                    if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "fpme" + (palette.Dark ? "-dark" : "") + ".png"));
+#endif
+        }
+
         [Fact]
         public void A_partner_whose_station_name_has_a_slash_is_named_in_full()
         {
