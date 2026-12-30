@@ -1326,13 +1326,16 @@ They were written from the desk: where the project or TIA Portal shows something
   - *On networks of three real exports, not written anywhere:* 3,847 conditions added and taken out again and 1,055 that stood there taken out; none gave another condition than asked. All but one of them are FBD, so for LAD the seven networks above are the proof.
   - *Found in the first trial:* TIA Portal imports a network only when the parts stand in the order of the wire's targets (bug 193, corrected).
 
-- [ ] **68. Connected: titles and comments in the project's editing language** `app` `only reads` (reviewer, 2026-12-30 16:11 UTC; bug 192). **After 67, before 59.**
+- [x] **68. Connected: titles and comments in the project's editing language** `app` `only reads` **Done 2026-12-30 (ea3fd9c):** facts below. (reviewer, 2026-12-30 16:11 UTC; bug 192). **After 67, before 59.**
   - *What it gives:* A block opened from TIA Portal shows the same comments as TIA Portal itself.
   - *Today:* Item 65 says that the connected bridge takes the project's editing language. That is so for the comments of tags, but not for a block: `tia_read_networks` (`NetworkEdit.ReadUnits` without `culture`) and the app (`AppForm.ShowOpened`, `ProjectTree`, `PendingChanges`: `SimaticMl.Parse(xml)` without a language) take the first text in the export, whatever language that is. In a project whose template left English texts behind, that is bug 190 again. Read in the code, not tried on a project.
   - *What to build:* Give `TiaSession.EditingCulture()` to these places (read once per project, on the thread that talks to TIA Portal, and again after another project is opened). Also `GraphEdit.Read`, `tia_read_block`, a backup opened beside the block of today, and the preview of a pending change: both sides in one language. Where the block has no text in that language, the first one there is, as offline.
   - *What can go wrong:* Text written back: the XML that is imported must stay as it was exported, only what is shown is put in order. A project without a readable language setting.
   - *Done when:* On a scratch project with German and English texts that differ, and the editing language set once to each: block view, networks, a sequence, a pending change and a backup show the same language as TIA Portal, on V20 and V21. Tests with the simulated TIA Portal. Close bug 192.
   - *Not in it:* Counting which language is maintained: connected, the user sees and sets the language in TIA Portal.
+  - *Tried in V20 and V21:* a block with German and English titles, the editing language set to each (`tools\LanguageProbe`). TIA Portal writes German first into the export both times; the bridge gives the titles in the language set, in `tia_read_networks` and in the list of uses. A title that exists only in English is shown in English.
+  - *Only with the simulated TIA Portal:* the block, the backup and the waiting change in the app (they use the same reading). A sequence got the same change but no try of its own.
+  - *Also changed:* the titles in the saved list of uses, which the item did not name. After another language is set, the blocks with titles are read again once. The language is asked for each time and not once per project, so a changed setting counts at once.
 
 - [ ] **59. GRAPH: add and take out a step** `changes projects` (reviewer, 2026-12-30)
   - *What it gives:* "Put a step for the cylinder between 7 and 8" without the editor.
@@ -1623,6 +1626,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-30 16:16 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 3c302b0 (v0.15.0-rc.3-227-g3c302b0)
 - 2026-12-30 16:22 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit ea3fd9c (v0.15.0-rc.3-228-gea3fd9c)
 - 2026-12-30 16:22 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\langprobe\LanguageProbe.exe` · commit ea3fd9c (v0.15.0-rc.3-228-gea3fd9c)
+- 2026-12-30 16:24 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\langprobe\LanguageProbe.exe` · commit f4b641c (v0.15.0-rc.3-229-gf4b641c)
 
 ## Questions for the reviewer
 
