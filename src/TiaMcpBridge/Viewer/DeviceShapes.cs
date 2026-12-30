@@ -397,6 +397,26 @@ namespace TiaMcpBridge.Viewer
             return shape;
         }
 
+        /// <summary>Lenze i950 cabinet, 60 x 250 mm (up to 4 kW; larger ones are wider): the network option at the top of the front, X256 above X257. No document says which of them is port 1.</summary>
+        static DeviceShape I950() => new DeviceShape
+        {
+            Article = "IOFW91ARXX", Words = "servo inverter i950", Kind = DeviceKind.Drive, Scale = 2.4f, Width = 60 * 2.4f, Height = 250 * 2.4f,
+            NotKnown = "Its sockets are X256, the upper one, and X257; which of them is port 1 is not known. The project does not say the power, with which the size differs.",
+            Source = "Lenze, i950 cabinet servo inverter, Project planning manual, 0.37 to 250 kW, pages 17 (overview), 56 and 76 (names of the connectors) and 162 (front view and sizes), https://s3.amazonaws.com/www.motionusa.com/lenze/i950_Cabinet.pdf; 2026-12-30",
+            Spots = new List<PortSpot>
+            {
+                new PortSpot { Port = "P1", Printed = "", Plain = true, Side = 1, Box = new Box(8, 3, 50, 25), Socket = new Box(12, 6, 15, 19) },
+                new PortSpot { Port = "P2", Printed = "", Plain = true, Side = 1, Box = new Box(8, 30, 50, 25), Socket = new Box(12, 33, 15, 19) },
+            },
+            Marks = new List<Mark>
+            {
+                Mark.Line(0, 59, 60, 59), Mark.Line(0, 179, 60, 179), Mark.Line(30, 179, 30, 250),
+                Mark.Label(2, 66, 27, 8, "X236"), Mark.Panel(31, 63, 15, 14), Mark.Label(2, 88, 27, 8, "X237"), Mark.Panel(31, 85, 15, 14), Mark.Label(2, 108, 27, 8, "X1 STO"), Mark.Panel(29, 106, 15, 12),
+                Mark.Label(2, 129, 27, 8, "X3"), Mark.Panel(29, 123, 15, 20), Mark.Label(2, 155, 27, 8, "X16"), Mark.Panel(31, 152, 15, 14),
+                Mark.Label(2, 184, 26, 8, "A"), Mark.Panel(9, 200, 12, 30), Mark.Label(32, 184, 26, 8, "B"), Mark.Panel(39, 200, 12, 30),
+            },
+        };
+
         public static readonly List<DeviceShape> All = new List<DeviceShape>
         {
             new DeviceShape { Kind = DeviceKind.Controller, Words = "Controller", Width = 190, Height = 300, Top = 160, Display = true, PortsPerRow = 2 },
@@ -534,7 +554,7 @@ namespace TiaMcpBridge.Viewer
             Caparoc(),
             Im155(),
             Coupler("X1"), Coupler("X2"),
-            Protec(),
+            Protec(), I950(),
         };
 
         static DeviceShape Block(string article) =>
@@ -649,7 +669,6 @@ namespace TiaMcpBridge.Viewer
         /// <summary>Whether this module is drawn with its real front: not when it is lower than its sockets need to be told apart, or when a socket of it has no known place.</summary>
         public bool ShowsFront(ModulePicture module) => fronts.Contains(module);
         readonly HashSet<ModulePicture> fronts = new HashSet<ModulePicture>();
-        const float FrontScale = 3.19f;
         /// <summary>The place to press on a module whose sockets are not known.</summary>
         internal const float WholeH = 48;
         public float Width, Height;
@@ -697,9 +716,11 @@ namespace TiaMcpBridge.Viewer
             var modules = shape.Closed ? new List<ModulePicture>() : device.Modules.Where(m => m != front).ToList();
             if (shape.Closed && device.Modules.Any(m => m.FailSafe != null))
                 layout.FailSafe = device.Modules.Any(m => m.FailSafe == "F ?") ? "F ?" : device.Modules.All(m => m.FailSafe == "F") ? "F" : "F part";
-            var next = layout.Rail(modules, 0, layout.Head.Right, top, height, BesideHead);
-            var y = top + height + RailGap + (shape.Spots == null ? 0 : 26);
-            var rowHeight = modules.Max(m => (float?)(m.Front == null ? ModuleH : (float)Math.Ceiling(m.Front.Height * FrontScale))) ?? ModuleH;
+            var rowHeight = modules.Max(m => (float?)(m.Front == null ? ModuleH : (float)Math.Ceiling(m.Front.Height * m.Front.Scale))) ?? ModuleH;
+            // terminals beside a head that only has its general shape: the modules are higher than it, or their terminals could not be read
+            var beside = shape.Spots == null && modules.Any(m => m.Front?.Spots.Any(s => s.Terminal) == true) ? Math.Max(height, rowHeight) : height;
+            var next = layout.Rail(modules, 0, layout.Head.Right, top, beside, BesideHead);
+            var y = top + beside + RailGap + (shape.Spots == null ? 0 : 26);
             while (next < modules.Count)
             {
                 layout.Continues.Add(("continues with slot " + modules[next].Slot, new Box(Margin, y - Rise - 19, 300, 17)));
@@ -727,7 +748,7 @@ namespace TiaMcpBridge.Viewer
                 var rows = Math.Max(1, (int)((height - SocketsTop - under + Gap) / (PortH + Gap)));
                 var columns = (sockets.Count + rows - 1) / rows;
                 var whole = sockets.Count == 1 && sockets[0].IsModule;
-                var real = module.Front != null && (sockets.Count > 0 || module.Front.Whole != null) && sockets.All(p => p.Spot != null || p.IsModule && module.Front.Whole != null) && height >= module.Front.Height * FrontScale;
+                var real = module.Front != null && (sockets.Count > 0 || module.Front.Whole != null) && sockets.All(p => p.Spot != null || p.IsModule && module.Front.Whole != null) && height >= module.Front.Height * module.Front.Scale - 1;
                 if (real) fronts.Add(module);
                 var width = real ? module.Front.Width * height / module.Front.Height : sockets.Count == 0 || whole ? ModuleW : SocketsLeft + columns * (PortW + Gap);
                 if (x > left && x + width > left + room) break;

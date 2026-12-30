@@ -53,7 +53,7 @@ namespace TiaMcpBridge.Viewer
         /// <summary>For a module without sockets of its own: where its inputs and outputs are pressed as a whole, on a place that is blank on the device.</summary>
         public Box? Whole;
 
-        public static readonly List<ModuleFront> All = new List<ModuleFront> { Cpx16(), CpxLink(), Breaker(4), Breaker(2), PowerF() };
+        public static readonly List<ModuleFront> All = new List<ModuleFront> { Cpx16(), CpxLink(), Breaker(4), Breaker(2), PowerF(), Digital8(false), Digital8(true) };
 
         public static ModuleFront For(string type) => type == null ? null : All.FirstOrDefault(f => f.Type.IsMatch(type));
 
@@ -126,33 +126,62 @@ namespace TiaMcpBridge.Viewer
         }
 
         /// <summary>
-        /// Siemens F-PM-E 24VDC/8A PPM ST, 20 x 72 mm: a fail-safe power module without sockets; its wires are on the BaseUnit C0 below it, odd terminals left, even ones right.
-        /// The order of the terminals is the manual's, their size and distance are not: the manual has no figure of the BaseUnit.
+        /// Siemens F-PM-E 24VDC/8A PPM ST, 20 x 72 mm, on a BaseUnit C0: a fail-safe power module with two inputs and one output.
         /// </summary>
         static ModuleFront PowerF()
         {
-            const float first = 73.6f, row = 5.8f;
-            Box At(int terminal) => new Box(terminal % 2 == 1 ? .6f : 10.2f, first + (terminal - 1) / 2 * row, 9.2f, row - .3f);
-            SocketSpot Wire(int terminal, string printed, char area, int bit) =>
-                new SocketSpot { Printed = printed, Terminal = true, Area = area, Pins = new[] { (terminal.ToString(), bit) }, Box = At(terminal), Socket = At(terminal) };
+            var front = Wired("6ES7 ?136-6PA00-0BC0", "F-PM-E 24VDC/8A PPM ST", 20, 5.8f,
+                "Siemens, manual Power Module F-PM-E 24VDC/8A PPM ST, 07/2013, A5E03857933-01, pages 13 (terminals), 36 (addresses), 65 (figure 6-1, front and lamps) and 80 (size), at a distributor (adegis.com); 2026-12-30",
+                new[] { (1, "DI0", 'I', 0), (2, "DI1", 'I', 1), (5, "DQ0", 'Q', 0) }, "VS0", "VS1", "M0", "AUX", "AUX", "L+", "M", "L+", "M");
+            front.Area = 'I'; front.Bytes = 7; front.OutBytes = 5;
+            front.Marks.AddRange(new[]
+            {
+                Mark.Led(1.6f, 12, "DIAG", true), Mark.Panel(4.2f, 20.7f, 12.4f, 28), Mark.Led(1.6f, 65.2f, "PWR", true),
+                Mark.Led(1.6f, 53, "", true), Mark.Led(1.6f, 55.8f, "", true), Mark.Led(5.4f, 53, "", true), Mark.Led(5.4f, 55.8f, "", true), Mark.Led(1.6f, 58.8f, "", true), Mark.Led(1.6f, 61.6f, "", true),
+            });
+            return front;
+        }
+
+        /// <summary>
+        /// Siemens DI 8x24VDC HF and DQ 8x24VDC/0.5A HF, 15 x 73 mm, on a BaseUnit A0: channel n on terminal n + 1 and bit n. Only as one module of eight channels without value status:
+        /// any other configuration has other bytes, and then no address is shown. Of the lamps only the eight of the channels are drawn, not the red one beside each.
+        /// </summary>
+        static ModuleFront Digital8(bool outputs)
+        {
+            var area = outputs ? 'Q' : 'I';
+            var front = Wired(outputs ? "6ES7 ?132-6BF00-0CA0" : "6ES7 ?131-6BF00-0CA0", outputs ? "DQ 8x24VDC/0.5A HF" : "DI 8x24VDC HF", 15, 4.7f, outputs
+                ? "Siemens, manual DQ 8x24VDC/0.5A HF, 12/2017, A5E03576680-AE, pages 15 and 16 (terminals), 21 (addresses) and 27 (figure 5-1, front and lamps), https://cache.industry.siemens.com/dl/files/554/66912554/att_882661/v1/et200sp_dq_8x24vdc_0_5a_hf_manual_en-US_en-US.pdf; 2026-12-30"
+                : "Siemens, manual DI 8x24VDC HF, 12/2017, A5E03576305-AE, pages 15 (terminals), 23 (addresses) and 28 (figure 5-1, front and lamps), https://cache.industry.siemens.com/dl/files/542/66912542/att_882645/v1/et200sp_di_8x24vdc_hf_manual_en-US_en-US.pdf; 2026-12-30",
+                Enumerable.Range(0, 8).Select(n => (n + 1, (outputs ? "DQ" : "DI") + n, area, n)).ToArray(), Enumerable.Repeat(outputs ? "M" : "L+", 8).Concat(new[] { "L+", "M" }).ToArray());
+            front.Area = area; front.Bytes = 1;
+            front.Marks.AddRange(new[] { Mark.Led(1.6f, 10.5f, "DIAG", true), Mark.Panel(2, 19.7f, 11, 29.5f), Mark.Led(1.6f, 65.9f, "PWR", true) });
+            for (var n = 0; n < 8; n++) front.Marks.Add(Mark.Led(n % 2 == 0 ? 3 : 7, 52 + n / 2 * 3, "", true));
+            return front;
+        }
+
+        /// <summary>
+        /// A module of the ET 200SP and below it the terminals of its BaseUnit, which has no sockets: odd terminals left, even ones right, from the top down. Those with an address can be pressed, the others in their order only
+        /// have their name. The order is the manual's; size and distance of the terminals are not, the manuals show them only as a diagram.
+        /// </summary>
+        static ModuleFront Wired(string article, string words, float width, float row, string source, (int terminal, string printed, char area, int bit)[] wires, params string[] others)
+        {
+            Box At(int terminal) => new Box(terminal % 2 == 1 ? .6f : width / 2 + .2f, 73.6f + (terminal - 1) / 2 * row, width / 2 - .8f, row - .3f);
             var front = new ModuleFront
             {
-                Type = new Regex(@"^OrderNumber:6ES7 ?136-6PA00-0BC0(/|$)", RegexOptions.IgnoreCase), Words = "F-PM-E 24VDC/8A PPM ST", Area = 'I', Bytes = 7, OutBytes = 5, Width = 20, Height = 117,
-                Source = "Siemens, manual Power Module F-PM-E 24VDC/8A PPM ST, 07/2013, A5E03857933-01, pages 13 (terminals), 36 (addresses), 65 (figure 6-1, front and lamps) and 80 (size), at a distributor (adegis.com); 2026-12-30",
-                Spots = new List<SocketSpot> { Wire(1, "DI0", 'I', 0), Wire(2, "DI1", 'I', 1), Wire(5, "DQ0", 'Q', 0) },
-                Marks = new List<Mark>
-                {
-                    Mark.Led(1.6f, 12, "DIAG", true), Mark.Panel(4.2f, 20.7f, 12.4f, 28), Mark.Led(1.6f, 65.2f, "PWR", true), Mark.Line(0, 72, 20, 72),
-                    Mark.Led(1.6f, 53, "", true), Mark.Led(1.6f, 55.8f, "", true), Mark.Led(5.4f, 53, "", true), Mark.Led(5.4f, 55.8f, "", true), Mark.Led(1.6f, 58.8f, "", true), Mark.Led(1.6f, 61.6f, "", true),
-                },
+                Type = new Regex("^OrderNumber:" + article + "(/|$)", RegexOptions.IgnoreCase), Words = words, Width = width, Height = 117, Source = source, Marks = new List<Mark> { Mark.Line(0, 72.6f, width, 72.6f) },
+                Spots = wires.Select(w => new SocketSpot { Printed = w.printed, Terminal = true, Area = w.area, Pins = new[] { (w.terminal.ToString(), w.bit) }, Box = At(w.terminal), Socket = At(w.terminal) }).ToList(),
             };
-            foreach (var (terminal, text) in new[] { (3, "VS0"), (4, "VS1"), (6, "M0"), (7, "AUX"), (8, "AUX"), (9, "L+"), (10, "M"), (11, "L+"), (12, "M") })
+            var free = Enumerable.Range(1, wires.Length + others.Length).Where(t => wires.All(w => w.terminal != t)).ToList();
+            for (var i = 0; i < others.Length; i++)
             {
-                var box = At(terminal);
-                front.Marks.Add(Mark.Label(box.X, box.Y, box.W, box.H, text));
+                var box = At(free[i]);
+                front.Marks.Add(Mark.Label(box.X, box.Y, box.W, box.H, others[i]));
             }
             return front;
         }
+
+        /// <summary>The smallest scale, in units per millimetre, at which everything on the front can be read: the name in a terminal needs more than a round socket.</summary>
+        internal float Scale => Spots.Any(s => s.Terminal) ? 4.4f : 3.19f;
 
         internal char AreaOf(SocketSpot spot) => spot?.Area ?? Area;
 

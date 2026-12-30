@@ -476,6 +476,36 @@ namespace TiaMcpBridge.Tests
         }
 
         [Theory]
+        [InlineData("6ES7 131-6BF00-0CA0", "Input", 8, "DI", "%I20.")]
+        [InlineData("6ES7 131-6BF00-0CA0", "Input", 8, "DI", "%I20.", "6ES7 193-6AF00-0AA0")]      // a head that only has its general shape
+        [InlineData("6ES7 132-6BF00-0CA0", "Output", 8, "DQ", "%Q20.")]
+        [InlineData("6ES7 131-6BF00-0CA0", "Input", 16, "DI", null)]              // with value status: not the one byte of the plain module
+        public void The_digital_modules_of_the_ET_200SP_have_channel_n_on_terminal_n_plus_1(string article, string io, int bits, string printed, string? start, string adapter = "6ES7 193-6AR00-0AA0")
+        {
+            var device = IoStation("Station_P", "192.168.0.40", 40);
+            var plug = device.Add(Item("Adapter_1", "OrderNumber:" + adapter + "/V0.0", 127).With("TypeName", "BusAdapter"));
+            foreach (var n in new[] { 1, 2 })
+            {
+                var port = plug.Add(Item("Port_" + n, null!, n, builtIn: true).With("Label", "P" + n + "R"));
+                port.Port = new NetworkPort(port);
+            }
+            for (var slot = 11; slot < 31; slot++)                                     // enough for a second row, where the modules are smaller
+                device.Add(Item("Module_" + slot, "OrderNumber:" + article + "/V2.0", slot).With("TypeName", "8x24VDC HF")).Add(Item("Module_" + slot, null!, 1, builtIn: true).At(io, 20, bits));
+            var picture = PortPictures.Read(device);
+            var wires = picture.Ports.Where(p => p.On?.Slot == "11").ToList();
+            Assert.Equal(Enumerable.Range(0, 8).Select(n => (printed + n, (n + 1).ToString(), start == null ? null : start + n)), wires.Select(p => (p.Label, p.Channels.Single().Pin, (string?)p.Channels.Single().Address)));
+            var layout = TiaMcpBridge.Viewer.DeviceLayout.Of(picture);
+            Assert.True(layout.Rails.Count > 1);
+            Assert.All(layout.Ports.Where(p => p.port.Spot?.Terminal == true), p => Assert.True(p.box.W >= 29 && p.box.H >= 18, p.port.Label + " cannot be read"));
+            Assert.All(layout.Modules.Where(m => int.Parse(m.module.Slot) > 10), m => Assert.True(layout.ShowsFront(m.module), m.module.Slot));
+#if NETFRAMEWORK
+            var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+            using (var chosen = DeviceShapesTests.Draw(layout, TiaMcpBridge.App.Theme.Light, 1.4f, wires[1]))
+                if (!string.IsNullOrEmpty(folder) && start != null) chosen.Save(System.IO.Path.Combine(folder, printed + "8" + (layout.Shape.Spots == null ? "-general" : "") + ".png"));
+#endif
+        }
+
+        [Theory]
         [InlineData(56, 40, "%I200.0", "%I200.1", "%Q300.0")]
         [InlineData(48, 40, null, null, null)]                    // not the bytes of the manual: no address is shown
         [InlineData(56, 0, null, null, null)]

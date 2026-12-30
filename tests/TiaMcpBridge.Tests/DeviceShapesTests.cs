@@ -504,6 +504,25 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void The_drive_i950_has_its_two_sockets_above_each_other_and_says_that_port_1_is_not_known()
+        {
+            var device = new DevicePicture { Name = "Drive_1", Article = "IOFW91ARXX", Type = "i950", Kind = DeviceKind.Drive };
+            device.Ports.Add(new PortPicture { Key = "2", Label = "P2R" });
+            device.Ports.Add(new PortPicture { Key = "1", Label = "P1R", Partner = "Switch_1, P3" });
+            var layout = DeviceLayout.Of(device);
+            AllInPlace(layout, device);
+            Assert.True(layout.Ports.Single(p => p.port.Key == "1").box.Bottom <= layout.Ports.Single(p => p.port.Key == "2").box.Y);
+            Assert.Contains("which of them is port 1 is not known", layout.Says);
+            Assert.All(layout.Shape.Marks, m => Assert.True(layout.Ports.All(p => !p.box.Overlaps(layout.OnFront(m.Box))), m.Kind + " " + m.Text + " covers a port"));
+#if NETFRAMEWORK
+            var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+            foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                using (var chosen = Draw(layout, palette, 1.4f, device.Ports[0]))
+                    if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "i950" + (palette.Dark ? "-dark" : "") + ".png"));
+#endif
+        }
+
+        [Fact]
         public void Sockets_that_no_module_carries_are_on_the_front_and_a_drawing_without_a_place_for_them_is_not_used()
         {
             var device = Terminal(5);
