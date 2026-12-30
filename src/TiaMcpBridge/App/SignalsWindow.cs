@@ -53,7 +53,7 @@ namespace TiaMcpBridge.App
             AutoScaleMode = AutoScaleMode.None;      // Theme.ScaleToScreen, once the controls are there
             ShowIcon = ShowInTaskbar = false;
             KeyPreview = true;
-            ClientSize = new Size(900, 560);
+            ClientSize = new Size(980, 580);
             MinimumSize = new Size(560, 380);
 
             head = new Label { Dock = DockStyle.Top, Height = 30, Text = title, Font = Theme.Semibold(12f), UseMnemonic = false, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
@@ -68,7 +68,7 @@ namespace TiaMcpBridge.App
             var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, WrapContents = false };
             bar.Controls.AddRange(new Control[] { search, only, again });
 
-            Rows = List("Addresses", ("Module", 150), ("Address", 90), ("Tag", 190), ("Type", 90), ("Comment", 160), ("Used in", 190));
+            Rows = List("Addresses", ("Module", 150), ("Address", 120), ("Tag", 180), ("Type", 100), ("Comment", 160), ("Used in", 180));
             Rows.SelectedIndexChanged += (s, e) => ShowUses();
             Uses = List("Used in", ("Block", 230), ("Where", 290), ("Access", 90), ("Operand", 240));
             Uses.Activation = ItemActivation.OneClick;
