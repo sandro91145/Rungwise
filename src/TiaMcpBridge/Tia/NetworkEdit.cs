@@ -82,7 +82,7 @@ namespace TiaMcpBridge.Tia
             }
         }
 
-        public static object Read(PlcRef plc, string name, int? from, int? to, bool overview = false, TiaSession session = null)
+        public static object Read(PlcRef plc, string name, int? from, int? to, bool overview = false, TiaSession session = null, string part = null)
         {
             var found = PlcOps.RequireBlockOrType(plc, name);
             if (found.IsType) throw new UserError("'" + name + "' is a PLC data type; it has no networks. Use tia_read_block.");
@@ -91,8 +91,9 @@ namespace TiaMcpBridge.Tia
             var doc = XDocument.Parse(xml);
             var block = BlockElement(doc);
             var language = Language(block);
-            if (string.Equals(language, "GRAPH", StringComparison.OrdinalIgnoreCase))
-                throw new UserError("'" + name + "' is a GRAPH block: its steps and transitions are not networks. Use tia_read_block (format xml).");
+            var graph = GraphEdit.IsGraph(language);
+            if (graph && (from != null || to != null)) throw new UserError("'" + name + "' is a GRAPH block: use part (S7 or T3) instead of from and to.");
+            if (!graph && !string.IsNullOrWhiteSpace(part)) throw new UserError("'" + name + "' is not a GRAPH block: use from and to instead of part.");
             var units = Units(doc);
 
             var result = new Dictionary<string, object>
@@ -102,6 +103,7 @@ namespace TiaMcpBridge.Tia
                 ["language"] = language,
                 ["network_count"] = units.Count,
             };
+            if (graph) result.Remove("network_count");
             if (exportNote != null) result["note"] = exportNote;
             // a hint that offers tia_edit_networks for these only leads to a refusal (seen on V20, 2026-12-14)
             var safety = Safety.ReadNote(plc, found.Item);
@@ -109,7 +111,7 @@ namespace TiaMcpBridge.Tia
             var libraryType = Safety.LibraryTypeOf(found.Item);
             if (libraryType != null) result["library_type"] = libraryType + PlcOps.OnlyThroughType;
             var onlyRead = safety != null || libraryType != null ? "This block is only read: see '" + (safety != null ? "safety" : "library_type") + "'." : null;
-            return ReadUnits(result, xml, doc, name, from, to, overview, onlyRead);
+            return graph ? GraphEdit.Read(result, xml, name, part, onlyRead) : ReadUnits(result, xml, doc, name, from, to, overview, onlyRead);
         }
 
         /// <summary>
@@ -396,7 +398,7 @@ namespace TiaMcpBridge.Tia
         }
 
         public static object EditNetworks(TiaSession session, PlcRef plc, string name, JsonArray editsJson, bool review) =>
-            EditNetworks(session, plc, name, ParseEdits(editsJson), review);
+            GraphEdit.HasPart(editsJson) ? GraphEdit.EditParts(session, plc, name, editsJson, review) : EditNetworks(session, plc, name, ParseEdits(editsJson), review);
 
         /// <summary>
         /// The block's SimaticML: exported from TIA Portal, or (review mode) taken from a pending import that creates or replaces it,
@@ -428,7 +430,7 @@ namespace TiaMcpBridge.Tia
             var xml = BlockXml(plc, name, review, out var found, out var pending, session, n => fromImport = n);
             var language = Language(BlockElement(XDocument.Parse(xml)));
             if (string.Equals(language, "GRAPH", StringComparison.OrdinalIgnoreCase))
-                throw new UserError("'" + name + "' is a GRAPH block; tia_edit_networks changes LAD/FBD/STL networks.");
+                throw new UserError("'" + name + "' is a GRAPH block: give 'part' (S7 or T3) instead of 'network'. Nothing was changed.");
 
             var merged = Merge(xml, edits, out var before, out var after);
             if (alsoChange != null) merged = alsoChange(merged);
@@ -461,7 +463,7 @@ namespace TiaMcpBridge.Tia
         /// What changed, in the words the app's compare shows (reviewer, 2026-12-17: the answer said only "network 8 replaced",
         /// while the compare showed network 8 and 020 → 021). When it cannot be compared, the network is named as before.
         /// </summary>
-        static void AddChanges(Dictionary<string, object> answer, string before, string after)
+        internal static void AddChanges(Dictionary<string, object> answer, string before, string after)
         {
             var lines = Changes(before, after);
             if (lines == null) { answer["changes_note"] = "Open the compare in the app for the details."; return; }

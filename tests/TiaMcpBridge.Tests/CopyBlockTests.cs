@@ -276,7 +276,7 @@ namespace TiaMcpBridge.Tests
             Assert.True(call.error);
             Assert.Contains("step action", call.text);                                  // not "write the call in SCL"
             Assert.True(CallRaw("tia_edit_networks", new JsonObject { ["name"] = "Sequence_A", ["edits"] = new JsonArray(new JsonObject { ["action"] = "delete", ["network"] = 1 }) }).error);
-            Assert.True(CallRaw("tia_read_networks", new JsonObject { ["name"] = "Sequence_A" }).error);
+            Assert.Equal("S1", Call("tia_read_networks", new JsonObject { ["name"] = "Sequence_A" })!["steps"]![0]!["step"]!.GetValue<string>());   // read since item 48
             Assert.True(CallRaw("tia_write_source", new JsonObject { ["source"] = "FUNCTION_BLOCK \"Sequence_A\"\nVERSION : 0.1\nBEGIN\nEND_FUNCTION_BLOCK\n" }).error);
             Assert.Equal("GRAPH", Call("tia_read_block", new JsonObject { ["name"] = "Sequence_A" })!["language"]!.GetValue<string>());
         }

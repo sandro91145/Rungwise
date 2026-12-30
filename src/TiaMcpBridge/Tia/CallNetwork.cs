@@ -260,7 +260,7 @@ namespace TiaMcpBridge.Tia
             if (!language.Equals("LAD", StringComparison.OrdinalIgnoreCase) && !language.Equals("FBD", StringComparison.OrdinalIgnoreCase))
                 throw new UserError("'" + block + "' is a " + language + " block; tia_add_call adds LAD/FBD networks. " +
                                     (language.Equals("GRAPH", StringComparison.OrdinalIgnoreCase)
-                                        ? "In GRAPH a call belongs in a step action, which the bridge does not change: add it in TIA Portal's GRAPH editor."
+                                        ? "In GRAPH a call belongs in a step action, which tia_add_call does not write: change the step with tia_read_networks and tia_edit_networks (part S7), or add it in TIA Portal's GRAPH editor."
                                         : language.IndexOf("STL", StringComparison.OrdinalIgnoreCase) >= 0
                                             ? "In STL add a network with a CALL statement (tia_read_networks, then tia_edit_networks)."
                                             : "In SCL write the call in the source (tia_write_source)."));

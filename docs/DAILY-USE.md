@@ -20,7 +20,7 @@ Use it for the everyday tasks the bridge is for, on your own projects, in V20 an
   "list the blocks in folder W". The first search for references in a project takes about a minute.
 - **New logic:** a new SCL FC or FB with its interface; a new LAD/FBD block with `tia_create_block`, then calls added
   with `tia_add_call`; a DB or a UDT.
-- **Changes to existing blocks:** a network added or changed in a big LAD/FBD block (`tia_edit_networks`), an SCL block
+- **Changes to existing blocks:** a network added or changed in a big LAD/FBD block or a step or transition of a GRAPH block changed (`tia_edit_networks`), an SCL block
   extended or a few of its lines changed (`tia_edit_source`; the rest stays to the letter). Look at the compare in the app before you apply.
 - **Tags:** new tags in a table, an address changed (the table is backed up first), a tag table created. User constants
   too: for a new value the answer names the blocks that use the constant. Comments can be written in several languages at once.

@@ -42,7 +42,7 @@ Rules:
 - Protected projects (user management): tia_open_project shows a 'Log on' window on the user's PC. Never ask for or accept passwords in the chat; tell the user to enter them in that window. Opening the project in TIA Portal and logging on there, then tia_connect, also works.
 - Review mode (switched on by the user): write tools do not change TIA Portal; they answer ""staged"" and the change waits in the app for the user to review and apply. Then do not compile or read back those blocks until tia_pending_changes shows them applied; ask the user to apply them, and fix problems they report.
 - Fail-safe (F) blocks, the blocks of the safety program and tags on fail-safe I/O are read only: every write tool refuses them. Changing them is for a person in TIA Portal.
-- GRAPH blocks: tia_read_block lists their steps and transitions; the bridge does not change their steps, transitions or actions (that is done in TIA Portal's GRAPH editor).
+- GRAPH blocks: tia_read_networks lists the steps and transitions and reads single ones (part 'S7' or 'T3'); tia_edit_networks replaces one. Adding or removing steps, transitions and branches is done in TIA Portal's GRAPH editor.
 - This bridge never downloads to a PLC. Testing on real hardware is the engineer's decision.";
 
         const string PlcArg = "PLC, CPU or device name; optional if only one.";
@@ -643,18 +643,19 @@ Rules:
             {
                 Name = "tia_read_networks",
                 Title = "Read networks of a block",
-                Description = "For big LAD/FBD/STL blocks, instead of reading or rewriting the whole block. Without from/to: an overview of the networks " +
-                              "(number, title, language, called blocks, operands; at most " + NetworkEdit.MaxOverviewRows + " rows) to find the right ones. With " +
+                Description = "For big LAD/FBD/STL blocks and GRAPH, instead of the whole block. Without from/to: an overview of the networks " +
+                              "(number, title, language, called blocks, operands; at most " + NetworkEdit.MaxOverviewRows + " rows). With " +
                               "from/to: those networks (at most " + NetworkEdit.MaxNetworksPerRead + ") as SimaticML, ready to change and send to " +
                               "tia_edit_networks.",
                 InputSchema = new Schema()
                     .Str("name", null, true)
                     .Str("plc", PlcArg)
-                    .Int("from", "First network to read (1 = first).")
-                    .Int("to", "Last network to read (default: from).")
-                    .Bool("overview", "With from/to: overview rows instead of SimaticML.", false)
+                    .Int("from", "First network (1 = first).")
+                    .Int("to", "Default: from.")
+                    .Str("part", "GRAPH: e.g. 'S7,T3'.")
+                    .Bool("overview", "With from/to: overview rows.", false)
                     .Build(),
-                Handler = a => NetworkEdit.Read(s.ResolvePlc(a.Str("plc")), a.Str("name", true), a.Int("from"), a.Int("to"), a.Bool("overview", false), s),
+                Handler = a => NetworkEdit.Read(s.ResolvePlc(a.Str("plc")), a.Str("name", true), a.Int("from"), a.Int("to"), a.Bool("overview", false), s, a.Str("part")),
             });
             all.Add(new Tool
             {
@@ -662,8 +663,8 @@ Rules:
                 Title = "Change networks of a block",
                 Description = "Replaces, inserts or deletes single networks of a LAD/FBD/STL block without rewriting it (backup first). Network numbers " +
                               "refer to the block BEFORE this call. Replace/insert take one " +
-                              "<SW.Blocks.CompileUnit> element per network (from tia_read_networks, changed); the bridge renumbers the IDs. Afterwards " +
-                              "compile the block.",
+                              "<SW.Blocks.CompileUnit> element per network (from tia_read_networks, changed); the bridge renumbers the IDs. GRAPH: replace " +
+                              "'part' with the whole <Step> or <Transition>. Afterwards compile the block.",
                 Writes = true,
                 InputSchema = new Schema()
                     .Str("name", null, true)
@@ -679,9 +680,10 @@ Rules:
                             {
                                 ["action"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["enum"] = new System.Text.Json.Nodes.JsonArray("replace", "insert_after", "insert_before", "delete") },
                                 ["network"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "integer", ["description"] = "insert_after 0 = at the start." },
+                                ["part"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["description"] = "GRAPH: S7 or T3." },
                                 ["xml"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["description"] = "Not for delete." },
                             },
-                            ["required"] = new System.Text.Json.Nodes.JsonArray("action", "network"),
+                            ["required"] = new System.Text.Json.Nodes.JsonArray("action"),
                         },
                     }, true)
                     .Build(),
@@ -719,8 +721,8 @@ Rules:
             {
                 Name = "tia_add_call",
                 Title = "Add a call network",
-                Description = "Adds ONE new LAD/FBD network that calls an FB or FC, built from the called block's interface (backup first; also for an FB " +
-                              "that is still a pending change). Assign operands as in TIA Portal: \"Tag\", \"DB\".member, #local, \"DB\".values[3], " +
+                Description = "Adds ONE new LAD/FBD network that calls an FB or FC, built from its interface (backup first; also for an FB " +
+                              "that is still pending). Assign operands as in TIA Portal: \"Tag\", \"DB\".member, #local, \"DB\".values[3], " +
                               "#list[#i], TRUE, 10, T#5s. An FC needs all its inputs and in/outs assigned; other parameters left out stay open. For an FB " +
                               "the instance DB is created when missing, or with multi_instance=true a static variable of the calling FB. Compile afterwards.",
                 Writes = true,
@@ -735,7 +737,7 @@ Rules:
                     }, false)
                     .Str("instance", "FB only: name of the instance DB (default <FB>_DB) or of the static variable.")
                     .Bool("multi_instance", "FB only.", false)
-                    .Str("instance_folder", "For a new instance DB (default: the FB's folder).")
+                    .Str("instance_folder", "Of a new instance DB (default: the FB's).")
                     .Int("after_network", "0 = at the start. Default: at the end.")
                     .Str("title", null)
                     .Str("comment", null)
@@ -926,15 +928,15 @@ Rules:
                               "on one side, with one line per changed object ('next' says where to go on). " +
                               "For a table or ticket always call this with format='markdown', also after a compare; never write your own.",
                 InputSchema = new Schema()
-                    .Str("left", "Export name or path, when several.")
+                    .Str("left", "Export (name or path).")
                     .Str("right", "The other export; leave out to compare two PLCs of the left one.")
                     .Str("left_plc", "PLC folder on the left, when several.")
                     .Str("right_plc", null)
                     .Str("name", "One object: list its differences.")
                     .Str("match", "'folder' (default): pair by folder and name; 'name': by name in any folder.", false, "folder", "name")
-                    .Int("from", "First changed object, for the next page.")
-                    .Int("to", "Last one (default: from + 199).")
-                    .Bool("code_only", "SCL and STL: no changes to comments and blank lines.", false)
+                    .Int("from", "First changed object.")
+                    .Int("to", "Default: from + 199.")
+                    .Bool("code_only", "SCL and STL: ignore comments and blank lines.", false)
                     .Bool("brief", "For the shift: at most 30 lines, most important first.", false)
                     .Str("rename", "Mirror lines: 'L1_=L2_' (several with ';') reads that part of the left's names as the right's.")
                     .Str("format", "'markdown': a table for a ticket.", false, "json", "markdown")
