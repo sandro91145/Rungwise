@@ -649,7 +649,7 @@ tests/
 ## Roadmap
 
 **Now:** release candidate 0.15.0-rc.3, and the features being built next:
-- **Hardware:** lists, standard modules, IP addresses, device names and the IO system and an I/O list for Excel are in; next comes what changed in the hardware since last time.
+- **Hardware:** lists, standard modules, IP addresses, device names, the IO system, an I/O list for Excel and what changed in the hardware since last time are in.
 - **Ports:** the list, the checks, the drawing and changing settings are in; next come exact drawings for more device types and a map of the network.
 - **Small changes in LAD and FBD:** one operand or one condition, without writing the network anew.
 
