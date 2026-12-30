@@ -694,6 +694,15 @@ They were written from the desk: where the project or TIA Portal shows something
       Afterwards the hardware list was as before, except the IP address and the I/O bytes of the loose device, which the answer names (the I/O bytes cannot be taken back, the address with `tia_set_network`). The controller's hardware compiled with the same 3 errors about passwords and 1 warning as always. Four wrong requests refused. About 2 s a call with 5 stations.
       **Seen in tests only:** putting the device back when something else changed. **Not tried:** a big project (every station is read twice, so expect the 14 to 20 s of step 2), a refusal on the F-CPU copy.
     - **Step 3 is finished**, except with a safety side (question to the reviewer). *Idea:* a controller without an IO system is refused; the tool could create one. *Next:* step 4, the port settings.
+  - **Step 4, port settings: what TIA Portal does** (`tools/HwProbe portset`, 2026-12-30, V20 and V21 the same; a CPU 1516, two ET 200SP and a switch in an empty scratch project, nothing saved):
+    - *Taken and put back completely:* port on/off, port monitoring, the three boundaries (accessible devices, sync domain, topology discovery), alternative partners, signal delay by length or time. A port that is off lists none of its other settings, but they are all back when it is on again.
+    - *Speed:* TIA Portal refuses every value the port cannot do; there is no list to ask, so it has to be tried. The CPU and ET 200SP ports took only automatic and TP 100 Mbit/s full duplex, the switch also TP 10 half/full and TP 100 half.
+      **A fixed speed can switch port monitoring on, and it stays on when the speed is automatic again**: so monitoring must be saved and written back too.
+    - *With a partner, speed, monitoring and signal delay change at both ports;* on/off and the boundaries tried do not. The answer must name the partner's port.
+    - *Partner:* setting and taking apart works from either side (20 to 40 ms), needs no common subnet, and all is as before afterwards. Refused by TIA Portal: a port that has a partner already, the port itself, two ports of one device, taking apart what is not connected; the text is only "No interconnection can be created", so the tool must say why itself.
+      A partner hides the boundary for topology discovery. A port that is off can get a partner; the hardware compile then warns "is interconnected but disabled".
+      With alternative partners on, a second partner was refused; not known why, so the tool leaves alternative partners alone.
+    - *Not tried:* writing another cable length or cable, fibre ports, ports of a shared device, a port with a safety side.
 - [ ] **27. Testing with PLCSIM Advanced** `simulation` `simulated PLC only` **No longer waits:** the owner installed PLCSIM Advanced V8 on 2026-12-29. Its turn comes after 28, 29 and 26; step 1 (read only) first. Before that, check that it starts and finds its licence, and write the exact version here.
   - **Testing with PLCSIM Advanced** (the owner, 2026-12-19): change values
     and test the code on a simulated PLC. Use S7-PLCSIM Advanced and its documented .NET API; plain S7-PLCSIM has no such
@@ -1196,6 +1205,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-30 02:42 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit d629eb8 (v0.15.0-rc.3-94-gd629eb8)
 - 2026-12-30 02:42 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit d629eb8 (v0.15.0-rc.3-94-gd629eb8)
 - 2026-12-30 02:49 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 24ba692 (v0.15.0-rc.3-96-g24ba692)
+- 2026-12-30 02:58 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 639682e (v0.15.0-rc.3-97-g639682e)
 
 ## Questions for the reviewer
 
