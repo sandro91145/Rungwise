@@ -35,6 +35,7 @@ namespace TiaMcpBridge.Offline
                 case "safety": return OfflineSafety.Check(export, plc, limit);
                 case "interlocks": return OfflineInterlocks.Check(export, plc, limit);
                 case "odd_logic": return OddLogic(export, plc, limit);
+                case "built_alike": return OfflineAlike.Check(export, plc, limit);
                 case "all": return All(export, plc);
                 default:
                     throw new UserError("'what' must be 'written_twice' (an output or memory written in more than one place) , 'never_used' " +
@@ -103,6 +104,14 @@ namespace TiaMcpBridge.Offline
             groups.Add(new Group { Head = "odd logic (six checks): " + Number(odd.Count), // one block with the same thing 16 times (three real PLCs, 2026-12-29) must not hide the others
                 Rows = odd.GroupBy(o => o.Kind + "|" + o.Block).SelectMany(g => g.Select((o, i) => (o, i))).OrderBy(x => x.i).Select(x => x.o.ToString()).ToList(), Room = 8, See = "what='odd_logic'",
                 Why = "A list to check: each of these can be on purpose." });
+
+            var alike = OfflineAlike.Find(export, plc);
+            if (alike.Groups.Count > 0)
+            {
+                var differs = alike.Ranked().Select(d => d.ToString()).ToList();
+                groups.Add(new Group { Head = "blocks built alike (" + alike.Groups.Count + (alike.Groups.Count == 1 ? " group" : " groups") + "), where one differs: " + Number(differs.Count), Rows = differs, Room = 5, See = "what='built_alike'",
+                    Why = "It differs from its sisters, which can be on purpose. ‹own› stands for the block's own name." });
+            }
 
             // timers and limits: values, not faults; counted here
             var limits = OfflineLimits.Check(export, plc, int.MaxValue, null, null);

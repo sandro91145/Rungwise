@@ -1712,6 +1712,34 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void The_one_of_several_blocks_built_alike_that_differs_is_named()
+        {
+            var export = CopyFixture();
+            var blocks = Path.Combine(export, "PLC_Line_A", "Program blocks");
+            string Tag(int uid, params string[] path) => "<Access Scope=\"GlobalVariable\" UId=\"" + uid + "\"><Symbol>" + string.Concat(path.Select(c => "<Component Name=\"" + c + "\" />")) + "</Symbol></Access>";
+            for (var i = 1; i <= 4; i++)
+            {
+                var own = "010XV0" + i;
+                File.WriteAllText(Path.Combine(blocks, own + "_Call.xml"),
+                    "<?xml version=\"1.0\" encoding=\"utf-8\"?><Document><Engineering version=\"V20\" /><SW.Blocks.FC ID=\"0\"><AttributeList><Name>" + own + "_Call</Name><Number>" + (600 + i) + "</Number><ProgrammingLanguage>FBD</ProgrammingLanguage></AttributeList><ObjectList>" +
+                    "<SW.Blocks.CompileUnit ID=\"1\" CompositionName=\"CompileUnits\"><AttributeList><NetworkSource><FlgNet xmlns=\"http://www.siemens.com/automation/Openness/SW/NetworkSource/FlgNet/v4\"><Parts>" +
+                    Tag(21, i == 3 ? "Door_Open" : "Guard_Closed") + Tag(22, own + "_S1") + Tag(23, own + "_Y1") +
+                    "<Call UId=\"50\"><CallInfo Name=\"Valve_Box\" BlockType=\"FC\"><Parameter Name=\"Guard\" Section=\"Input\" Type=\"Bool\" /><Parameter Name=\"Sensor\" Section=\"Input\" Type=\"Bool\" /><Parameter Name=\"Valve\" Section=\"Output\" Type=\"Bool\" /></CallInfo></Call></Parts><Wires>" +
+                    "<Wire UId=\"60\"><IdentCon UId=\"21\" /><NameCon UId=\"50\" Name=\"Guard\" /></Wire><Wire UId=\"61\"><IdentCon UId=\"22\" /><NameCon UId=\"50\" Name=\"Sensor\" /></Wire><Wire UId=\"62\"><NameCon UId=\"50\" Name=\"Valve\" /><IdentCon UId=\"23\" /></Wire>" +
+                    "</Wires></FlgNet></NetworkSource><ProgrammingLanguage>FBD</ProgrammingLanguage></AttributeList></SW.Blocks.CompileUnit></ObjectList></SW.Blocks.FC></Document>");
+            }
+            Call("offline_open", new JsonObject { ["folder"] = export });
+            var answer = Call("offline_check", new JsonObject { ["what"] = "built_alike" });
+            const string line = "010XV03_Call, network 1: \"Valve_Box\".Guard: \"Door_Open\" here; the others \"Guard_Closed\" (1 of 4 built alike)";
+            Assert.Equal(new[] { line }, answer["differences"]!.AsArray().Select(l => l!.GetValue<string>()));
+            Assert.StartsWith("4: 010XV01_Call, 010XV02_Call, 010XV03_Call, 010XV04_Call", answer["groups"]![0]!.GetValue<string>());
+            Assert.Contains("can be on purpose", answer["how_to_read"]!.GetValue<string>());
+            var all = Call("offline_check", new JsonObject { ["what"] = "all" })["most_important_first"]!.AsArray().Select(l => l!.GetValue<string>()).ToList();
+            Assert.Contains("blocks built alike (1 group), where one differs: 1", all);
+            Assert.Contains("  " + line, all);
+        }
+
+        [Fact]
         public void Why_a_sequence_stands_still_is_answered_for_one_step()
         {
             // item 45: the transitions after a step in words, traced like an output; the branches, the supervision, the interlock and what switches the sequence from outside
