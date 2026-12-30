@@ -98,6 +98,7 @@ namespace TiaMcpBridge.Tests
             Assert.Empty(map.CutOff(4));
             Assert.Equal("IO_0, device: P1 to Switch_1 P2, P2 to Drive_1 P1. If it fails, 1 device has no way to the controller: Drive_1.", map.InWords(0));
             Assert.EndsWith("Line_1, Line_2, Line_3 and 21 more.", map.InWords(2));
+            Assert.StartsWith("Switch_1, switch: P1 to PLC_1 P1, P2 to IO_0 P1, P8 to Switch_2 P1.", map.InWords(2));
 
             // a ring of four: one cable closes it, and each alone may fail
             var ring = new List<MapDevice> { Device("PLC_1", DeviceKind.Controller), Device("A"), Device("B"), Device("C") };

@@ -109,6 +109,7 @@ static class Program
             if (args.Length >= 2 && args[1] == "iolink") return IoLinkMasterProbe.Run(pid, args.Length > 2 && args[2] == "keep");
             if (args.Length == 3 && args[1] == "fbeside" && args[2] == "station") return FBesideProbe.Station(pid);
             if ((args.Length == 2 || args.Length == 3 && (args[2] == "compile" || args[2] == "io")) && args[1] == "fbeside") return FBesideProbe.Run(pid, args.Length == 3, args.Length == 3 && args[2] == "io");
+            if (args.Length == 2 && args[1] == "network") return NetworkProbe.Run(pid);
             if (args.Length == 2 && args[1] == "cables") return CablesProbe.Read(pid);
             if (args.Length > 2 && args[1] == "cables") return CablesProbe.Try(pid, args[2].Replace("_", " "), args.Length > 4 ? args[3].Replace("_", " ") : null, args.Length > 4 ? args[4] : null);
         }

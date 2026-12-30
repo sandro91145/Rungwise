@@ -252,7 +252,7 @@ namespace TiaMcpBridge.Viewer
         public string InWords(int device)
         {
             var d = Devices[device];
-            var cables = Cables.Where(c => c.From == device || c.To == device).Select(c => c.From == device ? c.FromPort + " to " + Devices[c.To].Name + " " + c.ToPort : c.ToPort + " to " + Devices[c.From].Name + " " + c.FromPort).ToList();
+            var cables = Cables.Where(c => c.From == device || c.To == device).OrderBy(c => d.Ports.FindIndex(p => p.Key == (c.From == device ? c.FromKey : c.ToKey))).Select(c => c.From == device ? c.FromPort + " to " + Devices[c.To].Name + " " + c.ToPort : c.ToPort + " to " + Devices[c.From].Name + " " + c.FromPort).ToList();
             var cut = CutOff(device);
             var checks = Cables.Where(c => c.Check != null && (c.From == device || c.To == device)).Select(c => c.Check).Distinct().ToList();
             return d.Name + ", " + (d.Kind == DeviceKind.Controller ? "controller" : d.Kind == DeviceKind.Switch ? "switch" : d.Kind == DeviceKind.Drive ? "drive" : "device") +
