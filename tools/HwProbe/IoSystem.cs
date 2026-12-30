@@ -27,7 +27,7 @@ static partial class NamesProbe
                 Console.WriteLine("stations are there, not saved");
                 return 0;
             }
-            if (keep != null) { Keep(); if (keep == "signals") Signals(); return 0; }
+            if (keep != null) { Keep(); if (keep == "signals" || keep == "gsd") Signals(); if (keep == "gsd") Gsd(); return 0; }
             var subnets = new List<dynamic>();
             try
             {
@@ -168,6 +168,34 @@ static partial class NamesProbe
         P("ZZ_Et_2", 0).ConnectToPort(P("ZZ_Et_1", 0));
         P("ZZ_Et_2", 1).ConnectToPort(P("ZZ_Et_3", 0));
         Console.WriteLine("tags and cables are there, not saved");
+    }
+
+    /// <summary>For item 50: devices of other makers in the first PLC's IO system, with tags on two of their inputs. No fail-safe module.</summary>
+    static void Gsd()
+    {
+        const string murr = "GSD:GSDML-V2.3-MURRELEKTRONIK-MVK_MPNIO-20160928-093000.XML/", dio = "GSD:GSDML-V2.33-MURRELEKTRONIK-MVK_MPNIO_0125-20200417.XML/", cpx = "GSD:GSDML-V2.34-FESTO-CPX-20220412.XML/";
+        dynamic net = nodes[0].node.ConnectedSubnet, system = First(Interfaces(made[0]), "IoControllers").IoSystem;
+        void One(string head, string name, params (string type, string name, int slot, int start)[] modules)
+        {
+            Console.WriteLine(name + ": " + (Attempt(() =>
+            {
+                Add(head, name);
+                dynamic device = made[made.Count - 1];
+                foreach (var m in modules) Plug(device, m.type, m.name, m.slot);
+                nodes.First(n => n.name.StartsWith(name + "/", StringComparison.Ordinal)).node.ConnectToSubnet(net);
+                First(Interfaces(device), "IoConnectors").ConnectToIoSystem(system);
+                foreach (var m in modules) Start(device, m.name, m.start);
+            }) ?? "done"));
+        }
+        One(murr + "DAP/555280_V40", "ZZ_Block_1", (murr + "M/12", "Ports_03", 2, 300), (murr + "M/13", "Ports_47", 3, 301));
+        One(dio + "DAP/55516", "ZZ_Block_2");
+        One(cpx + "DAP/DAP CU R30", "ZZ_Cpx_1", (cpx + "M/CPX_016_000", "Doors", 1, 310));
+        One(cpx + "DAP/DAP FO R30", "ZZ_Cpx_2", (cpx + "M/CPX_016_000", "Guards", 1, 320));
+        dynamic tags = SoftwareOf(made[0].DeviceItems).TagTableGroup.TagTables.Create("ZZ_Gsd").Tags;
+        tags.Create("ZZ_Block_Pin", "Bool", "%I300.3");
+        tags.Create("ZZ_Cpx_Pin", "Bool", "%I310.4");
+        tags.Create("ZZ_No_Module", "Bool", "%I900.0");
+        Console.WriteLine("devices of other makers are there, not saved");
     }
 
     static dynamic SoftwareOf(dynamic items)
