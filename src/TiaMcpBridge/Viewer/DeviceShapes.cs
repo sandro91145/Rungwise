@@ -73,7 +73,7 @@ namespace TiaMcpBridge.Viewer
         public bool PartnerCanChange;
 
         /// <summary>For a screen reader and the tip: everything the picture says, in words.</summary>
-        public string InWords => IsModule ? "I/O module in " + Title + ", " + string.Join(", ", Channels.Select(c => c.Address)) + (On?.Front?.Whole != null ? ", a module without sockets" : ", its sockets are not known here") : IsSocket ? (Spot?.Terminal == true ? "Terminal " : "Socket ") + Label + " of slot " + On?.Slot + ", " + string.Join(", ", Channels.Select(c => (Spot?.Terminal == true ? "terminal " : "pin ") + c.Pin + " " + (c.Address ?? "address not known"))) : IoLink ? "Port " + Label + ", set to " + SetTo : "Port " + Label + (Partner == null ? ", free" : ", connected to " + Partner) + (Off ? ", off" : "") + (Check ? ", worth a look" : "");
+        public string InWords => IsModule ? "I/O module in " + Title + ", " + string.Join(", ", Channels.Select(c => c.Address)) + (On?.Front?.Whole != null ? ", the module as a whole" : ", its sockets are not known here") : IsSocket ? (Spot?.Terminal == true ? "Terminal " : "Socket ") + Label + " of slot " + On?.Slot + ", " + string.Join(", ", Channels.Select(c => (Spot?.Terminal == true ? "terminal " : "pin ") + c.Pin + " " + (c.Address ?? "address not known"))) : IoLink ? "Port " + Label + ", set to " + SetTo : "Port " + Label + (Partner == null ? ", free" : ", connected to " + Partner) + (Off ? ", off" : "") + (Check ? ", worth a look" : "");
     }
 
     internal sealed class PortChoice
@@ -106,6 +106,8 @@ namespace TiaMcpBridge.Viewer
         public string With;
         /// <summary>Drawn only when the type of the head ends with this, for two devices with one order number.</summary>
         public string TypeEnds;
+        /// <summary>For a device whose GSD file gives no order number: Article is then the name of its type.</summary>
+        public bool ByType;
         /// <summary>Drawn only when every network port names this, for a plug-in adapter that is known from the names of its ports only.</summary>
         public string PortsSay;
         /// <summary>Units per millimetre; Width and Height are then the front in millimetres times this.</summary>
@@ -122,7 +124,7 @@ namespace TiaMcpBridge.Viewer
         /// <summary>For the line under the picture: is this the device, or a general shape?</summary>
         public string Says => Spots == null ? (Closed ? "General shape of a field block, one housing: on the real device the sockets are in other places." : "General shape: on the real device the ports may be in other places.") : "Drawn after the manual of " + Words + ", " + (With ?? Article) + "." + (NotKnown == null ? "" : " " + NotKnown);
 
-        bool Fits(DevicePicture d) => d.Article != null && d.Article.StartsWith(Article, StringComparison.OrdinalIgnoreCase) &&
+        bool Fits(DevicePicture d) => (ByType ? string.IsNullOrEmpty(d.Article) && string.Equals(d.Type, Article, StringComparison.OrdinalIgnoreCase) : d.Article != null && d.Article.StartsWith(Article, StringComparison.OrdinalIgnoreCase)) &&
             (TypeEnds == null || (d.Type ?? "").EndsWith(TypeEnds, StringComparison.OrdinalIgnoreCase)) && (PortsSay == null || d.Ports.Where(p => !p.IoLink && p.On == null).All(p => (p.Title ?? "").Contains(PortsSay))) &&
             (With == null || d.Modules.Any(m => Is(m, With)) || d.PortParts.Any(o => (o ?? "").IndexOf(With, StringComparison.OrdinalIgnoreCase) >= 0)) && (Spots == null || SpotsFit(d.Ports.Where(p => Closed || p.On == null).ToList()));
 
@@ -526,6 +528,24 @@ namespace TiaMcpBridge.Viewer
                     Mark.Label(0, 79, 11, 5, "POW"), Mark.Panel(11, 77.5f, 9, 8), Mark.Label(21, 79, 13, 5, "24 V"),
                 },
             },
+            new DeviceShape
+            {
+                // Hilscher gateway NT 100-RE-.., 52 x 100 mm: channel 0 above channel 1
+                Article = "NT 100-RE/PNS", ByType = true, Words = "gateway netTAP NT 100-RE", Kind = DeviceKind.Other, Scale = 5, Width = 52 * 5, Height = 100 * 5,
+                NotKnown = "Its sockets are channel 0, the upper one, and channel 1; that channel 0 is port 1 is taken from their order.",
+                Source = "Hilscher, User manual netTAP NT 100 Gateway Devices, DOC081001UM20EN, revision 20, 2021-03, pages 30 and 31 (figures 4 and 5, the two halves of the front) and the technical data (size) (https://core.instrumart.com/assets/hilscher-nettap-nt100-protocol-coverter-manual.pdf); 2026-12-30",
+                Spots = new List<PortSpot>
+                {
+                    new PortSpot { Port = "P1", Printed = "CH0", Plain = true, Side = -1, Box = new Box(.6f, 63, 24.6f, 16), Socket = new Box(12, 65, 10, 12) },
+                    new PortSpot { Port = "P2", Printed = "CH1", Plain = true, Side = -1, Box = new Box(.6f, 80.5f, 24.6f, 16), Socket = new Box(12, 82.5f, 10, 12) },
+                },
+                Marks = new List<Mark>
+                {
+                    Mark.Line(26, 0, 26, 100), Mark.Line(0, 61, 52, 61), Mark.Label(0, 1, 26, 5, "X1 24 V"), Mark.Panel(3.7f, 8, 2.3f, 23), Mark.Button(12.4f, 17.3f, 2.2f, ""), Mark.Button(12.4f, 24.4f, 2.2f, ""), Mark.Label(16, 18, 9, 5, "ADR"),
+                    Mark.Led(5.6f, 37, "", true), Mark.Led(5.6f, 41.5f, "", true), Mark.Led(5.6f, 46, "", true), Mark.Led(5.6f, 50.5f, "", true), Mark.Panel(8.5f, 41, 5, 10), Mark.Label(14, 43, 11, 5, "DIAG"),
+                    Mark.Led(35, 46, "", true), Mark.Led(35, 50.5f, "", true), Mark.Label(28, 62.5f, 22, 4, "X3"), Mark.Panel(32.5f, 67, 15, 26),
+                },
+            },
             Xc200("6GK5 216-0BA00-2AC2", "SCALANCE XC216", 30, new[] { (57f, -1), (88.3f, 1) }),
             Xc200("6GK5 224-0BA00-2AC2", "SCALANCE XC224", 32, new[] { (30.5f, 1), (58f, -1), (88.3f, 1) }),
             new DeviceShape
@@ -755,7 +775,7 @@ namespace TiaMcpBridge.Viewer
                 Modules.Add((module, new Box(x, y, width, height)));
                 if (whole) Ports.Add((sockets[0], real ? OnFront(module.Front, new Box(x, y, width, height), module.Front.Whole.Value) : new Box(x + 3, y + height - under - WholeH, ModuleW - 6, WholeH)));
                 else for (var i = 0; i < sockets.Count; i++)
-                    Ports.Add((sockets[i], real ? OnFront(module.Front, new Box(x, y, width, height), sockets[i].Spot.Box) : new Box(x + SocketsLeft + i % columns * (PortW + Gap), y + SocketsTop + i / columns * (PortH + Gap), PortW, PortH)));
+                    Ports.Add((sockets[i], real ? OnFront(module.Front, new Box(x, y, width, height), sockets[i].IsModule ? module.Front.Whole.Value : sockets[i].Spot.Box) : new Box(x + SocketsLeft + i % columns * (PortW + Gap), y + SocketsTop + i / columns * (PortH + Gap), PortW, PortH)));
                 x += width;
             }
             if (x > left) Rails.Add(new Box(left, y, x - left, height));

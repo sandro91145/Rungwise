@@ -53,7 +53,7 @@ namespace TiaMcpBridge.Viewer
         /// <summary>For a module without sockets of its own: where its inputs and outputs are pressed as a whole, on a place that is blank on the device.</summary>
         public Box? Whole;
 
-        public static readonly List<ModuleFront> All = new List<ModuleFront> { Cpx16(), CpxLink(), Breaker(4), Breaker(2), PowerF(), Digital8(false), Digital8(true), ValveInterface(), Supply(20), Supply(40), Relay4(), EnergyMeter() };
+        public static readonly List<ModuleFront> All = new List<ModuleFront> { Cpx16(), CpxLink(), Breaker(4), Breaker(2), PowerF(), Digital8(false), Digital8(true), ValveInterface(), Supply(20), Supply(40), Relay4(), EnergyMeter(), SmartWire4() };
 
         public static ModuleFront For(string type) => type == null ? null : All.FirstOrDefault(f => f.Type.IsMatch(type));
 
@@ -233,6 +233,28 @@ namespace TiaMcpBridge.Viewer
         }
 
         /// <summary>
+        /// Eaton EU5E-SWD-4D4D-R, 35 x 90 mm: five plugs with two terminals each. The inputs are bits 0 to 3 of the second input byte. The outputs have no address of their own here: retentive, each uses two bits, and for
+        /// the others the manual says bits 0 to 3 in one place and 1, 3, 5, 7 in another. Their byte is pressed as a whole.
+        /// </summary>
+        static ModuleFront SmartWire4()
+        {
+            Box At(int row) => new Box(9.6f, (row / 2 * 10) + 32.2f + row % 2 * 4.3f, 7.6f, 4.1f);
+            var front = new ModuleFront
+            {
+                Type = new Regex(@"^GSD:GSDML-[^/]*HILSCHER-EU5C-SWD[^/]*/M/mod_eu5e_swd_4d4d_r$", RegexOptions.IgnoreCase), Words = "EU5E-SWD-4D4D-R", Width = 35, Height = 90, Area = 'I', Bytes = 2, OutBytes = 1,
+                Source = "Eaton, manual SmartWire-DT module IP20, MN05006001Z, 10/24, pages 36 (figure 14, front), 37 (figure 15, terminals), 40 and 41 (bits) and the technical data (size), https://docs.rs-online.com/d362/A700000014359148.pdf; places read from a drawing at an angle; 2026-12-30",
+                About = "Its inputs can also be pressed one by one. Which bit belongs to which output depends on a setting of the module, and its manual is not clear about it.",
+                Spots = Enumerable.Range(0, 4).Select(n => new SocketSpot { Printed = "I" + n, Terminal = true, Area = 'I', Pins = new[] { ("I" + n, 8 + n) }, Box = At(n), Socket = At(n) }).ToList(),
+                SlotAt = new Box(7, 3, 21, 6), Whole = new Box(19, 46, 14, 14),
+                Marks = new List<Mark> { Mark.Led(11.8f, 13.7f, "SWD", true), Mark.Label(5, 18, 5, 4.5f, "I"), Mark.Label(5, 25.3f, 5, 4.5f, "Q") },
+            };
+            for (var i = 0; i < 4; i++) { front.Marks.Add(Mark.Led(12.7f + i * 3, 20.3f, "", true)); front.Marks.Add(Mark.Led(12.7f + i * 3, 27.6f, "", true)); }
+            var others = new[] { "Q0", "Q1", "Q2", "Q3", "24 V", "0 V" };
+            for (var i = 0; i < others.Length; i++) front.Marks.Add(Mark.Label(9.6f, At(i + 4).Y, 9, 4.1f, others[i]));
+            return front;
+        }
+
+        /// <summary>
         /// A module of the ET 200SP and below it the terminals of its BaseUnit, which has no sockets: odd terminals left, even ones right, from the top down. Those with an address can be pressed, the others in their order only
         /// have their name. The order is the manual's; size and distance of the terminals are not, the manuals show them only as a diagram.
         /// </summary>
@@ -257,6 +279,8 @@ namespace TiaMcpBridge.Viewer
         internal float Scale => Least ?? (Spots.Any(s => s.Terminal) ? 4.4f : 3.19f);
         /// <summary>For a module that is higher than the others of its terminal: drawn smaller, so that all have one height.</summary>
         public float? Least;
+        /// <summary>For the card of the module as a whole, when some of its terminals can be pressed too: why the others cannot.</summary>
+        public string About;
         /// <summary>Where the slot number stands when its usual place is taken on this front. The name of the module is then left to the card.</summary>
         public Box? SlotAt;
 

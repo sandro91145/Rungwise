@@ -213,7 +213,7 @@ namespace TiaMcpBridge.Tests
             AllInPlace(layout, device);
             Assert.True(layout.ShowsFront(valves));
             Assert.Single(layout.Modules.Where(m => m.module.Front != null).Select(m => m.box.H).Distinct());
-            Assert.Contains("a module without sockets", device.Ports.Last().InWords);
+            Assert.Contains("the module as a whole", device.Ports.Last().InWords);
             foreach (var other in new[] { "CPX_193_008_CB_IS_O", "CPX_193_008", "CPX_071_010" }) Assert.Null(ModuleFront.For(gsd + other));
 #if NETFRAMEWORK
             var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
@@ -742,6 +742,47 @@ namespace TiaMcpBridge.Tests
             Assert.True(layout.Ports.Single(p => p.port.Label == "P1R").box.Y < layout.Ports.Single(p => p.port.Label == "P2R").box.Y, "User Manual, page 27");
             Assert.All(layout.Shape.Marks, m => Assert.True(layout.Ports.All(p => !p.box.Overlaps(layout.OnFront(m.Box))), m.Kind + " " + m.Text + " covers a port"));
             Save(layout, "EU5C", device.Ports[0]);
+        }
+
+        [Fact]
+        public void The_SmartWire_module_has_its_inputs_one_by_one_and_its_outputs_as_a_whole()
+        {
+            const string gsd = "GSD:GSDML-V2.25-HILSCHER-EU5C-SWD-20200103.XML/M/";
+            var front = ModuleFront.For(gsd + "mod_eu5e_swd_4d4d_r");
+            Assert.Null(ModuleFront.For(gsd + "mod_eu5e_swd_4d4d"));                                        // not looked up
+            var ranges = new List<(char area, int start, int bytes)> { ('I', 700, 2), ('Q', 700, 1) };
+            Assert.Equal(new[] { "%I701.0", "%I701.1", "%I701.2", "%I701.3" }, front.Spots.Select(s => front.AddressOf(s, s.Pins[0].bit, ranges)));
+            var device = new DevicePicture { Name = "Gateway_1", Article = "9233.920", Kind = DeviceKind.IoStation };
+            device.Ports.Add(new PortPicture { Key = "1", Label = "P1R", Partner = "Switch_1, P3" });
+            device.Ports.Add(new PortPicture { Key = "2", Label = "P2R" });
+            var module = new ModulePicture { Slot = "1", Name = "EU5E-SWD-4D4D-R_1", Front = front, HasIo = true };
+            device.Modules.Add(module);
+            foreach (var spot in front.Spots) device.Ports.Add(new PortPicture { Key = "Socket 1 " + spot.Printed, Label = spot.Printed, Title = "slot 1", On = module, Spot = spot, Channels = new List<ChannelPicture>() });
+            device.Ports.Add(new PortPicture { Key = "Module 1", Label = "I/Q", Title = "slot 1", On = module, IsModule = true, Channels = new List<ChannelPicture>() });
+            var layout = DeviceLayout.Of(device);
+            AllInPlace(layout, device);
+            Assert.True(layout.ShowsFront(module));
+            var (_, box) = layout.Modules.Single();
+            foreach (var (_, press) in layout.Ports.Where(p => p.port.On == module))
+                Assert.All(front.Marks, m => Assert.False(press.Overlaps(DeviceLayout.OnFront(front, box, m.Box)), m.Kind + " " + m.Text));
+            Save(layout, "EU5E", device.Ports[3]);
+        }
+
+        [Fact]
+        public void The_NT_100_is_known_by_its_type_because_it_has_no_order_number()
+        {
+            var device = new DevicePicture { Name = "Gateway_1", Type = "NT 100-RE/PNS" };
+            device.Ports.Add(new PortPicture { Key = "1", Label = "P1", Partner = "Switch_1, P3" });
+            device.Ports.Add(new PortPicture { Key = "2", Label = "P2" });
+            var layout = DeviceLayout.Of(device);
+            Assert.Equal("gateway netTAP NT 100-RE", layout.Shape.Words);
+            Assert.Contains("NT 100-RE/PNS", layout.Shape.Says);
+            Assert.True(layout.Ports.Single(p => p.port.Label == "P1").box.Y < layout.Ports.Single(p => p.port.Label == "P2").box.Y);
+            Assert.All(layout.Shape.Marks, m => Assert.True(layout.Ports.All(p => !p.box.Overlaps(layout.OnFront(m.Box))), m.Kind + " " + m.Text + " covers a port"));
+            Save(layout, "NT100", device.Ports[0]);
+            device.Type = "NT 100-RE/PNM";
+            Assert.Null(DeviceLayout.Of(device).Shape.Spots);
+            Assert.Null(DeviceLayout.Of(new DevicePicture { Name = "Other_1" }).Shape.Spots);
         }
 
         [Fact]

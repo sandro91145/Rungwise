@@ -62,7 +62,7 @@ namespace TiaMcpBridge.Tia
                 if (drawn.Front != null) picture.Ports.AddRange(drawn.Front.Spots.Where(s => s.Pins.Length > 0).Select(s => Picture(drawn, s, Hardware.Ranges(module))));
             if (!DeviceLayout.Of(picture).Shape.Closed)          // on one housing it would look like one more socket
                 foreach (var (item, module, drawn) in plugged)
-                    if (drawn.HasIo && !picture.Ports.Any(p => p.On == drawn)) picture.Ports.Add(Whole(drawn, Inside(modules, module).SelectMany(m => Hardware.Ranges(m)).Distinct().ToList()));
+                    if (drawn.HasIo && (drawn.Front?.Whole != null || !picture.Ports.Any(p => p.On == drawn))) picture.Ports.Add(Whole(drawn, Inside(modules, module).SelectMany(m => Hardware.Ranges(m)).Distinct().ToList()));
             return picture;
         }
 

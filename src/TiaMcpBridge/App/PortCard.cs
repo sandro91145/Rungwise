@@ -75,7 +75,7 @@ namespace TiaMcpBridge.App
                 lines.Add(new Line { Left = Words(port.IsModule ? channel.Pin : (port.Spot?.Terminal == true ? "Terminal " : "Pin ") + channel.Pin, p => p.Muted, Theme.Font(9f)), Right = Words(channel.Address ?? NotThere, p => channel.Address == null ? p.Muted : p.Text, Theme.Semibold(9f)),
                                      Below = tagOf == null || port.IsModule ? null : Words(tagOf(channel), p => p.Text, Theme.Font(9f)) });
 
-            if (port.IsModule) lines.Add(new Line { Left = Words(port.On?.Front?.Whole != null ? "This module has no sockets for sensors: the addresses are those of the whole module." : "Where its sockets are and which channel each has is not known here.", p => p.Muted, Theme.Font(8.5f)), Whole = true, Gap = 4 });
+            if (port.IsModule) lines.Add(new Line { Left = Words(port.On?.Front?.About is string about ? about : port.On?.Front?.Whole != null ? "The addresses are those of the whole module, not of one of its connections." : "Where its sockets are and which channel each has is not known here.", p => p.Muted, Theme.Font(8.5f)), Whole = true, Gap = 4 });
 
             if (!port.IoLink && !port.IsSocket)
             {
