@@ -483,6 +483,25 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void The_drive_8400_protec_has_X31_left_of_X32_and_says_what_is_not_known()
+        {
+            var device = new DevicePicture { Name = "Drive_1", Article = "E84DxxxxxxxxRxxxxx", Type = "E84DGYRN 8400 protec", Kind = DeviceKind.Drive };
+            device.Ports.Add(new PortPicture { Key = "2", Label = "P2R" });
+            device.Ports.Add(new PortPicture { Key = "1", Label = "P1R", Partner = "Switch_1, P3" });
+            var layout = DeviceLayout.Of(device);
+            AllInPlace(layout, device);
+            Assert.True(layout.Ports.Single(p => p.port.Key == "1").box.Right <= layout.Ports.Single(p => p.port.Key == "2").box.X);
+            Assert.Contains("Port 1 is taken to be X31", layout.Says);
+            Assert.All(layout.Shape.Marks, m => Assert.True(layout.Ports.All(p => !p.box.Overlaps(layout.OnFront(m.Box))), m.Kind + " " + m.Text + " covers a port"));
+#if NETFRAMEWORK
+            var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+            foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                using (var chosen = Draw(layout, palette, 1.4f, device.Ports[0]))
+                    if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "protec" + (palette.Dark ? "-dark" : "") + ".png"));
+#endif
+        }
+
+        [Fact]
         public void Sockets_that_no_module_carries_are_on_the_front_and_a_drawing_without_a_place_for_them_is_not_used()
         {
             var device = Terminal(5);

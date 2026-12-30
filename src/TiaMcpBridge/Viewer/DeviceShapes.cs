@@ -367,6 +367,36 @@ namespace TiaMcpBridge.Viewer
             };
         }
 
+        /// <summary>
+        /// Lenze 8400 protec, 353 x 260 mm (up to 1.5 kW; the finned part is wider from 3 kW on, and the project does not say the power). Its connectors look down: that side is drawn below the front, larger than it is,
+        /// in the order of the device: X31 is left of X32.
+        /// </summary>
+        static DeviceShape Protec()
+        {
+            var shape = new DeviceShape
+            {
+                Article = "E84D", Words = "drive 8400 protec", Kind = DeviceKind.Drive, Scale = 1.5f, Width = 353 * 1.5f, Height = 350 * 1.5f,
+                NotKnown = "Port 1 is taken to be X31, the input. The project does not say the power, with which the width differs, nor whether the sockets are RJ45 or M12.",
+                Source = "Lenze, Hardware Manual 8400 protec EDS84DPS424 EN 5.0, pages 25 (overview), 59 (names of the connectors), 71 (front view and sizes) and 100 (X31 input, X32 output, push-pull RJ45 or M12), " +
+                         "https://nordicautomation.no/Nedlastinger/HW_E84Dxxxx__8400%20protec%20Hardware%20Manual.pdf, 2026-12-30; Mounting Instructions EDK84DPS424 5.1, 02/2015, pages 4 to 19, sent by the owner, 2026-12-30",
+                Spots = new List<PortSpot>
+                {
+                    new PortSpot { Port = "P1", Printed = "X31 in", Box = new Box(2, 273, 48, 76), Socket = new Box(11, 322, 30, 22) },
+                    new PortSpot { Port = "P2", Printed = "X32 out", Box = new Box(51, 273, 48, 76), Socket = new Box(60, 322, 30, 22) },
+                },
+                Marks = new List<Mark>
+                {
+                    Mark.Screw(17.8f, 6), Mark.Screw(145, 6), Mark.Screw(11.3f, 254), Mark.Screw(150.6f, 254), Mark.Line(163, 0, 163, 260), Mark.Line(0, 260, 353, 260),
+                    Mark.Panel(24.6f, 22, 116, 76), Mark.Button(82.8f, 60, 23, "0 Off"), Mark.Line(32.7f, 117, 132, 117), Mark.Line(32.7f, 117, 32.7f, 246), Mark.Line(132, 117, 132, 246), Mark.Line(32.7f, 246, 132, 246),
+                    Mark.Label(35, 145, 95, 10, "display"), Mark.Panel(52, 157, 60, 16), Mark.Label(2, 262, 120, 10, "lower side of the drive:"),
+                    Mark.Label(105, 276, 62, 10, "X41-X43, X50"), Mark.Round(122, 303, 10), Mark.Round(150, 303, 10), Mark.Round(122, 330, 10), Mark.Round(150, 330, 10),
+                    Mark.Label(180, 285, 80, 10, "X21 motor"), Mark.Panel(185, 298, 70, 38), Mark.Label(268, 285, 80, 10, "X20 resistor"), Mark.Panel(280, 298, 56, 38),
+                },
+            };
+            for (var x = 178f; x < 345; x += 14) shape.Marks.Add(Mark.Line(x, 10, x, 248));
+            return shape;
+        }
+
         public static readonly List<DeviceShape> All = new List<DeviceShape>
         {
             new DeviceShape { Kind = DeviceKind.Controller, Words = "Controller", Width = 190, Height = 300, Top = 160, Display = true, PortsPerRow = 2 },
@@ -504,6 +534,7 @@ namespace TiaMcpBridge.Viewer
             Caparoc(),
             Im155(),
             Coupler("X1"), Coupler("X2"),
+            Protec(),
         };
 
         static DeviceShape Block(string article) =>

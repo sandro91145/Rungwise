@@ -914,7 +914,7 @@ They were written from the desk: where the project or TIA Portal shows something
     | CPX-CTEL-2-M12-5POL-LK (*CTEL-2-LK* in the project) | Festo | manual P.BE-CPX-CTEL-LK-EN 1405NH, pages 10 and 11, `docs.rs-online.com/97c5/A700000014532546.pdf`; 2026-12-30 | 50 x 107 mm; X1 above X2 on the left, X3 and X4 capped; port 1 = X1, sub-slot 2 = channel 1 (GSD file) | drawn, compared 2026-12-30 |
     | 6ES7 136-6PA00-0BC0 | Siemens | manual 07/2013, A5E03857933-01, page 13 (at a distributor, adegis.com); 2026-12-30 | terminals 1 DI0, 2 DI1, 3 VS0, 4 VS1, 5 DQ-P0, 6 DQ-M0; no figure of the front yet | ready to draw as terminals |
     | 1971599 (CPX-FVDA-P2 in a VTSA terminal) | Festo | manual 8022607, 2023-11e, page 61, `docs.rs-online.com/6d2a/A700000014531283.pdf`; 2026-12-30 | in the pneumatic interface VABA-S6-1-X...-F2-CB one M12, X1, with channel CH2 (pin 4 F-DO(P), pin 3 F-DO(M)); the front of the interface is not found yet | open |
-    | 8400 protec (E84D...) | Lenze | search results only; 2026-12-29 | X31 and X32 | ready to draw: mounting instructions EDK84DPS424 (see the third set below) |
+    | 8400 protec (E84D...) | Lenze | Hardware Manual EDS84DPS424 EN 5.0, pages 25, 59, 71 and 100 (at a distributor, `nordicautomation.no`); Mounting Instructions EDK84DPS424 (reviewer); 2026-12-30 | 353 x 260 mm up to 1.5 kW, 434 mm wide from 3 kW; on the lower side X31 (in) left of X32 (out), RJ45 push-pull or M12 | drawn in the small width, compared 2026-12-30; port 1 = X31 only from IN/OUT, and the picture says so |
 
     Checked against the project list (read from the projects on 2026-12-29): for 6GT2 811-6CA10-0AA0, 123011, 123012, 6GK5 204-0BA00-2AF2, 6GF3 5**, 6GK5 216-0BA00-2AC2, 6GK5 224-0BA00-2AC2, 6AV3 688-3EH47-0AX0, 6GK5 416-4GS00-2AM2 and 9233.920 order number, number of ports and port names are those the drawing asks for.
     Mouser's document server and the pages of Murrelektronik's shop refuse automated visits; the shop's product PDFs do not.
@@ -1095,7 +1095,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Not in it:* Drawing a new sequence, downloading.
 - [ ] **49. One housing drawn as one housing, with its I/O still in reach** `app` `hardware` `only reads` (found by the VM, 2026-12-30, while trying item 33 in the app)
   - *What it gives:* A door module or key panel looks like the one box it is, and its own addresses and tags are still one press away.
-  - *Today:* On the drawn door modules (123011, 123012, 123759) and the KP32F the data areas of the project (*Keys/Leds 3 Byte*, *PROFIsafe 32 Bool*) stand beside the housing like plugged-in modules. A field block (item 40) hides them, but then its own inputs and outputs that are not on a known socket cannot be pressed at all: *Tags and addresses* of a network port shows the partner's.
+  - *Today:* On the drawn door modules (123011, 123012, 123759), the KP32F, the drive 8400 protec and the PN/PN coupler the data areas of the project (*Keys/Leds 3 Byte*, *PROFIsafe 32 Bool*) stand beside the housing like plugged-in modules. A field block (item 40) hides them, but then its own inputs and outputs that are not on a known socket cannot be pressed at all: *Tags and addresses* of a network port shows the partner's.
   - *What to build:* For devices known to be one housing no modules beside it, and one *I/O* place on or under the housing that opens the addresses and tags of all its data areas, by slot. The same for field blocks. Which devices are one housing comes from the maker's document, not from the project.
   - *What can go wrong:* The place looks like one more socket; a fail-safe area loses its yellow mark; a gateway (EU5C) whose slots are real devices on its own line must stay as it is.
   - *Done when:* On the V20 copy the door modules, the key panel and a field block show no false modules, every address that could be pressed before still can, tests, looked at in light and dark. The owner looks at it.
@@ -1333,6 +1333,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-30 06:15 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit c543ebb (v0.15.0-rc.3-138-gc543ebb)
 - 2026-12-30 06:20 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit df48d48 (v0.15.0-rc.3-139-gdf48d48)
 - 2026-12-30 06:30 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 1cb2bb1 (v0.15.0-rc.3-141-g1cb2bb1)
+- 2026-12-30 06:35 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit f03b2aa (v0.15.0-rc.3-143-gf03b2aa)
 
 ## Questions for the reviewer
 
