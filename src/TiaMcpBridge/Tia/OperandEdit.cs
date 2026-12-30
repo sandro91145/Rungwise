@@ -337,8 +337,10 @@ namespace TiaMcpBridge.Tia
             }
         }
 
-        static bool CanNegate(Place p) =>
-            p.Element.IsCall ? !p.Written && p.Element.Parameters.Any(x => x.Name == p.Pin && x.Section == "Input" && Same(x.Type, "Bool"))
+        /// <summary>LAD has no negated inputs: there only a contact turns (seen on V20, 2026-12-30: the import of a negated Bool input of a call was refused).</summary>
+        static bool CanNegate(Place p, bool lad) =>
+            lad ? p.Element.Name == "Contact" && !p.Element.IsCall && p.Pin == "operand"
+            : p.Element.IsCall ? !p.Written && p.Element.Parameters.Any(x => x.Name == p.Pin && x.Section == "Input" && Same(x.Type, "Bool"))
             : p.Element.Name == "Contact" ? p.Pin == "operand"
             : (p.Element.Name == "A" || p.Element.Name == "O") ? LogicInput.IsMatch(p.Pin)
             : p.Element.Name == "Coil" && p.Pin == "in";
@@ -376,9 +378,11 @@ namespace TiaMcpBridge.Tia
 
                 if (edit.Action == "negate")
                 {
-                    var no = found.FirstOrDefault(p => !CanNegate(p));
+                    var lad = Same(parsed.Networks[edit.Network - 1].Language, "LAD");
+                    var no = found.FirstOrDefault(p => !CanNegate(p, lad));
                     if (no != null)
-                        throw new UserError(where + ": " + edit.Old + " at the " + no.Text + " cannot be turned into its opposite here. That works for contacts, inputs of AND and OR, and Bool inputs of an assignment or a called block." + Nothing);
+                        throw new UserError(where + ": " + edit.Old + " at the " + no.Text + " cannot be turned into its opposite here. " + (lad ? "In LAD only contacts can."
+                                            : "That works for inputs of AND and OR, and Bool inputs of an assignment or a called block.") + Nothing);
                     foreach (var group in found.GroupBy(p => p.Element.UId))
                     {
                         var name = group.First().Element.IsCall ? "Call" : "Part";

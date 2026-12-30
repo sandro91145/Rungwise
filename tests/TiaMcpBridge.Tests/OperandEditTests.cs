@@ -327,12 +327,13 @@ namespace TiaMcpBridge.Tests
 
                 Staging.Forced = true;                                               // review mode: nothing in the project until it is applied
                 var before = Now();
-                Call("tia_edit_networks", Edit(Not(1, "#Enable")));
+                Assert.Contains("In LAD only contacts can", Call("tia_edit_networks", Edit(Not(1, "#Enable")), fails: true)!.ToString());
+                Call("tia_edit_networks", Edit(Op(1, "#Enable", "TRUE")));
                 var second = Call("tia_edit_networks", Edit(Op(1, "#speed", "#Index")))!;
                 Assert.True(second["updated_pending_change"]!.GetValue<bool>());
                 Assert.Equal(before, Now());
                 var waiting = SimaticMl.Parse(Staging.Payload(Staging.Pending(plc).Single())).Networks[0].Graph;
-                Assert.Contains("Enable", waiting.Elements.Values.Single(e => e.IsCall).Negated);
+                Assert.Contains(waiting.Operands.Values, o => o.Text == "TRUE");
                 Assert.Contains(waiting.Operands.Values, o => o.Text == "#Index");
             }
         }
