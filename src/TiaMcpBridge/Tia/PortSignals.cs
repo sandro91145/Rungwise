@@ -39,7 +39,7 @@ namespace TiaMcpBridge.Tia
             {
                 var port = IoLink.Of(device).Masters.SelectMany(m => m.Ports.Select(p => (key: PortPictures.KeyOf(m, p), port: p))).FirstOrDefault(p => p.key == ioLink).port;
                 if (port == null) { found.Why = "This IO-Link port is not in the project any more. Read the devices again."; return found; }
-                ranges.AddRange(RangesOf(session, port.Set, new[] { port.Item }));
+                ranges.AddRange(RangesOf(session, port.Set, new[] { port.Item }, _ => port.FailSafe == true));
                 if (ranges.Count == 0) found.Why = "This IO-Link port has no addresses of its own.";
             }
             else
@@ -47,7 +47,7 @@ namespace TiaMcpBridge.Tia
                 var head = Hardware.Head(modules.Where(m => !m.IsRack).ToList());
                 if (head != null && Hardware.IsA(head.Item, "CPU")) { found.Why = name + " is a PLC. The tags are at the ports of its devices."; return found; }
                 foreach (var module in modules)
-                    ranges.AddRange(RangesOf(session, (module.IsRack || module.Slot == null ? "" : module.Slot + "  ") + Late.Str(module.Item, "Name"), module.Parts));
+                    ranges.AddRange(RangesOf(session, (module.IsRack || module.Slot == null ? "" : module.Slot + "  ") + Late.Str(module.Item, "Name"), module.Parts, module.IsFailSafe));
                 if (ranges.Count == 0) found.Why = name + " has no input or output addresses of its own.";
             }
             found.Ranges = ranges.Count;
@@ -79,10 +79,13 @@ namespace TiaMcpBridge.Tia
         }
 
         /// <summary>The input and output bytes of these device items, once for each PLC that has them.</summary>
-        static List<SignalRange> RangesOf(TiaSession session, string module, IEnumerable<object> parts)
+        static List<SignalRange> RangesOf(TiaSession session, string module, IList<object> parts, Func<int, bool> failSafe)
         {
             var found = new List<SignalRange>();
-            foreach (var part in parts)
+            bool Safe(int i) { try { return failSafe(i); } catch (Exception) { return false; } }      // only a remark in the window
+            for (var n = 0; n < parts.Count; n++)
+            {
+                var part = parts[n];
                 foreach (var address in Late.Has(part, "Addresses") ? Late.Items(Late.Get(part, "Addresses")) : new List<object>())
                 {
                     var io = Late.Str(address, "IoType");
@@ -92,8 +95,9 @@ namespace TiaMcpBridge.Tia
                     var plcs = Late.Items(Late.TryGet(address, "AddressControllers")).Select(c => PlcOf(session, Late.TryGet(c, "OwnedBy") ?? c)).Where(p => p != null).Distinct().ToList();
                     if (plcs.Count == 0) plcs.Add(null);
                     foreach (var plc in plcs)
-                        if (!found.Any(r => r.Plc == plc && r.Area == area && r.Start == start && r.Bytes == bytes)) found.Add(new SignalRange { Module = module, Plc = plc, Area = area, Start = start, Bytes = bytes });
+                        if (!found.Any(r => r.Plc == plc && r.Area == area && r.Start == start && r.Bytes == bytes)) found.Add(new SignalRange { Module = module, Plc = plc, Area = area, Start = start, Bytes = bytes, FailSafe = Safe(n) });
                 }
+            }
             return found;
         }
 

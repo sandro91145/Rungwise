@@ -73,6 +73,8 @@ namespace TiaMcpBridge.App
             Uses = List("Used in", ("Block", 230), ("Where", 290), ("Access", 90), ("Operand", 240));
             Uses.Activation = ItemActivation.OneClick;
             Uses.ItemActivate += (s, e) => OpenUse();
+            PortsView.KeepInView(Rows, 4);
+            PortsView.KeepInView(Uses, 1);
             usesHead = new Label { Dock = DockStyle.Top, Height = 28, UseMnemonic = false, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.Semibold(9f) };
             split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterWidth = 6, Visible = false };
             split.Panel1.Controls.Add(Rows);

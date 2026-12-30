@@ -87,6 +87,21 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void The_columns_fill_the_window_at_every_width()
+        {
+            OnUi((w, log) =>
+            {
+                w.Show(Found());
+                foreach (var width in new[] { 1200, 760 })
+                {
+                    w.Width = width;
+                    Application.DoEvents();
+                    foreach (var list in new[] { w.Rows, w.Uses }) Assert.InRange(list.Columns.Cast<ColumnHeader>().Sum(c => c.Width), list.ClientSize.Width - 1, Math.Max(list.ClientSize.Width, 800));
+                }
+            });
+        }
+
+        [Fact]
         public void Search_and_filter_and_a_press_on_a_use()
         {
             OnUi((w, log) =>

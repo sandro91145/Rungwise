@@ -27,6 +27,16 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(new[] { "%I0.0 Start", "%I0.1…4 -", "%I0.5 Stop", "%I0.6…7 -", "%I1…3 -" }, Said(Rows(In(0, 4), Tag("Start", "Bool", "%I0.0"), Tag("Stop", "Bool", "%I0.5"), Tag("Out", "Bool", "%Q0.1"), Tag("Memory", "Bool", "%M0.1"), Tag("Next", "Bool", "%I4.0"))));
 
         [Fact]
+        public void Free_bytes_of_a_fail_safe_module_are_no_forgotten_tags()
+        {
+            var range = In(200, 7);
+            range.FailSafe = true;
+            var rows = Rows(range, Tag("Released", "Bool", "%I200.0"));
+            Assert.Null(rows[0].Note);
+            Assert.All(rows.Skip(1), r => Assert.Contains("PROFIsafe", r.Note));
+        }
+
+        [Fact]
         public void A_bit_in_a_word_is_listed_beside_the_word() =>
             Assert.Equal(new[] { "%IW10 Status", "%I10.3 Fault" }, Said(Rows(In(10, 2), Tag("Fault", "Bool", "%I10.3"), Tag("Status", "Word", "%IW10"))));
 
@@ -173,6 +183,15 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(plc == "PLC_1" ? new[] { "Conveyor" } : new string[0], uses.ByRow[found.Rows[0]].Select(u => u.Block));
             Assert.All(uses.ByRow[found.Rows[0]], u => Assert.Equal(plc, u.Plc));
             Assert.Empty(uses.NotRead);
+        }
+
+        [Fact]
+        public void A_fail_safe_module_is_marked_and_the_one_beside_it_is_not()
+        {
+            var device = Station(Cpu("PLC_1"));
+            device.Add(new DeviceItem { Name = "F_DI", TypeIdentifier = "OrderNumber:FDI/V1.0", PositionNumber = 2 }.With("Failsafe_FDestinationAddress", 5).At("Input", 20, 48, Cpu("PLC_1")));
+            var rows = PortSignals.Read(session, device, null).Rows.Where(r => r.Tag == null).ToList();
+            Assert.Equal(new[] { null, Signals.FailSafeFree }, rows.Select(r => r.Note));
         }
 
         [Fact]

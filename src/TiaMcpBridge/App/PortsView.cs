@@ -111,7 +111,8 @@ namespace TiaMcpBridge.App
             return list;
         }
 
-        static void KeepInView(ListView list, int gives)
+        /// <summary>One column gives way or takes the room, so that the others stay in view at every width.</summary>
+        internal static void KeepInView(ListView list, int gives)
         {
             void Fit()
             {

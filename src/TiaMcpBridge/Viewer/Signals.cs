@@ -11,6 +11,8 @@ namespace TiaMcpBridge.Viewer
         public string Module, Plc;
         public char Area;              // 'I' or 'Q'
         public int Start, Bytes;
+        /// <summary>A fail-safe module: beside its signals it exchanges PROFIsafe bytes, which never have a tag.</summary>
+        public bool FailSafe;
         public long From => Start * 8L;
         public long To => From + Bytes * 8L;
         public string Text => Signals.Bytes(Area, Start, Bytes);
@@ -42,6 +44,7 @@ namespace TiaMcpBridge.Viewer
     /// </summary>
     internal static class Signals
     {
+        internal const string FailSafeFree = "fail-safe module: its PROFIsafe bytes are here too, and need no tag";
         const long MaxStructure = 1440 * 8;      // bits: what one PROFINET frame carries
         static readonly Regex Parts = new Regex(@"^%P?(?<area>[IQ])(?<size>[BWD]?)(?<byte>\d{1,7})(\.(?<bit>[0-7]))?$", RegexOptions.Compiled);
 
@@ -100,7 +103,7 @@ namespace TiaMcpBridge.Viewer
                     here.Add(row);
                 }
                 if (before != null) here.Add(before);
-                here.AddRange(Free(range, taken).Select(f => Row(f.from, f.to, f.text)));
+                here.AddRange(Free(range, taken).Select(f => Row(f.from, f.to, f.text)).Select(r => { if (range.FailSafe) r.Note = FailSafeFree; return r; }));
                 rows.AddRange(here.OrderBy(r => r.From).ThenByDescending(r => r.To));
             }
             return rows;
