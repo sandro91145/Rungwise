@@ -159,7 +159,7 @@ Open it with **Start → TIA MCP Bridge**, by double-clicking `TiaMcpBridge.exe`
 
   ![Compare with before: the backup and the block now side by side, the changed operand highlighted on both sides](docs/images/compare-view.png)
 
-- **Ports** (the button in the header): pick a device of the project, press a port on its drawing, and a small card shows what matters about it and what is worth a look; the rest is behind *more settings*. Press the port again, or Esc, and the card closes. **Connected to** follows the cable to the device at the other end. It works with the keyboard too (arrows, Home, End, Enter), and shows the project, not the real cables. The switches and lists on the card only propose a change (on or off, speed, monitoring, partner): it opens as a review with old and new value, the card marks it *Waits for review*, and nothing is written before you press *Apply*. Stations with a safety side are refused.
+- **Ports** (the button in the header): pick a device of the project, press a port on its drawing, and a small card shows what matters about it and what is worth a look; the rest is behind *more settings*. Press the port again, or Esc, and the card closes. **Connected to** follows the cable to the device at the other end. **Map of the network** shows all controllers, switches and devices with the cables of the topology between them: point at a device, and a cross marks what loses its way to the controller when it fails; press it to open it; there are a search and a zoom. It works with the keyboard too (arrows, Home, End, Enter), and shows the project, not the real cables. The switches and lists on the card only propose a change (on or off, speed, monitoring, partner): it opens as a review with old and new value, the card marks it *Waits for review*, and nothing is written before you press *Apply*. Stations with a safety side are refused.
 
   ![The Ports tab: the devices on the left, a switch drawn with its eight ports, and the card of the chosen port beside it](docs/images/ports-tab.png)
 
@@ -650,7 +650,7 @@ tests/
 
 **Now:** release candidate 0.15.0-rc.3, and the features being built next:
 - **Hardware:** lists, standard modules, IP addresses, device names, the IO system, an I/O list for Excel and what changed in the hardware since last time are in.
-- **Ports:** the list, the checks, the drawing and changing settings are in; next come exact drawings for more device types and a map of the network.
+- **Ports:** the list, the checks, the drawing, changing settings and the map of the network are in; next come exact drawings for more device types.
 - **Small changes in LAD and FBD:** one operand or one condition, without writing the network anew.
 
 There is no fixed goal such as a 1.0: a new version comes when enough useful work is finished and tested.

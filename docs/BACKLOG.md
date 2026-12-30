@@ -1247,7 +1247,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Done when:* The three sequences of different length used in item 54, short: pages counted before and after, about 20 steps on at most two A4 pages; a separate script shows that every step and every way out is in the short table and that every cut is marked; tests for OR, NOT, a jump, parallel paths and the never-true transition; `full=true` gives the same as before. `docs/OFFLINE-MODE.md`, README and CHANGELOG say it. The owner's line about item 54 under *Needs the owner* then asks about the short table.
   - *Not in it:* A picture of the sequence (the app draws GRAPH blocks already), which step is active.
 
-- [ ] **56. A map of the network** `app` `only reads` (reviewer, 2026-12-30)
+- [x] **56. A map of the network** `app` `only reads` (reviewer, 2026-12-30) **Done 2026-12-30:** *Map of the network* in *Ports*; the sketch is `docs/network-map-sketch.html`. Line1 copy in V20, in the real app: 69 devices, and a separate script finds each of the 68 cables of `tia_list_ports` there once, none missing and none more. It opens in 8 s (22 s at first: it now asks the subnets for the interfaces and names only ports with a cable; a cable between two interfaces in no subnet comes when the devices are read). Looked at dark in the app on that project; light, narrow and at 150 % only with made-up devices. Not tried in V21. The owner's look is under *Needs the owner*
   - *What it gives:* See at a glance which switch feeds which station, and what goes dark when one fails.
   - *Today:* *Ports* shows one device and its partners. The whole network is only a list.
   - *What to build:* A view in the app: controllers, switches and devices as boxes, the cables of the topology between them, by IO system. Click a box to open it in *Ports*. Findings of the port checks as a mark at the cable. Devices without a cable in the topology stand apart and are counted. First a sketch as an HTML file with made-up devices in `docs`, for the owner; build after it, do not wait.
@@ -1561,6 +1561,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-30 14:20 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit b65d6e6 (v0.15.0-rc.3-200-gb65d6e6)
 - 2026-12-30 14:25 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 555569e (v0.15.0-rc.3-201-g555569e)
 - 2026-12-30 14:34 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 9c6ff48 (v0.15.0-rc.3-202-g9c6ff48)
+- 2026-12-30 14:39 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 461b936 (v0.15.0-rc.3-203-g461b936)
 
 ## Questions for the reviewer
 
@@ -1602,6 +1603,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 ## Needs the owner
 
+- **Look at the map of the network (item 56, 3 minutes; build 461b936 or newer):** in *Ports* press *Map of the network*. Point at a switch: is it clear that the crosses are what stops when it fails? Press a device: it opens. Is something missing that you look for at a fault, and are the boxes in the order you expect?
 - **Look at a module without an exact drawing (item 62, 2 minutes; build f8ba0c1 or newer):** open *Ports* in the app and choose a station with an IO-Link master of eight ports, and a field block that was drawn wide before. Do they look closer to the plant? Beside a module with its real front a higher one hangs down below the others: is that clear, or does it look odd?
 - **Wait with this one: the drawing of item 64 takes its place.** Read a sequence you know as a short table (items 54 and 63, 5 minutes): ask Claude on an export: "write the sequence of ... as a table to print", give a file name ending with `.html`, open it and print it. Is it short enough now, and does somebody at the machine understand it? Are *+ 4 more* and *one of 5 conditions* clear? Is something missing that you always need? "The full table" gives everything as before.
 - **Open an I/O list in Excel (item 53, 3 minutes):** in *Ports* press *I/O list for Excel...*, choose the PLC or the chosen device, save, and open the file with a double-click. Are the columns separate and the umlauts right, are these the columns the electrician wants, and is the apostrophe before names such as *-KF1* acceptable?
