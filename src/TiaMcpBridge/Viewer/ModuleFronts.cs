@@ -23,7 +23,9 @@ namespace TiaMcpBridge.Viewer
     internal sealed class SocketSpot
     {
         public string Printed;
-        public (string pin, int bit)[] Pins;
+        public (string pin, int bit)[] Pins = new (string, int)[0];
+        /// <summary>For the port of an IO-Link master: the sub-slot it is in the project. It has no pins here: its bytes belong to the device plugged in.</summary>
+        public string SubSlot;
         public Box Box, Socket;
     }
 
@@ -43,7 +45,7 @@ namespace TiaMcpBridge.Viewer
         public List<SocketSpot> Spots;
         public List<Mark> Marks = new List<Mark>();
 
-        public static readonly List<ModuleFront> All = new List<ModuleFront> { Cpx16() };
+        public static readonly List<ModuleFront> All = new List<ModuleFront> { Cpx16(), CpxLink() };
 
         public static ModuleFront For(string type) => type == null ? null : All.FirstOrDefault(f => f.Type.IsMatch(type));
 
@@ -68,6 +70,27 @@ namespace TiaMcpBridge.Viewer
             }
             for (var row = 0; row < 4; row++)                                                                  // the lamps of the four inputs of a row, between its sockets
                 foreach (var (x, y) in new[] { (23.4f, -4f), (26.6f, -4f), (23.4f, .6f), (26.6f, .6f) }) front.Marks.Add(Mark.Led(x, 22 + row * 21.8f + y, "", true));
+            return front;
+        }
+
+        /// <summary>
+        /// Festo CPX-CTEL-2-M12-5POL-LK, 50 x 107 mm: an IO-Link master with X1 above X2 on the left, and two capped sockets without a function on the right.
+        /// Port 1 is X1 (manual); sub-slot 2 is channel 1 (GSD file). The device prints X2 above its socket, the drawing below it like all others.
+        /// </summary>
+        static ModuleFront CpxLink()
+        {
+            SocketSpot Port(string printed, string slot, float y) => new SocketSpot { Printed = printed, SubSlot = slot, Box = new Box(14.3f - 9.8f, y - 9.4f, 19.6f, 24), Socket = new Box(14.3f - 6.9f, y - 6.9f, 13.8f, 13.8f) };
+            var front = new ModuleFront
+            {
+                Type = new Regex(@"^GSD:GSDML-[^/]*FESTO-CPX-[^/]*/M/CPX_194_001_\w+$", RegexOptions.IgnoreCase), Words = "CPX-CTEL-2-M12-5POL-LK", Width = 50, Height = 107,
+                Source = "Festo, manual Electrical interface CPX-CTEL-2-M12-5POL-LK, P.BE-CPX-CTEL-LK-EN 1405NH, pages 10 (figure 2.2, sockets) and 11 (figure 2.3, lamps), https://docs.rs-online.com/97c5/A700000014532546.pdf; " +
+                         "size from the data sheet of 2900543; GSD file of 2022-04-12 (sub-slots 2 and 3 are channels 1 and 2); 2026-12-30",
+                Spots = new List<SocketSpot> { Port("X1", "2", 49.4f), Port("X2", "3", 82.6f) },
+                Marks = new List<Mark> { Mark.Screw(5, 6.4f), Mark.Screw(45, 6.4f), Mark.Button(35.6f, 49.4f, 8, "cap"), Mark.Button(35.6f, 82.6f, 8, "cap"), Mark.Label(28, 58, 15, 6, "X3"), Mark.Label(28, 91.2f, 15, 6, "X4") },
+            };
+            var names = new[] { "X1", "X2", "X3", "X4" };
+            var right = new[] { "PS", "PL", "", "SF" };
+            for (var i = 0; i < 4; i++) { front.Marks.Add(Mark.Led(30, 13 + i * 5, names[i], false)); front.Marks.Add(Mark.Led(39.5f, 13 + i * 5, right[i], false)); }
             return front;
         }
 

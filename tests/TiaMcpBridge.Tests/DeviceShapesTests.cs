@@ -165,7 +165,7 @@ namespace TiaMcpBridge.Tests
                 device.Modules.Add(module);
                 device.Ports.AddRange(module.Front.Spots.Select(s => new PortPicture
                 {
-                    Key = "Socket " + module.Slot + " " + s.Printed, Label = s.Printed, Title = "slot " + module.Slot + ", " + module.Name, On = module, Addresses = 2,
+                    Key = "Socket " + module.Slot + " " + s.Printed, Label = s.Printed, Title = "slot " + module.Slot + ", " + module.Name, On = module, Addresses = 2, Spot = s,
                     Channels = s.Pins.Select(p => new ChannelPicture { Pin = p.pin, Address = "%I" + (start + p.bit / 8) + "." + p.bit % 8 }).ToList(),
                 }));
             }
@@ -178,6 +178,7 @@ namespace TiaMcpBridge.Tests
             foreach (var front in ModuleFront.All)
             {
                 Assert.False(string.IsNullOrEmpty(front.Source));
+                Assert.All(front.Spots, s => Assert.NotEqual(s.SubSlot == null, s.Pins.Length == 0));               // a channel or an IO-Link port
                 Assert.Equal(Enumerable.Range(0, front.Bytes * 8), front.Spots.SelectMany(s => s.Pins).Select(p => p.bit).OrderBy(b => b));
                 var plate = new Box(0, 0, front.Width, front.Height);
                 Assert.All(front.Spots, s => Assert.True(s.Box.Inside(plate) && s.Socket.Inside(s.Box), s.Printed));
@@ -185,6 +186,31 @@ namespace TiaMcpBridge.Tests
             }
             Assert.Same(ModuleFront.All[0], ModuleFront.For("GSD:GSDML-V2.34-FESTO-CPX-20220412.XML/M/CPX_016_000"));
             foreach (var other in new[] { null, "", "GSD:GSDML-V2.34-FESTO-CPX-20220412.XML/M/CPX_011_000", "GSD:GSDML-OTHER.XML/M/CPX_016_000" }) Assert.Null(ModuleFront.For(other));
+        }
+
+        /// <summary>A CPX with its IO-Link master in slot 7, whose ports are these.</summary>
+        internal static DevicePicture MasterTerminal(params string[] ports)
+        {
+            var device = FrontTerminal(0);
+            var module = new ModulePicture { Slot = "7", Name = "CTEL-2-LK 8_1", Front = ModuleFront.For("GSD:GSDML-V2.34-FESTO-CPX-20220412.XML/M/CPX_194_001_008I_008O"), HasIo = true };
+            device.Modules.Add(module);
+            foreach (var name in ports)
+                device.Ports.Add(new PortPicture { Key = "IO-Link 7 " + name, Label = "IO-Link " + name, Title = "IO-Link " + name, Master = module.Name + ", slot 7", SetTo = "IO-Link 2/2", On = module, Spot = module.Front.Spots.Find(s => s.Printed == name) });
+            return device;
+        }
+
+        [Fact]
+        public void The_two_ports_of_the_CPX_master_are_left_with_X1_above_X2()
+        {
+            var device = MasterTerminal("X2", "X1");
+            var layout = DeviceLayout.Of(device);
+            AllInPlace(layout, device);
+            var on = layout.Modules.Single(m => m.module.Slot == "7");
+            Assert.True(layout.ShowsFront(on.module));
+            Box At(string name) => layout.Ports.Single(p => p.port.Key == "IO-Link 7 " + name).box;
+            Assert.True(At("X1").Bottom <= At("X2").Y && At("X1").X == At("X2").X && At("X1").Right < on.box.X + on.box.W / 2);
+            Assert.False(DeviceLayout.Of(MasterTerminal("X1", "X9")).ShowsFront(on.module));                    // a port without a known place: the general module
+            Assert.Null(ModuleFront.For("GSD:GSDML-V2.34-FESTO-CPX-20220412.XML/M/CPX_193_001"));
         }
 
         [Fact]
@@ -399,18 +425,22 @@ namespace TiaMcpBridge.Tests
         [Theory]
         [InlineData("123011", "R")]
         [InlineData("123012", "L")]
+        [InlineData("123759", "")]
         public void On_the_door_safety_system_PN2_is_left_of_PN1(string article, string side)
         {
             var device = new DevicePicture { Name = "Door_1", Article = article };
             device.Ports.Add(new PortPicture { Key = "1", Label = "P1", Partner = "Switch_1, P3" });
             device.Ports.Add(new PortPicture { Key = "2", Label = "P2" });
             var layout = DeviceLayout.Of(device);
-            Assert.EndsWith("PNC-" + side, layout.Shape.Words);
+            Assert.EndsWith(side == "" ? "MGB-B-A1W2A2-PN" : "PNC-" + side, layout.Shape.Words);
             var one = layout.Ports.Single(p => p.port.Label == "P1").box;
             var two = layout.Ports.Single(p => p.port.Label == "P2").box;
             Assert.True(two.X < one.X, "X3 (PN2) is left of X4 (PN1): Operating Instructions, page 20");
             Assert.All(layout.Shape.Marks, m => Assert.True(m.Kind == MarkKind.Label || m.Kind == MarkKind.Line || layout.Ports.All(p => !p.box.Overlaps(layout.OnFront(m.Box))), m.Kind + " covers a port"));
             var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+            if (!string.IsNullOrEmpty(folder) && side == "")
+                foreach (var one1 in new[] { MasterTerminal("X1", "X2"), MasterTerminal("X2") })
+                    using (var master = Draw(DeviceLayout.Of(one1), TiaMcpBridge.App.Theme.Light, 1.5f, one1.Ports.Last())) master.Save(System.IO.Path.Combine(folder, "ctel-" + one1.Ports.Count(p => p.Spot != null) + ".png"));
             foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
                 using (var chosen = Draw(layout, palette, 2f, device.Ports[1]))
                     if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "mgb-" + side + (palette.Dark ? "-dark" : "") + ".png"));

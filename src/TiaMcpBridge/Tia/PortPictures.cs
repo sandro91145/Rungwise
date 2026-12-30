@@ -49,10 +49,16 @@ namespace TiaMcpBridge.Tia
             {
                 var on = plugged.FirstOrDefault(m => m.item.Equals(master.Item)).picture;
                 var printed = sockets[master] != null && sockets.Values.Count(s => s == sockets[master]) == 1 ? sockets[master] : null;
-                picture.Ports.AddRange(master.Ports.Select(p => Picture(master, p, on, printed)));
+                picture.Ports.AddRange(master.Ports.Select(p =>
+                {
+                    var spot = p.SubSlot == null ? null : on?.Front?.Spots.Find(s => s.SubSlot == p.SubSlot);
+                    var port = Picture(master, p, on, spot?.Printed ?? printed);
+                    port.Spot = spot;
+                    return port;
+                }));
             }
             foreach (var (item, module, drawn) in plugged)
-                if (drawn.Front != null) picture.Ports.AddRange(drawn.Front.Spots.Select(s => Picture(drawn, s, Hardware.Ranges(module))));
+                if (drawn.Front != null) picture.Ports.AddRange(drawn.Front.Spots.Where(s => s.Pins.Length > 0).Select(s => Picture(drawn, s, Hardware.Ranges(module))));
             if (!DeviceLayout.Of(picture).Shape.Closed)          // on one housing it would look like one more socket
                 foreach (var (item, module, drawn) in plugged)
                     if (drawn.HasIo && !picture.Ports.Any(p => p.On == drawn)) picture.Ports.Add(Whole(drawn, Inside(modules, module).SelectMany(m => Hardware.Ranges(m)).Distinct().ToList()));
@@ -75,7 +81,7 @@ namespace TiaMcpBridge.Tia
         {
             var picture = new PortPicture
             {
-                Key = SocketKey + module.Slot + " " + spot.Printed, Label = spot.Printed, Title = "slot " + module.Slot + ", " + module.Name, On = module,
+                Key = SocketKey + module.Slot + " " + spot.Printed, Label = spot.Printed, Title = "slot " + module.Slot + ", " + module.Name, On = module, Spot = spot,
                 Channels = spot.Pins.Select(p => new ChannelPicture { Pin = p.pin, Address = module.Front.AddressOf(p.bit, ranges) }).ToList(),
             };
             picture.Addresses = picture.Channels.Count(c => c.Address != null);
@@ -87,7 +93,7 @@ namespace TiaMcpBridge.Tia
         internal static (Hardware.Module module, List<string> addresses)? SocketAt(object device, string key)
         {
             foreach (var module in Hardware.ModulesOf(device).Where(m => !m.IsRack))
-                if (ModuleFront.For(Late.Str(module.Item, "TypeIdentifier")) is ModuleFront front && front.Spots.Find(s => SocketKey + module.Slot + " " + s.Printed == key) is SocketSpot spot)
+                if (ModuleFront.For(Late.Str(module.Item, "TypeIdentifier")) is ModuleFront front && front.Spots.Find(s => s.Pins.Length > 0 && SocketKey + module.Slot + " " + s.Printed == key) is SocketSpot spot)
                     return (module, spot.Pins.Select(p => front.AddressOf(p.bit, Hardware.Ranges(module))).Where(a => a != null).ToList());
             return null;
         }

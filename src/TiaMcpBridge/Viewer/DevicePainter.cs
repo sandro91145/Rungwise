@@ -46,9 +46,16 @@ namespace TiaMcpBridge.Viewer
                     {
                         g.DrawLine(line, box.X, box.Y, box.X, box.Bottom);
                         g.DrawLine(line, box.X, box.Y, box.X + DeviceLayout.Depth, box.Y - DeviceLayout.Rise);
-                        if (DeviceLayout.ShowsFront(module, box.H))
+                        if (layout.ShowsFront(module))
                         {
                             foreach (var mark in module.Front.Marks) Draw(g, mark, DeviceLayout.OnFront(module.Front, box, mark.Box), plate, edge, inkBrush, centre);
+                            // a socket the project does not use: only its outline
+                            foreach (var unused in module.Front.Spots.Where(s => !layout.Ports.Any(o => o.port.On == module && o.port.Spot == s)))
+                            {
+                                var s = DeviceLayout.OnFront(module.Front, box, unused.Socket);
+                                g.DrawEllipse(line, s.X, s.Y, s.W, s.H);
+                                g.DrawString(unused.Printed, small, inkBrush, Rect(s.X, s.Y, s.W, s.H), centre);
+                            }
                             g.FillRectangle(plateBrush, box.X + 32, box.Y + 9, 58, 20);
                             g.DrawString(module.Slot ?? "", small, inkBrush, Rect(box.X + 32, box.Y + 9, 58, 20), centre);
                             if (module.FailSafe == null) g.DrawString(module.Name ?? "", small, inkBrush, Rect(box.X + 4, box.Bottom - 21, box.W - 8, 18), centre);
@@ -100,7 +107,7 @@ namespace TiaMcpBridge.Viewer
                         if (port.IsSocket)
                         {
                             var module = layout.Modules.Find(m => m.module == port.On);
-                            var real = module.module != null && DeviceLayout.ShowsFront(module.module, module.box.H) ? module.module.Front.Spots.Find(s => s.Printed == port.Label) : null;
+                            var real = layout.ShowsFront(port.On) ? port.Spot : null;
                             Socket(g, port, box, real == null ? new Box(box.X + (box.W - 44) / 2, box.Y + 8, 44, 44) : DeviceLayout.OnFront(module.module.Front, module.box, real.Socket), p, port == selected, focused, ink, plate, edge, label, centre);
                             continue;
                         }

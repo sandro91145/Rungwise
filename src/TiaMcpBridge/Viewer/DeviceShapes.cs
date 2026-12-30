@@ -48,6 +48,8 @@ namespace TiaMcpBridge.Viewer
         /// <summary>Only for a socket of an I/O module (item 41): its signals. It is no port: nothing to switch and no partner.</summary>
         public List<ChannelPicture> Channels;
         public bool IsSocket => Channels != null;
+        /// <summary>Its place on the front of its module, when that front is known.</summary>
+        public SocketSpot Spot;
         /// <summary>A whole I/O module whose sockets are not known here: its channels are its stretches of inputs and outputs.</summary>
         public bool IsModule;
         /// <summary>Only for an IO-Link port or a socket: the module it is on; null when that is the device itself.</summary>
@@ -208,6 +210,29 @@ namespace TiaMcpBridge.Viewer
             return shape;
         }
 
+        /// <summary>
+        /// Euchner MGB-B-A1W2A2-PN, bus module on its mounting plate, 155 x 235 mm. Its sockets look down, as on the MGB-L2B: that side is drawn on the lower part of the plate, larger than it is, in the order of the device: PN2 is left of PN1.
+        /// </summary>
+        static DeviceShape MgbBus() => new DeviceShape
+        {
+            Article = "123759", Words = "bus module MGB-B-A1W2A2-PN", Kind = DeviceKind.Other, Scale = 2, Width = 155 * 2, Height = 235 * 2,
+            Source = "Euchner, Operating Instructions MGB-B-...-PN 2124005-05-03/24, pages 7 (names 123759, figures 1 and 2) and 8 (figure 3, dimension drawing), https://assets2.euchner.de/files/67/13/ast_3186713.pdf; 2026-12-30",
+            Spots = new List<PortSpot>
+            {
+                new PortSpot { Port = "P2", Printed = "X3 PN2", Box = new Box(78, 167, 37, 65), Socket = new Box(81.5f, 204, 30, 23) },
+                new PortSpot { Port = "P1", Printed = "X4 PN1", Box = new Box(116, 167, 37, 65), Socket = new Box(119.5f, 204, 30, 23) },
+            },
+            Marks = new List<Mark>
+            {
+                Mark.Screw(17.8f, 19.6f), Mark.Screw(137.8f, 19.6f), Mark.Line(0, 32, 155, 32), Mark.Line(31, 32, 31, 152.6f), Mark.Line(0, 152.6f, 155, 152.6f),
+                Mark.Button(60, 68.3f, 14, "H90"), Mark.Button(60, 121.7f, 14, "S92"), Mark.Panel(79.6f, 63, 64.7f, 64.7f), Mark.Button(112, 95.4f, 18, "S91"),
+                Mark.Led(11.3f, 61, "", true), Mark.Led(11.3f, 65.5f, "", true), Mark.Led(11.3f, 71, "", true), Mark.Led(11.3f, 75.5f, "", true),
+                Mark.Led(11.3f, 80, "", true), Mark.Led(11.3f, 84.5f, "", true), Mark.Led(11.3f, 90, "", true), Mark.Led(11.3f, 94.5f, "", true),
+                Mark.Label(2, 154, 100, 11, "lower side of the bus module:"),
+                Mark.Label(3, 180, 35, 12, "X1 24 V"), Mark.Panel(4, 202, 33, 24), Mark.Label(40, 180, 35, 12, "X2 24 V"), Mark.Panel(41, 202, 33, 24),
+            },
+        };
+
         public static readonly List<DeviceShape> All = new List<DeviceShape>
         {
             new DeviceShape { Kind = DeviceKind.Controller, Words = "Controller", Width = 190, Height = 300, Top = 160, Display = true, PortsPerRow = 2 },
@@ -340,6 +365,7 @@ namespace TiaMcpBridge.Viewer
             },
             Mgb("123011", "door safety system MGB-L2B-PNC-R", new[] { 65f, 100, 132 }, 113),
             Mgb("123012", "door safety system MGB-L2B-PNC-L", new[] { 52f, 83, 114 }, 74),
+            MgbBus(),
         };
 
         static DeviceShape Block(string article) =>
@@ -432,7 +458,7 @@ namespace TiaMcpBridge.Viewer
             get
             {
                 var blank = Shape.Closed ? 0 : Modules.Count(m => m.module.HasIo && m.module.Front == null && !Device.Ports.Any(p => p.On == m.module && !p.IsModule));
-                return Shape.Says + (Ports.Any(p => p.port.IoLink && p.port.On != null && !Shape.Closed) ? " The IO-Link sockets are on their module; their places on it are not known." : "") +
+                return Shape.Says + (Ports.Any(p => p.port.IoLink && p.port.On != null && !Shape.Closed && !ShowsFront(p.port.On)) ? " The IO-Link sockets are on their module; their places on it are not known." : "") +
                        (blank == 0 ? "" : blank == 1 ? " The sockets of 1 I/O module are not known here; press its I/O for addresses and tags." : " The sockets of " + blank + " I/O modules are not known here; press their I/O for addresses and tags.");
             }
         }
@@ -444,8 +470,9 @@ namespace TiaMcpBridge.Viewer
             return new Box(module.X + mm.X * scale, module.Y + mm.Y * scale, mm.W * scale, mm.H * scale);
         }
 
-        /// <summary>Whether a module of this height shows its real front: smaller than this its sockets could not be told apart, and they stand in rows as on a general module.</summary>
-        public static bool ShowsFront(ModulePicture module, float height) => module.Front != null && height >= module.Front.Height * FrontScale;
+        /// <summary>Whether this module is drawn with its real front: not when it is lower than its sockets need to be told apart, or when a socket of it has no known place.</summary>
+        public bool ShowsFront(ModulePicture module) => fronts.Contains(module);
+        readonly HashSet<ModulePicture> fronts = new HashSet<ModulePicture>();
         const float FrontScale = 3.19f;
         /// <summary>The place to press on a module whose sockets are not known.</summary>
         internal const float WholeH = 48;
@@ -524,13 +551,14 @@ namespace TiaMcpBridge.Viewer
                 var rows = Math.Max(1, (int)((height - SocketsTop - under + Gap) / (PortH + Gap)));
                 var columns = (sockets.Count + rows - 1) / rows;
                 var whole = sockets.Count == 1 && sockets[0].IsModule;
-                var real = !whole && ShowsFront(module, height);
+                var real = module.Front != null && sockets.Count > 0 && sockets.All(p => p.Spot != null) && height >= module.Front.Height * FrontScale;
+                if (real) fronts.Add(module);
                 var width = real ? module.Front.Width * height / module.Front.Height : sockets.Count == 0 || whole ? ModuleW : SocketsLeft + columns * (PortW + Gap);
                 if (x > left && x + width > left + room) break;
                 Modules.Add((module, new Box(x, y, width, height)));
                 if (whole) Ports.Add((sockets[0], new Box(x + 3, y + height - under - WholeH, ModuleW - 6, WholeH)));
                 else for (var i = 0; i < sockets.Count; i++)
-                    Ports.Add((sockets[i], real ? OnFront(module.Front, new Box(x, y, width, height), module.Front.Spots.Find(s => s.Printed == sockets[i].Label).Box) : new Box(x + SocketsLeft + i % columns * (PortW + Gap), y + SocketsTop + i / columns * (PortH + Gap), PortW, PortH)));
+                    Ports.Add((sockets[i], real ? OnFront(module.Front, new Box(x, y, width, height), sockets[i].Spot.Box) : new Box(x + SocketsLeft + i % columns * (PortW + Gap), y + SocketsTop + i / columns * (PortH + Gap), PortW, PortH)));
                 x += width;
             }
             if (x > left) Rails.Add(new Box(left, y, x - left, height));

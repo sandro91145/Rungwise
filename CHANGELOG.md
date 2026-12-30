@@ -1,7 +1,7 @@
 # Unreleased
 
 **Press a socket of an input module.** In the *Ports* drawing the Festo module CPX-M-16DE-D (*16DI-D* in TIA Portal) has its real front with the eight sockets X1 to X8. Press one: the card shows for each pin the address, the tag with its comment or *No tag*, and a button to where
-it is used. On every other I/O module of a station with separate modules you can press *I*, *Q* or *I/Q*: its addresses, and the way to its tags. That its sockets are not known here is said; nothing is guessed.
+it is used. On every other I/O module of a station with separate modules you can press *I*, *Q* or *I/Q*: its addresses, and the way to its tags. That its sockets are not known here is said; nothing is guessed. The Festo IO-Link master CPX-CTEL-2 has its real front too: its ports are now called *X1* and *X2*, as on the device, instead of *4.2* and *4.3*.
 
 **A short message after a wrong password.** After a refused log on the window says in one line that the user name or password is wrong or the user is switched off; TIA Portal's own ten lines are behind *Details*. Any other reason, such as a UMC server that does not answer, keeps TIA Portal's text.
 
@@ -26,7 +26,7 @@ is not known to the bridge the answer carries a note instead.
 device itself: on their own module, all modules side by side by slot, or on the front of a field block, which is drawn as one housing. Of an ET 200SP master (CM 4xIO-Link) TIA Portal gives only all ports together: it is named, with its addresses. In the hardware list such a port no longer has slot 0 or 1, but that of its master, as in *4.2*.
 
 **The first drawings of real devices in *Ports*.** A Festo CPX terminal with bus node 8110370 is drawn after its manual, with its two sockets where they are on the device; so is the Siemens RFID reader RF685R, with the connectors of its lower side, the Euchner door safety systems 123011 and 123012, on which PN2 is left of PN1, the switches SCALANCE XF204, XC216,
-XC224 and XM416-4C, the code readers MV500, the gateway EU5C-SWD-PROFINET and the key panel KP32F, seen from behind. A combo port of the XM416-4C is drawn where the project has it, as RJ45 socket or as SFP slot. The line under the picture says whether you see
+XC224 and XM416-4C, the Euchner bus module 123759, the code readers MV500, the gateway EU5C-SWD-PROFINET and the key panel KP32F, seen from behind. A combo port of the XM416-4C is drawn where the project has it, as RJ45 socket or as SFP slot. The line under the picture says whether you see
 the device itself or a general shape.
 
 **Finding the PLC is faster.** Before the first change, and for `tia_list_plcs`, only the parts that TIA Portal calls a CPU are asked for a PLC program. When none has one, every part is asked as before.

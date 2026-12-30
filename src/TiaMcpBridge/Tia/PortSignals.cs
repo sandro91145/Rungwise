@@ -99,7 +99,7 @@ namespace TiaMcpBridge.Tia
             var channels = new List<string>();
             foreach (var module in Hardware.ModulesOf(device).Where(m => !m.IsRack))
             {
-                if (!(ModuleFront.For(Late.Str(module.Item, "TypeIdentifier")) is ModuleFront front)) continue;
+                if (!(ModuleFront.For(Late.Str(module.Item, "TypeIdentifier")) is ModuleFront front) || front.Spots.All(s => s.Pins.Length == 0)) continue;
                 ranges.AddRange(RangesOf(session, module.Slot, module.Parts, module.IsFailSafe));
                 var own = Hardware.Ranges(module);
                 channels.AddRange(front.Spots.SelectMany(s => s.Pins).Select(p => front.AddressOf(p.bit, own)).Where(a => a != null));
