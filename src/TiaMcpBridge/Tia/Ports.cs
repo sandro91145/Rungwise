@@ -25,7 +25,9 @@ namespace TiaMcpBridge.Tia
 
         internal sealed class Port
         {
-            public string Station, Interface, Name, Path, IoSystem;
+            public string Station, Interface, Name, Path;
+            /// <summary>The IO system itself: two of them can have the same name, also in one subnet (V20, tools/HwProbe iosystem, 2026-12-30, bug 177).</summary>
+            public object IoSystem;
             public object Service;
             public bool? On, Monitoring;
             public string Speed;
@@ -174,7 +176,7 @@ namespace TiaMcpBridge.Tia
                 var stations = system.GroupBy(p => p.Station).Select(g => (name: g.Key, connected: g.Any(p => p.Partners.Count > 0))).ToList();
                 var connected = stations.Count(s => s.connected);
                 if (connected * 2 <= stations.Count || connected == stations.Count) continue;      // no topology kept for this IO system, or a complete one
-                found.Add((system.Key, connected, stations.Count, stations.Where(s => !s.connected).Select(s => s.name).ToList()));
+                found.Add((Late.Str(system.Key, "Name"), connected, stations.Count, stations.Where(s => !s.connected).Select(s => s.name).ToList()));
             }
             return found;
         }
@@ -184,10 +186,10 @@ namespace TiaMcpBridge.Tia
         internal static List<Port> Of(object device)
         {
             var found = new List<Port>();
-            var systems = new HashSet<string>(StringComparer.Ordinal);
+            var systems = new HashSet<object>();
             var interfaces = new HashSet<string>(StringComparer.Ordinal);
             var station = Late.Str(device, "Name");
-            void Walk(object items, string path, string label, string system)
+            void Walk(object items, string path, string label, object system)
             {
                 foreach (var item in Late.Items(items))
                 {
@@ -198,8 +200,8 @@ namespace TiaMcpBridge.Tia
                     {
                         label = Hardware.Text(item, "Label") ?? Late.Str(item, "Name");
                         if (label != null) interfaces.Add(label);
-                        system = Late.Items(Late.TryGet(net, "IoControllers")).Select(c => Late.Str(Late.TryGet(c, "IoSystem"), "Name"))
-                            .Concat(Late.Items(Late.TryGet(net, "IoConnectors")).Select(c => Late.Str(Late.TryGet(c, "ConnectedToIoSystem"), "Name"))).FirstOrDefault(n => n != null);
+                        system = Late.Items(Late.TryGet(net, "IoControllers")).Select(c => Late.TryGet(c, "IoSystem"))
+                            .Concat(Late.Items(Late.TryGet(net, "IoConnectors")).Select(c => Late.TryGet(c, "ConnectedToIoSystem"))).FirstOrDefault(i => i != null);
                         if (system != null) systems.Add(system);
                     }
                     var service = Late.GetService(item, OpennessNames.NetworkPort);
@@ -224,7 +226,7 @@ namespace TiaMcpBridge.Tia
             return m.Success ? int.Parse(m.Groups["n"].Value) : int.MaxValue;
         }
 
-        static Port Read(string station, string label, string system, string path, object item, object service)
+        static Port Read(string station, string label, object system, string path, object item, object service)
         {
             var port = new Port { Station = station, Interface = label, IoSystem = system, Path = path, Name = PortName(item), Service = service };
             port.On = Flag(service, "PortActivation");

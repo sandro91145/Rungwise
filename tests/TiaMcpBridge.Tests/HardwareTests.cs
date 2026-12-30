@@ -332,6 +332,18 @@ namespace TiaMcpBridge.Tests
             Assert.Equal("{\"io_system\":\"IO_1\",\"stations_with_partner\":\"2 of 3\",\"without\":[\"Alone\"]}", Assert.Single(answer["stations_without_partner"]!.AsArray())!.ToJsonString());
         }
 
+        /// <summary>Bug 177: counted together, the stations of a system nobody drew a topology for were "left out" of the other one's.</summary>
+        [Fact]
+        public void Two_IO_systems_of_the_same_name_are_counted_apart()
+        {
+            var drawn = Enumerable.Range(0, 4).Select(i => Ports("Drawn_" + i, 1)[0]).ToList();
+            Connect(drawn[0], drawn[1]);
+            Connect(drawn[2], drawn[3]);
+            var other = new IoSystem { Name = system.Name };
+            for (var i = 0; i < 2; i++) ((DeviceItem)Ports("Never_drawn_" + i, 1)[0].Parent.Parent).Interface.IoConnectors[0].ConnectedToIoSystem = other;
+            Assert.Null(PortList()["stations_without_partner"]);
+        }
+
         [Fact]
         public void A_project_without_a_topology_is_not_full_of_warnings()
         {

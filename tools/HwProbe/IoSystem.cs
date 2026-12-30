@@ -60,6 +60,15 @@ static partial class NamesProbe
                 Do("ET 1: start address of ET 2", () => Start(made[2], "DI", StartOf(made[3], "DI")));
                 Back("ET 1: old values again", own, () => { Connector(2).SetAttribute("PnDeviceNumber", 77); Start(made[2], "DI", 100); });
 
+                // the connector's own settings are gone while it is in no IO system: can they be written back, and in which order?
+                void Times() { Connector(2).SetAttribute("PnUpdateTimeAutoCalculation", false); Connector(2).SetAttribute("PnUpdateTime", Convert.ChangeType(8000000, (Type)Get(Connector(2), "PnUpdateTime").GetType())); Connector(2).SetAttribute("PnWatchdogFactor", Convert.ChangeType(5, (Type)Get(Connector(2), "PnWatchdogFactor").GetType())); }
+                Do("ET 1: own update time and watchdog", Times);
+                foreach (dynamic i in (IEnumerable)Connector(2).GetAttributeInfos()) Console.WriteLine("    connector " + i.Name + " (" + i.AccessMode + ") " + Get(Connector(2), (string)i.Name)?.GetType());
+                var timed = State();
+                Back("ET 1: out and in again", timed, () => { Connector(2).DisconnectFromIoSystem(); Connector(2).ConnectToIoSystem(system); });
+                Back("ET 1: number and times written back", timed, () => { Connector(2).SetAttribute("PnDeviceNumber", 77); Times(); });
+                Back("ET 1: automatic times again", own, () => { Connector(2).SetAttribute("PnWatchdogFactor", Convert.ChangeType(3, (Type)Get(Connector(2), "PnWatchdogFactor").GetType())); Connector(2).SetAttribute("PnUpdateTimeAutoCalculation", true); });
+
                 Do("ET 1: straight to the second CPU, other subnet", () => Connector(2).ConnectToIoSystem(system2));
                 Do("ET 1: out, subnet changed, second CPU", () => { Connector(2).DisconnectFromIoSystem(); Node(2).DisconnectFromSubnet(); Node(2).ConnectToSubnet(net2); Connector(2).ConnectToIoSystem(system2); });
                 UndoProbe.Compile(made[1], "second CPU, with ET 1");

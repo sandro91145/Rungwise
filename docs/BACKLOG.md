@@ -682,6 +682,12 @@ They were written from the desk: where the project or TIA Portal shows something
       The F-CPU's station compiled before and with both modules in: 0 errors and the same 2 warnings, the safety program "already consistent", not compiled anew. **V21, the same two stations:** the same answers, 344 fail-safe values unchanged; **not compiled there**, because right after an upgrade it would compile the whole safety program.
       **Seen in tests only:** the bridge putting both modules back when something is wrong; in the two projects nothing was wrong. Taking the module out and the server module back was done by the probe in step 1b (V20).
     - *A V21 copy with an F-CPU that opens without a question:* an old V20 run copy opened with `upgrade=true` (319 s) uses the saved log on. The upgraded copy stays under `C:\Projects` (its name ends with `_Test_V21`); item 30's V21 times can be taken the same way.
+  - **Step 3, the IO system: how it is undone** (V20, `tools/HwProbe iosystem`, 2026-12-30, own stations in an empty scratch project, nothing saved): out of the IO system, out of the subnet, and the old values written back; then everything read is as before.
+    - A device has to be in the controller's subnet first; without it, and while it is in another IO system, TIA Portal refuses. Going into the subnet gives it a free IP address, going into the IO system a device number and its first I/O addresses.
+    - **Going out loses the device number** and hides the update time and watchdog; in again it gets the lowest free number (77 became 1). The IP address and the I/O addresses stay. To another controller: the IP address follows into its network (192.168.0.50 -> 10.1.1.50), the I/O addresses stay.
+    - **TIA Portal takes a device number another device has**, so the tool has to check it. It refuses a taken I/O address and names the next free one.
+    - **The reviewer's question:** yes, `Equals` (and the hash code) say "the same" for one IO system reached through its controller, through a device and as created, and "not the same" for a second one with the same name and number in the same subnet. TIA Portal allows such a second one, so `Ports.NotInTopology` was wrong too: bug 177, fixed.
+    - *Progress:* next the same on V21, and whether a device's own update time and watchdog can be written back; then the tool.
 - [ ] **27. Testing with PLCSIM Advanced** `simulation` `simulated PLC only` **No longer waits:** the owner installed PLCSIM Advanced V8 on 2026-12-29. Its turn comes after 28, 29 and 26; step 1 (read only) first. Before that, check that it starts and finds its licence, and write the exact version here.
   - **Testing with PLCSIM Advanced** (the owner, 2026-12-19): change values
     and test the code on a simulated PLC. Use S7-PLCSIM Advanced and its documented .NET API; plain S7-PLCSIM has no such
@@ -1177,6 +1183,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-29 22:39 UTC · V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge2\TiaMcpBridge.exe` · commit e597b3a (v0.15.0-rc.3-71-ge597b3a)
 - 2026-12-29 22:56 UTC · V20 Whitelist refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge2\TiaMcpBridge.exe` · commit 155a58d (v0.15.0-rc.3-74-g155a58d)
 - 2026-12-29 22:56 UTC · V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\178638817947\scratchpad\bridge2\TiaMcpBridge.exe` · commit 155a58d (v0.15.0-rc.3-74-g155a58d)
+- 2026-12-30 02:16 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 018b94d (v0.15.0-rc.3-90-g018b94d)
 
 ## Questions for the reviewer
 
