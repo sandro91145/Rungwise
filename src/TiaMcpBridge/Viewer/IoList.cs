@@ -155,7 +155,8 @@ namespace TiaMcpBridge.Viewer
             string full;
             try
             {
-                if (!Regex.IsMatch(file, @"^([A-Za-z]:[\\/]|\\\\[^\\/?.])")) throw new ArgumentException();
+                // where the tests also run a full path starts with /; on Windows that would be the root of whatever drive is current
+                if (!Regex.IsMatch(file, @"^([A-Za-z]:[\\/]|\\\\[^\\/?.])") && !(Path.DirectorySeparatorChar == '/' && file.StartsWith("/", StringComparison.Ordinal))) throw new ArgumentException();
                 full = Path.GetFullPath(file);
             }
             catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException) { throw new UserError("'file' must be the full path of the file to write, for example C:\\Lists\\Line1" + kinds[0] + "."); }
