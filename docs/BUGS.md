@@ -208,3 +208,6 @@ Commits before 2026-12-20 are in the older, private repository.
 | 181 | 2026-12-30 | 2026-12-30 | small | VM | new | The new drawing of the ET 200SP head was never used in the app: it looked for the adapter among the drawn modules, where a real project does not have it | 1678cbc |
 | 182 | 2026-12-30 | 2026-12-30 | serious | VM | new | The new comparison of tags and hardware called modules unused that the program reaches by the hardware identifier of a part inside them (8 of 20 on a real project) | b8977f8 |
 | 183 | 2026-12-30 | 2026-12-30 | small | VM | new | The terminals of the F-PM-E were drawn too small in a station's second row, their names cut off | 7c6839f |
+| 184 | 2026-12-30 | 2026-12-30 | serious | VM | new | "Why is it off" described a self-holding contact in LAD instead of the coil: a motor that holds itself was "on when TRUE" | d91c63a |
+| 185 | 2026-12-30 | 2026-12-30 | serious | VM | new | "Why is it off" said of a block that SCL calls through its instance DB that no block calls it and it never runs | d91c63a |
+| 186 | 2026-12-30 | 2026-12-30 | serious | VM | new | "Why is it off" left out the IF round a timer called in SCL, so a condition was missing from the answer | d1459ad |
