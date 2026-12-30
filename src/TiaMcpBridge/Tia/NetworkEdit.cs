@@ -105,6 +105,8 @@ namespace TiaMcpBridge.Tia
             };
             if (graph) result.Remove("network_count");
             if (exportNote != null) result["note"] = exportNote;
+            // only in an overview: with the networks asked for it would come again and again
+            if (from == null && to == null && string.IsNullOrWhiteSpace(part)) result["properties"] = TextEdit.Read(block);
             // a hint that offers tia_edit_networks for these only leads to a refusal (seen on V20, 2026-12-14)
             var safety = Safety.ReadNote(plc, found.Item);
             if (safety != null) result["safety"] = safety;
@@ -253,7 +255,7 @@ namespace TiaMcpBridge.Tia
                 if (!(node is JsonObject o)) throw new UserError("Nothing was changed: every edit must be an object with action, network and (for replace / insert) xml.");
                 var action = (o["action"]?.GetValue<string>() ?? "").Trim().ToLowerInvariant();
                 if (action != "replace" && action != "insert_after" && action != "insert_before" && action != "delete")
-                    throw new UserError("Unknown edit action '" + action + "'. Use replace, insert_after, insert_before, delete, operand, negate, add or remove.");
+                    throw new UserError("Unknown edit action '" + action + "'. Use replace, insert_after, insert_before, delete, operand, negate, add, remove or text.");
                 int network;
                 try { network = o["network"]?.GetValue<int>() ?? -1; }
                 catch { throw new UserError("'network' must be a number."); }
@@ -398,6 +400,7 @@ namespace TiaMcpBridge.Tia
         }
 
         public static object EditNetworks(TiaSession session, PlcRef plc, string name, JsonArray editsJson, bool review) =>
+            editsJson != null && editsJson.Any(TextEdit.Is) ? TextEdit.Apply(session, plc, name, editsJson, review) :
             editsJson != null && editsJson.Any(OperandEdit.Is) ? OperandEdit.Apply(session, plc, name, editsJson, review) :
             GraphEdit.HasPart(editsJson) ? GraphEdit.EditParts(session, plc, name, editsJson, review) : EditNetworks(session, plc, name, ParseEdits(editsJson), review);
 

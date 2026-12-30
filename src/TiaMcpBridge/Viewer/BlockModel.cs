@@ -18,6 +18,11 @@ namespace TiaMcpBridge.Viewer
         public string Language { get; set; }       // LAD, FBD, SCL, STL, GRAPH, DB, ...
         public string Title { get; set; }
         public string Comment { get; set; }
+        public string Author { get; set; }
+        public string Family { get; set; }
+        public string Version { get; set; }        // null: 0.1, which TIA Portal does not write
+        /// <summary>The titles and comments of the block and its networks in every language: a change in one that is not shown is still a change.</summary>
+        public string AllTexts { get; set; }
         public List<InterfaceMember> Interface { get; } = new List<InterfaceMember>();
         public List<Network> Networks { get; } = new List<Network>();
 
@@ -225,11 +230,16 @@ namespace TiaMcpBridge.Viewer
                 Name = KidText(attributes, "Name"),
                 Number = KidText(attributes, "Number"),
                 Language = KidText(attributes, "ProgrammingLanguage"),
+                Author = KidText(attributes, "HeaderAuthor"),
+                Family = KidText(attributes, "HeaderFamily"),
+                Version = KidText(attributes, "HeaderVersion"),
             };
 
             var objects = Kid(block, "ObjectList");
             result.Title = MultilingualText(objects, "Title");
             result.Comment = MultilingualText(objects, "Comment");
+            result.AllTexts = string.Join("\n", (objects?.Elements() ?? Enumerable.Empty<XElement>()).SelectMany((o, at) => o.Descendants().Where(e => L(e) == "MultilingualTextItem" && !string.IsNullOrWhiteSpace(CultureText(e)))
+                .Select(e => at + " " + e.Parent?.Parent?.Attribute("CompositionName")?.Value + " " + CultureOf(e) + " " + CultureText(e).Replace("\r\n", "\n"))).OrderBy(t => t, StringComparer.Ordinal));
 
             var sections = Kid(Kid(attributes, "Interface"), "Sections");
             if (sections != null)

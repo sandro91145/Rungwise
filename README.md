@@ -115,7 +115,7 @@ All 54 tools:
 | Project | `tia_open_project`, `tia_create_project`, `tia_project_info`, `tia_save_project`, `tia_close_project` |
 | Hardware | `tia_list_plcs`, `tia_list_hardware`, `tia_write_io_list` (the I/O list as a file for Excel), `tia_hardware_changes` (what changed in the hardware since a file was saved), `tia_list_ports`, `tia_add_device`, `tia_add_module` (a standard module into a free slot; an ET 200SP's server module makes room), `tia_set_network` (IP address, subnet mask, PROFINET device name), `tia_set_io_system` (into a controller's IO system, to another one, or out), `tia_set_port` (one setting of a port, or its partner) |
 | Program | `tia_list_blocks` (with counts per type and language), `tia_read_block`, `tia_write_source` (SCL/DB/UDT/STL → blocks into a folder of your choice, then compiles those blocks), `tia_edit_source` (a few lines of an SCL block), `tia_compile`, `tia_find_references` |
-| Big blocks | `tia_read_networks` (overview, then single networks; GRAPH: single steps and transitions), `tia_edit_networks` (replace / insert / delete networks by number; LAD/FBD: exchange one operand or constant, invert one contact or input, add or take out one condition; GRAPH: replace a step or transition, add or take out one step with its transition), `tia_copy_block` (copy under a new name and number), `tia_add_call` (a network calling an FB/FC, built from its interface, instance DB created), `tia_create_block` (a new LAD/FBD FC/FB with interface) |
+| Big blocks | `tia_read_networks` (overview, then single networks; GRAPH: single steps and transitions), `tia_edit_networks` (replace / insert / delete networks by number; LAD/FBD: exchange one operand or constant, invert one contact or input, add or take out one condition; GRAPH: replace a step or transition, add or take out one step with its transition; any block: title, comment, author, family and version, title and comment of a network), `tia_copy_block` (copy under a new name and number), `tia_add_call` (a network calling an FB/FC, built from its interface, instance DB created), `tia_create_block` (a new LAD/FBD FC/FB with interface) |
 | Deleting | `tia_delete_block`, `tia_delete_tag_table`, `tia_delete_folder` (empty folders only); everything deleted is backed up first |
 | Backups | `tia_list_backups`, `tia_restore_backup` |
 | Tags | `tia_list_tags`, `tia_write_tags` |
@@ -659,7 +659,7 @@ There is no fixed goal such as a 1.0: a new version comes when enough useful wor
 - **Testing with PLCSIM Advanced:** read and write values of a simulated PLC, step through scans, download, and run
   test sequences that Claude writes, with a pass or fail report. Only ever a simulated PLC; a real PLC is refused.
 - GRAPH: add and remove branches and jumps.
-- Block attributes and comments; library types and versions; HMI (WinCC Unified).
+- Library types and versions; HMI (WinCC Unified).
 
 ---
 

@@ -43,6 +43,7 @@ Rules:
 - Review mode (switched on by the user): write tools do not change TIA Portal; they answer ""staged"" and the change waits in the app for the user to review and apply. Then do not compile or read back those blocks until tia_pending_changes shows them applied; ask the user to apply them, and fix problems they report.
 - Fail-safe (F) blocks, the blocks of the safety program and tags on fail-safe I/O are read only: every write tool refuses them. Changing them is for a person in TIA Portal.
 - GRAPH blocks: tia_read_networks lists the steps and transitions and reads single ones (part 'S7' or 'T3'); tia_edit_networks replaces one, or adds or takes out one step with its transition. Branches and jumps are changed in TIA Portal's GRAPH editor.
+- Title, comment, author, family and version of a block (also SCL and DBs), title and comment of a network: tia_edit_networks with action text. After a change you may offer to note it there; never do it unasked.
 - This bridge never downloads to a PLC. Testing on real hardware is the engineer's decision.";
 
         const string PlcArg = "PLC, CPU or device; optional if only one.";
@@ -410,7 +411,7 @@ Rules:
                 {
                     Name = "tia_write_source",
                     Title = "Write SCL / STL / DB / UDT source",
-                    Description = "Writes source text into the PLC: generates the blocks/types it declares (existing ones with the same name are REPLACED), " +
+                    Description = "Writes source text into the PLC: generates the blocks/types it declares (existing ones are REPLACED), " +
                                   "compiles them and returns the errors. For a few lines of SCL use tia_edit_source. Several units: dependencies first. Refused, nothing changed: " +
                                   "replacing a block of another language (LAD/FBD/GRAPH/STL -> SCL) or type (FC vs FB), a know-how protected or a fail-safe (F) " +
                                   "block, a block number already taken. Members named like source keywords (name, title, version, author, family, type, time, " +
@@ -426,9 +427,9 @@ Rules:
                         .Str("source_name", null)
                         .Bool("keep_source", "Keep it in the project.", false)
                         .Bool("compile", null, true)
-                        .Bool("compile_all", "The whole PLC, callers too (slower).", false)
+                        .Bool("compile_all", "The whole PLC, callers too.", false)
                         .Str("folder", "Folder (created if missing); a replaced block is moved there once it compiles.")
-                        .Int("number", "Number for the one NEW block (default: the next free one).")
+                        .Int("number", "For the one NEW block (default: next free).")
                         .Bool("allow_language_change", "Replace a LAD/FBD/GRAPH/STL block (its networks are lost). Only after the user explicitly confirmed it.", false)
                         .Bool("allow_without_backup", "Replace without a backup. ONLY after the user explicitly agreed to lose the current version.", false)
                         .Build(),
@@ -694,7 +695,7 @@ Rules:
                 Title = "Change networks of a block",
                 Description = "Replaces, inserts or deletes single networks of a LAD/FBD/STL block (backup first). Network numbers are those " +
                               "BEFORE this call. Replace/insert take one <SW.Blocks.CompileUnit> per network (as from tia_read_networks). LAD/FBD, one operand or constant: " +
-                              "operand with old and new (\"Tag\", #x, T#5s); its contact or input inverted: negate with old; one condition more: add with new (or NOT \"Tag\"), at = coil, box input or signal (that branch only); less: remove with old. GRAPH: replace 'part' with the whole <Step> or <Transition>; insert_after (<Step> + <Transition>) or delete a step. Then compile.",
+                              "operand with old, new (\"Tag\", #x, T#5s); contact or input inverted: negate with old; one condition more: add with new (or NOT \"Tag\"), at = coil, box input or signal (that branch only); less: remove with old. Any block or network: text with new, at = title, comment (or title de-DE), author, family, version. GRAPH: replace 'part' with the whole <Step> or <Transition>; insert_after (<Step> + <Transition>) or delete a step. Then compile.",
                 Writes = true,
                 InputSchema = new Schema()
                     .Str("name", null, true)
@@ -707,7 +708,7 @@ Rules:
                             ["type"] = "object",
                             ["properties"] = new System.Text.Json.Nodes.JsonObject
                             {
-                                ["action"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["enum"] = new System.Text.Json.Nodes.JsonArray("replace", "insert_after", "insert_before", "delete", "operand", "negate", "add", "remove") },
+                                ["action"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["enum"] = new System.Text.Json.Nodes.JsonArray("replace", "insert_after", "insert_before", "delete", "operand", "negate", "add", "remove", "text") },
                                 ["network"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "integer", ["description"] = "insert_after 0 = at the start." },
                                 ["part"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["description"] = "GRAPH: S7 or T3." },
                                 ["xml"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["description"] = "Replace, insert." },
@@ -737,7 +738,7 @@ Rules:
                     {
                         ["type"] = "object",
                         ["description"] = "Sections: input, output, in_out, static (FB only), temp, constant. Each a list of \"Name : Type := start // comment\" (UDTs and FBs in quotes: \"Motor : \\\"UDT_Motor\\\"\") " +
-                                          "or {\"name\", \"type\", \"start_value\", \"comment\", \"retain\"}. E.g. {\"input\": [\"Enable : Bool\"]}. " +
+                                          "or {\"name\", \"type\", \"start_value\", \"comment\", \"retain\"}. " +
                                           "Start values and retain only in an FB's input, output, in_out and static; start values also in constants.",
                     }, false)
                     .Str("return_type", "FC only (default Void).")
@@ -754,9 +755,9 @@ Rules:
             {
                 Name = "tia_add_call",
                 Title = "Add a call network",
-                Description = "Adds ONE new LAD/FBD network that calls an FB or FC, built from its interface (backup first; also for a " +
+                Description = "Adds ONE new LAD/FBD network that calls an FB or FC, built from its interface (also for a " +
                               "pending FB). Operands as in TIA Portal: \"Tag\", \"DB\".values[3], #list[#i], TRUE, T#5s. An FC needs all its inputs and in/outs assigned; other parameters left out stay open. For an FB " +
-                              "the instance DB is created when missing, or with multi_instance=true a static variable of the calling FB. Compile afterwards.",
+                              "the instance DB is created when missing, or with multi_instance=true a static variable of the calling FB. Then compile.",
                 Writes = true,
                 InputSchema = new Schema()
                     .Str("block", null, true)

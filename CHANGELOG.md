@@ -1,5 +1,7 @@
 # Unreleased
 
+**Title, comment, author and version of a block:** "Write into the block's comment what we changed and set version 1.3" now sets just that, for every kind of block that can be edited, also SCL and data blocks, and title and comment of a single network. Other languages stay, and the logic is not touched. Claude may offer it after a change but never does it unasked. An author or a version that TIA Portal takes without a word, but with which the block no longer compiles, is refused. The compare in the app names these changes too; until now it said "no differences".
+
 **One step more or less in a GRAPH sequence:** "Put a step for the cylinder after step 7" now adds one step with its transition, and Claude can take one out again. The structures in the block's interface come and go with it; TIA Portal itself leaves old ones behind without a word. Not at a branch or a jump, not the initial step, and not a step the block's own logic reads: then it says why. The instance DB changes, so the sequence starts anew after the next download.
 
 **Titles and comments in the language TIA Portal shows:** connected, a block in the app, its backup, a waiting change, the networks Claude reads and the titles in a list of uses now come in the project's editing language. Until now the first text of the export was shown, which could be a leftover of a template. Where a text is missing in that language, the first one there is stands in for it. What is written back to TIA Portal is unchanged.

@@ -96,12 +96,16 @@ namespace TiaMcpBridge.Viewer
         public List<PartChange> Parts { get; } = new List<PartChange>();
         public List<InterfaceChange> Interface { get; } = new List<InterfaceChange>();
         public bool HeaderChanged { get; private set; }
+        /// <summary>Author, family and version: "author: Test → Service".</summary>
+        public List<string> Properties { get; } = new List<string>();
+        /// <summary>A title or comment differs in some language, perhaps not in the one shown.</summary>
+        public bool TextsChanged { get; private set; }
         public bool IsGraph { get; private set; }
 
         public int Changed => Parts.Count(p => p.Kind == DiffKind.Changed);
         public int Added => Parts.Count(p => p.Kind == DiffKind.Added);
         public int Removed => Parts.Count(p => p.Kind == DiffKind.Removed);
-        public bool Any => Changed + Added + Removed + Interface.Count > 0 || HeaderChanged;
+        public bool Any => Changed + Added + Removed + Interface.Count + Properties.Count > 0 || HeaderChanged || TextsChanged;
 
         /// <summary>Changed and added parts of the new version, by part key (for marking the block view).</summary>
         public Dictionary<string, DiffKind> NewMarks =>
@@ -122,6 +126,8 @@ namespace TiaMcpBridge.Viewer
                 if (Removed > 0) parts.Add(Removed + " removed");
                 if (Interface.Count > 0) parts.Add("interface: " + Interface.Count + (Interface.Count == 1 ? " change" : " changes"));
                 if (HeaderChanged) parts.Add("title/comment changed");
+                parts.AddRange(Properties);
+                if (parts.Count == 0 && TextsChanged) parts.Add("only titles or comments in another language changed");
                 return parts.Count == 0 ? "no differences" : string.Join(", ", parts);
             }
         }
@@ -137,6 +143,17 @@ namespace TiaMcpBridge.Viewer
             CompareInterface(diff, before, after);
             diff.HeaderChanged = before != null && after != null &&
                                  (Norm(before.Title) != Norm(after.Title) || Norm(before.Comment) != Norm(after.Comment));
+            if (before != null && after != null)
+            {
+                void Property(string name, string old, string now)
+                {
+                    if (Norm(old) != Norm(now)) diff.Properties.Add(name + ": " + (string.IsNullOrEmpty(old) ? "(empty)" : old) + " → " + (string.IsNullOrEmpty(now) ? "(empty)" : now));
+                }
+                Property("author", before.Author, after.Author);
+                Property("family", before.Family, after.Family);
+                Property("version", before.Version ?? "0.1", after.Version ?? "0.1");
+                diff.TextsChanged = (before.AllTexts ?? "") != (after.AllTexts ?? "");
+            }
             return diff;
         }
 

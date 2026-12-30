@@ -420,6 +420,7 @@ namespace TiaMcpBridge.Offline
             var bx = Viewer.SimaticMl.Parse(OfflineExport.ReadText(x.FullPath), x.TextLanguage);
             var by = Viewer.SimaticMl.Parse(OfflineExport.ReadText(y.FullPath), y.TextLanguage);
             var diff = Viewer.BlockDiff.Compare(bx, by);
+            diff.Properties.Clear();        // author, family and version are among the attributes, or left out on purpose
             var attributes = AttributeLines(x.FullPath, y.FullPath);
             // code_only: STL / SCL networks whose code is the same apart from comments and blank lines
             if (codeOnly && Viewer.BlockDiff.IsCode(bx) && Viewer.BlockDiff.IsCode(by) && diff.Interface.Count == 0 && attributes.Count == 0 &&
