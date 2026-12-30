@@ -20,7 +20,7 @@ using Siemens.Engineering.SW.Blocks;
 static class FBesideProbe
 {
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static int Run(int pid, bool compile)
+    public static int Run(int pid, bool compile, bool io = false)
     {
         using (var portal = TiaPortal.GetProcesses().First(p => p.Id == pid).Attach())
         {
@@ -119,6 +119,13 @@ static class FBesideProbe
             }
             else Compare("read twice, nothing done", before, Read());
 
+            if (io)
+            {
+                WithDevice(project, cpu, when => { Compile(when); Compare(when, before, Read()); });
+                Console.WriteLine("\nproject modified: " + project.IsModified + " (never saved here); " + (int)watch.Elapsed.TotalSeconds + " s in all");
+                return 0;
+            }
+
             // one station of each kind of head that has an F module, or the F-CPU itself
             var done = new HashSet<string>();
             foreach (var (device, items) in stations)
@@ -164,6 +171,39 @@ static class FBesideProbe
             Console.WriteLine("\nproject modified: " + project.IsModified + " (never saved here); " + (int)watch.Elapsed.TotalSeconds + " s in all");
         }
         return 0;
+    }
+
+    /// <summary>
+    /// "fbeside io" (step 3, allowed by the owner for the test only, 2026-12-30): a new standard ET 200SP goes into the F-CPU's IO system, out of it, and away again.
+    /// </summary>
+    static void WithDevice(Project project, DeviceItem cpu, Action<string> look)
+    {
+        var controller = All(cpu.DeviceItems).Select(i => i.GetService<NetworkInterface>()).Where(n => n != null)
+            .Select(n => (net: n, system: n.IoControllers.Select(c => c.IoSystem).FirstOrDefault(s => s != null))).FirstOrDefault(n => n.system != null);
+        if (controller.system == null) throw new InvalidOperationException("The F-CPU has no IO system.");
+        var subnet = controller.net.Nodes.First().ConnectedSubnet ?? throw new InvalidOperationException("The F-CPU is in no subnet.");
+        Console.WriteLine("\n=== a new standard ET 200SP and the F-CPU's IO system (" + controller.system.ConnectedIoDevices.Count + " devices in it)");
+        Device device = null;
+        try
+        {
+            device = project.Devices.CreateWithItem("OrderNumber:6ES7 155-6AU01-0BN0/V4.2", "ZZ_Beside_Io", "ZZ_Beside_Io");
+            var rack = device.DeviceItems.First();
+            foreach (var (type, name, slot) in new[] { ("OrderNumber:6ES7 131-6BH01-0BA0/V0.0", "ZZ_Beside_DI", 1), ("OrderNumber:6ES7 132-6BH01-0BA0/V0.0", "ZZ_Beside_DQ", 2), ("OrderNumber:6ES7 193-6PA00-0AA0/V1.1", "ZZ_Beside_End", 3) })
+                if (rack.CanPlugNew(type, name, slot)) rack.PlugNew(type, name, slot); else Console.WriteLine("  does not fit: " + type);
+            if (All(device.DeviceItems).Any(IsF)) throw new InvalidOperationException("The new device has a fail-safe item.");
+            var net = All(device.DeviceItems).Select(i => i.GetService<NetworkInterface>()).First(n => n != null && n.IoConnectors.Count > 0);
+            net.Nodes.First().ConnectToSubnet(subnet);
+            net.IoConnectors.First().ConnectToIoSystem(controller.system);
+            Console.WriteLine("  in; address " + net.Nodes.First().GetAttribute("Address") + ", device number " + net.IoConnectors.First().GetAttribute("PnDeviceNumber") + ", I/O " +
+                string.Join(", ", All(device.DeviceItems).SelectMany(i => i.Addresses).Select(a => a.IoType + " " + a.StartAddress + "+" + a.Length)) + "; now " + controller.system.ConnectedIoDevices.Count + " devices");
+            look("with the device in the IO system");
+            net.IoConnectors.First().DisconnectFromIoSystem();
+            net.Nodes.First().DisconnectFromSubnet();
+            Console.WriteLine("  out; now " + controller.system.ConnectedIoDevices.Count + " devices");
+            look("with the device out of it");
+        }
+        finally { device?.Delete(); }
+        look("with the device deleted");
     }
 
     static bool IsF(DeviceItem item)
