@@ -109,6 +109,7 @@ namespace TiaMcpBridge.Tests
             var (error, text) = Raw(tool, args);
             Assert.True(error, text);
             Assert.Contains(expected, text);
+            Assert.DoesNotContain("may have changed part of it", text);        // bug 178: it was read again and is as before
             Assert.Equal(before, All());
         }
 

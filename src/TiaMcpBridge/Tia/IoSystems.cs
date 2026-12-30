@@ -237,9 +237,9 @@ namespace TiaMcpBridge.Tia
                     left = differ.Count == 0 ? null : PlcOps.FirstTen(differ);
                 }
                 catch (Exception e) { left = Offline.PlainWords.Said(e); }
-                if (left == null) throw Refused("the device was put back as it was, because " + wrong + ".");
+                if (left == null) throw NetworkSettings.PutBack("the device was put back as it was, because " + wrong + ".");
                 WhatChanged.Object(c.Plan.Station, true);
-                throw new UserError(c.Target.Where + " is not as it was: " + wrong + ", and not everything could be put back (" + left + "). Tell the user to close the project without saving, or to check it in TIA Portal.");
+                throw new UserError(c.Target.Where + " is not as it was: " + wrong + ", and not everything could be put back (" + left + "). Tell the user to close the project without saving, or to check it in TIA Portal.") { ProjectChecked = true };
             }
             WhatChanged.Object(c.Plan.Station, true);
 

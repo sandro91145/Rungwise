@@ -703,6 +703,12 @@ They were written from the desk: where the project or TIA Portal shows something
       A partner hides the boundary for topology discovery. A port that is off can get a partner; the hardware compile then warns "is interconnected but disabled".
       With alternative partners on, a second partner was refused; not known why, so the tool leaves alternative partners alone.
     - *Not tried:* writing another cable length or cable, fibre ports, ports of a shared device, a port with a safety side.
+  - **Step 4, the tool: built** (55e0e09): `tia_set_port` with station, port, setting and value, named as `tia_list_ports` prints them; `partner` is a setting too. One setting a call, with review. All ports of the stations concerned are read before and after; what TIA Portal changes at the partner is said, and
+    if anything else changed the old values are written back. The old values are saved first, in the same file as those of steps 2 and 3. Left out: cable length, signal delay, alternative partners. Refused with a safety side, also at the partner's station.
+    - **Tried on V21 and V20 (55e0e09)**, own stations in an empty scratch project, nothing saved: a port off and on, a partner on and off, a fixed speed and back, monitoring back. The same answers in both, and the port lists before and after are identical. Five wrong requests refused. 1 to 3 s a call.
+      Seen in tests only: putting back when something else changed. Not tried: a big project (only the stations concerned are read, so it should not matter), fibre.
+    - Found there: after a complete put-back the answer still warned that TIA Portal may have changed part of it (bug 178, also in steps 2 and 3).
+    - **Left:** the same from the *Ports* tab, with old and new value, a setting the port lacks greyed out.
 - [ ] **27. Testing with PLCSIM Advanced** `simulation` `simulated PLC only` **No longer waits:** the owner installed PLCSIM Advanced V8 on 2026-12-29. Its turn comes after 28, 29 and 26; step 1 (read only) first. Before that, check that it starts and finds its licence, and write the exact version here.
   - **Testing with PLCSIM Advanced** (the owner, 2026-12-19): change values
     and test the code on a simulated PLC. Use S7-PLCSIM Advanced and its documented .NET API; plain S7-PLCSIM has no such
@@ -1206,6 +1212,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-30 02:42 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit d629eb8 (v0.15.0-rc.3-94-gd629eb8)
 - 2026-12-30 02:49 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 24ba692 (v0.15.0-rc.3-96-g24ba692)
 - 2026-12-30 02:58 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 639682e (v0.15.0-rc.3-97-g639682e)
+- 2026-12-30 03:13 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 55e0e09 (v0.15.0-rc.3-100-g55e0e09)
 
 ## Questions for the reviewer
 

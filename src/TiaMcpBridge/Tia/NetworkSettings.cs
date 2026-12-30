@@ -200,9 +200,9 @@ namespace TiaMcpBridge.Tia
                     left = differ.Count == 0 ? null : PlcOps.FirstTen(differ);
                 }
                 catch (Exception e) { left = Offline.PlainWords.Said(e); }
-                if (left == null) throw Refused("the old values were put back, because " + wrong + ".");
+                if (left == null) throw PutBack("the old values were put back, because " + wrong + ".");
                 WhatChanged.Object(plan.Station, true);
-                throw new UserError("The settings of " + target.Where + " are not as they were: " + wrong + ", and the old values could not all be put back (" + left + "). Tell the user to close the project without saving, or to check them in TIA Portal.");
+                throw new UserError("The settings of " + target.Where + " are not as they were: " + wrong + ", and the old values could not all be put back (" + left + "). Tell the user to close the project without saving, or to check them in TIA Portal.") { ProjectChecked = true };
             }
             WhatChanged.Object(plan.Station, true);
             var written = now[all.IndexOf(target)];
@@ -356,6 +356,8 @@ namespace TiaMcpBridge.Tia
             new[] { ("IP address", target[Address], plan.Ip), ("subnet mask", target[SubnetMask], plan.Mask), ("PROFINET device name", plan.Name == MadeByTia && target[Automatic] == "True" ? MadeByTia : target[Name], plan.Name) }.Where(c => c.Item3 != null && c.Item2 != c.Item3).ToList();
 
         internal static UserError Refused(string why) => new UserError("Nothing was changed: " + why);
+        /// <summary>After writing, when everything was read again and is as before: no general warning behind it (bug 178).</summary>
+        internal static UserError PutBack(string why) => new UserError("Nothing was changed: " + why) { ProjectChecked = true };
         static string Given(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
         static bool Same(string a, string b) => a != null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
         static string Dotted(uint n) => (n >> 24) + "." + (n >> 16 & 255) + "." + (n >> 8 & 255) + "." + (n & 255);
