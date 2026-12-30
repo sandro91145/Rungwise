@@ -276,6 +276,19 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void The_IO_list_is_written_for_the_PLC_and_for_one_station()
+        {
+            ((Siemens.Engineering.Project)session.Project).UngroupedDevicesGroup.Devices.Add(Station(Cpu("PLC_1")));
+            var file = Path.Combine(dir, "list.csv");
+            var answer = Call("tia_write_io_list", new JsonObject { ["plc"] = "PLC_1", ["file"] = file });
+            Assert.Equal((8, 1, 7, 0), (answer["lines"].GetValue<int>(), answer["tags"].GetValue<int>(), answer["without_tag"].GetValue<int>(), answer["tags_without_module"].GetValue<int>()));
+            var sep = IoList.Separator;
+            Assert.Equal(string.Join(sep.ToString(), "ET_1", "1", "DI_1", "DI", "", "", "%I10.0", "Start_PLC_1", "Bool", "Start button", "Io", "yes", sep == ',' ? "\"Conveyor, line 6\"" : "\"Conveyor, line 6\"", ""), File.ReadAllLines(file)[1]);
+            Assert.Equal(1, Call("tia_write_io_list", new JsonObject { ["plc"] = "PLC_2", ["file"] = Path.Combine(dir, "2.csv") })["tags_without_module"].GetValue<int>());
+            Assert.Equal(8, Call("tia_write_io_list", new JsonObject { ["plc"] = "PLC_1", ["station"] = "ET_1", ["file"] = file, ["overwrite"] = true })["lines"].GetValue<int>());
+        }
+
+        [Fact]
         public void A_fail_safe_module_is_marked_and_the_one_beside_it_is_not()
         {
             var device = Station(Cpu("PLC_1"));

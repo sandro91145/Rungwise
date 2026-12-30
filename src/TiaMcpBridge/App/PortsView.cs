@@ -37,12 +37,14 @@ namespace TiaMcpBridge.App
         internal DeviceCanvas Canvas { get; }
         internal PortCard Card { get; }
         internal FlatButton Stop => stop;
+        /// <summary>Null where no list can be written.</summary>
+        internal FlatButton IoList { get; }
         internal string Head => head.Text;
         internal string Shape => shape.Text;
         internal bool CardOpen => side.Visible;
 
         public PortsView(string project, List<string> names, Action<int, Action<DevicePicture>, Action<string>> read, Action again, Action<string, string, string, string> propose = null, Action<string> review = null, Action<int, string, string> signals = null,
-                         Action<int, Action<Dictionary<string, List<ChannelTag>>>, Action<string>> tags = null)
+                         Action<int, Action<Dictionary<string, List<ChannelTag>>>, Action<string>> tags = null, Action<string, Control> ioList = null)
         {
             this.tags = tags;
             this.signals = signals;
@@ -57,6 +59,11 @@ namespace TiaMcpBridge.App
             stop = new FlatButton("Stop reading", "close", (s, e) => { stopped = !stopped; failed = 0; Next(); }, "The devices are read one after the other; one you pick is always read");
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, Padding = new Padding(0, 8, 0, 0) };
             buttons.Controls.Add(stop);
+            if (ioList != null)
+            {
+                IoList = new FlatButton("I/O list for Excel...", "file", (s, e) => ioList(current < 0 ? null : names[current], IoList), "Write a CSV file: address, tag, comment, station, module, socket and use") { Enabled = names.Count > 0 };
+                buttons.Controls.Add(IoList);
+            }
             buttons.Controls.Add(new FlatButton("Read again", "refresh", (s, e) => again?.Invoke(), "Read the devices of the project again"));
             var top = new Panel { Dock = DockStyle.Top, Height = 48, Padding = new Padding(12, 0, 8, 0) };
             top.Controls.Add(head);

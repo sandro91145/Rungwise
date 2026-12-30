@@ -1338,11 +1338,40 @@ namespace TiaMcpBridge.App
                     worker.Run(s => PortPictures.Read(stations[index].device), done, e => failed("This device could not be read: " + Offline.PlainWords.Said(e)), PortsView.Doing),
                     () => OpenPorts(again: true), Switches.ReadOnly ? (Action<string, string, string, string>)null : ProposePort,
                     id => PreviewPending(pendingItems.FirstOrDefault(i => i.Id == id)), (index, ioLink, from) => ListSignals(project.Path, stations[index].name, stations[index].device, index, ioLink, from),
-                    (index, done, failed) => worker.Run(s => PortSignals.OfSockets(s, stations[index].device), done, e => failed("The tags could not be read: " + Offline.PlainWords.Said(e)), "reading the tags of " + stations[index].name)));
+                    (index, done, failed) => worker.Run(s => PortSignals.OfSockets(s, stations[index].device), done, e => failed("The tags could not be read: " + Offline.PlainWords.Said(e)), "reading the tags of " + stations[index].name), WriteIoList));
                 ShowWaitingPorts();
                 if (wantedDevice != null) PickDevice(wantedDevice);
                 wantedDevice = null;
             }, e => { if (!page.IsDisposed) ShowMessage(page, "Could not read the devices: " + Offline.PlainWords.Said(e)); }, PortsView.Doing);
+        }
+
+        /// <summary>The I/O list as a file for Excel (item 53): of a whole PLC, or of the device chosen in the Ports tab. What to write is asked first, then where.</summary>
+        void WriteIoList(string device, Control button)
+        {
+            if (!connected || projectRoot == null) return;
+            var plcs = Flatten(projectRoot).Where(i => i.Kind == TreeKind.Plc).Select(i => i.Plc).Where(p => p != null).Distinct().ToList();
+            if (plcs.Count == 0) { SetStatus("This project has no PLC, so there is no I/O list."); return; }
+            var menu = new ContextMenuStrip();
+            foreach (var plc in plcs) menu.Items.Add(("All of " + plc + "...").Replace("&", "&&"), null, (s, e) => SaveIoList(plc, null));
+            if (device != null) foreach (var plc in plcs) menu.Items.Add(("Only " + device + (plcs.Count > 1 ? ", addresses of " + plc : "") + "...").Replace("&", "&&"), null, (s, e) => SaveIoList(plc, device));
+            menu.Closed += (s, e) => BeginInvoke(new Action(menu.Dispose));
+            menu.Show(button, new Point(0, button.Height));
+        }
+
+        void SaveIoList(string plc, string device)
+        {
+            string file;
+            using (var dialog = new SaveFileDialog { Title = "Write the I/O list", Filter = "CSV file for Excel (*.csv)|*.csv", DefaultExt = "csv", AddExtension = true, OverwritePrompt = true, FileName = Viewer.IoList.FileName(plc, device) })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                file = dialog.FileName;
+            }
+            if (!connected) { SetStatus("Connect to TIA Portal first."); return; }
+            ShowStatus("Writing the I/O list. The first time this reads every block...");
+            void Progress(string text) { try { BeginInvoke(new Action(() => ShowStatus(text))); } catch { /* closed */ } }
+            worker.Run(s => PortSignals.WriteList(s, s.ResolvePlc(plc), device, file, true, Progress),
+                r => SetStatus("I/O list written: " + r.file + " (" + r.list.Said + ")" + (r.notRead.Count > 0 ? ". Not read: " + string.Join("; ", r.notRead.Take(3)) + (r.notRead.Count > 3 ? " and " + (r.notRead.Count - 3) + " more" : "") : "")),
+                e => Fail("The I/O list was not written", e), "writing the I/O list of " + plc);
         }
 
         readonly List<SignalsWindow> signalWindows = new List<SignalsWindow>();

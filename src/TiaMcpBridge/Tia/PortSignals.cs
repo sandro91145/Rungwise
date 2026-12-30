@@ -137,11 +137,21 @@ namespace TiaMcpBridge.Tia
         /// <summary>Tags, program and hardware of a whole PLC against each other (item 46). The first time the uses are read this takes as long as a search.</summary>
         public static (AddressCheck check, List<string> notRead) Check(TiaSession session, PlcRef plc, Action<string> progress = null)
         {
+            var (ranges, notRead) = RangesOf(session, plc, Hardware.Devices(session.Project).Select(d => d.device).ToList(), false, progress);
+            var index = XrefIndex.Update(session, plc, progress);
+            var sizes = TypeSizes.For(plc);
+            var check = AddressCheck.Of(plc.Label, ranges, TagsOf(plc), index.Usages.ToList(), sizes.Bytes);
+            notRead.AddRange((XrefIndex.NotIndexed(index.Failed) ?? new List<string>()).Select(f => f + " (a use in it is not seen)"));
+            return (check, notRead);
+        }
+
+        /// <summary>The addresses of these devices that belong to the PLC, or whose PLC is not named; with <paramref name="sockets"/> also where each is on the device.</summary>
+        static (List<SignalRange> ranges, List<string> notRead) RangesOf(TiaSession session, PlcRef plc, List<object> devices, bool sockets, Action<string> progress)
+        {
             var ranges = new List<SignalRange>();
             var notRead = new List<string>();
-            var devices = Hardware.Devices(session.Project).ToList();
             var n = 0;
-            foreach (var (device, _) in devices)
+            foreach (var device in devices)
             {
                 var name = Late.Str(device, "Name") ?? "(no name)";
                 var say = "Reading the addresses of " + name + " (" + ++n + " of " + devices.Count + ")";
@@ -153,23 +163,72 @@ namespace TiaMcpBridge.Tia
                     var stations = new List<string> { name };
                     if (head != null) stations.Add(Late.Str(head.Item, "Name"));
                     if (head != null && Hardware.IsA(head.Item, "CPU")) stations.Add("Local");
+                    var links = sockets ? PortPictures.LinkSockets(device) : null;
                     foreach (var module in modules)
+                    {
+                        var pins = sockets && !module.IsRack ? PortPictures.Pins(module) : null;
                         foreach (var range in RangesOf(session, (module.IsRack || module.Slot == null ? "" : "slot " + module.Slot + ", ") + Late.Str(module.Item, "Name"), module.Parts, module.IsFailSafe).Where(r => r.Plc == null || r.Plc == plc.Label))
                         {
                             range.Device = name;
                             range.Item = Late.Str(module.Item, "Name");
                             range.Stations = stations;
                             range.Names = module.Parts.Select(p => Late.Str(p, "Name")).Where(p => p != null).ToList();
+                            if (sockets)
+                            {
+                                range.Slot = module.Slot;
+                                range.Order = Hardware.OrderNumber(module.Item).order;
+                                range.Sockets = pins;
+                                range.Socket = links.TryGetValue(range.Text, out var at) ? at : null;
+                            }
                             ranges.Add(range);
                         }
+                    }
                 }
                 catch (Exception e) when (!(e is OutOfMemoryException) && !(e is UserError)) { notRead.Add(name + ": its addresses could not be read (" + Offline.PlainWords.Why(e) + "), so tags on them are listed as outside"); }
             }
-            var index = XrefIndex.Update(session, plc, progress);
+            return (ranges, notRead);
+        }
+
+        /// <summary>The I/O list of a PLC, or of its addresses on one station (item 53), written to a CSV file. The numbers and what could not be read come back, not the rows.</summary>
+        public static (string file, IoList list, List<string> notRead) WriteList(TiaSession session, PlcRef plc, string station, string file, bool overwrite, Action<string> progress = null)
+        {
+            file = IoList.CheckPath(file, overwrite);
+            var devices = Hardware.Choose(Hardware.Devices(session.Project).ToList(), station).Select(d => d.device).ToList();
+            var (ranges, notRead) = RangesOf(session, plc, devices, true, progress);
+            var whole = string.IsNullOrWhiteSpace(station);
+            if (!whole && ranges.Count == 0) throw new UserError("'" + station + "' has no inputs or outputs of " + plc.Label + ", so no file was written.");
+            var tags = TagsOf(plc);
             var sizes = TypeSizes.For(plc);
-            var check = AddressCheck.Of(plc.Label, ranges, TagsOf(plc), index.Usages.ToList(), sizes.Bytes);
-            notRead.AddRange((XrefIndex.NotIndexed(index.Failed) ?? new List<string>()).Select(f => f + " (a use in it is not seen)"));
-            return (check, notRead);
+            var rows = Signals.Rows(ranges, _ => tags, (_, type) => sizes.Bytes(type)).Where(r => !r.Unsure).ToList();
+            var index = XrefIndex.Update(session, plc, progress);
+            var blocks = XrefIndex.NotIndexed(index.Failed) ?? new List<string>();
+            var say = "Reading the comments of the tags";
+            if (progress != null) progress(say); else JobProgress.Set(say);
+            Comments(session, whole ? tags.Select(t => new SignalRow { Tag = t }).ToList() : rows);
+            var list = IoList.Of(plc.Label, rows, whole ? tags : null, index.Usages.ToList(), blocks.Count);
+            list.Save(file, overwrite);
+            notRead.AddRange(blocks.Select(f => f + " (a use in it is not seen)"));
+            return (file, list, notRead);
+        }
+
+        public static Dictionary<string, object> WriteListAnswer(TiaSession session, string plcName, string station, string file, bool overwrite)
+        {
+            IoList.CheckPath(file, overwrite);
+            var plc = session.ResolvePlc(plcName);
+            var before = JobProgress.Current;
+            try
+            {
+                var (path, list, notRead) = WriteList(session, plc, station, file, overwrite);
+                var answer = new Dictionary<string, object>
+                {
+                    ["file"] = path, ["plc"] = plc.Label, ["lines"] = list.Rows.Count, ["stations"] = list.Stations, ["tags"] = list.Tags, ["without_tag"] = list.FreeLines, ["tags_without_module"] = list.TagsWithoutModule,
+                    ["note"] = "The project as it is, not what is wired. A socket is empty where it is not known. An apostrophe before a text such as '-KF1 keeps Excel from taking it for a formula or a date.",
+                };
+                if (!string.IsNullOrWhiteSpace(station)) answer["tags_without_module"] = "only in a list of the whole PLC";
+                if (notRead.Count > 0) answer["not_read"] = notRead.Take(20).ToList();
+                return answer;
+            }
+            finally { JobProgress.Restore(before); }
         }
 
         /// <summary>The same as an answer: the numbers first, then the rows.</summary>

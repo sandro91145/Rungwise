@@ -17,6 +17,9 @@ namespace TiaMcpBridge.Viewer
         public int Start, Bytes;
         /// <summary>A fail-safe module: beside its signals it exchanges PROFIsafe bytes, which never have a tag.</summary>
         public bool FailSafe;
+        /// <summary>For the I/O list: slot and order number, the socket all of it belongs to (an IO-Link port), and socket and pin of single bits. Null when not known.</summary>
+        public string Slot, Order, Socket;
+        public Dictionary<string, (string socket, string pin)> Sockets;
         public long From => Start * 8L;
         public long To => From + Bytes * 8L;
         public string Text => Signals.Bytes(Area, Start, Bytes);
@@ -40,6 +43,8 @@ namespace TiaMcpBridge.Viewer
         internal long From, To;
         /// <summary>A tag that starts before this module and may or may not reach it.</summary>
         public bool Unsure;
+        /// <summary>The addresses it was found on.</summary>
+        internal SignalRange Range;
     }
 
     /// <summary>
@@ -74,7 +79,7 @@ namespace TiaMcpBridge.Viewer
             var known = new Dictionary<string, List<(SignalTag tag, char area, long from, int bits)>>(StringComparer.Ordinal);
             foreach (var range in ranges)
             {
-                SignalRow Row(long from, long to, string address) => new SignalRow { Module = range.Module, Plc = range.Plc, Address = address, Area = range.Area, From = from, To = to };
+                SignalRow Row(long from, long to, string address) => new SignalRow { Module = range.Module, Plc = range.Plc, Address = address, Area = range.Area, From = from, To = to, Range = range };
                 if (range.Plc == null) { var open = Row(range.From, range.To, range.Text); open.Note = "TIA Portal names no PLC for this address"; rows.Add(open); continue; }
                 if (!known.TryGetValue(range.Plc, out var tags))
                     known[range.Plc] = tags = tagsOf(range.Plc).Select(t => (t, at: At(t.Address))).Where(t => t.at != null).Select(t => (t.t, t.at.Value.area, t.at.Value.from, t.at.Value.bits)).ToList();

@@ -97,6 +97,33 @@ namespace TiaMcpBridge.Tia
                  : words.Select((w, bit) => new ChannelPicture { Pin = w, Address = "%" + ranges[0].area + ranges[0].start + "." + bit, HasTag = true }).ToList();
         }
 
+        /// <summary>Socket and pin of each bit of a module, by address; null when they are not known. The words of a field block's device file stand as the pin.</summary>
+        internal static Dictionary<string, (string socket, string pin)> Pins(Hardware.Module module)
+        {
+            var ranges = Hardware.Ranges(module);
+            if (Bits(module, ranges) is List<ChannelPicture> bits) return bits.ToDictionary(b => b.Address, b => ((string)null, b.Pin));
+            if (!(ModuleFront.For(Late.Str(module.Item, "TypeIdentifier")) is ModuleFront front)) return null;
+            var found = new Dictionary<string, (string, string)>();
+            foreach (var spot in front.Spots)
+                foreach (var (pin, bit) in spot.Pins)
+                    if (front.AddressOf(spot, bit, ranges) is string address) found[address] = found.TryGetValue(address, out var other) ? (other.Item1 + ", " + spot.Printed, other.Item2 == pin ? pin : other.Item2 + ", " + pin) : (spot.Printed, pin);
+            return found.Count == 0 ? null : found;
+        }
+
+        /// <summary>The IO-Link port behind each stretch of addresses of a device: the socket as printed, or the number of the port.</summary>
+        internal static Dictionary<string, string> LinkSockets(object device)
+        {
+            var found = new Dictionary<string, string>();
+            foreach (var master in IoLink.Of(device).Masters)
+            {
+                var front = ModuleFront.For(Late.Str(master.Item, "TypeIdentifier"));
+                foreach (var port in master.Ports)
+                    if ((port.SubSlot == null ? null : front?.Spots.Find(s => s.SubSlot == port.SubSlot))?.Printed is string printed) foreach (var a in port.Addresses) found[a] = printed;
+                    else if (port.Number != null) foreach (var a in port.Addresses) found[a] = "IO-Link port " + port.Number;
+            }
+            return found;
+        }
+
         /// <summary>A module and what is plugged into it ("2" and "2.1").</summary>
         internal static List<Hardware.Module> Inside(List<Hardware.Module> modules, Hardware.Module module) =>
             modules.Where(m => m == module || module.Slot != null && (m.Slot ?? "").StartsWith(module.Slot + ".", StringComparison.Ordinal)).ToList();

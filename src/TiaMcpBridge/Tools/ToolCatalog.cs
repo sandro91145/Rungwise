@@ -112,10 +112,10 @@ Rules:
                     Title = "Connect to TIA Portal",
                     Description = "Attaches to a running TIA Portal (default) or, with mode='start', starts one that keeps running on its own (with_ui=false: a " +
                                   "hidden one that closes with the bridge). The first attach shows an Openness access prompt inside TIA Portal that the user " +
-                                  "must allow. process_id is only needed when several run. tia_open_project starts TIA Portal by itself when none runs.",
+                                  "must allow. tia_open_project starts TIA Portal by itself when none runs.",
                     InputSchema = new Schema()
                         .Str("mode", "'attach' to a running TIA Portal or 'start' a new one.", false, "attach", "start")
-                        .Int("process_id", "From tia_list_processes (attach mode).")
+                        .Int("process_id", "From tia_list_processes.")
                         .Bool("with_ui", "When starting: show its window.", true)
                         .Build(),
                     Handler = a =>
@@ -245,6 +245,20 @@ Rules:
                         .Int("limit", null)
                         .Build(),
                     Handler = a => Hardware.List(s, a.Str("station"), a.Str("what"), a.Int("from"), a.Int("limit")),
+                },
+                new Tool
+                {
+                    Name = "tia_write_io_list",
+                    Title = "Write the I/O list",
+                    Description = "Writes the I/O list of a PLC as a CSV for Excel: address, tag, comment, station, module, socket, use; also free channels.",
+                    WritesFiles = true,
+                    InputSchema = new Schema()
+                        .Str("file", "Full path, .csv.", true)
+                        .Str("station", null)
+                        .Str("plc", PlcArg)
+                        .Bool("overwrite", "Only if the user agreed.", false)
+                        .Build(),
+                    Handler = a => PortSignals.WriteListAnswer(s, a.Str("plc"), a.Str("station"), a.Str("file", true), a.Bool("overwrite", false)),
                 },
                 new Tool
                 {
@@ -485,7 +499,7 @@ Rules:
                     Title = "Restore block backup",
                     Description = "Restores a block, PLC data type or tag table from a backup (tia_list_backups) into its original folder and language, and " +
                                   "compiles it. The current version is backed up first, so a restore can be undone. A backup saved as source that still does not " +
-                                  "compile lands in the root (folder_note); the next tia_write_source that compiles moves it back into its folder.",
+                                  "compile lands in the root (folder_note).",
                     Writes = true,
                     Destructive = true,
                     InputSchema = new Schema()
@@ -502,7 +516,10 @@ Rules:
                 {
                     Name = "tia_find_references",
                     Title = "Cross-references",
-                    Description = "Lists every use of a tag, DB member, local (#x) or address (%I0.0, also E 0.0) in all blocks (LAD, FBD, SCL, STL, GRAPH), with block, network or SCL line, access (R, W, RW, Call) and instruction (Coil, TON.PT, block parameter); uses inside safety blocks are marked. A DB name also finds its members, a PLC data type or FB name its declarations and instance DBs. The first search reads everything (a minute or two on big projects).",
+                    Description = "Lists every use of a tag, DB member, local (#x) or address (%I0.0, also E 0.0) in all blocks, with block, network or SCL " +
+                                  "line, access (R, W, RW, Call) and instruction (Coil, TON.PT, block parameter); uses inside safety blocks are marked. A DB " +
+                                  "name also finds its members, a PLC data type or FB name its declarations and instance DBs. The first search reads everything " +
+                                  "(a minute or two on big projects).",
                     InputSchema = new Schema()
                         .Str("operand", "E.g. DI_Start, \"Motor_DB\".Speed or %Q4.0; #Fault: only locals.", true)
                         .Str("plc", "Only this PLC.")
@@ -661,10 +678,9 @@ Rules:
             {
                 Name = "tia_edit_networks",
                 Title = "Change networks of a block",
-                Description = "Replaces, inserts or deletes single networks of a LAD/FBD/STL block without rewriting it (backup first). Network numbers " +
-                              "refer to the block BEFORE this call. Replace/insert take one " +
-                              "<SW.Blocks.CompileUnit> element per network (from tia_read_networks, changed); the bridge renumbers the IDs. GRAPH: replace " +
-                              "'part' with the whole <Step> or <Transition>. Afterwards compile the block.",
+                Description = "Replaces, inserts or deletes single networks of a LAD/FBD/STL block (backup first). Network numbers refer to the block " +
+                              "BEFORE this call. Replace/insert take one <SW.Blocks.CompileUnit> element per network (from tia_read_networks, changed); the " +
+                              "bridge renumbers the IDs. GRAPH: replace 'part' with the whole <Step> or <Transition>. Afterwards compile the block.",
                 Writes = true,
                 InputSchema = new Schema()
                     .Str("name", null, true)
@@ -819,9 +835,9 @@ Rules:
             {
                 Name = "offline_open",
                 Title = "Open an export folder (offline)",
-                Description = "Opens a folder TIA Portal exported, so the offline_ tools can answer about that PLC program without TIA Portal; call it first (the tia_ tools when TIA Portal " +
-                              "has the project open). The folder is a VCI export for source control or holds exported SimaticML files (.xml, .scl, .liblink; one folder per PLC). " +
-                              "It is only read, and read again when it changed. Answers its PLCs, language, version, counts per kind, and the files it could not read.",
+                Description = "Opens a folder TIA Portal exported, so the offline_ tools can answer about that PLC program without TIA Portal; call it " +
+                              "first (the tia_ tools when TIA Portal has the project open). A VCI export or SimaticML files (.xml, .scl, .liblink; one " +
+                              "folder per PLC). Only read; read again when it changed. Answers its PLCs, language, version and unreadable files.",
                 InputSchema = new Schema().Str("folder", "The export folder (with the PLC folders in it), or one PLC's folder.", true).Build(),
                 Handler = a => Offline.OfflineExports.Open(a.Str("folder", true)),
             });
@@ -885,7 +901,15 @@ Rules:
             {
                 Name = "offline_check",
                 Title = "Check a whole export (offline)",
-                Description = "What in an opened export is worth a look, one kind per call (a list to check, not a verdict); start with what='all'; for one operand use offline_find_references. 'written_twice': outputs, memory and data written in several places. 'never_used': what the program does not use. 'timers_and_limits': timer presets, GRAPH supervision times and compared constants per block; with other_plc or other_export a second PLC side by side. 'graph': steps no transition leads to or with no way out, transitions always true, false or empty. 'why_off' with operand=…: what writes an output and its conditions, 3 levels back (no live values), or what a GRAPH step waits for. 'call_tree': which OB calls which block, with instance DBs and cycles. 'safety': the safety program for review only: what it calls, its ESTOP, ACK and muting boxes and their tags, acknowledgement. 'interlocks': interlock, release or bypass inputs fixed to TRUE/FALSE or left open. 'odd_logic': timers with time 0, outputs never reset or never on, double assignments, overlapping limits. 'built_alike': where one of the copies differs.",
+                Description = "What in an opened export is worth a look, one kind per call (a list to check, not a verdict); start with what='all'; for one " +
+                              "operand use offline_find_references. 'written_twice': outputs, memory and data written in several places. 'never_used': what " +
+                              "the program does not use. 'timers_and_limits': timer presets, GRAPH supervision times and compared constants per block; with " +
+                              "other_plc or other_export two PLCs side by side. 'graph': steps never reached or never left, transitions always true, false " +
+                              "or empty. 'why_off' with operand=…: what writes an output and its conditions, 3 levels back (no live values), or what a " +
+                              "GRAPH step waits for. 'call_tree': which OB calls which block, with instance DBs and cycles. 'safety': for review only: what " +
+                              "the safety program calls, its ESTOP, ACK and muting boxes with their tags. 'interlocks': interlock, release or bypass inputs " +
+                              "fixed to TRUE/FALSE or left open. 'odd_logic': timers with time 0, outputs never reset or never on, double assignments, " +
+                              "overlapping limits. 'built_alike': where one of the copies differs.",
                 InputSchema = new Schema()
                     .Str("what", null, true, "written_twice", "never_used", "timers_and_limits", "graph", "why_off", "call_tree", "safety", "interlocks", "odd_logic", "built_alike", "all")
                     .Str("export", "Export name or path, when several.")
@@ -925,13 +949,12 @@ Rules:
                 Name = "offline_compare",
                 Title = "Compare two exports (offline)",
                 Description = "What changed between two exports (two versions of one PLC) or differs between two PLCs of one export (mirror lines), object " +
-                              "by object; for one tag on both use offline_find_references with other_plc, for presets and limits offline_check " +
-                              "what='timers_and_limits' with other_plc. Counts what is the same, changed, differs only in comments or titles, or is only " +
-                              "on one side, with one line per changed object ('next' says where to go on). " +
-                              "For a table or ticket always call this with format='markdown', also after a compare; never write your own.",
+                              "by object; for one tag on both use offline_find_references with other_plc. Counts same, changed, only comments or titles, " +
+                              "only on one side; one line per changed object ('next': where to go on). For a table or ticket always call this with " +
+                              "format='markdown', also after a compare; never write your own.",
                 InputSchema = new Schema()
                     .Str("left", "Export (name or path).")
-                    .Str("right", "The other export; leave out to compare two PLCs of the left one.")
+                    .Str("right", "Leave out to compare two PLCs of the left one.")
                     .Str("left_plc", "PLC folder on the left, when several.")
                     .Str("right_plc", null)
                     .Str("name", "One object: list its differences.")
@@ -939,7 +962,7 @@ Rules:
                     .Int("from", "First changed object.")
                     .Int("to", "Default: from + 199.")
                     .Bool("code_only", "SCL and STL: ignore comments and blank lines.", false)
-                    .Bool("brief", "For the shift: at most 30 lines, most important first.", false)
+                    .Bool("brief", "At most 30 lines, most important first.", false)
                     .Str("rename", "Mirror lines: 'L1_=L2_' (several with ';') reads that part of the left's names as the right's.")
                     .Str("format", "'markdown': a table for a ticket.", false, "json", "markdown")
                     .Build(),
