@@ -24,6 +24,7 @@ using Siemens.Engineering.SW;
 //                 out again and compiles; says whether the station is as before. Never saves.
 // HwProbe <pid> kinds   for finding the PLC faster (backlog item 30): in an empty ZZ_ scratch project, adds one station of each kind of PLC, says whether its Classification
 //                 (CPU) and its PLC software agree, and takes the stations out again. Never saves.
+// HwProbe <pid> kinds|plcs V20|V21   the same two on V21 too, fail-safe entries left out; "plcs" reads only and says whether both ways find the same PLCs.
 // HwProbe <pid> limits <order number, _ for a space> ...   how much %M, %I and %Q a CPU has (backlog item 31): in an empty ZZ_ scratch project, one station after the other, tags on both
 //                 sides of each possible border, a block for each tag, and what the compiler says. Never saves.
 // HwProbe <pid> coupler V20|V21   for the safety guard (bug 167): in an empty ZZ_ scratch project, adds a PN/PN coupler with two normal and two PROFIsafe modules, shows all their
@@ -81,6 +82,11 @@ static class Program
         if (args.Length == 3 && args[1] == "names" && int.TryParse(args[0], out var empty))
         {
             try { return NamesProbe.Run(empty, args[2]); }
+            catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
+        }
+        if (args.Length == 3 && (args[1] == "kinds" || args[1] == "plcs") && int.TryParse(args[0], out var either))
+        {
+            try { return args[1] == "plcs" ? KindsAnyProbe.Plcs(either, args[2]) : KindsAnyProbe.Kinds(either, args[2], WantedKinds.All); }
             catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name + ": " + ex.Message); return 1; }
         }
         AppDomain.CurrentDomain.AssemblyResolve += (s, e) =>
