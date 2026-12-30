@@ -15,6 +15,8 @@ namespace TiaMcpBridge.Viewer
         public List<string> Stations = new List<string>(), Names = new List<string>();
         public char Area;              // 'I' or 'Q'
         public int Start, Bytes;
+        /// <summary>As TIA Portal gives it: a module with four channels has 4 of its 8 bits. 0: not known.</summary>
+        public int Bits;
         /// <summary>A fail-safe module: beside its signals it exchanges PROFIsafe bytes, which never have a tag.</summary>
         public bool FailSafe;
         /// <summary>For the I/O list: slot and order number, the socket all of it belongs to (an IO-Link port), and socket and pin of single bits. Null when not known.</summary>

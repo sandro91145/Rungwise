@@ -71,7 +71,9 @@ namespace TiaMcpBridge.Tests
                 Asked.Add(index);
                 Waiting.Enqueue(() => { if (Broken == null) done(Devices[index]); else failed(Broken); });
             }, () => Again++, CanChange ? (station, port, setting, value) => Proposed.Add(station + " | " + port + " | " + setting + " | " + value) : (Action<string, string, string, string>?)null, id => Reviewed.Add(id), Lists ? (device, ioLink, from) => Listed.Add(Devices[device].Name + " | " + (ioLink ?? "-") + " | " + from) : (Action<int, string, string>?)null,
-                (device, done, failed) => TagsAsked.Enqueue(() => { if (Broken == null) done(Tags); else failed(Broken); }));
+                (device, done, failed) => TagsAsked.Enqueue(() => { if (Broken == null) done(Tags); else failed(Broken); }), (device, button) => ListsWanted.Add(device));
+
+            public readonly List<string> ListsWanted = new List<string>();
 
             public readonly Queue<Action> TagsAsked = new Queue<Action>();
             public readonly Dictionary<string, List<ChannelTag>> Tags = new Dictionary<string, List<ChannelTag>>
@@ -120,6 +122,19 @@ namespace TiaMcpBridge.Tests
             c.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(c, new[] { argument });
 
         static IEnumerable<Control> All(Control c) => c.Controls.Cast<Control>().SelectMany(x => new[] { x }.Concat(All(x)));
+
+        [Fact]
+        public void The_IO_list_is_asked_for_with_the_chosen_device()
+        {
+            OnUi((form, view, plant) =>
+            {
+                plant.Answer();
+                view.Pick(1, null);
+                Assert.True(view.IoList.Enabled);
+                Call(view.IoList, "OnClick", EventArgs.Empty);
+                Assert.Equal(new[] { plant.Devices[1].Name }, plant.ListsWanted);
+            });
+        }
 
         [Fact]
         public void The_picked_device_is_read_first_and_the_rest_one_at_a_time()

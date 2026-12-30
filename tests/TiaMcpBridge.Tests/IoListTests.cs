@@ -53,6 +53,32 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void Only_channels_the_module_has_and_no_single_bits_of_a_safety_telegram()
+        {
+            var four = Range("ST_1", 'Q', 0, 1);
+            four.Bits = 4;
+            Assert.Equal(new[] { "%Q0.0", "%Q0.1", "%Q0.2", "%Q0.3" }, List(new[] { four }, new[] { Tag("Lamp", "Bool", "%Q0.1") }).Rows.Select(r => r.Address));
+            var safe = Range("ST_2", 'I', 10, 3);
+            safe.FailSafe = true;
+            Assert.Equal(new[] { "%I10.0", "%I10.1…7", "%I11…12" }, List(new[] { safe }, new[] { Tag("Released", "Bool", "%I10.0") }).Rows.Select(r => r.Address));
+            // with known sockets: those one by one, the bytes around them together
+            safe.Sockets = new Dictionary<string, (string, string)> { ["%I11.0"] = ("X1", "4"), ["%I11.1"] = ("X1", "2") };
+            Assert.Equal(new[] { "%I10", "%I11.0", "%I11.1", "%I11.2…7", "%I12" }, List(new[] { safe }, new SignalTag[0]).Rows.Select(r => r.Address));
+        }
+
+        [Fact]
+        public void Areas_of_one_module_that_follow_each_other_are_one_and_a_tag_over_them_is_listed_once()
+        {
+            var parts = new[] { Range("Panel", 'Q', 20, 4), Range("Panel", 'Q', 24, 4), Range("Panel", 'Q', 40, 1), Range("Other", 'Q', 28, 4) };
+            foreach (var p in parts) p.Bits = p.Bytes * 8;
+            var joined = IoList.Join(parts.ToList());
+            Assert.Equal(new[] { "Panel %Q20…27", "Panel %Q40", "Other %Q28…31" }, joined.Select(r => r.Device + " " + r.Text));
+            var list = List(joined.ToArray(), new[] { Tag("Level", "Int", "%QW23") });
+            var level = Assert.Single(list.Rows, r => r.Tag == "Level");
+            Assert.Equal(("%Q23…24", ""), (level.Covers, level.Remark));
+        }
+
+        [Fact]
         public void The_use_is_named_and_blocks_that_were_not_read_are_said_in_the_file()
         {
             var uses = new List<Usage> { new Usage { Operand = "\"Start\"", Block = "Main", BlockType = "OB", Access = "Read", Network = 3 } };

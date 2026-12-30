@@ -18,7 +18,7 @@ namespace TiaMcpBridge.Viewer
 
         internal sealed class Row
         {
-            public string Station, Slot, Module, Order, Socket, Pin, Address, Tag, Type, Comment, Table, Used, Where, Remark;
+            public string Station, Slot, Module, Order, Socket, Pin, Address, Covers, Tag, Type, Comment, Table, Used, Where, Remark;
         }
 
         public readonly List<Row> Rows = new List<Row>();
@@ -30,7 +30,7 @@ namespace TiaMcpBridge.Viewer
         internal static IoList Of(string plc, List<SignalRow> rows, List<SignalTag> tags, List<Usage> usages, int notRead)
         {
             var list = new IoList();
-            var lines = rows.SelectMany(r => r.Tag != null || r.Plc == null ? new[] { r } : Single(r, rows)).ToList();
+            var lines = rows.SelectMany(r => r.Tag != null || r.Plc == null ? new[] { r } : Single(r)).ToList();
             var on = new HashSet<SignalTag>(rows.Where(r => r.Tag != null).Select(r => r.Tag));
             var without = (tags ?? new List<SignalTag>()).Where(t => !on.Contains(t)).Select(t => (tag: t, at: Signals.At(t.Address))).Where(t => t.at != null).OrderBy(t => t.at.Value.area).ThenBy(t => t.at.Value.from)
                 .Select(t => new SignalRow { Plc = plc, Tag = t.tag, Address = t.tag.Address, Area = t.at.Value.area, From = t.at.Value.from, To = t.at.Value.from + Math.Max(1, t.at.Value.bits), Note = NoModule }).ToList();
@@ -48,7 +48,7 @@ namespace TiaMcpBridge.Viewer
                 {
                     Station = r.Range?.Device, Slot = r.Range?.Slot, Module = r.Range?.Item, Order = r.Range?.Order,
                     Socket = r.Range?.Socket ?? string.Join(", ", sockets.Select(s => s.socket).Where(s => !string.IsNullOrEmpty(s)).Distinct()), Pin = sockets.Count == 1 && r.To - r.From == 1 ? sockets[0].pin : null,
-                    Address = r.Address, Tag = r.Tag?.Name, Type = r.Tag?.Type, Comment = r.Tag?.Comment, Table = r.Tag?.Table,
+                    Address = r.Address, Covers = r.Tag != null && r.To - r.From >= 8 && r.From % 8 == 0 && r.To % 8 == 0 && r.Range != null && r.Note?.Contains("not known") != true ? Signals.Bytes(r.Area, r.From / 8, (r.To - r.From) / 8) : null, Tag = r.Tag?.Name, Type = r.Tag?.Type, Comment = r.Tag?.Comment, Table = r.Tag?.Table,
                     Used = r.Plc == null ? null : use.Count > 0 ? "yes" : NoUse + (notRead > 0 ? " (" + notRead + (notRead == 1 ? " block" : " blocks") + " not read)" : ""),
                     Where = string.Join("; ", use.Select(x => x.Block + ", " + x.Where).Distinct().Take(3)) + (use.Select(x => x.Block + ", " + x.Where).Distinct().Count() is int n && n > 3 ? " and " + (n - 3) + " more" : ""),
                     Remark = string.Join("; ", remarks),
@@ -63,21 +63,59 @@ namespace TiaMcpBridge.Viewer
 
         internal static string Bit(char area, long bit) => "%" + area + bit / 8 + "." + bit % 8;
 
+        /// <summary>Address areas of one module that follow each other are one: a key panel has several, and a tag over them all would be listed once for each.</summary>
+        internal static List<SignalRange> Join(List<SignalRange> ranges)
+        {
+            var joined = new List<SignalRange>();
+            foreach (var module in ranges.GroupBy(r => (r.Device, r.Slot, r.Module, r.Plc, r.Area, r.FailSafe, r.Socket)))
+                foreach (var r in module.OrderBy(r => r.Start))
+                {
+                    var last = joined.LastOrDefault();
+                    if (last != null && module.Contains(last) && last.Start + last.Bytes == r.Start && last.Bits == last.Bytes * 8) { last.Bytes += r.Bytes; last.Bits += r.Bits > 0 ? r.Bits : r.Bytes * 8; }
+                    else joined.Add(r);
+                }
+            return joined.OrderBy(j => ranges.FindIndex(r => r.Device == j.Device && r.Module == j.Module)).ToList();
+        }
+
         /// <summary>
-        /// A stretch without a tag: single channels where the module is one of single channels (its sockets are known, or a tag lies on a part of the byte), else whole bytes together,
-        /// so that a telegram of 64 bytes is one line.
+        /// A stretch without a tag: one line for each channel where the bits are channels (the socket is known, or a standard module of which a part has tags or that has less than a whole byte);
+        /// else as long as it goes. A telegram, the PROFIsafe bytes and the process data of an IO-Link device are no channels.
         /// </summary>
-        static IEnumerable<SignalRow> Single(SignalRow free, List<SignalRow> all)
+        static IEnumerable<SignalRow> Single(SignalRow free)
         {
             SignalRow Part(long from, long to, string address) => new SignalRow { Module = free.Module, Plc = free.Plc, Note = free.Note, Range = free.Range, Area = free.Area, From = from, To = to, Address = address };
-            var sockets = free.Range?.Sockets;
-            if (free.From % 8 == 0 && free.To % 8 == 0 && (sockets == null || !Enumerable.Range(0, (int)(free.To - free.From)).Any(i => sockets.ContainsKey(Bit(free.Area, free.From + i))))) { yield return free; yield break; }
-            for (var bit = free.From; bit < free.To; bit++) yield return Part(bit, bit + 1, Bit(free.Area, bit));
+            var range = free.Range;
+            var partly = range != null && range.Bits > 0 && range.Bits % 8 != 0;
+            var end = partly ? Math.Min(free.To, range.From + range.Bits) : free.To;
+            var channels = range != null && range.Sockets == null && range.Socket == null && !range.FailSafe && (partly || free.From % 8 != 0 || free.To % 8 != 0);
+            var start = free.From;
+            for (var bit = free.From; bit <= end; bit++)
+            {
+                var one = bit < end && (channels || range?.Sockets != null && range.Sockets.ContainsKey(Bit(free.Area, bit)));
+                if (!one && bit < end) continue;
+                foreach (var (from, to) in Pieces(start, bit)) yield return Part(from, to, Stretch(free.Area, from, to));
+                if (one) yield return Part(bit, bit + 1, Bit(free.Area, bit));
+                start = bit + 1;
+            }
         }
+
+        /// <summary>Whole bytes together, the rest by its byte.</summary>
+        static IEnumerable<(long from, long to)> Pieces(long from, long to)
+        {
+            while (from < to)
+            {
+                var next = from % 8 == 0 && to - from >= 8 ? to - to % 8 : Math.Min(to, (from / 8 + 1) * 8);
+                yield return (from, next);
+                from = next;
+            }
+        }
+
+        static string Stretch(char area, long from, long to) =>
+            from % 8 == 0 && to % 8 == 0 ? Signals.Bytes(area, from / 8, (to - from) / 8) : Bit(area, from) + (to - from > 1 ? "…" + (to - 1) % 8 : "");
 
         // ---------------------------------------------------------------- the file
 
-        internal static readonly string[] Heads = { "Station", "Slot", "Module", "Order number", "Socket", "Pin", "Address", "Tag", "Data type", "Comment", "Tag table", "Used in the program", "Where", "Remark" };
+        internal static readonly string[] Heads = { "Station", "Slot", "Module", "Order number", "Socket", "Pin", "Address", "Covers", "Tag", "Data type", "Comment", "Tag table", "Used in the program", "Where", "Remark" };
 
         /// <summary>What Excel on this PC splits a CSV file at: its list separator, a semicolon in most of Europe.</summary>
         internal static char Separator => CultureInfo.CurrentCulture.TextInfo.ListSeparator is string s && s.Length == 1 && (s[0] == ',' || s[0] == ';') ? s[0] : ';';
@@ -87,7 +125,7 @@ namespace TiaMcpBridge.Viewer
             var text = new StringBuilder();
             void Line(IEnumerable<string> cells) => text.Append(string.Join(separator.ToString(), cells.Select(c => Cell(c, separator)))).Append("\r\n");
             Line(Heads);
-            foreach (var r in Rows) Line(new[] { r.Station, r.Slot, r.Module, r.Order, r.Socket, r.Pin, r.Address, r.Tag, r.Type, r.Comment, r.Table, r.Used, r.Where, r.Remark });
+            foreach (var r in Rows) Line(new[] { r.Station, r.Slot, r.Module, r.Order, r.Socket, r.Pin, r.Address, r.Covers, r.Tag, r.Type, r.Comment, r.Table, r.Used, r.Where, r.Remark });
             return text.ToString();
         }
 

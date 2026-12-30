@@ -283,7 +283,7 @@ namespace TiaMcpBridge.Tests
             var answer = Call("tia_write_io_list", new JsonObject { ["plc"] = "PLC_1", ["file"] = file });
             Assert.Equal((8, 1, 7, 0), (answer["lines"].GetValue<int>(), answer["tags"].GetValue<int>(), answer["without_tag"].GetValue<int>(), answer["tags_without_module"].GetValue<int>()));
             var sep = IoList.Separator;
-            Assert.Equal(string.Join(sep.ToString(), "ET_1", "1", "DI_1", "DI", "", "", "%I10.0", "Start_PLC_1", "Bool", "Start button", "Io", "yes", sep == ',' ? "\"Conveyor, line 6\"" : "\"Conveyor, line 6\"", ""), File.ReadAllLines(file)[1]);
+            Assert.Equal(string.Join(sep.ToString(), "ET_1", "1", "DI_1", "DI", "", "", "%I10.0", "", "Start_PLC_1", "Bool", "Start button", "Io", "yes", sep == ',' ? "\"Conveyor, line 6\"" : "\"Conveyor, line 6\"", ""), File.ReadAllLines(file)[1]);
             Assert.Equal(1, Call("tia_write_io_list", new JsonObject { ["plc"] = "PLC_2", ["file"] = Path.Combine(dir, "2.csv") })["tags_without_module"].GetValue<int>());
             Assert.Equal(8, Call("tia_write_io_list", new JsonObject { ["plc"] = "PLC_1", ["station"] = "ET_1", ["file"] = file, ["overwrite"] = true })["lines"].GetValue<int>());
         }

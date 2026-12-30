@@ -199,7 +199,7 @@ namespace TiaMcpBridge.Tia
             if (!whole && ranges.Count == 0) throw new UserError("'" + station + "' has no inputs or outputs of " + plc.Label + ", so no file was written.");
             var tags = TagsOf(plc);
             var sizes = TypeSizes.For(plc);
-            var rows = Signals.Rows(ranges, _ => tags, (_, type) => sizes.Bytes(type)).Where(r => !r.Unsure).ToList();
+            var rows = Signals.Rows(IoList.Join(ranges), _ => tags, (_, type) => sizes.Bytes(type)).Where(r => !r.Unsure).ToList();
             var index = XrefIndex.Update(session, plc, progress);
             var blocks = XrefIndex.NotIndexed(index.Failed) ?? new List<string>();
             var say = "Reading the comments of the tags";
@@ -280,11 +280,12 @@ namespace TiaMcpBridge.Tia
                     var io = Late.Str(address, "IoType");
                     var area = io == "Input" ? 'I' : io == "Output" ? 'Q' : '\0';      // Diagnosis and Substitute have no I/O bytes
                     if (area == '\0' || !(Late.TryGet(address, "StartAddress") is int start) || start < 0) continue;
-                    var bytes = Late.TryGet(address, "Length") is int bits ? Math.Max(1, (bits + 7) / 8) : 1;
+                    var length = Late.TryGet(address, "Length") is int bits ? bits : 0;
+                    var bytes = Math.Max(1, (length + 7) / 8);
                     var plcs = Late.Items(Late.TryGet(address, "AddressControllers")).Select(c => PlcOf(session, Late.TryGet(c, "OwnedBy") ?? c)).Where(p => p != null).Distinct().ToList();
                     if (plcs.Count == 0) plcs.Add(null);
                     foreach (var plc in plcs)
-                        if (!found.Any(r => r.Plc == plc && r.Area == area && r.Start == start && r.Bytes == bytes)) found.Add(new SignalRange { Module = module, Plc = plc, Area = area, Start = start, Bytes = bytes, FailSafe = Safe(n) });
+                        if (!found.Any(r => r.Plc == plc && r.Area == area && r.Start == start && r.Bytes == bytes)) found.Add(new SignalRange { Module = module, Plc = plc, Area = area, Start = start, Bytes = bytes, Bits = length, FailSafe = Safe(n) });
                 }
             }
             return found;
