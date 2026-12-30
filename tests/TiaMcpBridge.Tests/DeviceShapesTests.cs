@@ -467,6 +467,34 @@ namespace TiaMcpBridge.Tests
         }
 
         [Theory]
+        [InlineData("555280", "555280 MVK IRT DI8 DI8", null)]
+        [InlineData("555290", "555290 MVK IRT DO8 DI8", null)]
+        [InlineData("SZ-Vxxxx", "SZ-V Series", "F")]
+        public void Drawings_of_the_makers_documents_say_what_these_do_not_show(string article, string type, string? safe)
+        {
+            var device = new DevicePicture { Name = "Block_1", Article = article, Type = type };
+            foreach (var n in new[] { 1, 2 }) device.Ports.Add(new PortPicture { Key = n.ToString(), Label = "P" + n + "R", Title = "X1, P" + n + "R (Port " + n + ")", Partner = n == 1 ? "Switch_1, P3" : null });
+            device.Modules.Add(new ModulePicture { Slot = "1", Name = "Data", HasIo = true, FailSafe = safe });
+            device.Ports.Add(new PortPicture { Key = "Inputs and outputs", Label = "I/O: 1 slot", IsModule = true, IsHousing = true, Channels = new List<ChannelPicture> { new ChannelPicture { Pin = "Slot 1, inputs", Address = "%I10" } } });
+            var layout = DeviceLayout.Of(device);
+            Assert.NotNull(layout.Shape.Spots);
+            Assert.Empty(layout.Modules);
+            Assert.Equal(safe, layout.FailSafe);
+            Assert.Contains("Which network socket is port 1", layout.Says);
+            // the numbers beside the sockets cannot be read in the documents: none is drawn
+            Assert.DoesNotContain(layout.Shape.Marks, m => m.Text != null && System.Text.RegularExpressions.Regex.IsMatch(m.Text, "^X[0-7]$"));
+            Assert.All(layout.Ports.Where(p => !p.port.IsHousing), p => Assert.True(p.box.Inside(layout.Head)));
+            Assert.All(layout.Ports, p => Assert.Single(layout.Ports, o => o.box.Overlaps(p.box)));
+            Assert.All(layout.Shape.Marks, m => Assert.True(m.Box.X >= 0 && m.Box.Y >= 0 && m.Box.Right <= layout.Shape.Width / layout.Shape.Scale + .5f && m.Box.Bottom <= layout.Shape.Height / layout.Shape.Scale + .5f, m.Kind + " " + m.Text));
+#if NETFRAMEWORK
+            var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+            foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                using (var picture = Draw(layout, palette, 1.3f, null))
+                    if (!string.IsNullOrEmpty(folder)) picture.Save(System.IO.Path.Combine(folder, "docs-" + article + (palette.Dark ? "-dark" : "") + ".png"));
+#endif
+        }
+
+        [Theory]
         [InlineData("55510", 4, "F part")]
         [InlineData("55562", 8, "F")]
         [InlineData("55563", 8, "F")]

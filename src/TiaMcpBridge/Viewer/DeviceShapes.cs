@@ -313,6 +313,45 @@ namespace TiaMcpBridge.Viewer
         static DeviceShape Mvk55510() => Mvk("55510", "MVK FDI6/3 FDO2/1 DIO4 IOL2", 4, PortOneNotKnown,
             "Murrelektronik, product PDF of 55510 (photo, connector table: X0 to X2 fail-safe inputs, X3 fail-safe output, X4 and X5 inputs or outputs, X6 and X7 IO-Link), sent by the owner, 2026-12-30; GSD file 0126", ("X6", null), ("X7", null));
 
+        /// <summary>The same housing with push-pull sockets for network and power. Its number is on the maker's picture page, but the numbers printed beside the eight sockets cannot be read there, so the drawing has none.</summary>
+        static DeviceShape MvkIrt(string article, string words, string seen)
+        {
+            var shape = Mvk(article, words, 0, "Which network socket is port 1, and which numbers its eight sockets have, is not known.", seen);
+            shape.Marks.RemoveAll(m => m.Kind == MarkKind.Label && m.Text.StartsWith("X", StringComparison.Ordinal));
+            return shape;
+        }
+
+        /// <summary>
+        /// Keyence SZ-V32N, safety laser scanner, 143 x 125 mm, seen from above: there its two RJ45 sockets are, left of the power connection. The other types of the series have no network.
+        /// </summary>
+        static DeviceShape SzV()
+        {
+            var shape = new DeviceShape
+            {
+                Article = "SZ-V", Words = "safety laser scanner SZ-V32N", Kind = DeviceKind.Other, Closed = true, Scale = 3, Width = 143 * 3, Height = 125 * 3, NotKnown = PortOneNotKnown,
+                Source = "Keyence, SZ-V Series User's Manual, pages 16 (part names, SZ-V32N) and 129 (dimensions, SZ-V32N type, view from above), https://ventionavatars.s3.amazonaws.com/uploads/part_document/file/238/SZ-V_-_User_Manual.pdf, 2026-12-30",
+                Spots = new List<PortSpot>
+                {
+                    new PortSpot { Port = "P1", Printed = "", Plain = true, Box = new Box(23.8f, 4, 22.4f, 30), Socket = new Box(28, 17.2f, 14, 14) },
+                    new PortSpot { Port = "P2", Printed = "", Plain = true, Box = new Box(46.8f, 4, 22.4f, 30), Socket = new Box(51, 17.2f, 14, 14) },
+                },
+                Marks = new List<Mark>
+                {
+                    Mark.Line(11.7f, 0, 11.7f, 68), Mark.Line(131.3f, 0, 131.3f, 68), Mark.Line(11.7f, 68, 131.3f, 68), Mark.Label(78, 11, 40, 6, "power"), Mark.Panel(75.4f, 20, 44, 40),
+                    Mark.Panel(48.6f, 74.5f, 45.4f, 28), Mark.Panel(102.5f, 70.5f, 13, 23), Mark.Label(1, 118, 42, 6, "seen from above"),
+                },
+            };
+            foreach (var y in new[] { 78.5f, 82.5f, 86.5f, 90.5f }) { shape.Marks.Add(Mark.Led(29.5f, y, "", true)); shape.Marks.Add(Mark.Led(34.8f, y, "", true)); }
+            foreach (var x in new[] { 50.3f, 61.8f, 73.3f, 84.8f }) shape.Marks.Add(Mark.Panel(x, 108.5f, 7.5f, 4));
+            for (var i = 0; i < 16; i++)
+            {
+                float X(int k) => 71.5f + 59.8f * (float)Math.Cos(Math.PI * k / 16);
+                float Y(int k) => 68 + 56 * (float)Math.Sin(Math.PI * k / 16);
+                shape.Marks.Add(Mark.Line(X(i), Y(i), X(i + 1), Y(i + 1)));
+            }
+            return shape;
+        }
+
         static DeviceShape Mvk55562() => Mvk("55562", "MVK-MPNIO F DI16/8", 8, PortOneNotKnown, "Murrelektronik, product PDF of 55562 (photo, eight yellow sockets with two fail-safe inputs each), sent by the owner, 2026-12-30");
 
         static DeviceShape Mvk55563() => Mvk("55563", "MVK-MPNIO F DI8/4 F DO4", 8, PortOneNotKnown, "Murrelektronik, product PDF of 55563 (photo with the printed numbers, eight yellow sockets), sent by the owner, 2026-12-30");
@@ -429,6 +468,10 @@ namespace TiaMcpBridge.Viewer
             new DeviceShape { Kind = DeviceKind.Drive, Words = "Drive", Width = 160, Height = 340, Top = 200, Display = true, PortsPerRow = 2 },
             new DeviceShape { Kind = DeviceKind.Other, Words = "Device", Width = 260, Height = 240, Top = 60, PortsPerRow = 3 },
 
+            // https://shop.murrelektronik.com/index.php?anid=000000000000555280_1&cl=details&fnc=outputSpecSheet&lang=1
+            MvkIrt("555280", "MVK+ MPNIO DI8 DI8 IRT", "Murrelektronik, product PDF of 555280 (photo and dimension drawing, 63 x 225 mm; eight black M12, push-pull RJ45 and power), from the maker's shop, 2026-12-30"),
+            MvkIrt("555290", "MVK+ MPNIO DI8 DO8 IRT", "Murrelektronik, product PDF of 555290, 2024-04-08 (photo and dimension drawing, 63 x 225 mm; eight black M12, push-pull RJ45 and power), https://static.rapidonline.com/pdf/05-4922_v1.pdf, 2026-12-30"),
+            SzV(),
             Mvk55516(), Mvk55510(), Mvk55562(), Mvk55563(),    // before the general blocks of these numbers, which stay for a use that does not fit the drawing
             // Murrelektronik MVK (225 x 63 mm; product PDFs of 55510, 55516, 55557, 55562, 55563 and 54600, sources in backlog item 33) and Siemens ET 200eco PN
             Block("55510"), Block("55516"), Block("55557"), Block("55562"), Block("55563"), Block("54600"), Block("6ES7 148-6"),
