@@ -454,6 +454,27 @@ namespace TiaMcpBridge.Tests
             Assert.Equal("CP_1", Assert.Single(picture.Modules).Name);      // the ports are not drawn a second time as modules
         }
 
+        /// <summary>As on a real ET 200SP (V20, 2026-12-30): the adapter in slot 127 holds the ports, the interface is in the head. The first drawing looked for it among the modules and was never used.</summary>
+        [Theory]
+        [InlineData("6ES7 193-6AR00-0AA0", true)]
+        [InlineData("6ES7 193-6AF00-0AA0", false)]
+        public void The_ET_200SP_head_is_drawn_by_the_adapter_that_holds_its_ports(string adapter, bool drawn)
+        {
+            var device = IoStation("Station_P", "192.168.0.40", 40);
+            var plug = device.Add(Item("Adapter_1", "OrderNumber:" + adapter + "/V0.0", 127).With("TypeName", "BusAdapter"));
+            foreach (var n in new[] { 1, 2 })
+            {
+                var item = plug.Add(Item("Port_" + n, null!, n, builtIn: true).With("Label", "P" + n + "R"));
+                item.Port = new NetworkPort(item);
+            }
+            var picture = PortPictures.Read(device);
+            Assert.Equal(new[] { "2", "3" }, picture.Modules.Select(m => m.Slot));
+            Assert.Equal(new[] { adapter }, picture.PortParts);
+            var layout = TiaMcpBridge.Viewer.DeviceLayout.Of(picture);
+            Assert.Equal(drawn, layout.Shape.Spots != null);
+            Assert.Equal(picture.Ports.Count, layout.Ports.Count);
+        }
+
         [Fact]
         public void A_partner_whose_station_name_has_a_slash_is_named_in_full()
         {

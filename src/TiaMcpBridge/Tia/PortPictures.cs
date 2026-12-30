@@ -38,6 +38,7 @@ namespace TiaMcpBridge.Tia
                 Type = head == null ? null : Hardware.Text(head.Item, "TypeName"),
                 Article = head == null ? null : Hardware.OrderNumber(head.Item).order,
                 Modules = plugged.Select(m => m.picture).ToList(),
+                PortParts = modules.Where(m => m != head && IsPortOnly(m)).Select(m => Hardware.OrderNumber(m.Item).order).Where(o => o != null).Distinct().ToList(),
                 Ports = ports.Select(p => Picture(p, several)).ToList(),
             };
             var links = IoLink.Of(device);

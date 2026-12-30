@@ -14,6 +14,8 @@ namespace TiaMcpBridge.Viewer
         /// <summary>What is plugged in beside the head, by slot.</summary>
         public List<ModulePicture> Modules = new List<ModulePicture>();
         public List<PortPicture> Ports = new List<PortPicture>();
+        /// <summary>The order numbers of plug-in parts that are only ports (a BusAdapter, an SFP): not drawn as modules, but they decide where the sockets are.</summary>
+        public List<string> PortParts = new List<string>();
         /// <summary>How many ranges of inputs and outputs it has, for the button that lists their tags (item 44).</summary>
         public int Addresses;
         /// <summary>What the drawing leaves out, in words; null when nothing.</summary>
@@ -122,7 +124,7 @@ namespace TiaMcpBridge.Viewer
 
         bool Fits(DevicePicture d) => d.Article != null && d.Article.StartsWith(Article, StringComparison.OrdinalIgnoreCase) &&
             (TypeEnds == null || (d.Type ?? "").EndsWith(TypeEnds, StringComparison.OrdinalIgnoreCase)) && (PortsSay == null || d.Ports.Where(p => !p.IoLink && p.On == null).All(p => (p.Title ?? "").Contains(PortsSay))) &&
-            (With == null || d.Modules.Any(m => Is(m, With))) && (Spots == null || SpotsFit(d.Ports.Where(p => Closed || p.On == null).ToList()));
+            (With == null || d.Modules.Any(m => Is(m, With)) || d.PortParts.Any(o => (o ?? "").IndexOf(With, StringComparison.OrdinalIgnoreCase) >= 0)) && (Spots == null || SpotsFit(d.Ports.Where(p => Closed || p.On == null).ToList()));
 
         /// <summary>Every port has one place, and no name is missing: a combo port has two places, for its RJ45 socket and its SFP slot, and the project uses one of them.</summary>
         bool SpotsFit(List<PortPicture> ports) =>
@@ -660,7 +662,7 @@ namespace TiaMcpBridge.Viewer
                 layout.Ports.Add((network[i], new Box(left + (i - row * perRow) * (PortW + Gap), top + height - Pad - (rows - row) * (PortH + Gap) + Gap, PortW, PortH)));
             }
 
-            var front = shape.With == null ? null : device.Modules.First(m => DeviceShape.Is(m, shape.With));
+            var front = shape.With == null ? null : device.Modules.FirstOrDefault(m => DeviceShape.Is(m, shape.With));
             var modules = shape.Closed ? new List<ModulePicture>() : device.Modules.Where(m => m != front).ToList();
             if (shape.Closed && device.Modules.Any(m => m.FailSafe != null))
                 layout.FailSafe = device.Modules.Any(m => m.FailSafe == "F ?") ? "F ?" : device.Modules.All(m => m.FailSafe == "F") ? "F" : "F part";

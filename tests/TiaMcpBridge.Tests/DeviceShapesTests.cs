@@ -434,7 +434,7 @@ namespace TiaMcpBridge.Tests
                 device.Ports.Add(new PortPicture { Key = "2", Label = "P2R" });
                 device.Ports.Add(new PortPicture { Key = "1", Label = "P1R", Partner = "Switch_1, P3" });
                 for (var slot = 1; slot < 4; slot++) device.Modules.Add(new ModulePicture { Slot = slot.ToString(), Name = "DI 8x24VDC HF_" + slot, Article = "6ES7 131-6BF00-0CA0" });
-                device.Modules.Add(new ModulePicture { Slot = "127", Name = "BA 2xRJ45", Article = adapter });
+                device.PortParts.Add(adapter);
                 return device;
             }
             var station = Station("6ES7 193-6AR00-0AA0");
