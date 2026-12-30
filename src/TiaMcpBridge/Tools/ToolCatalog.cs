@@ -318,11 +318,11 @@ Rules:
                 {
                     Name = "tia_set_io_system",
                     Title = "Put a device into an IO system",
-                    Description = "Puts a PROFINET device into a controller's IO system, moves it to another's or takes it out. Refused: stations with a safety side.",
+                    Description = "Puts a device into a controller's IO system, moves it to another or takes it out. Refused: fail-safe devices. At a fail-safe PLC: always reviewed.",
                     Writes = true,
                     InputSchema = new Schema()
                         .Str("station", null, true)
-                        .Str("controller", "Station or CPU; '(none)': take it out.", true)
+                        .Str("controller", "Station or CPU; '(none)': out.", true)
                         .Str("interface", null)
                         .Str("controller_interface", null)
                         .Int("device_number", "Default: a free one.")

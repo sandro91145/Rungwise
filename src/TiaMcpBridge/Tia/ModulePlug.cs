@@ -284,7 +284,7 @@ namespace TiaMcpBridge.Tia
                 : "Nothing was " + done + ": '" + name + "' fits " + found.Count + " stations: " + PlcOps.FirstTen(found.Select(d => "'" + Late.Str(d.device, "Name") + "'").ToList()) + ". Give the full name of one.");
         }
 
-        const string Check = "Tell the user: compile in TIA Portal and check the collective F-signature there before downloading; the bridge cannot read it.";
+        internal const string Check = "Tell the user: compile in TIA Portal and check the collective F-signature there before downloading; the bridge cannot read it.";
 
         static string WillCompare(string safety) => "This station has a safety side: " + safety + ". When the module is added, the bridge reads the station's fail-safe values (F-addresses and F-parameters) and I/O addresses before and after, " +
             "and takes the module out again if one differs or cannot be read. " + Check;
@@ -305,7 +305,7 @@ namespace TiaMcpBridge.Tia
             { throw new UserError("Nothing was " + done + ": the bridge does not change the station '" + station + "', because it could not read whether it is part of a safety program (" + Offline.PlainWords.Said(e) + "). Ask the user to do it in TIA Portal."); }
         }
 
-        static List<string> Differences(Dictionary<string, string> before, Dictionary<string, string> now) =>
+        internal static List<string> Differences(Dictionary<string, string> before, Dictionary<string, string> now) =>
             before.Keys.Union(now.Keys).Where(k => !before.TryGetValue(k, out var a) || !now.TryGetValue(k, out var b) || a != b)
                 .Select(k => k + " from " + (before.TryGetValue(k, out var a) ? a : "nothing") + " to " + (now.TryGetValue(k, out var b) ? b : "nothing")).ToList();
 
@@ -313,7 +313,7 @@ namespace TiaMcpBridge.Tia
         /// Every attribute of the station's fail-safe items, and the Failsafe_ ones of its F-CPU, without <paramref name="added"/>. A value that cannot be read is an error, never left out:
         /// the caller must not take it for "unchanged" (V20, 62 F items: all 2,309 readable).
         /// </summary>
-        static Dictionary<string, string> SafeValues(object device, object added)
+        internal static Dictionary<string, string> SafeValues(object device, object added)
         {
             var found = new Dictionary<string, string>(StringComparer.Ordinal);
             var inCpu = Hardware.ModulesOf(device).SelectMany(m => m.Parts).Where(p => Hardware.IsA(p, "CPU") && FCpu(p)).SelectMany(p => Parts(p)).ToList();

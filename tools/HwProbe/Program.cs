@@ -39,6 +39,7 @@ using Siemens.Engineering.SW;
 // HwProbe <pid> iolink [keep]   for item 40 (keep: leaves its stations in the unsaved project, for the bridge to read): in a ZZ_ scratch project, plugs Siemens IO-Link masters into stations of its own, shows them, takes them out again. Never saves.
 // HwProbe <pid> fbeside   for item 26: in a _Test project with an F-CPU, does a standard module beside F modules change their addresses, attributes or the safety blocks' signatures? Takes it out again, never saves.
 // HwProbe <pid> fbeside io   for item 26, step 3 (the owner allows the test, 2026-12-30): the same with compiling, for a new standard device that goes into the F-CPU's IO system and out again.
+// HwProbe <pid> fbeside station   only that new standard device, loose and not saved, for a try of tia_set_io_system.
 // HwProbe <pid> fbeside compile   for item 26, step 1b: the same with hardware and software (safety program included) compiled before and after; an ET 200SP gets the module in front of its
 //                 server module. Stops when the safety program has a password and nobody is logged on. Never saves.
 // HwProbe <pid> cables   for bug 171: every port's medium, cable and signal delay, counted, with and without a partner. Reads only.
@@ -90,6 +91,7 @@ static class Program
         {
             if (args.Length == 3 && args[1] == "find") return Probe.Find(pid, args[2]);
             if (args.Length >= 2 && args[1] == "iolink") return IoLinkMasterProbe.Run(pid, args.Length > 2 && args[2] == "keep");
+            if (args.Length == 3 && args[1] == "fbeside" && args[2] == "station") return FBesideProbe.Station(pid);
             if ((args.Length == 2 || args.Length == 3 && (args[2] == "compile" || args[2] == "io")) && args[1] == "fbeside") return FBesideProbe.Run(pid, args.Length == 3, args.Length == 3 && args[2] == "io");
             if (args.Length == 2 && args[1] == "cables") return CablesProbe.Read(pid);
             if (args.Length > 2 && args[1] == "cables") return CablesProbe.Try(pid, args[2].Replace("_", " "), args.Length > 4 ? args[3].Replace("_", " ") : null, args.Length > 4 ? args[4] : null);

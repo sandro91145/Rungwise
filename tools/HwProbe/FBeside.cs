@@ -186,11 +186,7 @@ static class FBesideProbe
         Device device = null;
         try
         {
-            device = project.Devices.CreateWithItem("OrderNumber:6ES7 155-6AU01-0BN0/V4.2", "ZZ_Beside_Io", "ZZ_Beside_Io");
-            var rack = device.DeviceItems.First();
-            foreach (var (type, name, slot) in new[] { ("OrderNumber:6ES7 131-6BH01-0BA0/V0.0", "ZZ_Beside_DI", 1), ("OrderNumber:6ES7 132-6BH01-0BA0/V0.0", "ZZ_Beside_DQ", 2), ("OrderNumber:6ES7 193-6PA00-0AA0/V1.1", "ZZ_Beside_End", 3) })
-                if (rack.CanPlugNew(type, name, slot)) rack.PlugNew(type, name, slot); else Console.WriteLine("  does not fit: " + type);
-            if (All(device.DeviceItems).Any(IsF)) throw new InvalidOperationException("The new device has a fail-safe item.");
+            device = NewStation(project);
             var net = All(device.DeviceItems).Select(i => i.GetService<NetworkInterface>()).First(n => n != null && n.IoConnectors.Count > 0);
             net.Nodes.First().ConnectToSubnet(subnet);
             net.IoConnectors.First().ConnectToIoSystem(controller.system);
@@ -204,6 +200,29 @@ static class FBesideProbe
         }
         finally { device?.Delete(); }
         look("with the device deleted");
+    }
+
+    /// <summary>"fbeside station": only the new standard ET 200SP, in no subnet and no IO system, for a try of the bridge's own tool. Never saved here.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static int Station(int pid)
+    {
+        using (var portal = TiaPortal.GetProcesses().First(p => p.Id == pid).Attach())
+        {
+            var project = portal.Projects.First();
+            if (project.Path.FullName.IndexOf("_Test", StringComparison.OrdinalIgnoreCase) < 0) throw new InvalidOperationException("Refused: only projects whose path contains _Test.");
+            Console.WriteLine("added " + NewStation(project).Name + "; not saved");
+        }
+        return 0;
+    }
+
+    static Device NewStation(Project project)
+    {
+        var device = project.Devices.CreateWithItem("OrderNumber:6ES7 155-6AU01-0BN0/V4.2", "ZZ_Beside_Io", "ZZ_Beside_Io");
+        var rack = device.DeviceItems.First();
+        foreach (var (type, name, slot) in new[] { ("OrderNumber:6ES7 131-6BH01-0BA0/V0.0", "ZZ_Beside_DI", 1), ("OrderNumber:6ES7 132-6BH01-0BA0/V0.0", "ZZ_Beside_DQ", 2), ("OrderNumber:6ES7 193-6PA00-0AA0/V1.1", "ZZ_Beside_End", 3) })
+            if (rack.CanPlugNew(type, name, slot)) rack.PlugNew(type, name, slot); else Console.WriteLine("  does not fit: " + type);
+        if (All(device.DeviceItems).Any(IsF)) throw new InvalidOperationException("The new device has a fail-safe item.");
+        return device;
     }
 
     static bool IsF(DeviceItem item)

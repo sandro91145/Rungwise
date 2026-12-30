@@ -11,7 +11,8 @@ namespace TiaMcpBridge.Tia
     /// (tools/HwProbe iosystem, 2026-12-30): the device must be in the controller's subnet first; going out loses its device number (an own update time and watchdog are only hidden and come back); its IP
     /// address follows into the controller's network; TIA Portal takes a device number that another device has. Two IO systems of one subnet can have the same name, so
     /// they are compared as objects. Everything else is read before and after; when it changed, or the device is not where it should be, all is put back.
-    /// Stations with a safety side are refused, as the device and as the controller.
+    /// A device with a safety side is refused. A standard device at a controller with a safety side (allowed by the owner, 2026-12-30) always waits for review, and the fail-safe values of
+    /// all stations are read before and after.
     /// </summary>
     internal static class IoSystems
     {
@@ -66,6 +67,8 @@ namespace TiaMcpBridge.Tia
             public State Now;
             public NetworkSettings.Port Target, Controller, OldController;
             public Connector Connector;
+            /// <summary>What is fail-safe at the old or the new controller, null for standard ones.</summary>
+            public string Safety;
             public object OldSystem => Connector.System;
             public object NewSystem => Controller?.Controls[0];
         }
@@ -81,14 +84,15 @@ namespace TiaMcpBridge.Tia
             if (plan.Controller == null && (number != null || plan.ControllerInterface != null)) throw new UserError("'device_number' and 'controller_interface' go with a controller, not with '" + Out + "'.");
             if (plan.Controller != null && leaveSubnet) throw new UserError("'leave_subnet' goes with controller='" + Out + "' only.");
             var c = Check(session, plan, exactly: false);
-            if (!review) return Write(session.Project, c);
+            if (!review && c.Safety == null) return Write(session.Project, c);            // beside a safety program never without a review
             var staged = Staging.Staged(Staging.Stage(session, null, "tia_set_io_system", Staging.Kinds.IoSystem, plan.Json(), i =>
             {
                 i.Targets = new List<string> { plan.Station };
-                i.Summary = c.Target.Where + ": IO system " + Named(c.OldSystem, c.OldController) + " -> " + Named(c.NewSystem, c.Controller) + (number == null ? "" : ", device number " + number) + (leaveSubnet ? ", out of the subnet" : "");
+                i.Summary = c.Target.Where + ": IO system " + Named(c.OldSystem, c.OldController) + " -> " + Named(c.NewSystem, c.Controller) + (number == null ? "" : ", device number " + number) + (leaveSubnet ? ", out of the subnet" : "") + (c.Safety == null ? "" : ". Safety side: " + c.Safety);
             }));
             staged["change"] = new Dictionary<string, object> { ["IO system"] = Named(c.OldSystem, c.OldController) + " -> " + Named(c.NewSystem, c.Controller) };
             staged["notes"] = Notes(c);
+            if (c.Safety != null) staged["safety"] = WillCompare(c);
             return staged;
         }
 
@@ -103,7 +107,7 @@ namespace TiaMcpBridge.Tia
             var moves = c.Controller != null && !SameNetwork(c.Target["Address"], c.Controller);
             return (Page(Named(c.OldSystem, c.OldController), c.Target.Subnet ?? "not connected", c.Target["Address"], c.Connector.DeviceNumber?.ToString(CultureInfo.InvariantCulture) ?? "none"),
                     Page(Named(c.NewSystem, c.Controller), plan.LeaveSubnet ? "not connected" : c.Controller?.Subnet ?? c.Target.Subnet ?? "not connected", moves ? "TIA Portal gives one in the controller's network" : c.Target["Address"],
-                         plan.Controller == null ? "none" : plan.Number?.ToString(CultureInfo.InvariantCulture) ?? "TIA Portal gives a free one") + "\n\n" + string.Join("\n", Notes(c)));
+                         plan.Controller == null ? "none" : plan.Number?.ToString(CultureInfo.InvariantCulture) ?? "TIA Portal gives a free one") + "\n\n" + string.Join("\n", c.Safety == null ? Notes(c) : Notes(c).Concat(new[] { WillCompare(c) })));
         }
 
         // ---------------------------------------------------------------- the checks
@@ -113,7 +117,7 @@ namespace TiaMcpBridge.Tia
             var project = session.Project;
             var c = new Checked { Plan = plan, Device = ModulePlug.Station(project, plan.Station, exactly, "changed") };
             plan.Station = Late.Str(c.Device, "Name");
-            NoSafety(c.Device, plan.Station);
+            if (ModulePlug.SafetySide(c.Device, plan.Station, "changed") is string own) throw Refused("'" + plan.Station + "' has a safety side: " + own + ". Ask the user to change it in TIA Portal.");
             if (Hardware.ModulesOf(c.Device).SelectMany(m => m.Parts).Any(p => Hardware.IsA(p, "CPU")))
                 throw Refused("'" + plan.Station + "' is a PLC. As an IO device of another PLC it has a transfer area too: ask the user to do that in TIA Portal.");
             object controller = null;
@@ -121,7 +125,7 @@ namespace TiaMcpBridge.Tia
             {
                 controller = ModulePlug.Station(project, plan.Controller, exactly, "changed");
                 plan.Controller = Late.Str(controller, "Name");
-                NoSafety(controller, plan.Controller);
+                Beside(c, controller, plan.Controller);
             }
 
             c.Now = Read(project);
@@ -137,7 +141,7 @@ namespace TiaMcpBridge.Tia
             {
                 c.OldController = c.Now.Ports.FirstOrDefault(p => p.Controls.Any(s => s.Equals(c.OldSystem)))
                     ?? throw Refused("the controller of the IO system '" + Late.Str(c.OldSystem, "Name") + "', which " + c.Target.Where + " is in, was not found, so the bridge cannot tell whether it has a safety program.");
-                NoSafety(ModulePlug.Station(project, c.OldController.Station, true, "changed"), c.OldController.Station);
+                Beside(c, ModulePlug.Station(project, c.OldController.Station, true, "changed"), c.OldController.Station);
             }
             if (plan.Controller == null)
             {
@@ -165,9 +169,35 @@ namespace TiaMcpBridge.Tia
             return c;
         }
 
-        static void NoSafety(object device, string station)
+        static void Beside(Checked c, object controller, string station)
         {
-            if (ModulePlug.SafetySide(device, station, "changed") is string safety) throw Refused("'" + station + "' has a safety side: " + safety + ". Ask the user to change it in TIA Portal.");
+            if (!(ModulePlug.SafetySide(controller, station, "changed") is string safety)) return;
+            safety = "'" + station + "': " + safety;
+            if (c.Safety == null) c.Safety = safety;
+            else if (c.Safety != safety) c.Safety += "; " + safety;
+        }
+
+        static string WillCompare(Checked c) => "A controller has a safety side (" + c.Safety + "). When this is applied, the bridge reads the fail-safe values (F-addresses and F-parameters) of all stations before and after, " +
+            "and puts the device back if one differs or cannot be read. " + ModulePlug.Check;
+
+        /// <summary>The fail-safe values of every station in the project; one that cannot be read is an error (<see cref="ModulePlug.SafeValues"/>).</summary>
+        static Dictionary<string, string> SafeValues(object project)
+        {
+            var all = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var (device, _) in Hardware.Each(Hardware.Devices(project).ToList(), "Reading the fail-safe values"))
+                foreach (var v in ModulePlug.SafeValues(device, null))
+                {
+                    var key = "'" + Late.Str(device, "Name") + "' " + v.Key;
+                    while (all.ContainsKey(key)) key += " (another)";
+                    all[key] = v.Value;
+                }
+            return all;
+        }
+
+        static string SafeChange(object project, Dictionary<string, string> before)
+        {
+            try { return ModulePlug.Differences(before, SafeValues(project)) is var differ && differ.Count > 0 ? "fail-safe values changed: " + PlcOps.FirstTen(differ) : null; }
+            catch (Exception e) { return "the fail-safe values could not be read again (" + Offline.PlainWords.Said(e) + ")"; }
         }
 
         static NetworkSettings.Port One(List<NetworkSettings.Port> all, string station, string name, string argument, string what)
@@ -204,6 +234,15 @@ namespace TiaMcpBridge.Tia
         static Dictionary<string, object> Write(object project, Checked c)
         {
             var notes = Notes(c);
+            Dictionary<string, string> safe = null;
+            if (c.Safety != null)
+            {
+                const string ask = " Ask the user to do it in TIA Portal.";
+                if (c.Now.Unread.Count > 0) throw Refused("a controller has a safety side (" + c.Safety + "), and not every station could be read to compare it afterwards: " + PlcOps.FirstTen(c.Now.Unread) + "." + ask);
+                try { safe = SafeValues(project); }
+                catch (Exception e) when (!(e is LateBindingException) && !(e is OperationCanceledException))
+                { throw Refused("a controller has a safety side (" + c.Safety + "), and the fail-safe values could not be read to compare them afterwards (" + Offline.PlainWords.Said(e) + ")." + ask); }
+            }
             var kept = NetworkSettings.Keep(project, c.Target, new JsonObject
             {
                 ["subnet"] = c.Target.Subnet, ["io_system"] = c.OldSystem == null ? null : Late.Str(c.OldSystem, "Name"), ["controller"] = c.OldController?.Station, ["controller_interface"] = c.OldController?.Interface,
@@ -224,7 +263,7 @@ namespace TiaMcpBridge.Tia
                     if (c.Plan.Number is int number && Again(c.Connector).DeviceNumber != number) Late.Call(c.Connector.Itself, "SetAttribute", Number, number);
                 }
                 now = Again(c.Now, c.Device, c.Target.Station);
-                wrong = Wrong(c, now);
+                wrong = Wrong(c, now) ?? (safe == null ? null : SafeChange(project, safe));
             }
             catch (Exception e) { wrong = "TIA Portal did not take it: " + Offline.PlainWords.Said(e); }
             if (wrong != null)
@@ -235,6 +274,7 @@ namespace TiaMcpBridge.Tia
                     Back(c, oldSubnet);
                     var differ = Differences(c.Now, Again(c.Now, c.Device, c.Target.Station), null);
                     left = differ.Count == 0 ? null : PlcOps.FirstTen(differ);
+                    if (safe != null && SafeChange(project, safe) is string still) left = left == null ? still : left + "; " + still;
                 }
                 catch (Exception e) { left = Offline.PlainWords.Said(e); }
                 if (left == null) throw NetworkSettings.PutBack("the device was put back as it was, because " + wrong + ".");
@@ -257,13 +297,16 @@ namespace TiaMcpBridge.Tia
                 foreach (var s in c.Connector.Settings.Where(s => s.Key != Number)) Changed(s.Key, Text(s.Value), connector.Settings.TryGetValue(s.Key, out var v) ? Text(v) : null);
             var moved = c.Now.Addresses[c.Target.Station].Where(a => a.Start >= 0 && now.Addresses[c.Target.Station].All(b => b.Where != a.Where || b.Start != a.Start)).ToList();
             if (moved.Count > 0) notes.Add("I/O addresses of the device itself changed: tags on the old ones no longer fit.");
-            return new Dictionary<string, object>
+            Safety.ForgetIo(project);
+            var answer = new Dictionary<string, object>
             {
                 ["changed"] = true, ["station"] = target.Station, ["interface"] = target.Interface, ["change"] = change, ["notes"] = notes,
                 ["other_stations"] = "unchanged (network settings, device numbers and I/O addresses read before and after)",
                 ["undo"] = Undo(c), ["old_values"] = kept,
                 ["next"] = "Compile the hardware in TIA Portal. It reaches the PLC only when the user downloads it.",
             };
+            if (safe != null) answer["safety"] = "A controller has a safety side (" + c.Safety + "). The " + safe.Count + " fail-safe values of all stations were read before and after: nothing changed. " + ModulePlug.Check;
+            return answer;
         }
 
         static string Undo(Checked c)

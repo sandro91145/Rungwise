@@ -77,7 +77,8 @@ Stations with a safety side stay yours.
 
 **Claude can put a device into a controller's IO system** (`tia_set_io_system`), move it to another controller or take it out, in the project only. It waits for review with what will change: subnet, IP address, device number, and which I/O bytes
 the old controller loses. TIA Portal accepts a device number that another device has; the bridge refuses it. All other stations are read before and after, their I/O addresses too, and if one changed the device goes back where it was, with its device number and settings.
-The controller must have an IO system already. Stations and controllers with a safety side stay yours.
+The controller must have an IO system already. Devices with fail-safe modules stay yours. A standard device may also go into or out of the IO system of a fail-safe PLC, but always as a change to review, also while *Review first* is off:
+the fail-safe values of all stations are read before and after, and if one differs or cannot be read the device goes back. Compile in TIA Portal afterwards and check the collective F-signature there.
 
 **Claude can change a PROFINET port** (`tia_set_port`), in the project only: on or off, speed, monitoring, the boundaries, and its partner in the topology. One setting at a time, with old and new value in the review.
 TIA Portal changes speed and monitoring at the partner's port too, and can switch monitoring on with a fixed speed; Claude says so. All ports of the stations concerned are read before and after, and if anything else changed the old values are written back.

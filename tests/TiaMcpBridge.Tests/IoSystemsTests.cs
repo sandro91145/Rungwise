@@ -194,13 +194,84 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
-        public void Nothing_with_a_safety_side_is_touched_not_as_device_and_not_as_controller()
+        public void A_device_with_a_safety_side_is_refused_beside_every_controller()
         {
             loose.Device.Add(new DeviceItem { Name = "F_1", TypeIdentifier = "OrderNumber:F", PositionNumber = 2 }.With("Failsafe_FDestinationAddress", 7));
             Refused("'ET_3' has a safety side: 'F_1' in it is fail-safe", Args("ET_3", "PLC_1"));
-            ((DeviceItem)plc1.Device.DeviceItems.First()).With("Failsafe_FCapabilityActivated", true);
-            Refused("'PLC_1' has a safety side: its CPU has a safety program", Args("ET_1", "(none)"));
-            Refused("'PLC_1' has a safety side", Args("ET_1", "PLC_2"));
+            FailSafe(plc1);
+            Refused("'ET_3' has a safety side: 'F_1' in it is fail-safe", Args("ET_3", "PLC_1"));
+        }
+
+        static DeviceItem FailSafe(Place plc) => ((DeviceItem)plc.Device.DeviceItems.First()).With("Failsafe_FCapabilityActivated", true);
+
+        /// <summary>A fail-safe module in a station of its own, so in the project but not in the device or the PLC.</summary>
+        DeviceItem FModule() => Station("ET_F", "HM", "192.168.0.9", one, start: 40).Device.Add(new DeviceItem { Name = "F_1", TypeIdentifier = "OrderNumber:F", PositionNumber = 2 }.With("Failsafe_FDestinationAddress", 7));
+
+        JsonObject Waiting(JsonObject args)
+        {
+            var before = All();
+            var waits = Set(args);
+            Assert.Equal(before, All());
+            Assert.Contains("collective F-signature", waits["safety"]!.GetValue<string>());
+            return new JsonObject { ["id"] = waits["pending_change"]!["id"]!.GetValue<string>() };
+        }
+
+        [Theory]
+        [InlineData("ET_3", "PLC_1", 1)]          // in
+        [InlineData("ET_1", "(none)", 1)]         // out
+        [InlineData("ET_1", "PLC_2", 1)]          // away from the fail-safe one
+        [InlineData("ET_1", "PLC_2", 2)]          // to the fail-safe one
+        public void At_a_fail_safe_PLC_a_standard_device_always_waits_for_review(string station, string controller, int failSafe)
+        {
+            FailSafe(failSafe == 1 ? plc1 : plc2);
+            FModule();
+            var id = Waiting(Args(station, controller));                   // Review first is off here
+            var item = Staging.List(pendingOnly: true).Single();
+            Assert.Contains("Safety side: 'PLC_" + failSafe + "': its CPU has a safety program", item.Summary);
+            Assert.Contains("fail-safe values", IoSystems.Preview(session, IoSystems.Plan.Read(Staging.Payload(item))).after);
+            var (error, text) = Raw("tia_apply_pending_change", id);
+            Assert.False(error, text);
+            Assert.Contains("The 2 fail-safe values of all stations were read before and after: nothing changed. Tell the user: compile in TIA Portal and check the collective F-signature", text.Replace("\\u0027", "'"));
+            var place = all.Single(p => p.Device.Name == station);
+            Assert.Same(controller == "PLC_1" ? io1 : controller == "PLC_2" ? io2 : null, place.Connector.ConnectedToIoSystem);
+        }
+
+        [Fact]
+        public void Moved_between_two_fail_safe_PLCs_both_are_named()
+        {
+            FailSafe(plc1); FailSafe(plc2);
+            Waiting(Args("ET_1", "PLC_2"));
+            var said = Staging.List(pendingOnly: true).Single().Summary;
+            Assert.Contains("'PLC_1': its CPU", said);
+            Assert.Contains("'PLC_2': its CPU", said);
+        }
+
+        [Fact]
+        public void When_a_fail_safe_value_changes_or_cannot_be_read_the_device_goes_back()
+        {
+            var cpu = FailSafe(plc1);
+            var f = FModule();
+            loose.Connector.Joined = () => f.With("Failsafe_FDestinationAddress", loose.Connector.ConnectedToIoSystem == null ? 7 : 8);
+            loose.Connector.Left = loose.Connector.Joined;
+            Refused("'ET_F' 'F_1' Failsafe_FDestinationAddress from 7 to 8", Waiting(Args("ET_3", "PLC_1")), "tia_apply_pending_change");
+            loose.Connector.Joined = () => cpu.With("Failsafe_FCapabilityActivated", false);
+            loose.Connector.Left = () => cpu.With("Failsafe_FCapabilityActivated", true);
+            Refused("fail-safe values changed", Waiting(Args("ET_3", "PLC_1")), "tia_apply_pending_change");
+
+            loose.Connector.Left = null;
+            f.AttributeInfosBusy = true;
+            Refused("the fail-safe values could not be read to compare them afterwards", Waiting(Args("ET_3", "PLC_1")), "tia_apply_pending_change");
+            f.AttributeInfosBusy = false;
+            loose.Connector.Joined = () => f.AttributeInfosBusy = true;
+            loose.Connector.Left = () => f.AttributeInfosBusy = false;
+            Refused("the fail-safe values could not be read again", Waiting(Args("ET_3", "PLC_1")), "tia_apply_pending_change");
+
+            loose.Connector.Left = null;                                    // it stays changed: said, not hidden
+            loose.Connector.Joined = () => f.With("Failsafe_FDestinationAddress", 9);
+            var (error, text) = Raw("tia_apply_pending_change", Waiting(Args("ET_3", "PLC_1")));
+            Assert.True(error, text);
+            Assert.Contains("not everything could be put back (fail-safe values changed: 'ET_F' 'F_1' Failsafe_FDestinationAddress from 7 to 9)", text);
+            Assert.Contains("close the project without saving", text);
         }
 
         [Fact]
