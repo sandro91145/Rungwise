@@ -16,8 +16,16 @@ namespace TiaMcpBridge.Tia
         readonly Dictionary<object, Reading> byDevice = new Dictionary<object, Reading>();
         readonly Dictionary<object, string> paths = new Dictionary<object, string>();                    // of the parts that hold ports
         readonly HashSet<object> interfaces = new HashSet<object>();
-        readonly Dictionary<object, MapPort> ports = new Dictionary<object, MapPort>();                   // by the part that is the port
-        readonly Queue<(MapPort port, object service)> open = new Queue<(MapPort, object)>();
+        readonly Dictionary<object, Known> ports = new Dictionary<object, Known>();                       // by the port service
+        readonly Queue<(object service, Known port)> open = new Queue<(object, Known)>();
+
+        /// <summary>A port: named only when it has a cable. The free ones are only counted, a name costs two calls.</summary>
+        sealed class Known
+        {
+            public Reading Of;
+            public string Interface;
+            public MapPort Port;
+        }
 
         sealed class Reading
         {
@@ -25,6 +33,7 @@ namespace TiaMcpBridge.Tia
             public object Device, Head;
             public bool Controls, Walked;
             public readonly HashSet<string> Labels = new HashSet<string>(StringComparer.Ordinal);
+            public int PortCount;
             public readonly List<(string label, MapPort port)> Ports = new List<(string, MapPort)>();
         }
 
@@ -44,7 +53,7 @@ namespace TiaMcpBridge.Tia
             }
             catch (Exception e) when (!(e is OutOfMemoryException)) { /* what it did not reach is walked below */ }
             took.Add(clock.ElapsedMilliseconds);
-            foreach (var r in all.Where(r => r.Controls || r.Ports.Count == 0)) Try(r, () => Walk(r));
+            foreach (var r in all.Where(r => r.Controls || r.PortCount == 0)) Try(r, () => Walk(r));
             took.Add(clock.ElapsedMilliseconds);
             Follow();
             took.Add(clock.ElapsedMilliseconds);
@@ -64,15 +73,24 @@ namespace TiaMcpBridge.Tia
         {
             while (open.Count > 0)
             {
-                var (port, service) = open.Dequeue();
+                var (service, port) = open.Dequeue();
                 foreach (var other in Late.Items(Late.TryGet(service, "ConnectedPorts")))
                 {
-                    var end = Late.TryGet(other, "Parent");
-                    if (end == null) continue;
-                    if (!ports.ContainsKey(end) && Late.TryGet(other, "Interface") is object net) Interface(net);
-                    port.Partners.Add(ports.TryGetValue(end, out var known) ? known.Key : Safety.PathOf(end));
+                    if (!ports.ContainsKey(other) && Late.TryGet(other, "Interface") is object net) Interface(net);
+                    var key = ports.TryGetValue(other, out var end) ? Named(other, end).Key : Late.TryGet(other, "Parent") is object item ? Safety.PathOf(item) : null;
+                    if (key != null) Named(service, port).Partners.Add(key);
                 }
             }
+        }
+
+        MapPort Named(object service, Known known)
+        {
+            if (known.Port != null) return known.Port;
+            var item = Late.Get(service, "Parent");
+            var name = Late.Str(item, "Name");
+            known.Port = new MapPort { Key = (Late.TryGet(item, "Parent") is object holder ? PathOf(holder) + "/" : "") + name, Label = Hardware.Text(item, "Label") ?? name ?? "" };
+            known.Of.Ports.Add((known.Interface, known.Port));
+            return known.Port;
         }
 
         /// <summary>The device a part is in, and the parts from it down to this one.</summary>
@@ -97,8 +115,7 @@ namespace TiaMcpBridge.Tia
             if (r == null || r.Walked) return;
             if (r.Head == null) r.Head = Late.TryGet(item, "Parent") is object above && Late.Has(above, "PositionNumber") ? above : item;
             var label = Interface(r, item, net);
-            foreach (var service in Late.Items(Late.TryGet(net, "Ports")))
-                if (Late.TryGet(service, "Parent") is object port && Late.TryGet(port, "Parent") is object holder) Port(r, label, port, service, PathOf(holder), Late.Str(port, "Name"));
+            foreach (var service in Late.Items(Late.TryGet(net, "Ports"))) Port(r, label, service);
         }
 
         string Interface(Reading r, object item, object net)
@@ -123,35 +140,33 @@ namespace TiaMcpBridge.Tia
             return label;
         }
 
-        void Port(Reading r, string label, object item, object service, string path, string name)
+        void Port(Reading r, string label, object service)
         {
-            if (ports.ContainsKey(item)) return;
-            var port = ports[item] = new MapPort { Key = path + "/" + name, Label = Hardware.Text(item, "Label") ?? name ?? "" };
-            r.Ports.Add((label, port));
-            open.Enqueue((port, service));
+            if (ports.ContainsKey(service)) return;
+            var known = ports[service] = new Known { Of = r, Interface = label };
+            r.PortCount++;
+            open.Enqueue((service, known));
         }
 
         /// <summary>Part by part: every interface and port, in a subnet or not.</summary>
         void Walk(Reading r)
         {
             object head = null, first = null;
-            void Down(object items, string path, string label)
+            void Down(object items, string label)
             {
                 foreach (var item in Late.Items(items))
                 {
                     if (Late.TryGet(item, "IsPlugged") is bool plugged && !plugged) continue;
-                    var name = Late.Str(item, "Name");
-                    var at = path + "/" + name;
                     if (first == null) first = item;
                     if (head == null && (Hardware.IsA(item, "CPU") || Hardware.IsA(item, "HM"))) head = item;
                     var net = Late.GetService(item, OpennessNames.NetworkInterface);
-                    if (net != null) label = interfaces.Contains(item) ? Hardware.Text(item, "Label") ?? name : Interface(r, item, net);
+                    if (net != null) label = interfaces.Contains(item) ? Hardware.Text(item, "Label") ?? Late.Str(item, "Name") : Interface(r, item, net);
                     var service = Late.GetService(item, OpennessNames.NetworkPort);
-                    if (service != null) Port(r, label, item, service, path, name);
-                    Down(Late.Get(item, "DeviceItems"), at, label);
+                    if (service != null) Port(r, label, service);
+                    Down(Late.Get(item, "DeviceItems"), label);
                 }
             }
-            Down(Late.Get(r.Device, "DeviceItems"), r.Found.Name, null);
+            Down(Late.Get(r.Device, "DeviceItems"), null);
             r.Head = head ?? first ?? r.Head;
             r.Walked = true;
         }
@@ -161,7 +176,7 @@ namespace TiaMcpBridge.Tia
             // "X1 P3", where a device has several interfaces; "P3" otherwise
             foreach (var (label, port) in r.Ports) port.Label = (r.Labels.Count > 1 && label != null ? label + " " : "") + port.Label.Split(' ')[0];
             r.Found.Ports = r.Ports.Select(p => p.port).OrderBy(p => Ports.Number(p.Label.Split(' ').Last())).ToList();
-            r.Found.Kind = PortPictures.KindOf(r.Head != null && Hardware.IsA(r.Head, "CPU"), r.Head == null ? null : Hardware.OrderNumber(r.Head).order, 0, r.Found.Ports.Count);
+            r.Found.Kind = PortPictures.KindOf(r.Head != null && Hardware.IsA(r.Head, "CPU"), r.Head == null ? null : Hardware.OrderNumber(r.Head).order, 0, r.PortCount);
         }
     }
 }
