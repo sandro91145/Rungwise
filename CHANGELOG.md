@@ -1,5 +1,7 @@
 # Unreleased
 
+**One operand in LAD and FBD:** "Use the other sensor in network 7", "make the time 3 seconds" or "make that contact normally closed" now changes exactly that place and leaves every other character of the block as it is. The bridge refuses an operand that does not exist or has another data type, lists the places when there are several, and says when an output is also written elsewhere.
+
 **Fixed: the chart of a GRAPH block in the app** let all paths of a branch meet at one place. Where some meet earlier than others, the meeting point was wrong and the rest of the sequence stood beside it as a separate piece. Now every line leads where the block leads.
 
 **A printed sequence is a drawing.** `offline_sequence_table` with a file name ending in `.html` now draws the GRAPH sequence as in the editor: steps with their actions, transitions with their condition, branches, parallel paths and jumps. A4 upright, split only between steps, every jump with its step and page. Paths that have no room side by side go on as a part of their own, never cut off. Faults are marked with "!". The short table stays in the chat and in the `.csv`; `full=true` stays the full table.

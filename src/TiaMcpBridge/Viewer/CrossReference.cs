@@ -112,6 +112,14 @@ namespace TiaMcpBridge.Viewer
             }
         }
 
+        static string AccessAt(Element e, string pin) =>
+            pin == "operand" && WrittenOperandParts.Contains(e.Name) ? "W"
+            : pin == "bit" || (pin == "operand" && (e.Name == "Inc" || e.Name == "Dec")) ? "RW"
+            : e.IsCall && e.Parameters.Any(p => p.Name == pin && p.Section == "InOut") ? "RW" : "R";
+
+        /// <summary>Whether this pin writes the operand that is wired to it as a source (a coil, an in-out parameter).</summary>
+        internal static bool Writes(Element e, string pin) => AccessAt(e, pin) != "R";
+
         static void FromGraph(BlockDocument block, Network network, List<Usage> result)
         {
             var net = network.Graph;
@@ -133,12 +141,7 @@ namespace TiaMcpBridge.Viewer
                     foreach (var t in wire.Targets.Where(t => t.Kind == EndpointKind.Pin && net.Elements.ContainsKey(t.UId)))
                     {
                         var e = net.Elements[t.UId];
-                        string access;
-                        if (t.Pin == "operand" && WrittenOperandParts.Contains(e.Name)) access = "W";
-                        else if (t.Pin == "bit" || (t.Pin == "operand" && (e.Name == "Inc" || e.Name == "Dec"))) access = "RW";
-                        else if (e.IsCall && e.Parameters.Any(p => p.Name == t.Pin && p.Section == "InOut")) access = "RW";
-                        else access = "R";
-                        Add(source.Text, access, Context(e, t.Pin));
+                        Add(source.Text, AccessAt(e, t.Pin), Context(e, t.Pin));
                     }
                 }
                 else if (wire.Source.Kind == EndpointKind.Pin && net.Elements.TryGetValue(wire.Source.UId, out var producer))

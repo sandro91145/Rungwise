@@ -61,6 +61,7 @@ uses it.
 | `tia_create_block name=ZZ_Run_Fb type=FB language=LAD` with an input and an output | staged *new LAD FB, 2 interface entries, one empty network*; applied: imported |
 | `tia_add_call block=ZZ_Run_Fb call=ZZ_Run_Fc parameters={In1:#Start, Out1:#Done}` | staged; applied: imported, backup of the FB made |
 | `tia_edit_networks` on `ZZ_Run_Fb`: one network added with a tag operand | staged; applied; `tia_compile block=ZZ_Run_Fb` 0 errors |
+| `tia_edit_networks` on `ZZ_Run_Fb`: action `operand` with old and new, then `negate` | staged; applied; `tia_compile` 0 errors; only that operand and that contact differ |
 | `tia_read_networks name=ZZ_Run_Graph`, then `part=T3`; `tia_edit_networks` with that part and another operand | the steps and transitions; staged; applied; `tia_compile` 0 errors; every other step and transition as before |
 | `tia_write_tags table=ZZ_Run_Tags` with a Bool at `%M9990.0` and an Int at `%MW9992` | staged; applied: table created, 2 tags |
 | `tia_copy_block source=ZZ_Run_Fc new_name=ZZ_Run_Fc2` | staged; applied: a new FC in the same folder |

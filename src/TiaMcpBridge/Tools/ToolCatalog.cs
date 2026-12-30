@@ -34,7 +34,7 @@ Rules:
 - Every replaced or deleted block is backed up automatically as XML. Tell the user the backup id when you replace something important. tia_list_backups / tia_restore_backup bring the original back, also after the project was saved.
 - To copy a block use tia_copy_block (never export and re-import it through the chat).
 - A new LAD/FBD block: tia_create_block (interface + empty network), then tia_add_call / tia_edit_networks. Never write a whole block's SimaticML by hand.
-- To call an FB/FC from a LAD/FBD block use tia_add_call (the bridge builds the network and the instance DB); write SimaticML by hand only for other network changes.
+- To call an FB/FC from a LAD/FBD block use tia_add_call (the bridge builds the network and the instance DB). To exchange one operand or constant, or invert a contact: tia_edit_networks with operand / negate, no SimaticML.
 - Big LAD/FBD/STL blocks (many networks): never rewrite or re-import the whole block for a change. Use tia_read_networks (overview, then only the networks you need) and tia_edit_networks with only the changed / new / deleted networks. Make big changes in several small steps.
 - Prefer SCL for generated logic. Write TIA Portal SCL (FUNCTION_BLOCK ""Name"", VERSION, VAR_INPUT ..., BEGIN ... END_FUNCTION_BLOCK), use #name for local variables and ""Name"" for global ones.
 - Use symbolic names; avoid absolute addresses except in tag tables.
@@ -693,8 +693,8 @@ Rules:
                 Name = "tia_edit_networks",
                 Title = "Change networks of a block",
                 Description = "Replaces, inserts or deletes single networks of a LAD/FBD/STL block (backup first). Network numbers refer to the block " +
-                              "BEFORE this call. Replace/insert take one <SW.Blocks.CompileUnit> element per network (from tia_read_networks, changed); the " +
-                              "bridge renumbers the IDs. GRAPH: replace 'part' with the whole <Step> or <Transition>. Afterwards compile the block.",
+                              "BEFORE this call. Replace/insert take one <SW.Blocks.CompileUnit> per network (from tia_read_networks, changed). LAD/FBD, just one operand or constant: " +
+                              "operand with old and new (\"Tag\", #x, T#5s); its contact or input inverted: negate with old. GRAPH: replace 'part' with the whole <Step> or <Transition>. Afterwards compile the block.",
                 Writes = true,
                 InputSchema = new Schema()
                     .Str("name", null, true)
@@ -702,16 +702,18 @@ Rules:
                     .Add("edits", new System.Text.Json.Nodes.JsonObject
                     {
                         ["type"] = "array",
-                        ["description"] = "The changes.",
                         ["items"] = new System.Text.Json.Nodes.JsonObject
                         {
                             ["type"] = "object",
                             ["properties"] = new System.Text.Json.Nodes.JsonObject
                             {
-                                ["action"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["enum"] = new System.Text.Json.Nodes.JsonArray("replace", "insert_after", "insert_before", "delete") },
+                                ["action"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["enum"] = new System.Text.Json.Nodes.JsonArray("replace", "insert_after", "insert_before", "delete", "operand", "negate") },
                                 ["network"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "integer", ["description"] = "insert_after 0 = at the start." },
                                 ["part"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["description"] = "GRAPH: S7 or T3." },
-                                ["xml"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["description"] = "Not for delete." },
+                                ["xml"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["description"] = "Replace, insert." },
+                                ["old"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string" },
+                                ["new"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string" },
+                                ["all"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "boolean" },
                             },
                             ["required"] = new System.Text.Json.Nodes.JsonArray("action"),
                         },
@@ -723,7 +725,7 @@ Rules:
             {
                 Name = "tia_create_block",
                 Title = "Create a LAD/FBD block",
-                Description = "Creates a new, empty LAD or FBD block (FC or FB) with its interface and one empty network. Then add the logic with " +
+                Description = "Creates a new, empty LAD or FBD block (FC or FB) with its interface and one empty network. Then " +
                               "tia_add_call or tia_edit_networks (no SimaticML by hand). For SCL blocks, DBs and UDTs use tia_write_source.",
                 Writes = true,
                 InputSchema = new Schema()
@@ -752,12 +754,11 @@ Rules:
                 Name = "tia_add_call",
                 Title = "Add a call network",
                 Description = "Adds ONE new LAD/FBD network that calls an FB or FC, built from its interface (backup first; also for a " +
-                              "pending FB). Assign operands as in TIA Portal: \"Tag\", \"DB\".member, #local, \"DB\".values[3], " +
-                              "#list[#i], TRUE, 10, T#5s. An FC needs all its inputs and in/outs assigned; other parameters left out stay open. For an FB " +
+                              "pending FB). Operands as in TIA Portal: \"Tag\", \"DB\".values[3], #list[#i], TRUE, T#5s. An FC needs all its inputs and in/outs assigned; other parameters left out stay open. For an FB " +
                               "the instance DB is created when missing, or with multi_instance=true a static variable of the calling FB. Compile afterwards.",
                 Writes = true,
                 InputSchema = new Schema()
-                    .Str("block", "The LAD/FBD block that gets the network.", true)
+                    .Str("block", null, true)
                     .Str("call", null, true)
                     .Add("parameters", new System.Text.Json.Nodes.JsonObject
                     {
@@ -963,8 +964,8 @@ Rules:
                 Name = "offline_compare",
                 Title = "Compare two exports (offline)",
                 Description = "What changed between two exports (two versions of one PLC) or differs between two PLCs of one export (mirror lines), object " +
-                              "by object; for one tag on both use offline_find_references with other_plc. Counts same, changed, only comments or titles, " +
-                              "only on one side; one line per changed object ('next': where to go on). For a table or ticket always call this with " +
+                              "by object; for one tag use offline_find_references with other_plc. Counts, and one line " +
+                              "per changed object ('next': where to go on). For a table or ticket always call this with " +
                               "format='markdown', also after a compare; never write your own.",
                 InputSchema = new Schema()
                     .Str("left", null)
