@@ -1227,7 +1227,7 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Done when:* Tests for 1, 2, 4, 8 and 20 ports on one module and for a field block: never wider than two columns up to 16 ports, numbers from top to bottom, nothing overlaps, exact fronts unchanged. Pictures before and after looked at, light and dark, of a long station with IO-Link masters and of a field block. Then a line under *Needs the owner* with the name of the build.
   - *Not in it:* The real places of the ports (items 33 and 41): upright is closer to the plant, but still a general shape.
 
-- [ ] **55. What changed in the hardware since last time** `hardware` `only reads` (reviewer, 2026-12-30)
+- [x] **55. What changed in the hardware since last time** `hardware` `only reads` (reviewer, 2026-12-30) **Done 2026-12-30:** `tia_hardware_changes` saves the hardware in a file and compares the project with it. In V20 and V21 a probe made 18 changes one after the other in a scratch project: each was named, and none that was not made. On the Line1 copy (69 stations, 297 modules, 225 ports) nothing changed gave no line; saving took 90 s, comparing 57 s. A group moved and a changed IO-Link port were tried only in the tests, fail-safe marks too, because no fail-safe module is plugged for a trial
   - *What it gives:* "Since Monday station 12 has another module and the robot another address", without looking through the device view.
   - *Today:* Two exports can be compared, but an export holds the program only. The hardware is only read as it is now.
   - *What to build:* Keep the answer of the hardware and port list as a file, on request, and compare the project with it: stations added or gone, module, order number, firmware, address, IP address, device name, port settings, partner. In words, most important first; fail-safe parts marked.
@@ -1548,6 +1548,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-30 12:47 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 4c2e786 (v0.15.0-rc.3-180-g4c2e786)
 - 2026-12-30 13:23 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 48a0feb (v0.15.0-rc.3-186-g48a0feb)
 - 2026-12-30 13:23 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 48a0feb (v0.15.0-rc.3-186-g48a0feb)
+- 2026-12-30 13:30 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit f82d6e9 (v0.15.0-rc.3-189-gf82d6e9)
 
 ## Questions for the reviewer
 
