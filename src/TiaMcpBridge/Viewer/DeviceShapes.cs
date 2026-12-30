@@ -306,6 +306,29 @@ namespace TiaMcpBridge.Viewer
 
         static DeviceShape Mvk55563() => Mvk("55563", "MVK-MPNIO F DI8/4 F DO4", 8, PortOneNotKnown, "Murrelektronik, product PDF of 55563 (photo with the printed numbers, eight yellow sockets), sent by the owner, 2026-12-30");
 
+        /// <summary>
+        /// Siemens IM 155-6 PN/2 HF with the BusAdapter BA 2xRJ45, 50 x 117 mm: the adapter is the left part, its two sockets look down, one behind the other. They are drawn in the free space below it:
+        /// port 1, the front one, above port 2. That follows from the print on the adapter (P1R above P2R, the latch on the left) and the view of its underside (Port 1 above Port 2, the latch on the left).
+        /// </summary>
+        static DeviceShape Im155() => new DeviceShape
+        {
+            Article = "6ES7 155-6AU01-0CN0", With = "6ES7 193-6AR00-0AA0", Words = "interface module 6ES7 155-6AU01-0CN0 with BusAdapter BA 2xRJ45", Kind = DeviceKind.IoStation, Scale = 4.4f, Width = 50 * 4.4f, Height = 117 * 4.4f,
+            Source = "Siemens, Manual IM 155-6 PN/2 HF 10/2018, A5E03915895-AH, page 35 (figure 5-1, lamps) and figure A-1 (size), https://cache.industry.siemens.com/dl/files/046/73184046/att_863463/v1/et200sp_im_155_6_pn_2_hf_manual_en_US_en-US.pdf; " +
+                     "Equipment Manual BusAdapter 02/2026, A5E41449003-AD, pages 19, 20 and 23, https://cache.industry.siemens.com/dl/files/716/109751716/att_942092/v3/et200sp_busadapter_manual_en-US_en-US.pdf; both 2026-12-30",
+            Spots = new List<PortSpot>
+            {
+                new PortSpot { Port = "P1", Printed = "", Plain = true, Box = new Box(1, 74.4f, 21, 21), Socket = new Box(5.2f, 81.4f, 12.6f, 12.6f) },
+                new PortSpot { Port = "P2", Printed = "", Plain = true, Box = new Box(1, 95.6f, 21, 21), Socket = new Box(5.2f, 102.6f, 12.6f, 12.6f) },
+            },
+            Marks = new List<Mark>
+            {
+                Mark.Line(23, 0, 23, 78), Mark.Line(0, 73.4f, 23, 73.4f), Mark.Line(23, 78, 50, 78), Mark.Screw(5, 7), Mark.Label(8.5f, 4.5f, 14, 5, "2xRJ45"),
+                Mark.Led(20.6f, 53.6f, "LK1", false), Mark.Led(20.6f, 59, "LK2", false), Mark.Label(.5f, 65, 22, 5, "its lower side:"),
+                Mark.Led(32, 11.4f, "", true), Mark.Led(35.4f, 11.4f, "", true), Mark.Led(38.8f, 11.4f, "", true), Mark.Label(24, 4, 25, 5, "RN ER MT"), Mark.Panel(33.5f, 15.8f, 12.8f, 32),
+                Mark.Label(24, 51, 25.5f, 5, "IM 155-6"), Mark.Led(32, 66, "PWR", true), Mark.Label(30, 87.5f, 19, 5, "24 V"), Mark.Panel(35, 93.5f, 10, 22),
+            },
+        };
+
         public static readonly List<DeviceShape> All = new List<DeviceShape>
         {
             new DeviceShape { Kind = DeviceKind.Controller, Words = "Controller", Width = 190, Height = 300, Top = 160, Display = true, PortsPerRow = 2 },
@@ -441,6 +464,7 @@ namespace TiaMcpBridge.Viewer
             Mgb("123012", "door safety system MGB-L2B-PNC-L", new[] { 52f, 83, 114 }, 74),
             MgbBus(),
             Caparoc(),
+            Im155(),
         };
 
         static DeviceShape Block(string article) =>

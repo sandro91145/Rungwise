@@ -426,6 +426,34 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void The_ET_200SP_head_has_port_1_in_front_and_its_adapter_is_part_of_it()
+        {
+            DevicePicture Station(string adapter)
+            {
+                var device = new DevicePicture { Name = "Station_1", Article = "6ES7 155-6AU01-0CN0", Kind = DeviceKind.IoStation };
+                device.Ports.Add(new PortPicture { Key = "2", Label = "P2R" });
+                device.Ports.Add(new PortPicture { Key = "1", Label = "P1R", Partner = "Switch_1, P3" });
+                for (var slot = 1; slot < 4; slot++) device.Modules.Add(new ModulePicture { Slot = slot.ToString(), Name = "DI 8x24VDC HF_" + slot, Article = "6ES7 131-6BF00-0CA0" });
+                device.Modules.Add(new ModulePicture { Slot = "127", Name = "BA 2xRJ45", Article = adapter });
+                return device;
+            }
+            var station = Station("6ES7 193-6AR00-0AA0");
+            var layout = DeviceLayout.Of(station);
+            Assert.NotNull(layout.Shape.Spots);
+            AllInPlace(layout, station);
+            Assert.True(layout.Ports.Single(p => p.port.Label == "P1R").box.Bottom <= layout.Ports.Single(p => p.port.Label == "P2R").box.Y);
+            Assert.Equal(new[] { "1", "2", "3" }, layout.Modules.Select(m => m.module.Slot));
+            Assert.All(layout.Shape.Marks, m => Assert.True(layout.Ports.All(p => !p.box.Overlaps(layout.OnFront(m.Box))), m.Kind + " " + m.Text + " covers a port"));
+            Assert.Null(DeviceLayout.Of(Station("6ES7 193-6AF00-0AA0")).Shape.Spots);           // another adapter has other sockets
+#if NETFRAMEWORK
+            var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+            foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                using (var chosen = Draw(layout, palette, 1.4f, station.Ports[1]))
+                    if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "im155" + (palette.Dark ? "-dark" : "") + ".png"));
+#endif
+        }
+
+        [Fact]
         public void Sockets_that_no_module_carries_are_on_the_front_and_a_drawing_without_a_place_for_them_is_not_used()
         {
             var device = Terminal(5);
