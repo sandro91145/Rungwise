@@ -921,6 +921,16 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Done when:* For one Siemens master and one of another maker, port by port the same as in TIA Portal's device view; the network ports are listed as before; the owner has looked at one.
   - *Not in it:* Parameters inside the sensor or valve on the port (they are in S7-PCT or the maker's tool), changing anything, online values.
 
+- [ ] **41. I/O modules with their real sockets in the drawing** `hardware` `only reads` (the owner, 2026-12-30, looking at a CPX terminal: "even 16Di modules have ports you can make said modules bigger and puts the ports jusat like it would be in a factory"). After the owner's look in item 40, which changes the same layout.
+  - *What it gives:* The drawing looks like the station in the plant: every input and output module with its sockets or terminals. Press one and read which address and tag it is, and where the tag is used.
+  - *Today:* An I/O module is a narrow strip with its slot and name; only network and IO-Link ports can be pressed.
+  - *What to build:* First the list, from the projects: which I/O modules, how often, with order number or GSD type. Then the layout: a module is as wide as its real front, all side by side in slot order, scaled together. Then the sockets module by module, most used first, each looked up before it is drawn (the rules of item 33: maker's document first).
+    One socket can carry two channels (an M12 of a 16DI: often 2 bits). A press shows channel, address (from the module's start address), the tag at it with its comment, and the way to the cross-reference; a free channel says "no tag".
+  - *What can go wrong:* **The sockets are not always in the project:** on a CPX the connection block (M12, M8, Sub-D or clamps) is a part of its own that a GSD device does not name. Then say "sockets not known from the project", draw the general front with its channels, and ask the owner once per type; never guess. Bit order per socket differs between makers (check it in the manual, a wrong
+    bit sends a person to the wrong cable); fail-safe modules with two channels per input; addresses that do not start at bit 0; long stations must stay readable.
+  - *Done when:* The five most used I/O modules of the projects are drawn and compared with their manual, socket by socket with address and tag as in TIA Portal; unknown ones say so; tests for the address of each socket; the owner has looked at one station.
+  - *Not in it:* Online values, wiring plans, changing anything.
+
 ## Openness allow-list log
 
 Every whitelist entry the session adds, refreshes or removes in the VM: date (UTC from 2026-12-21 15:15; the lines before are
@@ -1161,8 +1171,8 @@ before each item, act on the answers and delete answered questions once done. Cl
   device view: order number, firmware, I/O addresses, IP address. Then the same for ports (item 28): "which settings do the ports of switch X have?", next to the port's properties. Any project will do; with Project C open, also "are there ports worth a look?". Tell the session what differs, or that all is the same; then items 15 and 28 are done. While it is open, press *Ports* in the app: is the drawing what you had in mind?
 - [x] **A photo of one device, 2 minutes** (done 2026-12-29: the owner sent two photos, described in item 33, and the drawing was corrected after them) (2026-12-29, item 33): bus node `8110370` (CPX-M-FB44), the front from straight ahead. Its drawing follows the figure in the maker's manual and waits for a comparison with a photo. The maker's shop and two distributors refuse an automated visit, a third shows no picture.
   Open https://www.festo.com/se/en/a/8110370 (or a photo of a real one in a plant, without names or addresses in it) and save the picture as `C:\dev\rungwise-local\pictures\8110370.png` or `.jpg`; that folder is not in the repository.
-- [ ] **IO-Link ports, 2 minutes** (2026-12-29, item 40): with the newest build of `main` below, open *Ports*, pick a device with IO-Link: are the round sockets below the device, their numbers ("4.2" = slot 4, sub-slot 2; "P1" where TIA Portal knows the printed one) and what each is set to clear?
-- [ ] **The drawing of the CPX terminal, 1 minute** (2026-12-29, item 33): in the same tab, a terminal with bus node 8110370, or the picture sent in the session. Is anything wrong in it? Nothing waits for this.
+- [x] **IO-Link ports, 2 minutes** (done 2026-12-30 01:23 UTC: the owner looked; the ports belong on the device and not in boxes of their own, see item 40).
+- [x] **The drawing of the CPX terminal, 1 minute** (done 2026-12-30 01:23 UTC: the owner looked at it, nothing wrong with the bus node; the I/O modules beside it should show their sockets too: item 41).
 - [ ] **Which socket is port 1? 5 minutes** (2026-12-29, item 33). For four drawings only the printed names are missing. A photo in which they can be read, or one sentence each; files go in `C:\dev\rungwise-local\pictures`.
   - 55516 and 55562 (Murrelektronik): which of the two small sockets is XF1, and in what order X0 to X7 run. Or the installation guides or user manuals from https://shop.murrelektronik.com/55516/ and https://shop.murrelektronik.com/55562/ (downloads).
   - 1110986 (CAPAROC PM PN): is the upper or the lower RJ45 port 1?
