@@ -1360,6 +1360,14 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Done when:* Set and read back in V20 and V21, the logic part of the export identical, other languages kept, a test for each refusal.
   - *Not in it:* Writing comments for a whole block by itself.
 
+- [ ] **69. The drawing of a sequence on fewer pages** `offline` `only reads` (reviewer, 2026-12-30 17:09 UTC). **Next, after 60.**
+  - *What it gives:* Less paper at the machine. The owner asked for FBD boxes because they are "more compact" (item 67), and the drawing became longer instead.
+  - *Today:* A real sequence of 27 steps went from 6 pages to 10, all 83 sequences from 612 to 691. Of its ten pages at least four are half empty or more: a path that does not fit whole begins on a new page, and the rest of the page before stays white.
+  - *What to build:* (1) Fill the pages: a path may begin in the free part of a page when its first step with its transition fits, and goes on with "continues on page N" as today. (2) Short pieces that stand alone (two steps and a jump) side by side when both fit in readable width. (3) Less empty height between a step and its transition and below a box. Measure each of the three alone and keep only what saves pages.
+  - *What can go wrong:* A step parted from its transition, a page number that no longer fits after moving, names broken in narrow columns, paths side by side that look like a branch. Smaller letters are not the way: the paper is read standing at the machine.
+  - *Done when:* All sequences are drawn again and the pages counted before and after, in total and for the 27-step one (aim: at most 7); the structure check, the overlap check and the read-back of item 67 find nothing new; three pages looked at, one with pieces side by side.
+  - *Not in it:* Showing fewer signals, smaller letters, pages at the end with the full conditions (the owner does not want them).
+
 - [ ] **61. One long day with the new views** `app` `only reads` (reviewer, 2026-12-30)
   - *What it gives:* The app is as quick in the evening as in the morning.
   - *Today:* Long runs were tried before the *Ports* tab, the drawings, the port card and the tag window existed.
