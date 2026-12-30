@@ -72,7 +72,25 @@ namespace TiaMcpBridge.Tests
 
         static JsonObject Add(string now, string? at = null) { var e = new JsonObject { ["action"] = "add", ["network"] = 1, ["new"] = now }; if (at != null) e["at"] = at; return e; }
         static JsonObject Take(string old) => new JsonObject { ["action"] = "remove", ["network"] = 1, ["old"] = old };
-        static OperandEdit.Result Do(string xml, params JsonObject[] edits) => OperandEdit.MergeConditions(xml, OperandEdit.ParseEdits(new JsonArray(edits)), Project);
+        static OperandEdit.Result Do(string xml, params JsonObject[] edits)
+        {
+            var result = OperandEdit.MergeConditions(xml, OperandEdit.ParseEdits(new JsonArray(edits)), Project);
+            Assert.True(OperandEdit.InOrder(result.Xml), "TIA Portal refuses parts in another order than the targets of a wire");
+            return result;
+        }
+
+        [Fact]
+        public void A_new_contact_before_one_of_two_coils_stands_before_it_in_the_parts_list()
+        {
+            // TIA Portal V20 refused the import when the new contact stood at the end of the list (item 58, live trial)
+            foreach (var lines in new[] { true, false })
+            {
+                var net = Net("LAD", "tag:21=A tag:22=M tag:23=N Contact:24 Coil:25 Coil:26", "rail 24.in, 21 24.operand, 24.out 25.in 26.in, 22 25.operand, 23 26.operand", lines);
+                foreach (var coil in new[] { "\"M\" coil", "\"N\" coil" }) Assert.Single(Do(net, Add("\"G\"", coil)).Conditions);
+            }
+            Assert.False(OperandEdit.InOrder("<FlgNet><Parts><Part UId=\"1\"/><Part UId=\"2\"/></Parts><Wires><Wire><Powerrail/><NameCon UId=\"2\"/><NameCon UId=\"1\"/></Wire></Wires></FlgNet>"));
+        }
+
         static string Said(OperandEdit.Result r) => string.Join(" | ", r.Conditions.Select(c => ((string)c["at"]).Replace("network 1, ", "") + ": " + c["before"] + " → " + c["after"]));
 
         [Theory]
@@ -196,7 +214,7 @@ namespace TiaMcpBridge.Tests
             // an AND of 14 signals into two coils, one of them behind another AND of 14: hardly any state shows the difference
             string In(int from, int box) => string.Join(", ", Enumerable.Range(0, 14).Select(i => (from + i) + " " + box + ".in" + (i + 1)));
             string Of(int from) => string.Join(" ", Enumerable.Range(from, 14).Select(i => "tag:" + i + "=S" + i));
-            var xml = Net("FBD", Of(100) + " " + Of(200) + " tag:23=M tag:26=N A:24=14 A:27=15 Coil:25 Coil:28", In(100, 24) + ", " + In(200, 27) + ", 24.out 25.in 27.in15, 27.out 28.in, 23 25.operand, 26 28.operand");
+            var xml = Net("FBD", Of(100) + " " + Of(200) + " tag:23=M tag:26=N A:24=14 Coil:25 A:27=15 Coil:28", In(100, 24) + ", " + In(200, 27) + ", 24.out 25.in 27.in15, 27.out 28.in, 23 25.operand, 26 28.operand");
             var more = Do(xml, Add("\"G\"", "\"S105\""));
             Assert.Equal(new[] { "network 1, \"M\" coil", "network 1, \"N\" coil" }, more.Conditions.Select(c => c["at"]).OrderBy(x => (string)x));
             Assert.Equal(2, Do(more.Xml, Take("\"G\"")).Conditions.Count);

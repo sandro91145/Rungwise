@@ -156,6 +156,7 @@ namespace TiaMcpBridge.Tia
                 what = spot.Text + " taken out";
             }
 
+            if (InOrder(xml.Substring(start, length)) && !InOrder(text.Xml)) throw No("TIA Portal would not take the wires of this network in the order they would then have. Replace the network instead (action replace).");
             var changed = xml.Substring(0, start) + text.Xml + xml.Substring(start + length);
             var after = SimaticMl.Parse(changed).Networks[edit.Network - 1].Graph;
             var ends = spots.Where(s => !s.Part).ToList();
@@ -171,6 +172,19 @@ namespace TiaMcpBridge.Tia
             foreach (var s in checkedBy.differ)
                 result.Conditions.Add(new Dictionary<string, object> { ["at"] = "network " + edit.Network + ", " + s.Text, ["before"] = Offline.OfflineWhyOff.ConditionAt(net, s.Element.UId, s.Pin), ["after"] = Offline.OfflineWhyOff.ConditionAt(after, s.Element.UId, s.Pin) });
             if (checkedBy.differ.Count > 1) result.Notes.Add("Tell the user: this changes " + checkedBy.differ.Count + " conditions, see 'conditions'.");
+        }
+
+        /// <summary>Whether the targets of every branching wire have the order of the parts list. TIA Portal refuses an import where they do not.</summary>
+        internal static bool InOrder(string network)
+        {
+            var net = XElement.Parse(network.Substring(network.IndexOf("<FlgNet", StringComparison.Ordinal), network.IndexOf("</FlgNet>", StringComparison.Ordinal) + 9 - network.IndexOf("<FlgNet", StringComparison.Ordinal)));
+            var place = new Dictionary<string, int>();
+            foreach (var p in net.Elements().First(e => e.Name.LocalName == "Parts").Elements()) place[(string)p.Attribute("UId")] = place.Count;
+            return net.Elements().First(e => e.Name.LocalName == "Wires").Elements().All(w =>
+            {
+                var at = w.Elements().Skip(1).Where(t => t.Name.LocalName == "NameCon").Select(t => place[(string)t.Attribute("UId")]).ToList();
+                return at.SequenceEqual(at.OrderBy(i => i));
+            });
         }
 
         // ------------------------------------------------------------- the wires
@@ -201,7 +215,7 @@ namespace TiaMcpBridge.Tia
                     text.Wire(text.Name(contact, "out"), text.Name(uid, spot.Pin));
                 }
                 text.Access(access);
-                text.Part(Part("Contact", contact, edit.Closed ? Not("operand") : null));
+                text.Part(Part("Contact", contact, edit.Closed ? Not("operand") : null), spot.Element.IsCall ? "Call" : "Part", uid, spot.Part);
                 text.Wire(new XElement(text.Ns + "IdentCon", new XAttribute("UId", operand)), text.Name(contact, "operand"));
                 return;
             }
@@ -227,7 +241,7 @@ namespace TiaMcpBridge.Tia
             var box = text.NewUId();
             text.Move(uid, spot.Pin, box, "in1");
             if (negated) text.Negate(new Place { Element = spot.Element, Pin = spot.Pin }, kind, true);        // the inversion belongs to the old condition, not to the new signal
-            text.Part(Part("A", box, new XElement(text.Ns + "TemplateValue", new XAttribute("Name", "Card"), new XAttribute("Type", "Cardinality"), "2"), negated ? Not("in1") : null, edit.Closed ? Not("in2") : null));
+            text.Part(Part("A", box, new XElement(text.Ns + "TemplateValue", new XAttribute("Name", "Card"), new XAttribute("Type", "Cardinality"), "2"), negated ? Not("in1") : null, edit.Closed ? Not("in2") : null), kind, uid, false);
             text.Wire(new XElement(text.Ns + "IdentCon", new XAttribute("UId", operand)), text.Name(box, "in2"));
             text.Wire(text.Name(box, "out"), text.Name(uid, spot.Pin));
         }
@@ -317,7 +331,16 @@ namespace TiaMcpBridge.Tia
                 return line.Length > 0 ? Regex.Replace(text, "\r?\n", line + "  ") : text;
             }
 
-            public void Part(XElement e) => Append("Parts", e);
+            /// <summary>Directly before the part it feeds, or behind the contact it follows: TIA Portal imports a network only when the parts have the order of the targets of each branching wire.</summary>
+            public void Part(XElement e, string name, string uid, bool behind)
+            {
+                var (start, length) = Find(Xml, 0, Xml.Length, name, uid);
+                var line = Indent(Xml, start);
+                var text = Regex.Replace(e.ToString(line.Length > 0 ? SaveOptions.None : SaveOptions.DisableFormatting), @"\sxmlns=""[^""]*""", "");
+                if (line.Length > 0) text = Regex.Replace(text, "\r?\n", line);
+                Put(behind ? start + length : start, 0, behind ? line + text : text + line);
+            }
+
             public void Wire(XElement from, XElement to) => Append("Wires", new XElement(Ns + "Wire", new XAttribute("UId", NewUId()), from, to));
 
             /// <summary>Behind the other operands, which stand before the boxes.</summary>
