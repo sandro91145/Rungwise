@@ -205,3 +205,4 @@ Commits before 2026-12-20 are in the older, private repository.
 | 178 | 2026-12-30 | 2026-12-30 | annoying | VM | new | After a network setting or a device in an IO system was put back completely, the answer still warned that TIA Portal may have changed part of it and to restore a backup | caf912e |
 | 179 | 2026-12-30 | 2026-12-30 | small | VM | new | The line under a drawing in the Ports tab was cut off at the edge, also when it said that the ports of an IO-Link master cannot be shown one by one | 25844b1 |
 | 180 | 2026-12-30 | 2026-12-30 | small | VM | new | The Ports drawing kept two scroll bars although it fitted, once the window had been smaller | e5767e2 |
+| 181 | 2026-12-30 | 2026-12-30 | small | VM | new | The new drawing of the ET 200SP head was never used in the app: it looked for the adapter among the drawn modules, where a real project does not have it | 1678cbc |
