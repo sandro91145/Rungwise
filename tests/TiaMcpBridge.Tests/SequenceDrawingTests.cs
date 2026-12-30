@@ -102,6 +102,34 @@ namespace TiaMcpBridge.Tests
             return pages;
         }
 
+        internal static void CheckChart(GraphSequence q) => Check(q, new List<string> { Chart(q) });
+
+        /// <summary>The chart of the app, its lines written as the drawing has them, so that the same check follows them.</summary>
+        internal static string Chart(GraphSequence q)
+        {
+            var d = GraphLayout.NavigationChart(q, new List<GraphHit>());
+            var b = new System.Text.StringBuilder();
+            string N(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+            var thick = d.Items.OfType<LinePrim>().Where(l => l.Thick).ToList();
+            foreach (var l in d.Items.OfType<LinePrim>().Where(l => !l.Thick))
+            {
+                float top = Math.Min(l.Y1, l.Y2), bottom = Math.Max(l.Y1, l.Y2);
+                foreach (var t in thick.Where(t => l.X1 == l.X2 && Math.Abs((t.X1 + t.X2) / 2 - l.X1) < .2f && t.Y1 > top + 1 && t.Y1 < bottom - 1))
+                {
+                    b.Append($"<path class=\"l\" d=\"M{N(l.X1)} {N(top)}L{N(l.X1)} {N(t.Y1)}\"/>");
+                    top = t.Y1;
+                }
+                b.Append(l.X1 == l.X2 ? $"<path class=\"l\" d=\"M{N(l.X1)} {N(top)}L{N(l.X1)} {N(bottom)}\"/>" : l.Y1 == l.Y2 ? $"<path class=\"l\" d=\"M{N(l.X1)} {N(l.Y1)}L{N(l.X2)} {N(l.Y2)}\"/>" : "");
+            }
+            var texts = d.Items.OfType<TextPrim>().ToList();
+            foreach (var t in thick) b.Append($"<path id=\"{texts.Where(x => Regex.IsMatch(x.Text, @"^T\d+  ") && x.X > t.X1 && x.X < t.X2 + 8 && Math.Abs(x.Y + 8 - t.Y1) < 1).Select(x => x.Text.Split(' ')[0]).Single()}\" class=\"t\" d=\"M{N(t.X1)} {N(t.Y1)}H{N(t.X2)}\"/>");
+            foreach (var r in d.Items.OfType<RectPrim>().Where(r => r.Fill)) b.Append($"<g id=\"{texts.Single(x => x.X == r.X && x.Y == r.Y + 1).Text}\" class=\"step\"><rect class=\"s\" x=\"{N(r.X)}\" y=\"{N(r.Y)}\" width=\"{N(r.W)}\" height=\"{N(r.H)}\"/></g>");
+            // a jump: the arrow ends 16 below where it starts, its text 9 beside the line; the end has no arrow
+            foreach (var j in texts.Where(x => x.Text.StartsWith("→ "))) b.Append($"<g data-goto=\"{j.Text.Substring(2)}\" data-at=\"{N(j.X - 9)} {N(j.Y - 2)}\"/>");
+            foreach (var j in texts.Where(x => x.Text == "(end)")) b.Append($"<g data-goto=\"END\" data-at=\"{N(j.X + 30)} {N(j.Y - 2)}\"/>");
+            return b.ToString();
+        }
+
         static string Texts(string svg) => string.Join("\n", Regex.Matches(svg, "<text[^>]*>([^<]*)</text>").Cast<Match>().Select(m => m.Groups[1].Value));
 
         [Fact]
@@ -156,12 +184,15 @@ namespace TiaMcpBridge.Tests
             // the first two meet early, the third only later
             var nested = Sequence("S1>B1 B1>T1 B1>T2 B1>T3 T1>B2 T2>B2 B2>S2 S2>T4 T4>B3 T3>B3 B3>S3 S3>T5 T5>S1!", "B1:AltBegin B2:AltEnd B3:AltEnd");
             Assert.DoesNotContain("page", Texts(Check(nested, Draw(nested)).Single()).Replace("page 1", ""));
+            Check(nested, new List<string> { Chart(nested) });                                    // bug 189: the app's chart let all three meet at one place
             // the first and the third meet, the second goes elsewhere: no line may cross, so the place is named
             var crossed = Sequence("S1>B1 B1>T1 B1>T2 B1>T3 T1>B2 T3>B2 B2>S2 S2>T4 T4>B3 T2>B3 B3>S3 S3>T5 T5>S1!", "B1:AltBegin B2:AltEnd B3:AltEnd");
             Assert.Contains("to step 3 Step name 3", string.Join("\n", Check(crossed, Draw(crossed)).Select(Texts)));
             // without branch elements
             var plain = Sequence("S1>T1 S1>T2 T1>S2 T2>S3 S2>T3 S3>T4 T3>S4 T4>S4 S4>T5 T5>S1!");
             Check(plain, Draw(plain));
+            Check(crossed, new List<string> { Chart(crossed) });
+            Check(plain, new List<string> { Chart(plain) });
         }
 
         [Fact]
@@ -238,6 +269,7 @@ namespace TiaMcpBridge.Tests
                 if (last != null) links.Add(last + (seed % 2 == 0 ? ">S1!" : ">END"));
                 var q = Sequence(string.Join(" ", links), string.Join(" ", branches));
                 Check(q, Draw(q, Words(q, seed % 9)));
+                Check(q, new List<string> { Chart(q) });
             }
         }
 

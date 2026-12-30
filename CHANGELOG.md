@@ -1,5 +1,7 @@
 # Unreleased
 
+**Fixed: the chart of a GRAPH block in the app** let all paths of a branch meet at one place. Where some meet earlier than others, the meeting point was wrong and the rest of the sequence stood beside it as a separate piece. Now every line leads where the block leads.
+
 **A printed sequence is a drawing.** `offline_sequence_table` with a file name ending in `.html` now draws the GRAPH sequence as in the editor: steps with their actions, transitions with their condition, branches, parallel paths and jumps. A4 upright, split only between steps, every jump with its step and page. Paths that have no room side by side go on as a part of their own, never cut off. Faults are marked with "!". The short table stays in the chat and in the `.csv`; `full=true` stays the full table.
 
 **A map of the network.** *Map of the network* in the *Ports* tab shows controllers, switches and devices with the cables of the topology between them and the ports at both ends. Point at a device: a cross marks what loses its way to the controller when it fails. Press it to open it. There are a search and a zoom; devices without a cable stand apart, by IO system. It shows the project, not the real cabling.

@@ -314,20 +314,84 @@ namespace TiaMcpBridge.Viewer
             readonly Dictionary<string, List<GraphConnection>> direct;
             readonly Dictionary<string, string> jumps;
             public readonly HashSet<string> Visited = new HashSet<string>();
+            /// <summary>Ends of branches where paths meet that cannot be drawn together: what follows them is drawn on its own.</summary>
+            public readonly Queue<string> Left = new Queue<string>();
+            readonly Dictionary<string, int> inputs;
 
             public ChartBuilder(GraphSequence seq)
             {
                 this.seq = seq;
                 direct = seq.Connections.Where(c => !c.Jump).GroupBy(c => c.From.Key).ToDictionary(g => g.Key, g => g.OrderBy(c => c.From.Port).ToList());
+                inputs = seq.Connections.GroupBy(c => c.To.Key).ToDictionary(g => g.Key, g => g.Count());
                 jumps = seq.Connections.Where(c => c.Jump).GroupBy(c => c.From.Key).ToDictionary(g => g.Key, g => g.First().To.Key);
             }
 
-            string NextOf(string key) => direct.TryGetValue(key, out var list) && list.Count > 0 ? list[0].To.Key : null;
+            public string NextOf(string key) => direct.TryGetValue(key, out var list) && list.Count > 0 ? list[0].To.Key : null;
 
-            public GChain Chain(string key, out string reachedEnd)
+            /// <summary>A path drawn on its own: when it runs into the end of a branch, it says what follows there.</summary>
+            public GChain Whole(string key)
+            {
+                var chain = Chain(key, out var end, out _);
+                if (end != null) Leave(chain, end);
+                return chain;
+            }
+
+            void Leave(GChain chain, string end)
+            {
+                Left.Enqueue(end);
+                var next = NextOf(end);
+                while (next != null && next[0] == 'B' && NextOf(next) != null) next = NextOf(next);
+                chain.Items.Add(next == null || next == "END" ? (GNode)new GEnd() : new GJump { Target = next });
+            }
+
+            /// <summary>
+            /// The paths of a branch. They need not meet at one place (bug 189): neighbours that meet earlier become one path, and a path that meets one from elsewhere says where it goes on.
+            /// </summary>
+            GBranch Join(List<(GChain chain, string end, int count)> paths, bool simultaneous, out string end, out int count)
+            {
+                while (true)
+                {
+                    var ends = paths.Where(p => p.end != null).Select(p => p.end).Distinct().ToList();
+                    if (ends.Count <= 1)
+                    {
+                        end = ends.FirstOrDefault();
+                        count = paths.Where(p => p.end != null).Sum(p => p.count);
+                        var node = new GBranch { Simultaneous = simultaneous };
+                        node.Columns.AddRange(paths.Select(p => p.chain));
+                        return node;
+                    }
+                    var merged = false;
+                    foreach (var e in ends)
+                    {
+                        int first = paths.FindIndex(p => p.end == e), last = paths.FindLastIndex(p => p.end == e);
+                        var group = paths.GetRange(first, last - first + 1);
+                        if (NextOf(e) == null || group.Any(p => p.end != null && p.end != e) || group.Where(p => p.end != null).Sum(p => p.count) != inputs[e]) continue;
+                        var one = group[0].chain;
+                        if (group.Count > 1)
+                        {
+                            var inner = new GBranch { Simultaneous = simultaneous };
+                            inner.Columns.AddRange(group.Select(p => p.chain));
+                            one = new GChain { Items = { inner } };
+                        }
+                        Visited.Add(e);
+                        var on = Chain(NextOf(e), out var further, out var n);
+                        one.Items.AddRange(on.Items);
+                        paths.RemoveRange(first, group.Count);
+                        paths.Insert(first, (one, further, n));
+                        merged = true;
+                        break;
+                    }
+                    if (merged) continue;
+                    for (var i = 0; i < paths.Count; i++)
+                        if (paths[i].end != null) { Leave(paths[i].chain, paths[i].end); paths[i] = (paths[i].chain, null, 0); }
+                }
+            }
+
+            GChain Chain(string key, out string reachedEnd, out int count)
             {
                 var chain = new GChain();
                 reachedEnd = null;
+                count = 0;
                 var guard = 0;
                 while (key != null && guard++ < 10000)
                 {
@@ -336,17 +400,14 @@ namespace TiaMcpBridge.Viewer
                     {
                         var branch = seq.Branches.FirstOrDefault(b => "B" + b.Number == key);
                         var type = branch?.Type ?? "AltBegin";
-                        if (type.EndsWith("End", StringComparison.Ordinal)) { reachedEnd = key; return chain; }
+                        if (type.EndsWith("End", StringComparison.Ordinal)) { reachedEnd = key; count = 1; return chain; }
                         if (!Visited.Add(key)) { chain.Items.Add(new GJump { Target = key }); return chain; }
-                        var node = new GBranch { Simultaneous = type.StartsWith("Sim", StringComparison.Ordinal) };
-                        string end = null;
-                        foreach (var c in direct.TryGetValue(key, out var outs) ? outs : new List<GraphConnection>())
-                        {
-                            node.Columns.Add(Chain(c.To.Key, out var e));
-                            end = end ?? e;
-                        }
-                        chain.Items.Add(node);
+                        var paths = new List<(GChain, string, int)>();
+                        foreach (var c in direct.TryGetValue(key, out var outs) ? outs : new List<GraphConnection>()) paths.Add((Chain(c.To.Key, out var e, out var n1), e, n1));
+                        chain.Items.Add(Join(paths, type.StartsWith("Sim", StringComparison.Ordinal), out var end, out var reached));
                         if (end == null) return chain;
+                        if (reached < inputs[end]) { reachedEnd = end; count = reached; return chain; }      // others from further out meet here too
+                        Visited.Add(end);
                         key = NextOf(end);
                         continue;
                     }
@@ -372,10 +433,13 @@ namespace TiaMcpBridge.Viewer
                     if (nexts.Count == 1) { key = nexts[0].To.Key; continue; }
 
                     // several direct successors without a branch element: draw them side by side
-                    var implicitBranch = new GBranch();
-                    foreach (var c in nexts) implicitBranch.Columns.Add(Chain(c.To.Key, out _));
-                    chain.Items.Add(implicitBranch);
-                    return chain;
+                    var beside = new List<(GChain, string, int)>();
+                    foreach (var c in nexts) beside.Add((Chain(c.To.Key, out var e, out var n2), e, n2));
+                    chain.Items.Add(Join(beside, false, out var meet, out var sum));
+                    if (meet == null) return chain;
+                    if (sum < inputs[meet]) { reachedEnd = meet; count = sum; return chain; }
+                    Visited.Add(meet);
+                    key = NextOf(meet);
                 }
                 return chain;
             }
@@ -386,10 +450,16 @@ namespace TiaMcpBridge.Viewer
             var builder = new ChartBuilder(seq);
             var chains = new List<GChain>();
             var start = seq.Steps.FirstOrDefault(s => s.Init) ?? seq.Steps.OrderBy(s => s.Number).FirstOrDefault();
-            if (start != null) chains.Add(builder.Chain("S" + start.Number, out _));
+            void Add(string key)
+            {
+                chains.Add(builder.Whole(key));
+                while (builder.Left.Count > 0)
+                    if (builder.Left.Dequeue() is string end && builder.Visited.Add(end) && builder.NextOf(end) is string next && next != "END" && !builder.Visited.Contains(next)) chains.Add(builder.Whole(next));
+            }
+            if (start != null) Add("S" + start.Number);
             // steps that the walk from the initial step did not reach (e.g. only reached by jumps) start their own column
-            foreach (var step in seq.Steps.OrderBy(s => s.Number).Where(s => !builder.Visited.Contains("S" + s.Number)))
-                chains.Add(builder.Chain("S" + step.Number, out _));
+            foreach (var step in seq.Steps.OrderBy(s => s.Number)) if (!builder.Visited.Contains("S" + step.Number)) Add("S" + step.Number);
+            foreach (var t in seq.Transitions.OrderBy(t => t.Number)) if (!builder.Visited.Contains("T" + t.Number)) Add("T" + t.Number);
             return chains;
         }
 
@@ -542,6 +612,7 @@ namespace TiaMcpBridge.Viewer
                     foreach (var c in cols) { axes.Add(cx + st.AxisX); cx += c.w + 10; }
                     var maxH = cols.Max(c => c.h);
                     var endY = y + 14 + maxH + 8;
+                    d.Line(axis, y, axis, y + 6);
                     BranchLine(d, axes.First(), axes.Last(), y + 6, b.Simultaneous);
                     cx = x;
                     for (var i = 0; i < b.Columns.Count; i++)
