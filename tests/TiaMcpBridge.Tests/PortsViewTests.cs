@@ -71,7 +71,12 @@ namespace TiaMcpBridge.Tests
                 Asked.Add(index);
                 Waiting.Enqueue(() => { if (Broken == null) done(Devices[index]); else failed(Broken); });
             }, () => Again++, CanChange ? (station, port, setting, value) => Proposed.Add(station + " | " + port + " | " + setting + " | " + value) : (Action<string, string, string, string>?)null, id => Reviewed.Add(id), Lists ? (device, ioLink, from) => Listed.Add(Devices[device].Name + " | " + (ioLink ?? "-") + " | " + from) : (Action<int, string, string>?)null,
-                (device, done, failed) => TagsAsked.Enqueue(() => { if (Broken == null) done(Tags); else failed(Broken); }), (device, button) => ListsWanted.Add(device));
+                (device, done, failed) => TagsAsked.Enqueue(() => { if (Broken == null) done(Tags); else failed(Broken); }), (device, button) => ListsWanted.Add(device),
+                (done, failed) => MapsAsked.Enqueue(() => { if (Broken == null) done(Network()); else failed(Broken); }));
+
+            public readonly Queue<Action> MapsAsked = new Queue<Action>();
+            NetworkMap Network() => new NetworkMap(Devices.Select(d => new MapDevice { Name = d.Name, Kind = d.Kind, Systems = { "Line_IO" },
+                Ports = d.Ports.Where(p => !p.IsSocket && !p.IoLink).Select(p => { var port = new MapPort { Key = p.Key, Label = p.Label }; if (p.PartnerKey != null) port.Partners.Add(p.PartnerKey); return port; }).ToList() }).ToList());
 
             public readonly List<string> ListsWanted = new List<string>();
 
@@ -157,6 +162,72 @@ namespace TiaMcpBridge.Tests
                 Assert.Equal(new[] { "", "1 to check", "", "", "", "" }, view.Devices.Items.Cast<ListViewItem>().Select(i => i.SubItems[1].Text));
                 Assert.False(view.Stop.Enabled);
             });
+        }
+
+        [Theory]
+        [InlineData(1f, false, 1240, "map-tab.png")]
+        [InlineData(1.5f, true, 1240, "map-tab-dark-150.png")]
+        [InlineData(1f, false, 800, "map-tab-narrow.png")]
+        public void The_map_opens_a_device_finds_one_and_works_with_the_keyboard(float scaling, bool dark, int width, string file)
+        {
+            OnUi((form, view, plant) =>
+            {
+                form.Width = (int)(width * scaling);
+                Call(view.MapButton, "OnClick", EventArgs.Empty);
+                Assert.True(view.MapOpen);
+                Assert.Equal("One device", view.MapButton.Text);
+                Assert.Equal("Reading the devices and their cables...", view.Map.Canvas.AccessibleName);
+                plant.MapsAsked.Dequeue()();
+                Assert.Equal("PLC_1, controller: P1 to Switch_1 P1.", view.Map.Canvas.Map.InWords(0));
+                Assert.All(view.Map.Canvas.Map.Cables, c => Assert.Null(c.Check));                    // the ports are not read yet
+                plant.Answer();
+                Assert.Equal("Drive_1", view.Map.Canvas.Map.Devices[Assert.Single(view.Map.Canvas.Map.Cables, c => c.Check != null).To].Name);
+
+                Key(view.Map.Canvas, Keys.Home);
+                Assert.Equal(0, view.Map.Canvas.Selected);
+                Key(view.Map.Canvas, Keys.Right);
+                Assert.Equal(1, view.Map.Canvas.Selected);
+                Assert.StartsWith("Switch_1, switch: P1 to PLC_1 P1, ", view.Map.Says);
+                Assert.Contains("If it fails, 3 devices have no way to the controller: IO_1, Robot_1, Drive_1.", view.Map.Says);
+                Assert.Equal(view.Map.Says, view.Map.Canvas.AccessibleName);
+                Application.DoEvents();
+                using (var picture = new Bitmap(view.Width, view.Height))
+                {
+                    view.DrawToBitmap(picture, new Rectangle(Point.Empty, view.Size));
+                    var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+                    if (!string.IsNullOrEmpty(folder)) picture.Save(System.IO.Path.Combine(folder, file));
+                }
+                Assert.Equal(6, view.Map.Canvas.AccessibilityObject.GetChildCount());
+                Assert.All(new Control[] { view.Map.Search, view.Map.Smaller, view.Map.Bigger, view.Map.Whole }, c => Assert.True(c.Parent!.ClientRectangle.Contains(c.Bounds), c.Name + " " + c.Bounds + " in " + c.Parent.ClientRectangle));
+
+                view.Map.Search.Box.Text = "_1";
+                Assert.Equal(6, view.Map.Canvas.Found.Count);
+                view.Map.Search.Box.Text = "rob";
+                Assert.Equal("Robot_1", view.Map.Canvas.Map.Devices[view.Map.Canvas.Selected].Name);
+                var zoom = view.Map.Canvas.Zoom;
+                Call(view.Map.Bigger, "OnClick", EventArgs.Empty);
+                Assert.True(view.Map.Canvas.Zoom > zoom);
+                Call(view.Map.Whole, "OnClick", EventArgs.Empty);
+                Assert.Equal(zoom, view.Map.Canvas.Zoom, 3);
+
+                Key(view.Map.Canvas, Keys.Enter);
+                Assert.False(view.MapOpen);
+                Assert.Equal("Robot_1", view.Devices.SelectedItems[0].Text);
+                Call(view.MapButton, "OnClick", EventArgs.Empty);
+                Assert.Empty(plant.MapsAsked);                                                        // it is kept
+                var at = view.Map.Canvas.Place(4);
+                Call(view.Map.Canvas, "OnMouseMove", new MouseEventArgs(MouseButtons.None, 0, at.X + 5, at.Y + 5, 0));
+                Assert.StartsWith("Drive_1, drive: ", view.Map.Says);
+                Assert.Contains("Worth a look: This port is off", view.Map.Says);
+                view.ReadAgain(new[] { "Switch_1" });                                                 // a cable was changed
+                Assert.Single(plant.MapsAsked);
+                view.ReadAgain(new[] { "Switch_1" });                                                 // and again, meanwhile
+                plant.MapsAsked.Dequeue()();
+                Assert.Null(view.Map.Canvas.Map);
+                plant.Broken = "TIA Portal is gone.";
+                Assert.Single(plant.MapsAsked).Invoke();
+                Assert.Equal("The network could not be read: TIA Portal is gone.", view.Map.Canvas.AccessibleName);
+            }, scaling, dark: dark);
         }
 
         static void Key(Control c, Keys key) => Call(c, "OnKeyDown", new KeyEventArgs(key));

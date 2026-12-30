@@ -42,9 +42,17 @@ namespace TiaMcpBridge.App
         internal string Head => head.Text;
         internal string Shape => shape.Text;
         internal bool CardOpen => side.Visible;
+        readonly Control devicePart;
+        readonly Action<Action<NetworkMap>, Action<string>> readMap;
+        NetworkMap network;
+        bool readingMap, mapOutdated;
+        /// <summary>Null where no map can be read.</summary>
+        internal FlatButton MapButton { get; }
+        internal MapView Map { get; }
+        internal bool MapOpen => Map != null && Map.Visible;
 
         public PortsView(string project, List<string> names, Action<int, Action<DevicePicture>, Action<string>> read, Action again, Action<string, string, string, string> propose = null, Action<string> review = null, Action<int, string, string> signals = null,
-                         Action<int, Action<Dictionary<string, List<ChannelTag>>>, Action<string>> tags = null, Action<string, Control> ioList = null)
+                         Action<int, Action<Dictionary<string, List<ChannelTag>>>, Action<string>> tags = null, Action<string, Control> ioList = null, Action<Action<NetworkMap>, Action<string>> readMap = null)
         {
             this.tags = tags;
             this.signals = signals;
@@ -58,6 +66,14 @@ namespace TiaMcpBridge.App
             head = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.Font(9f), UseMnemonic = false };
             stop = new FlatButton("Stop reading", "close", (s, e) => { stopped = !stopped; failed = 0; Next(); }, "The devices are read one after the other; one you pick is always read");
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, Padding = new Padding(0, 8, 0, 0) };
+            this.readMap = readMap;
+            if (readMap != null)
+            {
+                Map = new MapView { Dock = DockStyle.Fill, Visible = false };
+                Map.Picked += i => { ShowMap(false); Pick(i, null); Canvas.Focus(); };
+                MapButton = new FlatButton(ToMap, "link", (s, e) => ShowMap(!MapOpen), "Which switch feeds which device, from the topology of the project") { Enabled = names.Count > 0 };
+                buttons.Controls.Add(MapButton);
+            }
             buttons.Controls.Add(stop);
             if (ioList != null)
             {
@@ -96,7 +112,9 @@ namespace TiaMcpBridge.App
             var all = new SplitContainer { Dock = DockStyle.Fill, SplitterWidth = 6, FixedPanel = FixedPanel.Panel1 };
             all.Panel1.Controls.Add(Devices);
             all.Panel2.Controls.Add(middle);
+            devicePart = all;
             Controls.Add(all);
+            if (Map != null) Controls.Add(Map);
             Controls.Add(top);
             top.TabIndex = 1; all.TabIndex = 0;
             // a quarter at most, also when the window gets narrow later: the drawing needs the room; unless somebody moved the bar
@@ -161,7 +179,57 @@ namespace TiaMcpBridge.App
             var check = picture?.Ports.Count(p => p.Check) ?? 0;
             Devices.Items[index].SubItems[1].Text = problem != null ? "not read" : check > 0 ? check + " to check" : "";
             if (index == current) ShowDevice();
+            MarkMap();
             Next();
+        }
+
+        // ---------------------------------------------------------------- the map (item 56)
+
+        const string ToMap = "Map of the network", ToDevice = "One device";
+
+        internal void ShowMap(bool show)
+        {
+            if (Map == null || show == MapOpen) return;
+            devicePart.Visible = !show;
+            Map.Visible = show;
+            MapButton.Text = show ? ToDevice : ToMap;
+            if (!show) return;
+            if (network == null) ReadMap();
+            Map.Canvas.Focus();
+        }
+
+        void ReadMap()
+        {
+            if (readingMap) return;
+            readingMap = true;
+            Map.Show(null, "Reading the devices and their cables...");
+            readMap(found => MapRead(found, null), problem => MapRead(null, "The network could not be read: " + problem));
+        }
+
+        void MapRead(NetworkMap found, string problem)
+        {
+            if (IsDisposed) return;
+            readingMap = false;
+            if (mapOutdated) { mapOutdated = false; if (MapOpen) ReadMap(); return; }      // a cable was changed while it was read
+            network = found;
+            Map.Show(found, problem);
+            MarkMap();
+        }
+
+        /// <summary>The findings of the port checks at their cables, as far as the devices were read.</summary>
+        void MarkMap()
+        {
+            if (network == null) return;
+            var checks = pictures.Where(p => p != null).SelectMany(p => p.Ports).Where(p => p.Check && p.Key != null).GroupBy(p => p.Key).ToDictionary(g => g.Key, g => string.Join(" ", g.First().Checks));
+            var changed = false;
+            foreach (var cable in network.Cables)
+            {
+                var said = string.Join(" ", new[] { cable.FromKey, cable.ToKey }.Where(checks.ContainsKey).Select(k => checks[k]));
+                if (said.Length == 0) said = null;
+                changed |= said != cable.Check;
+                cable.Check = said;
+            }
+            if (changed) Map.Canvas.Again();
         }
 
         void Say()
@@ -279,6 +347,7 @@ namespace TiaMcpBridge.App
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (keyData == Keys.Escape && MapOpen) { ShowMap(false); return true; }
             if (keyData != Keys.Escape || !CardOpen) return base.ProcessCmdKey(ref msg, keyData);
             CloseCard();
             return true;
@@ -341,6 +410,9 @@ namespace TiaMcpBridge.App
         internal void ReadAgain(IEnumerable<string> stations)
         {
             var again = new HashSet<string>(stations);
+            network = null;                                  // a cable may have changed
+            mapOutdated = readingMap;
+            if (MapOpen) ReadMap();
             foreach (var partner in Enumerable.Range(0, names.Count).Where(i => again.Contains(names[i]) && pictures[i] != null).SelectMany(i => pictures[i].Ports).Select(p => p.PartnerDevice).Where(d => d != null).ToList()) again.Add(partner);
             var port = Canvas.Selected?.Key;
             for (var i = 0; i < names.Count; i++)

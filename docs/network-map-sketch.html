@@ -1,0 +1,48 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Map of the network, a sketch</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#16191c);--card:light-dark(#fff,#22272c);--ink:light-dark(#1f2328,#eef1f3);--mute:light-dark(#5b636e,#a9b3bb);--acc:light-dark(#2563eb,#6ea0ff);--red:light-dark(#c81e12,#ff7b6e);--mark:light-dark(#fde68a,#6b5510)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}main{padding:20px 24px}
+h1{font-size:26px;margin:0 0 4px}p{margin:4px 0;max-width:90ch}.mute{color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}input,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--mute);border-radius:6px;min-height:38px;padding:4px 12px}
+#map{overflow:auto;border:1px solid var(--mute);border-radius:6px;max-height:70vh}#says{min-height:3em}
+svg text{fill:var(--ink);font-size:13px}svg .p{fill:var(--mute);font-size:10.5px}svg .h{font-weight:700;font-size:15px}
+.d{cursor:pointer;outline:none}.d rect.b{fill:var(--card);stroke:var(--mute);stroke-width:1.2}.d.k rect.b{stroke:var(--ink);stroke-width:2.4}.d.k text{font-weight:700}
+.d.f rect.b{fill:var(--mark)}.d.cut rect.b{stroke:var(--red);stroke-width:2;stroke-dasharray:5 3}.d.on rect.b{stroke:var(--acc);stroke-width:3}.d .x{display:none;stroke:var(--red);stroke-width:2.4}.d.cut .x{display:inline}.d.cut .s{display:none}
+.c{fill:none;stroke:var(--mute);stroke-width:1.6}.c.ring{stroke-dasharray:5 4}.c.on{stroke:var(--acc);stroke-width:3}
+</style></head><body><main>
+<h1>Map of the network</h1>
+<p>Point at a device, or go to it with the Tab key: a cross marks what loses its way to the controller when it fails. Press it: the app opens it in <i>Ports</i>.</p>
+<div class="row"><input id="find" placeholder="Find a device" aria-label="Find a device"><button id="less">Smaller</button><button id="more">Bigger</button><span id="hit" class="mute"></span></div>
+<div id="map"></div><p id="says" aria-live="polite"></p>
+<p class="mute">Sketch with made-up devices. The map shows the topology of the project, not the real cabling. "P2 – P1" are the ports at the two ends; a dashed line closes a ring; "!" is a finding of the port checks.</p>
+</main><script>{
+const W=216,H=30,G=88,P=46,M=24,LONG=8,D=[],C=[];
+const dev=(n,k='')=>{D.push({n,k,ch:[],nb:[]});return D.length-1},link=(a,pa,b,pb,bad)=>{C.push({a,pa,b,pb,bad});D[a].nb.push(b);D[b].nb.push(a)};
+const plc=dev('PLC_1','c'),s1=dev('Switch_1','s'),s2=dev('Switch_2','s'),s3=dev('Switch_3','s');
+link(plc,1,s1,1);
+['Panel_1','IO_1'].forEach((n,i)=>link(s1,2+i,dev(n),1));link(s1,4,s2,1);link(s1,5,s3,1);
+['Valve_1','Valve_2','Drive_1','Drive_2','IO_2'].reduce((l,n,i)=>{const d=dev(n);link(l,2,d,1,n=='Drive_1'&&'This port is off, but has a partner in the topology.');return d},s2);
+for(let i=1;i<7;i++)link(s2,2+i,dev('Robot_'+i),1);
+let l=s3;for(let i=1;i<=14;i++){const d=dev('Station_'+i);link(l,2,d,1);l=d}
+const r=['Ring_1','Ring_2','Ring_3'].map(n=>dev(n));link(s3,3,r[0],1);link(r[0],2,r[1],1);link(r[1],2,r[2],1);link(r[2],2,s3,4);
+const lone=['Scanner_1','Scanner_2','Printer_1'].map(n=>dev(n));
+// the shortest way from the controller; what is left over closes a ring
+const seen=new Set([plc]);for(const at of seen)C.filter(c=>c.a==at||c.b==at).sort((x,y)=>(x.a==at?x.pa:x.pb)-(y.a==at?y.pa:y.pb)).forEach(c=>{const o=c.a==at?c.b:c.a;if(seen.has(o))return;if(c.b==at)[c.a,c.b,c.pa,c.pb]=[c.b,c.a,c.pb,c.pa];c.tree=1;seen.add(o);D[at].ch.push(o)});
+const top=60;function put(d,col,row,start,len){D[d].x=M+col*(W+G);D[d].y=top+row*P;const k=D[d].ch;if(!k.length)return row+1;
+ if(k.length==1)return len>=LONG?put(k[0],Math.max(start,1),row+1,start,1):put(k[0],col+1,row,start,len+1);k.forEach(n=>row=put(n,col+1,row,col+1,1));return row}
+let y=top+put(plc,0,0,0,1)*P+20;const y2=y;y+=34;lone.forEach((d,i)=>{D[d].x=M+i*(W+14);D[d].y=y});y+=H+M;
+const wide=Math.max(...D.map(d=>d.x+W))+G,reach=(from,no)=>{const s=new Set([from]);for(const a of s)D[a].nb.forEach(b=>b!=no&&s.add(b));return s},cut=d=>{if(d==plc||!D[d].nb.length)return[];const s=reach(plc,d);return D.map((_,i)=>i).filter(i=>i!=d&&seen.has(i)&&!s.has(i))};
+const way=c=>{const a=D[c.a],b=D[c.b],ar=a.x+W,ay=a.y+15,by=b.y+15;return!c.tree?`M${ar} ${ay+8}H${Math.max(ar,b.x+W)+66}V${by+8}H${b.x+W}`:b.x>a.x?`M${ar} ${ay}H${ar+12}V${by}H${b.x}`:`M${ar} ${ay}h10V${a.y+38}H${b.x-14}V${by}H${b.x}`};
+const sign=(k,x,y)=>k=='s'?[[0,0],[8,0],[0,8],[8,8]].map(([i,j])=>`<rect x="${x+i}" y="${y+j}" width="6" height="6" fill="var(--ink)"/>`).join(''):`<rect x="${x}" y="${y}" width="14" height="14" fill="none" stroke="var(--mute)"/>`+(k=='c'?`<rect x="${x+3}" y="${y+3}" width="8" height="5" fill="var(--ink)"/>`:'');
+let z=.8;const $=i=>document.getElementById(i);
+$('map').innerHTML=`<svg viewBox="0 0 ${wide} ${y}" role="group" aria-label="Map of the network"><text class="h" x="${M}" y="40">IO system Line_IO: ${seen.size} devices</text><text class="h" x="${M}" y="${y2+18}">${lone.length} devices without a cable in the topology</text>`+
+ C.map((c,i)=>{const a=D[c.a],b=D[c.b],back=c.tree&&b.x<=a.x,ly=!c.tree?a.y+35:(back?a.y:b.y)+10;return`<path class="c${c.tree?'':' ring'}" data-c="${i}" d="${way(c)}"/><text class="p" x="${a.x+W+15}" y="${ly}">P${c.pa} – P${c.pb}</text>`+(c.bad?`<circle cx="${b.x-10}" cy="${b.y+15}" r="8" fill="#c81e12"/><text x="${b.x-10}" y="${b.y+20}" text-anchor="middle" style="fill:#fff;font-weight:700">!</text>`:'')}).join('')+
+ D.map((d,i)=>`<g class="d${d.k?' k':''}" data-d="${i}" tabindex="0" role="button" aria-label="${d.n}"><rect class="b" x="${d.x}" y="${d.y}" width="${W}" height="${H}" rx="5"/><g class="s">${sign(d.k,d.x+8,d.y+8)}</g><path class="x" d="M${d.x+10} ${d.y+10}l10 10m0-10l-10 10"/><text x="${d.x+30}" y="${d.y+20}">${d.n}</text></g>`).join('')+'</svg>';
+const size=()=>{const s=$('map').firstChild;s.style.width=wide*z+'px';s.style.display='block'},g=[...document.querySelectorAll('.d')];
+function show(i){const x=cut(i);g.forEach((e,n)=>{e.classList.toggle('cut',x.includes(n));e.classList.toggle('on',n==i)});document.querySelectorAll('.c').forEach(e=>{const c=C[e.dataset.c];e.classList.toggle('on',c.a==i||c.b==i)});
+ const my=C.filter(c=>c.a==i||c.b==i);$('says').textContent=`${D[i].n}: `+(my.length?my.map(c=>c.a==i?`P${c.pa} to ${D[c.b].n} P${c.pb}`:`P${c.pb} to ${D[c.a].n} P${c.pa}`).join(', '):'no cable in the topology')+'.'+(x.length?` If it fails, ${x.length} ${x.length==1?'device has':'devices have'} no way to the controller.`:'')+my.filter(c=>c.bad).map(c=>' Worth a look: '+c.bad).join('')}
+g.forEach((e,i)=>{e.onmouseenter=e.onfocus=()=>show(i);e.onclick=()=>$('says').textContent=`The app now opens ${D[i].n} in Ports.`;e.onkeydown=k=>{if(k.key=='Enter'||k.key==' '){k.preventDefault();e.onclick()}}});
+$('find').oninput=()=>{const t=$('find').value.trim().toLowerCase(),h=g.filter((e,i)=>{const f=t&&D[i].n.toLowerCase().includes(t);e.classList.toggle('f',!!f);return f});$('hit').textContent=t?h.length+' found':'';h[0]?.scrollIntoView({block:'nearest',inline:'nearest'})};
+$('less').onclick=()=>{z=Math.max(.4,z/1.25);size()};$('more').onclick=()=>{z=Math.min(2,z*1.25);size()};size();show(s2)
+}</script></body></html>

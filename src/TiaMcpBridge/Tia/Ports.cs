@@ -220,7 +220,7 @@ namespace TiaMcpBridge.Tia
         }
 
         /// <summary>7 of "P7R (RJ45_7)"; a port without a number stays behind the others, in the order it was read.</summary>
-        static int Number(string name)
+        internal static int Number(string name)
         {
             var m = Regex.Match(name ?? "", @"^P(?<n>\d{1,4})(?!\d)", RegexOptions.IgnoreCase);
             return m.Success ? int.Parse(m.Groups["n"].Value) : int.MaxValue;
@@ -262,7 +262,7 @@ namespace TiaMcpBridge.Tia
             }
         }
 
-        static string PortName(object item)
+        internal static string PortName(object item)
         {
             var name = Late.Str(item, "Name");
             var label = Hardware.Text(item, "Label");

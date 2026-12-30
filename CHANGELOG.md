@@ -1,5 +1,7 @@
 # Unreleased
 
+**A map of the network.** *Map of the network* in the *Ports* tab shows controllers, switches and devices with the cables of the topology between them and the ports at both ends. Point at a device: a cross marks what loses its way to the controller when it fails. Press it to open it. There are a search and a zoom; devices without a cable stand apart, by IO system. It shows the project, not the real cabling.
+
 **Modules without an exact drawing stand upright.** In the *Ports* tab a module or field block whose real front is not known here is now tall and narrow, its ports numbered from top to bottom in two columns, not a wide box. Modules with their real front keep their size.
 
 **What changed in the hardware?** Ask Claude to keep the hardware of the project in a file, and later to compare (`tia_hardware_changes`): stations gone, new or renamed, modules replaced, moved or taken out, firmware, I/O addresses, IP addresses and PROFINET names, IO systems, ports and cables, each in one line, fail-safe parts first. A renamed station is recognized by its other data, and what it was recognized by is said. A file from another project is refused. The file stays where you put it.
