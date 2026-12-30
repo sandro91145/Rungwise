@@ -28,7 +28,9 @@ static class Program
 
     static int Run(Type tiaPortal, int id, string culture)
     {
-        dynamic process = tiaPortal.GetMethod("GetProcess", new[] { typeof(int) }).Invoke(null, new object[] { id });
+        dynamic process = null;
+        foreach (dynamic p in (System.Collections.IEnumerable)tiaPortal.GetMethod("GetProcesses", Type.EmptyTypes).Invoke(null, null)) if (p.Id == id) process = p;
+        if (process == null) throw new InvalidOperationException("No TIA Portal with the process id " + id + ".");
         dynamic portal = process.Attach();
         try
         {

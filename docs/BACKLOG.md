@@ -1322,8 +1322,8 @@ They were written from the desk: where the project or TIA Portal shows something
   - *What can go wrong:* Parallel branches: in series with the whole or only with one branch is a big difference, so the condition before and after decides, and when the place is not clear the edit is refused with the choices. Numbers of parts and wires that collide. Edges, set and reset coils.
   - *Done when:* Twelve made-up networks (series, parallel, box, set and reset, FBD with and without AND) in V20 and V21: opened, compiled with 0 errors, and `why_off` gives exactly the asked condition; the backup gives the first export again.
   - *Not in it:* Drawing whole new networks, and safety blocks.
-  - *Tried in V20 and V21, same result:* fourteen networks, seven in LAD and seven in FBD (series, parallel, timer, set, reset, two coils, comparison, call, inverted AND). Six rounds of adding and taking out each: 0 errors and 0 warnings at every compilation, 32 conditions exactly as asked, taken out again they are the first ones, and the backup gives the first export again. Unclear places, a Real and a tag that does not exist are refused.
-  - *On four real exports, not written anywhere:* about 4,900 conditions added and taken out again in LAD and FBD networks, 0 not as asked. Nearly all of those networks are FBD.
+  - *Tried in V20 and V21, same result:* fourteen networks, seven in LAD and seven in FBD (series, parallel, timer, set, reset, two coils, comparison, call, inverted AND). Six rounds of adding and taking out each: 0 errors and 0 warnings at every compilation, all 35 conditions exactly as asked, taken out again they are the first ones, and the backup gives the first export again. Unclear places, a Real and a tag that does not exist are refused.
+  - *On networks of three real exports, not written anywhere:* 3,847 conditions added and taken out again and 1,055 that stood there taken out; none gave another condition than asked. All but one of them are FBD, so for LAD the seven networks above are the proof.
   - *Found in the first trial:* TIA Portal imports a network only when the parts stand in the order of the wire's targets (bug 193, corrected).
 
 - [ ] **68. Connected: titles and comments in the project's editing language** `app` `only reads` (reviewer, 2026-12-30 16:11 UTC; bug 192). **After 67, before 59.**
@@ -1621,6 +1621,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-30 15:39 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit a2a1bb0 (v0.15.0-rc.3-217-ga2a1bb0)
 - 2026-12-30 16:03 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit eb4d3cc (v0.15.0-rc.3-223-geb4d3cc)
 - 2026-12-30 16:16 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 3c302b0 (v0.15.0-rc.3-227-g3c302b0)
+- 2026-12-30 16:22 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit ea3fd9c (v0.15.0-rc.3-228-gea3fd9c)
+- 2026-12-30 16:22 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\langprobe\LanguageProbe.exe` · commit ea3fd9c (v0.15.0-rc.3-228-gea3fd9c)
 
 ## Questions for the reviewer
 
