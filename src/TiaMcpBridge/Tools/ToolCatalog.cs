@@ -42,7 +42,7 @@ Rules:
 - Protected projects (user management): tia_open_project shows a 'Log on' window on the user's PC. Never ask for or accept passwords in the chat; tell the user to enter them in that window. Opening the project in TIA Portal and logging on there, then tia_connect, also works.
 - Review mode (switched on by the user): write tools do not change TIA Portal; they answer ""staged"" and the change waits in the app for the user to review and apply. Then do not compile or read back those blocks until tia_pending_changes shows them applied; ask the user to apply them, and fix problems they report.
 - Fail-safe (F) blocks, the blocks of the safety program and tags on fail-safe I/O are read only: every write tool refuses them. Changing them is for a person in TIA Portal.
-- GRAPH blocks: tia_read_networks lists the steps and transitions and reads single ones (part 'S7' or 'T3'); tia_edit_networks replaces one. Adding or removing steps, transitions and branches is done in TIA Portal's GRAPH editor.
+- GRAPH blocks: tia_read_networks lists the steps and transitions and reads single ones (part 'S7' or 'T3'); tia_edit_networks replaces one, or adds or takes out one step with its transition. Branches and jumps are changed in TIA Portal's GRAPH editor.
 - This bridge never downloads to a PLC. Testing on real hardware is the engineer's decision.";
 
         const string PlcArg = "PLC, CPU or device; optional if only one.";
@@ -692,9 +692,9 @@ Rules:
             {
                 Name = "tia_edit_networks",
                 Title = "Change networks of a block",
-                Description = "Replaces, inserts or deletes single networks of a LAD/FBD/STL block (backup first). Network numbers refer to the block " +
-                              "BEFORE this call. Replace/insert take one <SW.Blocks.CompileUnit> per network (from tia_read_networks, changed). LAD/FBD, one operand or constant: " +
-                              "operand with old and new (\"Tag\", #x, T#5s); its contact or input inverted: negate with old; one condition more: add with new (or NOT \"Tag\"), at = coil, box input or signal (that branch only); less: remove with old. GRAPH: replace 'part' with the whole <Step> or <Transition>. Afterwards compile the block.",
+                Description = "Replaces, inserts or deletes single networks of a LAD/FBD/STL block (backup first). Network numbers are those " +
+                              "BEFORE this call. Replace/insert take one <SW.Blocks.CompileUnit> per network (as from tia_read_networks). LAD/FBD, one operand or constant: " +
+                              "operand with old and new (\"Tag\", #x, T#5s); its contact or input inverted: negate with old; one condition more: add with new (or NOT \"Tag\"), at = coil, box input or signal (that branch only); less: remove with old. GRAPH: replace 'part' with the whole <Step> or <Transition>; insert_after (<Step> + <Transition>) or delete a step. Then compile.",
                 Writes = true,
                 InputSchema = new Schema()
                     .Str("name", null, true)
@@ -727,7 +727,7 @@ Rules:
                 Name = "tia_create_block",
                 Title = "Create a LAD/FBD block",
                 Description = "Creates a new, empty LAD or FBD block (FC or FB) with its interface and one empty network. Then " +
-                              "tia_add_call or tia_edit_networks (no SimaticML by hand). For SCL blocks, DBs and UDTs use tia_write_source.",
+                              "tia_add_call or tia_edit_networks. For SCL blocks, DBs and UDTs use tia_write_source.",
                 Writes = true,
                 InputSchema = new Schema()
                     .Str("name", null, true)

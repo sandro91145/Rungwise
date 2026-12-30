@@ -12,6 +12,8 @@ namespace TiaMcpBridge.Tia
     /// <summary>
     /// Reading and replacing single steps and transitions of a GRAPH block. The block is exported, the one element is exchanged in the
     /// text (everything else stays character for character) and the whole block is imported again, as for networks.
+    /// One step with its transition is put in or taken out where no branch and no jump begins (item 59): the connection is split or joined,
+    /// and their structures in the interface come and go with them. TIA Portal does not remove these by itself and says nothing.
     /// Tried on V20 and V21 (2026-12-30): step numbers with gaps, comments, texts in three languages and times come back unchanged. A step
     /// renamed only in the sequence leaves its old structure in the interface, and the block still compiles: the member is renamed too.
     /// </summary>
@@ -20,7 +22,8 @@ namespace TiaMcpBridge.Tia
         internal sealed class Edit
         {
             public string Part;     // S7 or T3
-            public string Xml;      // the whole <Step> or <Transition>
+            public string Xml;      // the whole <Step> or <Transition>; insert_after: a <Step> and its <Transition>
+            public string Action = "replace";
         }
 
         internal sealed class Result
@@ -28,6 +31,7 @@ namespace TiaMcpBridge.Tia
             public string Xml;
             public List<string> Parts = new List<string>();      // "S2 (Fill)"
             public List<string> Renamed = new List<string>();    // "Fill → Fill_Tank"
+            public string Structure;    // "S31 (Rinse) and T7 (Rinsed) added after T3"
         }
 
         const string Nothing = " Nothing was changed.";
@@ -106,12 +110,16 @@ namespace TiaMcpBridge.Tia
                 var o = node as JsonObject;
                 var part = o?["part"]?.ToString();
                 if (string.IsNullOrWhiteSpace(part) || o["network"] != null) throw new UserError("In a GRAPH block every edit needs 'part' (S7 or T3) and no 'network'." + Nothing);
-                if (!string.Equals(o["action"]?.ToString()?.Trim(), "replace", StringComparison.OrdinalIgnoreCase))
-                    throw new UserError("In a GRAPH block only action 'replace' works: steps, transitions and branches are added or removed in TIA Portal's GRAPH editor." + Nothing);
+                var action = o["action"]?.ToString()?.Trim().ToLowerInvariant();
+                if (action != "replace" && action != "insert_after" && action != "delete")
+                    throw new UserError("In a GRAPH block the actions 'replace', 'insert_after' and 'delete' work. Branches and jumps are changed in TIA Portal's GRAPH editor." + Nothing);
                 var xml = o["xml"]?.ToString();
-                if (string.IsNullOrWhiteSpace(xml)) throw new UserError("The edit of " + part + " needs 'xml': the whole element from tia_read_networks, changed." + Nothing);
-                list.Add(new Edit { Part = Key(part), Xml = xml });
+                if (string.IsNullOrWhiteSpace(xml) && action != "delete")
+                    throw new UserError("The edit of " + part + " needs 'xml': " + (action == "replace" ? "the whole element from tia_read_networks, changed." : NewParts) + Nothing);
+                list.Add(new Edit { Part = Key(part), Xml = xml, Action = action });
             }
+            if (list.Count > 1 && list.Any(e => e.Action != "replace"))
+                throw new UserError("A step is added or taken out alone: give that edit in a call of its own." + Nothing);
             var twice = list.GroupBy(e => e.Part).FirstOrDefault(g => g.Count() > 1);
             if (twice != null) throw new UserError(twice.Key + " is changed twice. Give one edit for each step or transition." + Nothing);
             return list;
@@ -125,6 +133,8 @@ namespace TiaMcpBridge.Tia
             foreach (var edit in edits)
             {
                 var part = Key(edit.Part);
+                if (edit.Action == "insert_after") { Insert(result, part, edit.Xml, ns); continue; }
+                if (edit.Action == "delete") { Delete(result, part); continue; }
                 var (start, length) = Find(result.Xml, part);
                 var old = Element(result.Xml.Substring(start, length), ns);
                 XElement now;
@@ -172,6 +182,12 @@ namespace TiaMcpBridge.Tia
                 if (((string)now.Attribute(fixedOne) ?? "false") != ((string)old.Attribute(fixedOne) ?? "false"))
                     throw new UserError(part + ": " + fixedOne + " cannot change here. Numbers, the initial step and the structure of a sequence are changed in TIA Portal's GRAPH editor." + Nothing);
             if (string.IsNullOrWhiteSpace((string)now.Attribute("Name"))) throw new UserError(part + " needs a Name." + Nothing);
+            Whole(part, old, now);
+        }
+
+        /// <summary>The element has all its parts; which supervisions and interlocks belong to a step is taken from another step of the block.</summary>
+        static void Whole(string part, XElement old, XElement now)
+        {
             if (now.Name.LocalName == "Transition") { Coil(part, "condition", now, "TrCoil"); return; }
             if (Kids(now, "Actions").Count() != 1) throw new UserError(part + " needs one <Actions> element, also when it has no action." + Nothing);
             foreach (var (list, one, coil) in new[] { ("Supervisions", "Supervision", "SvCoil"), ("Interlocks", "Interlock", "IlCoil") })
@@ -231,12 +247,200 @@ namespace TiaMcpBridge.Tia
                 throw new UserError(part + " cannot be called '" + after + "': the block already uses that name." + Nothing);
             var own = Regex.Matches(xml, "(<Member Name=\")" + Regex.Escape(new XAttribute("Name", before).ToString().Substring(6).TrimEnd('"')) + "(\" Datatype=\"&?(?:quot;)?G7_(?:Step|Transition))");
             if (own.Count != 1) throw new UserError(part + " cannot be renamed here: its structure '" + before + "' was not found in the block's interface. Rename it in TIA Portal's GRAPH editor." + Nothing);
-            var used = graph.Descendants().Any(e => e.Name.LocalName == "Access" && (string)e.Attribute("Scope") == "LocalVariable" &&
-                                                    Same((string)e.Descendants().FirstOrDefault(c => c.Name.LocalName == "Component")?.Attribute("Name"), before))
-                       || graph.Descendants().Any(e => e.Name.LocalName == "Token" && Regex.IsMatch((string)e.Attribute("Text") ?? "", "^#\"?" + Regex.Escape(before) + "(?!\\w)", RegexOptions.IgnoreCase));
-            if (used) throw new UserError(part + " cannot be renamed here: the block's own logic reads #" + before + ". Rename it in TIA Portal's GRAPH editor, which changes those places too." + Nothing);
+            if (ReadsOwn(graph, before)) throw new UserError(part + " cannot be renamed here: the block's own logic reads #" + before + ". Rename it in TIA Portal's GRAPH editor, which changes those places too." + Nothing);
             var name = own[0].Groups[1].Index + own[0].Groups[1].Length;
             return xml.Substring(0, name) + new XAttribute("Name", after).ToString().Substring(6).TrimEnd('"') + xml.Substring(own[0].Groups[2].Index);
+        }
+
+        /// <summary>The block's own logic reads the step's or transition's structure (#Fill.X, #"Fill".T).</summary>
+        static bool ReadsOwn(XElement graph, string name) =>
+            graph.Descendants().Any(e => e.Name.LocalName == "Access" && (string)e.Attribute("Scope") == "LocalVariable" &&
+                                         string.Equals((string)e.Descendants().FirstOrDefault(c => c.Name.LocalName == "Component")?.Attribute("Name"), name, StringComparison.OrdinalIgnoreCase))
+            || graph.Descendants().Any(e => e.Name.LocalName == "Token" && Regex.IsMatch((string)e.Attribute("Text") ?? "", "^#\"?" + Regex.Escape(name) + "(?!\\w)", RegexOptions.IgnoreCase));
+
+        // ------------------------------------------------------------- one step more, one step less
+
+        const string NewParts = "one <Step> and, behind it, its <Transition>, each whole as tia_read_networks returns them, with new names and without Number (or with a free one).";
+
+        /// <summary>One connection of the sequence with its place in the text.</summary>
+        sealed class Link
+        {
+            public int Start, Length;
+            public string Text, From, To, FromRef, ToRef, Type;
+        }
+
+        static List<Link> Links(string xml) => Regex.Matches(xml, @"<Connection>.*?</Connection>", RegexOptions.Singleline).Cast<Match>().Select(m =>
+        {
+            var from = Regex.Match(m.Value, @"<NodeFrom>\s*(<(\w+?)(?:Ref)?(?=[\s/>])[^<>]*>)", RegexOptions.Singleline);
+            var to = Regex.Match(m.Value, @"<NodeTo>\s*(<(\w+?)(?:Ref)?(?=[\s/>])[^<>]*>)", RegexOptions.Singleline);
+            string End(Match e) => e.Groups[2].Value.Substring(0, Math.Min(1, e.Groups[2].Length)) + Regex.Match(e.Groups[1].Value, @"\sNumber=""(\d+)""").Groups[1].Value;
+            return new Link { Start = m.Index, Length = m.Length, Text = m.Value, From = End(from), To = End(to), FromRef = from.Groups[1].Value, ToRef = to.Groups[1].Value,
+                              Type = Regex.Match(m.Value, @"<LinkType>\s*(\w+)").Groups[1].Value };
+        }).ToList();
+
+        static string Ref(string part) => "<" + (part[0] == 'S' ? "Step" : "Transition") + "Ref Number=\"" + part.Substring(1) + "\" />";
+
+        static string With(Link link, string from, string to)
+        {
+            var text = link.Text;
+            if (to != null) { var at = text.IndexOf(link.ToRef, text.IndexOf("<NodeTo>", StringComparison.Ordinal), StringComparison.Ordinal); text = text.Substring(0, at) + to + text.Substring(at + link.ToRef.Length); }
+            if (from != null) { var at = text.IndexOf(link.FromRef, StringComparison.Ordinal); text = text.Substring(0, at) + from + text.Substring(at + link.FromRef.Length); }
+            return text;
+        }
+
+        /// <summary>The one direct way out of a step or transition. Jumps and branches there are not touched.</summary>
+        static Link Out(List<Link> links, string part, string why)
+        {
+            var ways = links.Where(l => l.From == part).ToList();
+            if (ways.Count != 1 || ways[0].Type != "Direct")
+                throw new UserError(why + ": behind " + part + " is " + (ways.Count == 0 ? "the end of the sequence" : ways.Any(w => w.Type == "Jump") ? "a jump" : "no single connection") + ". Change that in TIA Portal's GRAPH editor." + Nothing);
+            return ways[0];
+        }
+
+        static string SpaceBefore(string xml, int at) { var i = at; while (i > 0 && char.IsWhiteSpace(xml[i - 1])) i--; return xml.Substring(i, at - i); }
+
+        /// <summary>Takes the text away together with the space before it, so that putting in and taking out gives the first text again.</summary>
+        static string Cut(string xml, int start, int length)
+        {
+            var space = SpaceBefore(xml, start).Length;
+            return xml.Substring(0, start - space) + xml.Substring(start + length);
+        }
+
+        static string Behind(string xml, int start, int length, string text) => xml.Insert(start + length, SpaceBefore(xml, start) + text);
+
+        static List<Match> Structures(string xml, string kind) =>
+            Regex.Matches(xml, "<Member Name=\"(?<name>[^\"]*)\" Datatype=\"(?<type>(?:&quot;)?G7_" + kind + "[^\"]*)\"[^<>]*>").Cast<Match>().ToList();
+
+        /// <summary>The whole member: its own members stand inside it.</summary>
+        static int MemberLength(string xml, int start)
+        {
+            var depth = 0;
+            foreach (Match m in Regex.Matches(xml.Substring(start), "<Member(?=[\\s>])[^<>]*>|</Member>"))
+            {
+                if (m.Value[1] == '/') depth--; else if (!m.Value.EndsWith("/>", StringComparison.Ordinal)) depth++;
+                if (depth == 0) return m.Index + m.Length;
+            }
+            throw new UserError("The block's interface could not be read." + Nothing);
+        }
+
+        static IEnumerable<string> TakenNames(XDocument doc) =>
+            doc.Descendants().Where(e => e.Name.LocalName == "Section" && e.Parent?.Parent?.Name.LocalName == "Interface").SelectMany(s => Kids(s, "Member"))
+               .Concat(doc.Descendants().Where(e => e.Name.LocalName == "Step" || e.Name.LocalName == "Transition")).Select(e => (string)e.Attribute("Name"));
+
+        static void Insert(Result result, string part, string text, string ns)
+        {
+            var xml = result.Xml;
+            Find(xml, part);
+            var links = Links(xml);
+            var why = "No step can be added after " + part + " here";
+            // after a step means after its transition: the new step begins when that one switches
+            var after = part;
+            if (part[0] == 'S')
+            {
+                after = Out(links, part, why).To;
+                if (after[0] != 'T') throw new UserError(why + ": a branch begins or ends there. Name the transition the new step follows (T3)." + Nothing);
+            }
+            var way = Out(links, after, why);
+
+            List<XElement> parts;
+            try { parts = XElement.Parse("<x>" + text.Trim() + "</x>", LoadOptions.PreserveWhitespace).Elements().ToList(); }
+            catch (System.Xml.XmlException e) { throw new UserError("The xml for the new step is not valid XML: " + e.Message + Nothing); }
+            if (parts.Count != 2 || parts[0].Name.LocalName != "Step" || parts[1].Name.LocalName != "Transition") throw new UserError("'xml' must be " + NewParts + Nothing);
+
+            var doc = XDocument.Parse(xml);
+            var taken = new HashSet<string>(TakenNames(doc), StringComparer.OrdinalIgnoreCase);
+            var keys = new string[2];
+            for (var i = 0; i < 2; i++)
+            {
+                var now = parts[i];
+                var kind = now.Name.LocalName;
+                Fit(now, ns);
+                var others = doc.Descendants().Where(e => e.Name.LocalName == kind).ToList();
+                var numbers = new HashSet<int>(others.Select(e => (int)e.Attribute("Number")));
+                var given = (string)now.Attribute("Number");
+                var number = numbers.Max() + 1;
+                if (number > 999) number = Enumerable.Range(1, 999).FirstOrDefault(n => !numbers.Contains(n));
+                if (!string.IsNullOrWhiteSpace(given) && (!int.TryParse(given, NumberStyles.None, CultureInfo.InvariantCulture, out number) || number < 1 || number > 999))
+                    throw new UserError("'" + given + "' is not a number for a " + kind.ToLowerInvariant() + " (1 to 999)." + Nothing);
+                if (number == 0 || numbers.Contains(number))
+                    throw new UserError(kind[0].ToString() + number + " is already in this block. Leave Number out for a free one." + Nothing);
+                now.SetAttributeValue("Number", number);
+                keys[i] = kind[0].ToString() + number.ToString(CultureInfo.InvariantCulture);
+                var flag = kind == "Step" ? "Init" : "IsMissing";
+                if (((string)now.Attribute(flag) ?? "false") != "false") throw new UserError("The new " + kind.ToLowerInvariant() + " cannot have " + flag + "=\"true\"." + Nothing);
+                now.SetAttributeValue(flag, "false");
+                var name = (string)now.Attribute("Name");
+                if (string.IsNullOrWhiteSpace(name)) throw new UserError("The new " + kind.ToLowerInvariant() + " needs a Name." + Nothing);
+                if (!taken.Add(name)) throw new UserError("The new " + kind.ToLowerInvariant() + " cannot be called '" + name + "': the block already uses that name." + Nothing);
+                Whole(keys[i], others[0], now);
+            }
+
+            xml = xml.Substring(0, way.Start) + With(way, null, Ref(keys[0])) + SpaceBefore(xml, way.Start) + With(way, Ref(keys[0]), Ref(keys[1])) +
+                  SpaceBefore(xml, way.Start) + With(way, Ref(keys[1]), null) + xml.Substring(way.Start + way.Length);
+            for (var i = 0; i < 2; i++)
+            {
+                var kind = parts[i].Name.LocalName;
+                var last = Regex.Matches(xml, "<" + kind + @"(?=\s)[^<>]*?\sNumber=""(\d+)""[^<>]*>").Cast<Match>().Last();
+                var (start, length) = Find(xml, kind[0] + last.Groups[1].Value);
+                xml = Behind(xml, start, length, Text(parts[i], ns));
+                var own = Structures(xml, kind);
+                if (own.Count == 0) throw new UserError("The structures of the steps and transitions were not found in the block's interface. Add the step in TIA Portal's GRAPH editor." + Nothing);
+                var member = own[own.Count - 1];
+                var version = Regex.Match(member.Value, " Version=\"[^\"]*\"").Value;
+                xml = Behind(xml, member.Index, MemberLength(xml, member.Index),
+                    "<Member " + new XAttribute("Name", (string)parts[i].Attribute("Name")) + " Datatype=\"" + member.Groups["type"].Value + "\"" + version + " />");
+            }
+            result.Xml = xml;
+            result.Structure = keys[0] + " (" + (string)parts[0].Attribute("Name") + ") and " + keys[1] + " (" + (string)parts[1].Attribute("Name") + ") added after " + after;
+            result.Parts.AddRange(keys.Select((k, i) => k + " (" + (string)parts[i].Attribute("Name") + ")"));
+        }
+
+        static void Delete(Result result, string part)
+        {
+            var xml = result.Xml;
+            if (part[0] != 'S') throw new UserError("A transition is taken out together with the step before it: name that step." + Nothing);
+            Find(xml, part);
+            var why = part + " cannot be taken out here";
+            var graph = XDocument.Parse(xml).Descendants().First(e => e.Name.LocalName == "Graph");
+            XElement The(string key) => graph.Descendants().First(e => e.Name.LocalName == (key[0] == 'S' ? "Step" : "Transition") && (string)e.Attribute("Number") == key.Substring(1));
+            var step = The(part);
+            if ((string)step.Attribute("Init") == "true") throw new UserError(why + ": it is the initial step." + Nothing);
+            var links = Links(xml);
+            var into = links.Where(l => l.To == part).ToList();
+            if (into.Any(l => l.Type == "Jump")) throw new UserError(why + ": a jump goes to it (from " + string.Join(", ", into.Where(l => l.Type == "Jump").Select(l => l.From)) + ")." + Nothing);
+            if (into.Count != 1 || into[0].From[0] != 'T') throw new UserError(why + ": a branch begins or ends before it. Do that in TIA Portal's GRAPH editor." + Nothing);
+            var middle = Out(links, part, why);
+            if (middle.To[0] != 'T') throw new UserError(why + ": a branch begins or ends behind it. Do that in TIA Portal's GRAPH editor." + Nothing);
+            var transition = The(middle.To);
+            var last = Out(links, middle.To, why);
+            var names = new[] { (string)step.Attribute("Name"), (string)transition.Attribute("Name") };
+            step.Remove();
+            transition.Remove();
+            foreach (var name in names)
+                if (ReadsOwn(graph, name)) throw new UserError(why + ": the block's own logic reads #" + name + ". Change that first." + Nothing);
+            // an action can switch another step on or off by its name or number
+            var named = graph.Descendants().Where(e => e.Name.LocalName == "Token").Select(e => ((string)e.Attribute("Text") ?? "").Trim())
+                .FirstOrDefault(t => string.Equals(t, names[0], StringComparison.OrdinalIgnoreCase) || Regex.IsMatch(t, "^S_?" + part.Substring(1) + "$", RegexOptions.IgnoreCase));
+            if (named != null) throw new UserError(why + ": an action of another step names it (" + named + "). Change that first." + Nothing);
+
+            foreach (var gone in new[] { last, middle }.OrderByDescending(l => l.Start)) xml = Cut(xml, gone.Start, gone.Length);
+            var first = Links(xml).Single(l => l.To == part);
+            xml = xml.Substring(0, first.Start) + With(first, null, last.ToRef) + xml.Substring(first.Start + first.Length);
+            foreach (var key in new[] { part, middle.To })
+            {
+                var (start, length) = Find(xml, key);
+                xml = Cut(xml, start, length);
+            }
+            for (var i = 0; i < 2; i++)
+            {
+                var own = Structures(xml, i == 0 ? "Step" : "Transition").Where(m => string.Equals(System.Net.WebUtility.HtmlDecode(m.Groups["name"].Value), names[i], StringComparison.OrdinalIgnoreCase)).ToList();
+                if (own.Count != 1) throw new UserError(why + ": its structure '" + names[i] + "' was not found in the block's interface. Do that in TIA Portal's GRAPH editor." + Nothing);
+                xml = Cut(xml, own[0].Index, MemberLength(xml, own[0].Index));
+            }
+            result.Xml = xml;
+            result.Structure = part + " (" + names[0] + ") and its transition " + middle.To + " (" + names[1] + ") taken out";
+            result.Parts.Add(part + " (" + names[0] + ")");
+            result.Parts.Add(middle.To + " (" + names[1] + ")");
         }
 
         public static object EditParts(TiaSession session, PlcRef plc, string name, JsonArray editsJson, bool review)
@@ -248,7 +452,7 @@ namespace TiaMcpBridge.Tia
             if (!IsGraph(NetworkEdit.Language(NetworkEdit.BlockElement(XDocument.Parse(xml)))))
                 throw new UserError("'" + name + "' is not a GRAPH block: give 'network', not 'part'." + Nothing);
             var merged = Merge(xml, edits);
-            var what = string.Join(", ", merged.Parts) + " replaced" + (merged.Renamed.Count > 0 ? "; renamed " + string.Join(", ", merged.Renamed) + " (the instance DB changes)" : "") + ", the rest unchanged";
+            var what = merged.Structure != null ? merged.Structure + " (the instance DB changes), the rest unchanged" : string.Join(", ", merged.Parts) + " replaced" + (merged.Renamed.Count > 0 ? "; renamed " + string.Join(", ", merged.Renamed) + " (the instance DB changes)" : "") + ", the rest unchanged";
             Dictionary<string, object> info;
             if (pending != null)
             {
@@ -265,6 +469,9 @@ namespace TiaMcpBridge.Tia
             }
             info["edits"] = merged.Parts;
             NetworkEdit.AddChanges(info, xml, merged.Xml, session.ShownCulture());
+            if (merged.Structure != null)
+                info["interface_changed"] = "Each step and transition is a structure in the instance DB. Tell the user: the next download initialises that DB, so the sequence starts anew; blocks that read a structure which is gone " +
+                                            "no longer compile (tia_find_references on the DB shows them); and how the sequence looks in TIA Portal's GRAPH editor was not checked: look at it there.";
             if (merged.Renamed.Count > 0)
                 info["interface_changed"] = "The step or transition is a structure in the instance DB, and it has a new name there. Tell the user: the next download initialises that DB, so the sequence starts anew; " +
                                             "and blocks that read the old name through the instance DB no longer compile (tia_find_references on the DB shows them).";
