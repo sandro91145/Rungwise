@@ -211,3 +211,5 @@ Commits before 2026-12-20 are in the older, private repository.
 | 184 | 2026-12-30 | 2026-12-30 | serious | VM | new | "Why is it off" described a self-holding contact in LAD instead of the coil: a motor that holds itself was "on when TRUE" | d91c63a |
 | 185 | 2026-12-30 | 2026-12-30 | serious | VM | new | "Why is it off" said of a block that SCL calls through its instance DB that no block calls it and it never runs | d91c63a |
 | 186 | 2026-12-30 | 2026-12-30 | serious | VM | new | "Why is it off" left out the IF round a timer called in SCL, so a condition was missing from the answer | d1459ad |
+| 187 | 2026-12-30 | 2026-12-30 | serious | VM | new | The call tree left out calls that SCL inside a LAD or FBD block makes to a member of its own: of 333 function blocks in three exports 6 had too few callers, 2 of them none | c6ce3ef |
+| 188 | 2026-12-30 | 2026-12-30 | annoying | VM | new | "Why is it off" said of a stored value of a sequence that nobody writes "written by the HMI, another PLC, or online" instead of what it is | c6ce3ef |

@@ -1210,7 +1210,7 @@ They were written from the desk: where the project or TIA Portal shows something
     91 s for the PLC the first time, 8 s for one station afterwards. An existing file is refused unless told. Formula, date and umlaut cases are in the tests. **An apostrophe is seen in the cell** before names such as *-KF1*: a CSV has no other way to keep them text. The file is split at this PC's list separator.
     Not tried: opening it in Excel, and the button with its save window in the running app (the button itself is in the tests).
 
-- [ ] **54. The sequences of a station as one table** `offline` `only reads` (reviewer, 2026-12-30)
+- [x] **54. The sequences of a station as one table** `offline` `only reads` (reviewer, 2026-12-30) **Done 2026-12-30:** `offline_sequence_table`, for one GRAPH block or a folder: in the chat, as a page to print or for Excel. All 63 sequences of three real exports (9 to 115 steps; 2,306 steps, 2,648 ways out) were compared with the export by a separate script: steps, actions, times, branches, jumps and the truth of every condition, no difference left. Of a call or box in a permanent instruction only the name and what it writes is shown. Found on the way: bugs 187 and 188. How it reads and prints is on the owner's list
   - *What it gives:* A readable sheet of what a station does, step by step, made from the program as it really is.
   - *Today:* The checks look at single steps and `why_off` explains one; nobody gives the whole sequence for reading or printing.
   - *What to build:* For one GRAPH block or all of a folder: step, what it switches on, what it waits for, its time and supervision, where it goes next, branches marked. Conditions in the plain words of `why_off`, tag comments instead of names where there are any. As a table in the chat for a short one, as a file for more.
@@ -1566,6 +1566,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 ## Needs the owner
 
+- **Read a sequence you know as a table (item 54, 5 minutes):** ask Claude on an export: "write the sequence of ... as a table to print", give a file name ending with `.html`, open it and print one page. Is it readable for somebody who knows the station, are comments in the place of names right (the name is in the last column), and is one line for each way out clear?
 - **Open an I/O list in Excel (item 53, 3 minutes):** in *Ports* press *I/O list for Excel...*, choose the PLC or the chosen device, save, and open the file with a double-click. Are the columns separate and the umlauts right, are these the columns the electrician wants, and is the apostrophe before names such as *-KF1* acceptable?
 - **Press *I/O* under a housing (item 49, 2 minutes):** in *Ports*, open a door module, the key panel and a field block. Is it clear that the button under the housing opens the addresses of the whole device, and is *Tags and where they are used* behind it what you expect?
 - **Look at the new drawings (item 33, 3 minutes):** in *Ports*, open one of each: a PN/PN coupler, a CAPAROC station (1110986 with its breakers), a field block 55510, 55516, 55562 or 55563, the Euchner bus module 123759, and a CPX with *CTEL-2-LK*. Do they look like the real ones? (Not asked: which network socket of a field block is port 1; the owner said on 2026-12-30 to forget that question.)
