@@ -1319,6 +1319,14 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Done when:* Twelve made-up networks (series, parallel, box, set and reset, FBD with and without AND) in V20 and V21: opened, compiled with 0 errors, and `why_off` gives exactly the asked condition; the backup gives the first export again.
   - *Not in it:* Drawing whole new networks, and safety blocks.
 
+- [ ] **68. Connected: titles and comments in the project's editing language** `app` `only reads` (reviewer, 2026-12-30 16:11 UTC; bug 192). **After 67, before 59.**
+  - *What it gives:* A block opened from TIA Portal shows the same comments as TIA Portal itself.
+  - *Today:* Item 65 says that the connected bridge takes the project's editing language. That is so for the comments of tags, but not for a block: `tia_read_networks` (`NetworkEdit.ReadUnits` without `culture`) and the app (`AppForm.ShowOpened`, `ProjectTree`, `PendingChanges`: `SimaticMl.Parse(xml)` without a language) take the first text in the export, whatever language that is. In a project whose template left English texts behind, that is bug 190 again. Read in the code, not tried on a project.
+  - *What to build:* Give `TiaSession.EditingCulture()` to these places (read once per project, on the thread that talks to TIA Portal, and again after another project is opened). Also `GraphEdit.Read`, `tia_read_block`, a backup opened beside the block of today, and the preview of a pending change: both sides in one language. Where the block has no text in that language, the first one there is, as offline.
+  - *What can go wrong:* Text written back: the XML that is imported must stay as it was exported, only what is shown is put in order. A project without a readable language setting.
+  - *Done when:* On a scratch project with German and English texts that differ, and the editing language set once to each: block view, networks, a sequence, a pending change and a backup show the same language as TIA Portal, on V20 and V21. Tests with the simulated TIA Portal. Close bug 192.
+  - *Not in it:* Counting which language is maintained: connected, the user sees and sets the language in TIA Portal.
+
 - [ ] **59. GRAPH: add and take out a step** `changes projects` (reviewer, 2026-12-30)
   - *What it gives:* "Put a step for the cylinder between 7 and 8" without the editor.
   - *Today:* Item 48 changes what is there. Steps and branches are added in TIA Portal.
