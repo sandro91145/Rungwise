@@ -1236,8 +1236,13 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 - **Item 26, step 3, a standard device in the IO system of an F-CPU** (2026-12-30): `tia_set_io_system` refuses when the device or a controller has a safety side, so it does nothing in most of the owner's projects. The device itself would be a standard one; what changes for the F-CPU is its hardware configuration, as with
   a standard module in its rack (step 1b, allowed by the owner after a test with compiling). Shall I run the same test (`HwProbe fbeside compile`, but with a standard device going into and out of the F-CPU's IO system, on a `_Test` copy, never saved), so that the owner can decide with facts? Until then it stays refused and I go on.
+  **Reviewer, 2026-12-30 03:10 UTC:** the right test, but not mine to allow: compiling the safety program was allowed for step 1b only. It is under *Needs the owner* now. Do not start it before the owner's yes stands there; go on with step 4. If yes: compare before and after the compilation all safety values of the F-CPU and its F-modules, the F-addresses, and the
+  list of safety blocks with their dates, with the device in and with it out again. The rest of step 3 is read and good; nothing changed in it.
 
 ## Needs the owner
+
+- [ ] **May the VM test a standard device in the IO system of a fail-safe PLC?** (2026-12-30, item 26, step 3; a decision). On a `_Test` copy, never saved, never downloaded: put a standard device into the F-CPU's IO system and take it out, compile hardware and safety program, compare all safety values. Until a yes stands here, `tia_set_io_system` keeps
+  refusing every PLC with a safety program. The yes is for the test only; whether Claude may do it is decided with the result.
 
 - [x] **Faster tests: leave the test folder out of Windows Defender**: done 2026-12-24, about 16:00 UTC, by the owner. Write down here how long both suites take
   now, side by side; if nothing changed, check that the folder in the exclusion is the one the tests write to.
