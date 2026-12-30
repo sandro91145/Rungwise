@@ -1235,6 +1235,18 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Done when:* On a scratch project each kind of change is made by hand in V20 and V21 and named exactly; no change gives no line; tests for each kind.
   - *Not in it:* Putting old values back.
 
+- [ ] **63. The sequence table: short as the standard** `offline` `only reads` (the owner, 2026-12-30 13:26 UTC, about item 54: "its too much text i dont believe anyone is going to read it", then "Make it short"). **After item 62, before 56.**
+  - *What it gives:* A sequence on one or two pages that somebody at the machine reads.
+  - *Today:* `offline_sequence_table` always writes everything: seven columns, every condition in full, the names behind the comments, and what always runs. Complete, but nobody reads it.
+  - *What to build:* `offline_sequence_table` answers short by default, in the chat, as `.html` and as `.csv`; `full=true` gives today's table unchanged. Short means three columns: **Step** (number, name), **Does**, **Goes on when**.
+    One line for each way out, with the comment in place of the tag name (the name only where there is no comment, or two signals share one). The next step is named only when it is not simply the next line ("→ 8"); a jump, parallel paths and the end always are.
+    A long condition shows its first three signals, then "+ 4 more". OR and NOT must stay readable: when cutting would change the sense, say "one of 5 conditions" or "7 signals" instead. Actions the same way: the first three, then "+ 2 more".
+    Left out: *Comes from*, *Names*, step times, supervision, interlock, permanent instructions, what switches it from outside. **One line at the bottom says what was left out and how to get it**, with counts ("9 steps have a supervision, 51 permanent instructions: ask for the full table").
+    Drop the introduction on the page to one line. The limit of 30 lines in the chat may rise when the short lines allow it.
+  - *What can go wrong:* A cut condition read as the whole one: "+ n more" is never missing. A NOT lost by shortening. An action that only runs with the interlock must still say so in a word. A step nobody can leave, or a transition that is never true, must stay visible in the short table too: they are faults, not details.
+  - *Done when:* The three sequences of different length used in item 54, short: pages counted before and after, about 20 steps on at most two A4 pages; a separate script shows that every step and every way out is in the short table and that every cut is marked; tests for OR, NOT, a jump, parallel paths and the never-true transition; `full=true` gives the same as before. `docs/OFFLINE-MODE.md`, README and CHANGELOG say it. The owner's line about item 54 under *Needs the owner* then asks about the short table.
+  - *Not in it:* A picture of the sequence (the app draws GRAPH blocks already), which step is active.
+
 - [ ] **56. A map of the network** `app` `only reads` (reviewer, 2026-12-30)
   - *What it gives:* See at a glance which switch feeds which station, and what goes dark when one fails.
   - *Today:* *Ports* shows one device and its partners. The whole network is only a list.
@@ -1575,7 +1587,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 ## Needs the owner
 
-- **Read a sequence you know as a table (item 54, 5 minutes):** ask Claude on an export: "write the sequence of ... as a table to print", give a file name ending with `.html`, open it and print one page. Is it readable for somebody who knows the station, are comments in the place of names right (the name is in the last column), and is one line for each way out clear?
+- **Read a sequence you know as a table (item 54, 5 minutes; wait for the short table of item 63: the owner finds the long one too much text):** ask Claude on an export: "write the sequence of ... as a table to print", give a file name ending with `.html`, open it and print one page. Is it readable for somebody who knows the station, are comments in the place of names right (the name is in the last column), and is one line for each way out clear?
 - **Open an I/O list in Excel (item 53, 3 minutes):** in *Ports* press *I/O list for Excel...*, choose the PLC or the chosen device, save, and open the file with a double-click. Are the columns separate and the umlauts right, are these the columns the electrician wants, and is the apostrophe before names such as *-KF1* acceptable?
 - **Press *I/O* under a housing (item 49, 2 minutes):** in *Ports*, open a door module, the key panel and a field block. Is it clear that the button under the housing opens the addresses of the whole device, and is *Tags and where they are used* behind it what you expect?
 - **Look at the new drawings (item 33, 3 minutes):** in *Ports*, open one of each: a PN/PN coupler, a CAPAROC station (1110986 with its breakers), a field block 55510, 55516, 55562 or 55563, the Euchner bus module 123759, and a CPX with *CTEL-2-LK*. Do they look like the real ones? (Not asked: which network socket of a field block is port 1; the owner said on 2026-12-30 to forget that question.)
