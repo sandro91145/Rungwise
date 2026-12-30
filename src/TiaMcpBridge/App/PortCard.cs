@@ -58,10 +58,10 @@ namespace TiaMcpBridge.App
             foreach (var c in Controls.Cast<Control>().ToList()) { Controls.Remove(c); c.Dispose(); }
             lines.Clear();
             more = null;
-            AccessibleName = (port.IsModule ? "I/O module, " : port.Spot?.Terminal == true ? "Terminal " : port.IsSocket ? "Socket " : "Port ") + port.Label + " of " + device;
+            AccessibleName = (port.IsHousing ? "Inputs and outputs, " : port.IsModule ? "I/O module, " : port.Spot?.Terminal == true ? "Terminal " : port.IsSocket ? "Socket " : "Port ") + port.Label + " of " + device;
 
-            title = Words(port.IsModule ? "Slot " + port.On.Slot : port.Label, p => p.Text, Theme.Semibold(13f));
-            pill = Words(port.IsModule ? "I/O module" : port.IsSocket ? (port.On.Front.AreaOf(port.Spot) == 'I' ? "Inputs" : "Outputs") : port.Off ? "Off" : port.IoLink ? "IO-Link port" : port.Partner != null ? "Connected" : "Free", p => !port.Off && (port.IoLink || port.Partner != null) ? p.Success : p.Muted, Theme.Semibold(8.5f));
+            title = Words(port.IsHousing ? "Inputs and outputs" : port.IsModule ? "Slot " + port.On.Slot : port.Label, p => p.Text, Theme.Semibold(13f));
+            pill = Words(port.IsHousing ? port.Label.Substring(5) : port.IsModule ? "I/O module" : port.IsSocket ? (port.On.Front.AreaOf(port.Spot) == 'I' ? "Inputs" : "Outputs") : port.Off ? "Off" : port.IoLink ? "IO-Link port" : port.Partner != null ? "Connected" : "Free", p => !port.Off && (port.IoLink || port.Partner != null) ? p.Success : p.Muted, Theme.Semibold(8.5f));
             where = Words(device + ", " + port.Title, p => p.Muted, Theme.Font(8.5f));
             if (port.Checks.Count > 0)
             {
@@ -75,7 +75,7 @@ namespace TiaMcpBridge.App
                 lines.Add(new Line { Left = Words(port.IsModule ? channel.Pin : (port.Spot?.Terminal == true ? "Terminal " : "Pin ") + channel.Pin, p => p.Muted, Theme.Font(9f)), Right = Words(channel.Address ?? NotThere, p => channel.Address == null ? p.Muted : p.Text, Theme.Semibold(9f)),
                                      Below = tagOf == null || port.IsModule ? null : Words(tagOf(channel), p => p.Text, Theme.Font(9f)) });
 
-            if (port.IsModule) lines.Add(new Line { Left = Words(port.On?.Front?.About is string about ? about : port.On?.Front?.Whole != null ? "The addresses are those of the whole module, not of one of its connections." : "Where its sockets are and which channel each has is not known here.", p => p.Muted, Theme.Font(8.5f)), Whole = true, Gap = 4 });
+            if (port.IsModule) lines.Add(new Line { Left = Words(port.IsHousing ? "The device is one housing; the slots are how the project divides its data. Which of its connections an address belongs to is not known here." : port.On?.Front?.About is string about ? about : port.On?.Front?.Whole != null ? "The addresses are those of the whole module, not of one of its connections." : "Where its sockets are and which channel each has is not known here.", p => p.Muted, Theme.Font(8.5f)), Whole = true, Gap = 4 });
 
             if (!port.IoLink && !port.IsSocket)
             {

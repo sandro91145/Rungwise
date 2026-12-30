@@ -60,13 +60,33 @@ namespace TiaMcpBridge.Tia
             }
             foreach (var (item, module, drawn) in plugged)
                 if (drawn.Front != null) picture.Ports.AddRange(drawn.Front.Spots.Where(s => s.Pins.Length > 0).Select(s => Picture(drawn, s, Hardware.Ranges(module))));
-            if (!DeviceLayout.Of(picture).Shape.Closed)          // on one housing it would look like one more socket
+            // one housing: its data areas are no modules, and a place for each would look like one more socket, so one place opens them all (item 49)
+            if (DeviceLayout.Of(picture).Shape.Closed) { if (Housing(modules, links.Masters.SelectMany(m => m.Ports).SelectMany(p => p.Addresses)) is PortPicture io) picture.Ports.Add(io); }
+            else
                 foreach (var (item, module, drawn) in plugged)
                     if (drawn.HasIo && (drawn.Front?.Whole != null || !picture.Ports.Any(p => p.On == drawn))) picture.Ports.Add(Whole(drawn, Inside(modules, module).SelectMany(m => Hardware.Ranges(m)).Distinct().ToList()));
             return picture;
         }
 
-        internal const string SocketKey = "Socket ", ModuleKey = "Module ";
+        internal const string SocketKey = "Socket ", ModuleKey = "Module ", HousingKey = "Inputs and outputs";
+
+        /// <summary>All inputs and outputs of a device that is one housing, by slot; null when it has none, or when each of them is at an IO-Link socket already.</summary>
+        static PortPicture Housing(List<Hardware.Module> modules, IEnumerable<string> atSockets)
+        {
+            if (modules.SelectMany(m => Hardware.Addresses(m)).All(new HashSet<string>(atSockets).Contains)) return null;
+            var seen = new HashSet<(char, int, int)>();
+            var areas = modules.OrderBy(m => BySlot((m.Slot ?? "").Split('.')[0])).ThenBy(m => m.Slot, StringComparer.Ordinal)
+                .Select(m => (module: m, ranges: Hardware.Ranges(m).Where(r => seen.Add(r)).ToList())).Where(m => m.ranges.Count > 0).ToList();
+            if (areas.Count == 0) return null;
+            var picture = new PortPicture { Key = HousingKey, Label = "I/O: " + areas.Count + (areas.Count == 1 ? " slot" : " slots"), Title = "all its inputs and outputs", IsModule = true, IsHousing = true, Channels = new List<ChannelPicture>() };
+            foreach (var (module, ranges) in areas)
+            {
+                var safe = FailSafe(module);
+                picture.Channels.AddRange(ranges.Select(r => new ChannelPicture { Pin = "Slot " + (module.Slot ?? "?") + (r.area == 'I' ? ", inputs" : ", outputs") + (safe == null ? "" : " (" + safe + ")"), Address = Signals.Bytes(r.area, r.start, r.bytes) }));
+            }
+            picture.Addresses = picture.Channels.Count;
+            return picture;
+        }
 
         /// <summary>A module and what is plugged into it ("2" and "2.1").</summary>
         internal static List<Hardware.Module> Inside(List<Hardware.Module> modules, Hardware.Module module) =>

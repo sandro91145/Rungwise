@@ -646,7 +646,8 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(new[] { false, true }, master.Ports.Select(p => p.Off));
             Assert.Equal(new[] { false, true }, master.Ports.Select(p => p.Pct));
             Assert.Equal(new[] { "%I13…15" }, master.Ports[0].Addresses);
-            Assert.Equal(new[] { "IO-Link 0 P1", "IO-Link 0 P2" }, TiaMcpBridge.Tia.PortPictures.Read(device).Ports.Select(p => p.Label));
+            // its own inputs (pin 2) are at no IO-Link port: they are behind the place for the whole housing (item 49)
+            Assert.Equal(new[] { "IO-Link 0 P1", "IO-Link 0 P2", "I/O: 1 slot" }, TiaMcpBridge.Tia.PortPictures.Read(device).Ports.Select(p => p.Label));
 
             var empty = new Device { Name = "Links_2" };
             empty.Add(Item("Links_2", "GSD:GSDML-LINKS.XML/DAP/1", 0).With("TypeName", "DI6 IOL2"));

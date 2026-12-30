@@ -368,7 +368,7 @@ namespace TiaMcpBridge.App
         {
             var port = Canvas.Selected;
             if (port == null) return;
-            if (port.IoLink || port.IsSocket) signals(current, port.Key, names[current] + ", " + (port.IsModule ? "slot " + port.On.Slot : (port.IsSocket ? "slot " + port.On.Slot + ", " : "") + port.Label));
+            if (port.IoLink || port.IsSocket) signals(current, port.Key, names[current] + ", " + (port.IsHousing ? "all inputs and outputs" : port.IsModule ? "slot " + port.On.Slot : (port.IsSocket ? "slot " + port.On.Slot + ", " : "") + port.Label));
             else signals(Partner(port), null, names[current] + ", " + port.Label);
         }
 

@@ -363,6 +363,39 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void One_housing_opens_the_addresses_of_all_its_slots_at_one_place()
+        {
+            // item 49: what could be pressed module by module before is all behind the one place
+            Device Door(string order)
+            {
+                var door = new Device { Name = "Door_1" };
+                door.Add(new DeviceItem { Name = "Door_1", TypeIdentifier = "OrderNumber:" + order, PositionNumber = 0, Classification = "HM" });
+                door.Add(Inputs("Keys", 1, 10, 16, "GSD:GSDML-DOOR.XML/M/1", Cpu("PLC_1")));
+                door.Add(Inputs("PROFIsafe", 2, 20, 16, "GSD:GSDML-DOOR.XML/M/2", Cpu("PLC_1")));
+                door.Add(new DeviceItem { Name = "Empty", TypeIdentifier = "GSD:GSDML-DOOR.XML/M/3", PositionNumber = 3 });
+                return door;
+            }
+            var beside = PortPictures.Read(Door("999999"));                                     // not known as one housing: as before
+            Assert.Equal(new[] { "Module 1", "Module 2" }, beside.Ports.Select(p => p.Key));
+            var door1 = Door("55516");
+            var picture = PortPictures.Read(door1);
+            var io = Assert.Single(picture.Ports);
+            Assert.True(io.IsHousing);
+            Assert.Equal(("I/O: 2 slots", 2), (io.Label, io.Addresses));
+            Assert.Equal(beside.Ports.SelectMany(p => p.Channels).Select(c => c.Address), io.Channels.Select(c => c.Address));
+            Assert.Equal(new[] { "Slot 1, inputs", "Slot 2, inputs" }, io.Channels.Select(c => c.Pin));
+            var found = PortSignals.Read(session, door1, io.Key);
+            Assert.Null(found.Why);
+            Assert.Equal(2, found.Ranges);
+            Assert.Equal(beside.Ports.SelectMany(p => PortSignals.Read(session, Door("999999"), p.Key).Rows).Select(r => r.Address + " " + r.Tag?.Name).OrderBy(r => r),
+                         found.Rows.Select(r => r.Address + " " + r.Tag?.Name).OrderBy(r => r));
+            Assert.Contains(found.Rows, r => r.Tag?.Name == "Start_PLC_1");
+            var none = new Device { Name = "Door_2" };
+            none.Add(new DeviceItem { Name = "Door_2", TypeIdentifier = "OrderNumber:55516", PositionNumber = 0, Classification = "HM" });
+            Assert.Empty(PortPictures.Read(none).Ports);                                        // nothing to open: no place
+        }
+
+        [Fact]
         public void A_word_over_a_channel_is_its_tag_too_after_the_one_that_means_the_channel()
         {
             Call("tia_write_tags", new JsonObject { ["plc"] = "PLC_1", ["table"] = "Io", ["tags"] = new JsonArray(new JsonObject { ["name"] = "All", ["data_type"] = "Word", ["address"] = "%IW10" }) });

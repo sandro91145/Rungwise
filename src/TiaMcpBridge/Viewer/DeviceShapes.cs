@@ -50,6 +50,8 @@ namespace TiaMcpBridge.Viewer
         /// <summary>Only for a socket of an I/O module (item 41): its signals. It is no port: nothing to switch and no partner.</summary>
         public List<ChannelPicture> Channels;
         public bool IsSocket => Channels != null;
+        /// <summary>All inputs and outputs of a device that is one housing (item 49): one place, on no module.</summary>
+        public bool IsHousing;
         /// <summary>Its place on the front of its module, when that front is known.</summary>
         public SocketSpot Spot;
         /// <summary>A whole I/O module whose sockets are not known here: its channels are its stretches of inputs and outputs.</summary>
@@ -73,7 +75,7 @@ namespace TiaMcpBridge.Viewer
         public bool PartnerCanChange;
 
         /// <summary>For a screen reader and the tip: everything the picture says, in words.</summary>
-        public string InWords => IsModule ? "I/O module in " + Title + ", " + string.Join(", ", Channels.Select(c => c.Address)) + (On?.Front?.Whole != null ? ", the module as a whole" : ", its sockets are not known here") : IsSocket ? (Spot?.Terminal == true ? "Terminal " : "Socket ") + Label + " of slot " + On?.Slot + ", " + string.Join(", ", Channels.Select(c => (Spot?.Terminal == true ? "terminal " : "pin ") + c.Pin + " " + (c.Address ?? "address not known"))) : IoLink ? "Port " + Label + ", set to " + SetTo : "Port " + Label + (Partner == null ? ", free" : ", connected to " + Partner) + (Off ? ", off" : "") + (Check ? ", worth a look" : "");
+        public string InWords => IsHousing ? "All inputs and outputs, " + string.Join(", ", Channels.Select(c => c.Pin + " " + c.Address)) : IsModule ? "I/O module in " + Title + ", " + string.Join(", ", Channels.Select(c => c.Address)) + (On?.Front?.Whole != null ? ", the module as a whole" : ", its sockets are not known here") : IsSocket ? (Spot?.Terminal == true ? "Terminal " : "Socket ") + Label + " of slot " + On?.Slot + ", " + string.Join(", ", Channels.Select(c => (Spot?.Terminal == true ? "terminal " : "pin ") + c.Pin + " " + (c.Address ?? "address not known"))) : IoLink ? "Port " + Label + ", set to " + SetTo : "Port " + Label + (Partner == null ? ", free" : ", connected to " + Partner) + (Off ? ", off" : "") + (Check ? ", worth a look" : "");
     }
 
     internal sealed class PortChoice
@@ -98,7 +100,7 @@ namespace TiaMcpBridge.Viewer
         public float Top;
         public bool Display;
         public int PortsPerRow;
-        /// <summary>One closed housing (a field block): its slots exist only in the project, so no modules are drawn beside it and every socket is on its front (item 40).</summary>
+        /// <summary>One closed housing (a field block, a door module, a key panel): its slots are data areas that exist only in the project, so no modules are drawn beside it, every socket is on its front (item 40) and one place under it opens all its addresses (item 49).</summary>
         public bool Closed;
 
         // ---- a drawing of one article (item 33): everything below is in millimetres of its front, from the top left corner
@@ -125,8 +127,8 @@ namespace TiaMcpBridge.Viewer
         public string Says => Spots == null ? (Closed ? "General shape of a field block, one housing: on the real device the sockets are in other places." : "General shape: on the real device the ports may be in other places.") : "Drawn after the manual of " + Words + ", " + (With ?? Article) + "." + (NotKnown == null ? "" : " " + NotKnown);
 
         bool Fits(DevicePicture d) => (ByType ? string.IsNullOrEmpty(d.Article) && string.Equals(d.Type, Article, StringComparison.OrdinalIgnoreCase) : d.Article != null && d.Article.StartsWith(Article, StringComparison.OrdinalIgnoreCase)) &&
-            (TypeEnds == null || (d.Type ?? "").EndsWith(TypeEnds, StringComparison.OrdinalIgnoreCase)) && (PortsSay == null || d.Ports.Where(p => !p.IoLink && p.On == null).All(p => (p.Title ?? "").Contains(PortsSay))) &&
-            (With == null || d.Modules.Any(m => Is(m, With)) || d.PortParts.Any(o => (o ?? "").IndexOf(With, StringComparison.OrdinalIgnoreCase) >= 0)) && (Spots == null || SpotsFit(d.Ports.Where(p => Closed || p.On == null).ToList()));
+            (TypeEnds == null || (d.Type ?? "").EndsWith(TypeEnds, StringComparison.OrdinalIgnoreCase)) && (PortsSay == null || d.Ports.Where(p => !p.IoLink && !p.IsHousing && p.On == null).All(p => (p.Title ?? "").Contains(PortsSay))) &&
+            (With == null || d.Modules.Any(m => Is(m, With)) || d.PortParts.Any(o => (o ?? "").IndexOf(With, StringComparison.OrdinalIgnoreCase) >= 0)) && (Spots == null || SpotsFit(d.Ports.Where(p => !p.IsHousing && (Closed || p.On == null)).ToList()));
 
         /// <summary>Every port has one place, and no name is missing: a combo port has two places, for its RJ45 socket and its SFP slot, and the project uses one of them.</summary>
         bool SpotsFit(List<PortPicture> ports) =>
@@ -204,7 +206,7 @@ namespace TiaMcpBridge.Viewer
         {
             var shape = new DeviceShape
             {
-                Article = article, Words = words, Kind = DeviceKind.Other, Scale = 2, Width = 155 * 2, Height = 345 * 2,
+                Article = article, Words = words, Kind = DeviceKind.Other, Closed = true, Scale = 2, Width = 155 * 2, Height = 345 * 2,
                 Source = "Euchner, product page https://www.euchner.com/en-us/a/" + article + "/ (photo of this number, dimension drawing); Operating Instructions MGB-L..B-PN.-... 2123622-06-03/24, page 20; all 2026-12-29",
                 Spots = new List<PortSpot>
                 {
@@ -230,7 +232,7 @@ namespace TiaMcpBridge.Viewer
         /// </summary>
         static DeviceShape MgbBus() => new DeviceShape
         {
-            Article = "123759", Words = "bus module MGB-B-A1W2A2-PN", Kind = DeviceKind.Other, Scale = 2, Width = 155 * 2, Height = 235 * 2,
+            Article = "123759", Words = "bus module MGB-B-A1W2A2-PN", Kind = DeviceKind.Other, Closed = true, Scale = 2, Width = 155 * 2, Height = 235 * 2,
             Source = "Euchner, Operating Instructions MGB-B-...-PN 2124005-05-03/24, pages 7 (names 123759, figures 1 and 2) and 8 (figure 3, dimension drawing), https://assets2.euchner.de/files/67/13/ast_3186713.pdf; 2026-12-30",
             Spots = new List<PortSpot>
             {
@@ -347,7 +349,7 @@ namespace TiaMcpBridge.Viewer
             float at = side == "X1" ? 1.8f : 41.8f, other = side == "X1" ? 41.8f : 1.8f;
             return new DeviceShape
             {
-                Article = "6ES7 158-3AD10-0XA0", TypeEnds = " " + side, PortsSay = "2xRJ45", Words = "PN/PN coupler, side " + side + ", with BusAdapter BA 2xRJ45", Kind = DeviceKind.Other, Scale = 4.4f, Width = 100 * 4.4f, Height = 117 * 4.4f,
+                Article = "6ES7 158-3AD10-0XA0", TypeEnds = " " + side, PortsSay = "2xRJ45", Words = "PN/PN coupler, side " + side + ", with BusAdapter BA 2xRJ45", Kind = DeviceKind.Other, Closed = true, Scale = 4.4f, Width = 100 * 4.4f, Height = 117 * 4.4f,
                 Source = "Siemens, PN/PN coupler, Hardware Installation and Operating Manual 09/2019, A5E00717043-AH, pages 18 (figure 2-5) and 21 (figure 2-6), https://docs.rs-online.com/48d8/A700000008774629.pdf; size from its data sheet; " +
                          "Equipment Manual BusAdapter 02/2026, A5E41449003-AD, pages 19, 20 and 23, https://cache.industry.siemens.com/dl/files/716/109751716/att_942092/v3/et200sp_busadapter_manual_en-US_en-US.pdf; both 2026-12-30",
                 Spots = new List<PortSpot>
@@ -377,7 +379,7 @@ namespace TiaMcpBridge.Viewer
         {
             var shape = new DeviceShape
             {
-                Article = "E84D", Words = "drive 8400 protec", Kind = DeviceKind.Drive, Scale = 1.5f, Width = 353 * 1.5f, Height = 350 * 1.5f,
+                Article = "E84D", Words = "drive 8400 protec", Kind = DeviceKind.Drive, Closed = true, Scale = 1.5f, Width = 353 * 1.5f, Height = 350 * 1.5f,
                 NotKnown = "Port 1 is taken to be X31, the input. The project does not say the power, with which the width differs, nor whether the sockets are RJ45 or M12.",
                 Source = "Lenze, Hardware Manual 8400 protec EDS84DPS424 EN 5.0, pages 25 (overview), 59 (names of the connectors), 71 (front view and sizes) and 100 (X31 input, X32 output, push-pull RJ45 or M12), " +
                          "https://nordicautomation.no/Nedlastinger/HW_E84Dxxxx__8400%20protec%20Hardware%20Manual.pdf, 2026-12-30; Mounting Instructions EDK84DPS424 5.1, 02/2015, pages 4 to 19, sent by the owner, 2026-12-30",
@@ -551,7 +553,7 @@ namespace TiaMcpBridge.Viewer
             new DeviceShape
             {
                 // key panel KP32F, 295 x 155 mm, seen from behind, where the sockets are: P2 is left of P1
-                Article = "6AV3 688-3EH47-0AX0", Words = "key panel KP32F", Kind = DeviceKind.Other, Scale = 2.2f, Width = 295 * 2.2f, Height = 155 * 2.2f,
+                Article = "6AV3 688-3EH47-0AX0", Words = "key panel KP32F", Kind = DeviceKind.Other, Closed = true, Scale = 2.2f, Width = 295 * 2.2f, Height = 155 * 2.2f,
                 Source = "Siemens, KP8, KP8F, KP32F Operating Instructions 11/2011, A5E03981918-01, pages 16 and 67 (photos of the back), page 106 (size) (https://assets.new.siemens.com/siemens/assets/api/uuid:421c93a6-602f-43d1-bf33-b5979fb916ad/hmi-keypanel-operating-instructions.pdf); 2026-12-29",
                 Spots = new List<PortSpot>
                 {
@@ -667,6 +669,9 @@ namespace TiaMcpBridge.Viewer
         public readonly List<(string text, Box box)> Continues = new List<(string, Box)>();
         /// <summary>The yellow mark of a closed housing, which has no modules to carry it: "F" when all of them are fail-safe. Null: none.</summary>
         public string FailSafe;
+        public Box FailSafeAt;
+        /// <summary>The place under one housing that opens all its inputs and outputs.</summary>
+        internal const float BarW = 180, BarH = 34;
 
         /// <summary>For the line under the picture.</summary>
         public string Says
@@ -704,7 +709,7 @@ namespace TiaMcpBridge.Viewer
             var layout = new DeviceLayout { Device = device, Shape = shape };
             // on the front of the device: the network ports, then the IO-Link sockets that are not on a module of their own
             bool Network(PortPicture p) => !p.IoLink && !p.IsSocket;
-            var network = device.Ports.Where(Network).Concat(device.Ports.Where(p => !Network(p) && (shape.Closed || p.On == null))).ToList();
+            var network = device.Ports.Where(Network).Concat(device.Ports.Where(p => !Network(p) && !p.IsHousing && (shape.Closed || p.On == null))).ToList();
             var count = network.Count;
             var perRow = Math.Max(1, count > 16 ? Math.Max(8, shape.PortsPerRow) : count > 8 ? Math.Max(6, shape.PortsPerRow) : shape.PortsPerRow);
             var rows = (count + perRow - 1) / perRow;
@@ -750,8 +755,22 @@ namespace TiaMcpBridge.Viewer
             var bodies = layout.Rails.Concat(new[] { layout.Head }).ToList();
             layout.Width = bodies.Max(b => b.Right) + Depth + Margin;
             layout.Height = bodies.Max(b => b.Bottom) + Margin;
+            // the inputs and outputs of one housing: under it, not on it, or they would look like one more socket
+            var under = layout.Head.Bottom + 8;
+            if (device.Ports.Find(p => p.IsHousing) is PortPicture io)
+            {
+                var bar = new Box(Margin, under, Math.Min(BarW, layout.Head.W), BarH);
+                layout.Ports.Add((io, bar));
+                under = bar.Bottom + 8;
+                layout.Height = Math.Max(layout.Height, bar.Bottom + Margin);
+            }
+            if (layout.FailSafe != null)
+            {
+                layout.FailSafeAt = shape.FailSafeAt is Box own ? layout.OnFront(own) : shape.Spots == null ? new Box(layout.Head.X + 12, layout.Head.Y + 34, 60, 18) : new Box(Margin + Math.Min(BarW, layout.Head.W) + 10, layout.Head.Bottom + 8 + (BarH - 18) / 2, 60, 18);
+                under = Math.Max(under, layout.FailSafeAt.Bottom + 8);
+            }
             if (shape.Spots == null) return layout;
-            layout.Title = new Box(Margin, layout.Head.Bottom + 8, layout.Width - 2 * Margin, 22);
+            layout.Title = new Box(Margin, under, layout.Width - 2 * Margin, 22);
             layout.Height = Math.Max(layout.Height, layout.Title.Bottom + Margin);
             return layout;
         }

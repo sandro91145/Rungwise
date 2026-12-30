@@ -36,6 +36,7 @@ namespace TiaMcpBridge.Tia
             var modules = Hardware.ModulesOf(device);
             var ranges = new List<SignalRange>();
             List<string> sockets = null;
+            if (ioLink == PortPictures.HousingKey) ioLink = null;                 // one housing: all of the device
             if (ioLink != null && ioLink.StartsWith(PortPictures.SocketKey, StringComparison.Ordinal))
             {
                 var at = PortPictures.SocketAt(device, ioLink);

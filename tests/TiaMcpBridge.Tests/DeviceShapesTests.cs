@@ -388,6 +388,55 @@ namespace TiaMcpBridge.Tests
         }
 
         [Theory]
+        [InlineData("123011", null)]
+        [InlineData("123012", null)]
+        [InlineData("123759", null)]
+        [InlineData("6AV3 688-3EH47-0AX0", null)]
+        [InlineData("E84DGFCAPNP", "8400 protec")]
+        [InlineData("6ES7 158-3AD10-0XA0", "PN/PN Coupler X1")]
+        [InlineData("55516", null)]
+        [InlineData("54600", null)]
+        public void One_housing_has_no_modules_and_one_place_under_it_for_all_its_addresses(string article, string? type)
+        {
+            // item 49: "Keys/Leds 3 Byte" and "PROFIsafe 32 Bool" stood beside the housing like plugged-in modules
+            var device = new DevicePicture { Name = "Door_1", Article = article, Type = type };
+            foreach (var n in new[] { 1, 2 }) device.Ports.Add(new PortPicture { Key = n.ToString(), Label = "P" + n, Title = "P" + n + " (Port_" + n + " 2xRJ45)", Partner = n == 1 ? "Switch_1, P3" : null });
+            var plain = DeviceLayout.Of(device);
+            foreach (var slot in new[] { 1, 2, 3 }) device.Modules.Add(new ModulePicture { Slot = slot.ToString(), Name = "Data area " + slot, HasIo = true, FailSafe = slot == 2 ? "F" : null });
+            var io = new PortPicture { Key = "Inputs and outputs", Label = "I/O: 3 slots", Title = "all its inputs and outputs", IsModule = true, IsHousing = true, Addresses = 3,
+                                       Channels = new List<ChannelPicture> { new ChannelPicture { Pin = "Slot 1, inputs", Address = "%I10…12" }, new ChannelPicture { Pin = "Slot 2, inputs (F)", Address = "%I20…23" }, new ChannelPicture { Pin = "Slot 3, outputs", Address = "%Q10" } } };
+            device.Ports.Add(io);
+            var layout = DeviceLayout.Of(device);
+            Assert.True(layout.Shape.Closed);
+            Assert.Same(plain.Shape.Spots, layout.Shape.Spots);                                // the place is no port: the drawing stays the same
+            Assert.Equal(article == "54600", layout.Shape.Spots == null);
+            Assert.Empty(layout.Modules);
+            var bar = layout.Ports.Single(p => p.port == io).box;
+            Assert.True(bar.Y > layout.Head.Bottom && bar.Bottom < layout.Height, "under the housing, not on it");
+            Assert.Equal("F part", layout.FailSafe);
+            Assert.False(layout.FailSafeAt.Overlaps(bar));
+            Assert.All(layout.Ports, p => Assert.False(p.box.Overlaps(layout.FailSafeAt)));
+            Assert.True(layout.FailSafeAt.Right < layout.Width && layout.FailSafeAt.Bottom < layout.Height);
+            if (layout.Shape.Spots != null) Assert.True(layout.Title.Y >= bar.Bottom && layout.Title.Y >= layout.FailSafeAt.Bottom);
+            Assert.Same(io, layout.At(bar.X + bar.W / 2, bar.Y + bar.H / 2));
+            Assert.Same(io, layout.Next(layout.Next(device.Ports[0], 0, 1), 0, 1));            // the arrow keys get there, and back
+            Assert.NotSame(io, layout.Next(io, 0, -1));
+            Assert.Equal("All inputs and outputs, Slot 1, inputs %I10…12, Slot 2, inputs (F) %I20…23, Slot 3, outputs %Q10", io.InWords);
+#if NETFRAMEWORK
+            var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+            foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                using (var free = Draw(layout, palette, 1.3f, null))
+                using (var chosen = Draw(layout, palette, 1.3f, io))
+                {
+                    int x = (int)((bar.X + 8) * 1.3f), y = (int)((bar.Y + bar.H / 2) * 1.3f);
+                    Assert.NotEqual(palette.Window.ToArgb(), free.GetPixel(x, y).ToArgb());
+                    Assert.NotEqual(free.GetPixel(x, y).ToArgb(), chosen.GetPixel(x, y).ToArgb());
+                    if (!string.IsNullOrEmpty(folder)) (palette.Dark ? chosen : free).Save(System.IO.Path.Combine(folder, "housing-" + article.Substring(0, 5).Trim() + article.Length + (palette.Dark ? "-dark" : "") + ".png"));
+                }
+#endif
+        }
+
+        [Theory]
         [InlineData("1", "2")]
         [InlineData("2")]
         [InlineData()]

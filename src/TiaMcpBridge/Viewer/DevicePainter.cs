@@ -91,7 +91,7 @@ namespace TiaMcpBridge.Viewer
                         foreach (var (text, box) in layout.Continues) g.DrawString(text, small, beside, Rect(box.X, box.Y, box.W, box.H), left);
                     if (layout.FailSafe != null)
                     {
-                        var at = layout.Shape.FailSafeAt is Box own ? layout.OnFront(own) : new Box(layout.Head.X + 12, layout.Head.Y + 34, 60, 18);
+                        var at = layout.FailSafeAt;
                         var mark = Rect(at.X, at.Y, at.W, at.H);
                         using (var yellow = new SolidBrush(C(0xF2C230))) g.FillRectangle(yellow, mark);
                         using (var black = new SolidBrush(C(0x101214))) g.DrawString(layout.FailSafe, small, black, mark, centre);
@@ -108,6 +108,7 @@ namespace TiaMcpBridge.Viewer
 
                     foreach (var (port, box) in layout.Ports)
                     {
+                        if (port.IsHousing) { Bar(g, port, box, p, port == selected, focused, ink, plate, edge, label, centre); continue; }
                         if (port.IsModule) { Terminals(g, port, box, p, port == selected, focused, ink, edge, label, centre); continue; }
                         if (port.IsSocket)
                         {
@@ -141,6 +142,20 @@ namespace TiaMcpBridge.Viewer
                 g.DrawPolygon(line, wall);
             }
             g.DrawRectangle(line, b.X, b.Y, b.W, b.H);
+        }
+
+        /// <summary>All inputs and outputs of one housing: a button under it with words, no picture of a socket.</summary>
+        static void Bar(Graphics g, PortPicture port, Box box, Palette p, bool selected, bool focused, Color ink, Color plate, Color edge, Font font, StringFormat centre)
+        {
+            using (var path = Theme.RoundedRect(Rect(box.X + 1, box.Y + 1, box.W - 2, box.H - 2), 8))
+            using (var fill = new SolidBrush(selected ? p.Surface : plate))
+            using (var ring = selected ? new Pen(focused ? p.Accent : p.Text, 3) : new Pen(edge, 1.2f))
+            using (var text = new SolidBrush(selected ? p.Text : ink))
+            {
+                g.FillPath(fill, path);
+                g.DrawPath(ring, path);
+                g.DrawString(port.Label, font, text, Rect(box.X + 4, box.Y, box.W - 8, box.H), centre);
+            }
         }
 
         /// <summary>The inputs and outputs of a module whose sockets are not known: a sign for terminals, no picture of them.</summary>
