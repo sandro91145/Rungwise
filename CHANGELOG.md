@@ -4,6 +4,8 @@
 
 **Shorter words in a sequence:** a signal of a robot or device now reads "Robot_1: in position, take part 1" and no longer begins with the comment of its whole interface. A comment that many signals share says nothing about any of them, so their name stands there instead. The full table keeps everything.
 
+**A condition in the drawing of a sequence reads like code:** each signal has a line of its own with AND, OR or NOT in front, the signals exactly below each other, a group in brackets. At most four signals are shown, then "+ 2 more".
+
 **One operand in LAD and FBD:** "Use the other sensor in network 7", "make the time 3 seconds" or "make that contact normally closed" now changes exactly that place and leaves every other character of the block as it is. The bridge refuses an operand that does not exist or has another data type, lists the places when there are several, and says when an output is also written elsewhere.
 
 **Fixed: the chart of a GRAPH block in the app** let all paths of a branch meet at one place. Where some meet earlier than others, the meeting point was wrong and the rest of the sequence stood beside it as a separate piece. Now every line leads where the block leads.

@@ -133,7 +133,7 @@ and titles are compared separately, so a translation alone shows as *texts only*
 
 Up to 60 lines come in the answer. More needs `file`: `.html` is the sequence as a drawing, to read and print, `.csv` is this table for Excel. A file that exists is replaced only with `overwrite=true`.
 
-The drawing (`.html`, one file, nothing from the internet) looks like the GRAPH editor, with the same words as the table:
+The drawing (`.html`, one file, nothing from the internet) looks like the GRAPH editor, with the same words as the table (a condition with one signal in a line, AND, OR or NOT in front, at most four):
 
 - Steps with their first three actions beside them, transitions with their condition. A double line: all paths at the same time.
 - Pages are A4 upright and split only between steps: *continues on page 2*, *from page 1*. A jump names its step and the page; on the screen it is a link.

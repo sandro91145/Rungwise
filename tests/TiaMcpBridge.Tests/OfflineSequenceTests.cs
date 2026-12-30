@@ -177,6 +177,27 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(whole != brief, cut);
         }
 
+        // [ ] is a group in brackets, | the next line
+        [Theory]
+        [InlineData("\"a\"", "\"a\"")]
+        [InlineData("NOT \"a\"", "NOT \"a\"")]
+        [InlineData("\"a\" AND NOT \"b\" AND \"c\" AND \"d\"", "\"a\" | AND NOT \"b\" | AND \"c\" | AND \"d\"")]
+        [InlineData("\"a\" AND NOT \"b\" AND \"c\" AND \"d\" AND \"e\" AND \"f\"", "\"a\" | AND NOT \"b\" | AND \"c\" | AND \"d\" | + 2 more")]
+        [InlineData("\"a\" OR \"b\"", "\"a\" | OR \"b\"")]
+        [InlineData("\"a\" AND \"b\" OR \"c\"", "[\"a\" | AND \"b\"] | OR \"c\"")]                                     // AND binds before OR: seen, not to be known
+        [InlineData("\"a\" AND (\"b\" OR NOT \"c\")", "\"a\" | AND [\"b\" | OR NOT \"c\"]")]
+        [InlineData("NOT (\"a\" OR \"b\") AND \"c\"", "NOT [\"a\" | OR \"b\"] | AND \"c\"")]
+        [InlineData("(NOT \"a\" OR \"b\") AND \"c\"", "[NOT \"a\" | OR \"b\"] | AND \"c\"")]
+        [InlineData("\"a\" AND (\"b\" OR \"c\" OR \"d\" OR \"e\")", "\"a\" | AND one of 4 conditions")]
+        [InlineData("\"a\" OR \"b\" OR \"c\" OR \"d\" OR \"e\"", "one of 5 conditions")]
+        [InlineData("“x AND (y” >= 5 AND \"b\"", "“x AND (y” >= 5 | AND \"b\"")]
+        public void In_the_drawing_each_signal_of_a_condition_has_its_own_line(string whole, string lines)
+        {
+            string Said(IEnumerable<Viewer.ConditionPart> parts) => string.Join(" | ", parts.Select(p => p.Op + (p.Op.Length > 0 ? " " : "") + (p.Group == null ? p.Text : "[" + Said(p.Group) + "]")));
+            Assert.Equal(lines, Said(OfflineWhyOff.InLines(whole, out var cut)));
+            Assert.Equal(lines.Contains("more") || lines.Contains(" of "), cut);
+        }
+
         [Fact]
         public void The_short_table_has_three_columns_and_names_the_next_step_only_when_it_is_not_the_next_line()
         {

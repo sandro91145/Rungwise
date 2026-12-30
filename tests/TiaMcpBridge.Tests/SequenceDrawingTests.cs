@@ -38,7 +38,7 @@ namespace TiaMcpBridge.Tests
         {
             var w = new SequenceWords();
             foreach (var s in q.Steps) w.Does["S" + s.Number] = new List<string> { "Motor " + s.Number, string.Concat(Enumerable.Repeat("a long comment ", long_)) }.Where(t => t.Length > 0).ToList();
-            foreach (var t in q.Transitions) w.When["T" + t.Number] = ("Sensor " + t.Number + string.Concat(Enumerable.Repeat(" AND another one", long_)), false);
+            foreach (var t in q.Transitions) w.When["T" + t.Number] = (ConditionPart.One("Sensor " + t.Number + string.Concat(Enumerable.Repeat(" AND another one", long_))), false);
             return w;
         }
 
@@ -202,7 +202,7 @@ namespace TiaMcpBridge.Tests
             q.Steps.Add(new GraphStep { Number = 7 });
             q.Transitions.Add(new GraphTransition { Number = 9 });
             var w = Words(q);
-            w.When["T1"] = ("never true: a fixed FALSE", true);
+            w.When["T1"] = (ConditionPart.One("never true: a fixed FALSE"), true);
             var pages = Check(q, Draw(q, w));
             var text = string.Join("\n", pages.Select(Texts));
             Assert.Contains("never true: a fixed FALSE", text);
@@ -287,13 +287,43 @@ namespace TiaMcpBridge.Tests
                 }
             var q = Sequence("S1>T1 T1>S1!");
             var w = Words(q);
-            w.When["T1"] = ("a < b & \"c\" > \u0001 ä", false);
+            w.When["T1"] = (ConditionPart.One("a < b & \"c\" > \u0001 ä"), false);
             q.Steps[0].Name = "<Größe>";
             var html = SequenceDrawing.Html("T & <x>", SequenceDrawing.Draw(q, w, "T & <x>", "", "", "", 1));
             Assert.Contains("a &lt; b &amp; \"c\" &gt;   ä", html.Replace("&gt; ä", "&gt;   ä"));
             Assert.Contains("&lt;Größe&gt;", html);
             Assert.DoesNotContain("<x>", html);
             Assert.DoesNotContain("http", html.Replace("http://www.w3.org/2000/svg", ""));
+        }
+
+        [Fact]
+        public void The_signals_of_a_condition_stand_below_each_other_with_the_operators_in_front()
+        {
+            ConditionPart P(string op, string text) => new ConditionPart { Op = op, Text = text };
+            List<(string x, string y, string css, string text)> Of(string links, string branches, params ConditionPart[] parts)
+            {
+                var q = Sequence(links, branches);
+                var w = Words(q);
+                w.When["T1"] = (parts.ToList(), false);
+                var svg = Draw(q, w)[0];
+                svg = svg.Substring(svg.IndexOf("id=\"T1\"", StringComparison.Ordinal));
+                return System.Text.RegularExpressions.Regex.Matches(svg, "<text x=\"([^\"]*)\" y=\"([^\"]*)\"[^>]* class=\"([oc])\">([^<]*)").Cast<System.Text.RegularExpressions.Match>()
+                    .Select(m => (m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value, m.Groups[4].Value)).ToList();
+            }
+            var wide = Of("S1>T1 T1>S1!", "", P("", "Part there"), P("AND NOT", "Robot in area " + string.Concat(Enumerable.Repeat("of the long name ", 8))), new ConditionPart { Op = "AND", Group = new List<ConditionPart> { P("", "a"), P("OR", "b") } }, new ConditionPart { Text = "+ 2 more", More = true });
+            var there = wide.Single(t => t.text == "Part there");
+            var robot = wide.Single(t => t.text.StartsWith("Robot in area"));
+            Assert.Equal(there.x, robot.x);
+            Assert.Equal(there.x, wide[wide.IndexOf(robot) + 1].x);                                          // a long one goes on below its own beginning
+            Assert.Equal(robot.y, wide.Single(t => t.text == "AND NOT").y);
+            Assert.Equal(wide.Single(t => t.text == "a").x, wide.Single(t => t.text == "b)").x);              // the bracket closes behind the last one
+            Assert.Equal(wide.Single(t => t.text == "a").y, wide.Single(t => t.text == "(").y);
+            Assert.Equal(wide.Single(t => t.text == "AND NOT").x, wide.Single(t => t.text == "+ 2 more").x);
+            // three paths side by side: a word that would be broken puts the operators on lines of their own
+            var narrow = Of("S1>B1 B1>T1 B1>T2 B1>T3 T1>S2 T2>S3 T3>S4 S2>T4 S3>T5 S4>T6 T4>S1! T5>S1! T6>S1!", "B1:AltBegin", P("", "Here"), P("AND NOT", "Temperaturmessung"));
+            Assert.Equal(new[] { "Here", "AND NOT", "Temperaturmessung" }, narrow.Take(3).Select(t => t.text));
+            Assert.NotEqual(narrow[1].y, narrow[2].y);
+            Assert.Equal(narrow[0].x, narrow[2].x);
         }
 
         [Fact]

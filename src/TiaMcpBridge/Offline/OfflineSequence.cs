@@ -25,6 +25,8 @@ namespace TiaMcpBridge.Offline
             public int Steps, Transitions;
             /// <summary>What the short table leaves out: counted, so that its last line can say it.</summary>
             public int Supervised, Interlocked, Commented, CutConditions, CutActions;
+            /// <summary>The transitions whose condition the drawing shortens: it shows one signal more than the table.</summary>
+            public readonly HashSet<string> CutDrawn = new HashSet<string>(StringComparer.Ordinal);
             public List<SheetRow> Rows = new List<SheetRow>();
             /// <summary>For the drawing (item 64): the sequence itself, and the words of the short table beside each step and transition.</summary>
             public Viewer.GraphSequence Sequence;
@@ -309,10 +311,13 @@ namespace TiaMcpBridge.Offline
                 var text = needs == null ? "no condition is programmed" : needs == "TRUE" ? "at once" : needs == "FALSE" ? "never true: a fixed FALSE" : needs == "(open)" ? "never true: its input is open" : null;
                 if (text == null)
                 {
-                    text = Shorten(words.Brief.Say(needs, operands), out var cut);
+                    var whole = words.Brief.Say(needs, operands);
+                    text = Shorten(whole, out var cut);
                     if (cut) sheet.CutConditions++;
+                    sheet.Words.When[transition] = (InLines(whole, out var cutDrawn), false);
+                    if (cutDrawn) sheet.CutDrawn.Add(transition);
                 }
-                sheet.Words.When[transition] = (text, needs == "FALSE" || needs == "(open)");
+                else sheet.Words.When[transition] = (Viewer.ConditionPart.One(text), needs == "FALSE" || needs == "(open)");
                 var with = sources[transition].Where(s => s != step).ToList();
                 if (with.Count > 0) text += "; and " + string.Join(", ", with) + " active too (parallel paths end)";
                 var to = targets[transition];
@@ -430,25 +435,55 @@ namespace TiaMcpBridge.Offline
         /// </summary>
         internal static string Shorten(string text, out bool cut)
         {
+            var said = Shorten(text, Shown, out cut, out var left);
+            return said + (left == 0 ? "" : ", + " + left + " more");
+        }
+
+        const int Drawn = 4;
+
+        /// <summary>For the drawing (item 66): the same rule with at most four signals, taken apart into one part for each. AND binds before OR, so an AND between ORs is a group of its own.</summary>
+        internal static List<Viewer.ConditionPart> InLines(string text, out bool cut)
+        {
+            List<Viewer.ConditionPart> Parts(string whole)
+            {
+                var (op, terms) = Split(whole);
+                return (terms ?? new List<string> { whole }).Select((term, i) =>
+                {
+                    var not = term.StartsWith("NOT ", StringComparison.Ordinal);
+                    var inner = Bare(not ? term.Substring(4) : term);
+                    var part = new Viewer.ConditionPart { Op = (i == 0 ? "" : op) + (not ? (i == 0 ? "NOT" : " NOT") : "") };
+                    if (Split(inner).op != null || inner.StartsWith("NOT ", StringComparison.Ordinal)) part.Group = Parts(inner); else part.Text = inner;
+                    return part;
+                }).ToList();
+            }
+            var parts = Parts(Shorten(text, Drawn, out cut, out var left));
+            if (left > 0) parts.Add(new Viewer.ConditionPart { Text = "+ " + left + " more", More = true });
+            return parts;
+        }
+
+        static string Shorten(string text, int most, out bool cut, out int left)
+        {
             cut = false;
+            left = 0;
             var all = Signals(text);
-            if (all <= Shown) return text;
+            if (all <= most) return text;
             var (op, terms) = Split(text);
             if (op == null) { var group = Group(text); cut = group != text; return group; }
             cut = true;
             if (op != "AND") return Counted(op, terms);
             var said = new List<string>();
-            int used = 0, left = all;
+            var used = 0;
+            left = all;
             foreach (var term in terms)
             {
-                if (used >= Shown) break;
+                if (used >= most) break;
                 var n = Signals(term);
-                var whole = used + n <= Shown;
+                var whole = used + n <= most;
                 said.Add(whole ? term : Group(term));
                 used += whole ? n : 1;
                 left -= n;
             }
-            return string.Join(" AND ", said) + (left == 0 ? "" : ", + " + left + " more");
+            return string.Join(" AND ", said);
         }
 
         /// <summary>"NOT (a OR b OR c OR d)" as "NOT (one of 4 conditions)".</summary>
@@ -597,12 +632,12 @@ namespace TiaMcpBridge.Offline
         static bool Guards(Viewer.Network n, string coil) => Needs(n, coil).text is string needs && needs != "TRUE" && needs != "(open)";
 
         /// <summary>The last line of a short table: what is not in it, and how to get it.</summary>
-        static string LeftOut(Sheet s)
+        static string LeftOut(Sheet s, int? cutConditions = null)
         {
             string Count(int n, string one, string many) => n == 0 ? null : n + " " + (n == 1 ? one : many);
             var parts = new[]
             {
-                Count(s.CutConditions, "condition is shortened", "conditions are shortened"), Count(s.CutActions, "step does more than is shown", "steps do more than is shown"),
+                Count(cutConditions ?? s.CutConditions, "condition is shortened", "conditions are shortened"), Count(s.CutActions, "step does more than is shown", "steps do more than is shown"),
                 Count(s.Supervised, "step has a supervision", "steps have a supervision"), Count(s.Interlocked, "step has an interlock", "steps have an interlock"), Count(s.Commented, "step has a comment", "steps have a comment"),
                 Count(s.Before.Count + s.After.Count, "permanent instruction", "permanent instructions"), Count(s.Outside.Count, "line on what switches it from outside", "lines on what switches it from outside"), "the step times",
             };
@@ -646,7 +681,7 @@ namespace TiaMcpBridge.Offline
             {
                 var s = sheets[i];
                 pages.AddRange(Viewer.SequenceDrawing.Draw(s.Sequence, s.Words, s.Block + (string.IsNullOrWhiteSpace(s.Title) ? "" : ": " + s.Title), s.Steps + " steps, as exported in " + export + ", not live. A text in “ ” is the comment of a tag.",
-                                                           LeftOut(s), (sheets.Count == 1 ? "" : "q" + (i + 1) + "-"), pages.Count + 1));
+                                                           LeftOut(s, s.CutDrawn.Count), (sheets.Count == 1 ? "" : "q" + (i + 1) + "-"), pages.Count + 1));
             }
             return Viewer.SequenceDrawing.Html(sheets.Count == 1 ? sheets[0].Block : sheets.Count + " sequences", pages);
         }
