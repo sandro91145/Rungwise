@@ -53,7 +53,7 @@ static class KindsAnyProbe
             var clock = Stopwatch.StartNew();
             var devices = ((IEnumerable)project.Devices).Cast<object>().ToList();
             foreach (var g in ((IEnumerable)project.DeviceGroups).Cast<object>()) devices.AddRange(InGroup(g));
-            devices.AddRange(InGroup(project.UngroupedDevicesGroup));
+            devices.AddRange(((IEnumerable)project.UngroupedDevicesGroup.Devices).Cast<object>());   // a system group: it has no groups below it
             var items = devices.SelectMany(d => (IEnumerable<object>)Below(((dynamic)d).DeviceItems)).ToList();
             var listing = clock.ElapsedMilliseconds;
             clock.Restart();
