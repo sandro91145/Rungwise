@@ -968,6 +968,14 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Done when:* The five most used I/O modules of the projects are drawn and compared with their manual, socket by socket with address and tag as in TIA Portal; unknown ones say so; tests for the address of each socket; the owner has looked at one station.
   - *Not in it:* Online values, wiring plans, changing anything.
 
+- [ ] **42. A short message after a wrong password** `app` (reviewer, 2026-12-30, seen in the owner's screenshot): after a refused log on the window shows ten red lines from TIA Portal ("Error when calling method 'Retrieve' of type ...", the path twice, two full stops at the end).
+  - *What it gives:* You see at once that the user name or the password was wrong, and just type it again.
+  - *Today:* `ProjectLogon` puts TIA Portal's whole error text behind "TIA Portal did not accept the log on:".
+  - *What to build:* When the error is about the log on: "The user name or password is wrong, or this user is switched off. Try again." The whole text goes to the log (never the user name's password, of course) and behind a small *Details*. Every other error keeps its text, only without the method line and the repeated path.
+  - *What can go wrong:* TIA Portal's texts come in its own language, so do not decide by English words alone; an error that is not about the password must not be called one. In doubt show TIA Portal's text.
+  - *Done when:* Tests with the real text of V20 and V21 and with another error; the window looked at, light and dark.
+  - *Not in it:* Changing how the log on works.
+
 ## Openness allow-list log
 
 Every whitelist entry the session adds, refreshes or removes in the VM: date (UTC from 2026-12-21 15:15; the lines before are
@@ -1286,6 +1294,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 - **A protected project from an archive** (item 21, about 5 minutes, when convenient): ask Claude to open an archive of a protected `_Test` project into a new folder. In the Log on window give a wrong password first, then the right one.
   Expected: the project opens, there is one project folder in the target, and opening its `.ap` file later works as for any protected project.
   *The owner's try (2026-12-29, rc.3, V20):* the wrong password was refused and the archive unpacked, but then the bridge failed with "The argument 'path' cannot be a relative path" (bug 169). Claude opened the unpacked `.ap20` in a second call, the owner logged on, and it opened.
+  *The owner's second try (2026-12-30 01:58 UTC, build 155a58d, V20):* a wrong password first: the *Log on* window came back by itself with the full path; then the right one, and the project opened in the same call. **Bug 169 is confirmed fixed in the real TIA Portal.** What was still not nice is item 42.
   Fixed in 1c12d5a, with the simulated TIA Portal as strict as V20. **For the session:** run `After_a_wrong_password_the_unpacked_project_is_opened_and_not_unpacked_again` on .NET Framework (only there it failed). **Left for the owner, when convenient:** the same once more with a build that has the fix; the Log on window should come again by itself.
 
 ## Done
