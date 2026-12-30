@@ -1034,6 +1034,10 @@ They were written from the desk: where the project or TIA Portal shows something
     bit sends a person to the wrong cable); fail-safe modules with two channels per input; addresses that do not start at bit 0; long stations must stay readable.
   - *Done when:* The five most used I/O modules of the projects are drawn and compared with their manual, socket by socket with address and tag as in TIA Portal; unknown ones say so; tests for the address of each socket; the owner has looked at one station.
   - *Not in it:* Online values, wiring plans, changing anything.
+  - *Progress 2026-12-30:* Five most used types, by count: Festo 16DI-D 124, Murrelektronik 55516 24, 55519 20, ET 200SP 6ES7 131-6BF00-0CA0 16, Murrelektronik 55562 16. **16DI-D is done** (deb47e8): it is CPX-M-16DE-D (module code 16 in Festo's manual P.BE-CPX-EA-EN 1105h, page A-6; ident number 16 in the GSD file),
+    and both connection blocks it can have carry the same eight M12 (catalogue 2019/04, pages 168 and 170). Drawn, pressable, each pin with address, tag, comment and the way to its uses. Tried in the app on a `_Test` copy on V20, read only: 40 sockets of two stations pressed, all 80 pins as in the tag table, 44 with a tag.
+    Of those tag names 39 carry the same pin number as the manual; in the other 5 two sensors share a socket and the name gives the sensor's own pin 4, which is no contradiction (that a splitter is used there is an assumption). Files unchanged.
+    *Left:* the other four types; a general front with its channels for modules whose sockets are not known (today only the line under the drawing counts them). *Not known from the project:* the connection block of the Festo modules F8DE-P and 8DO-H, see *Needs the owner*.
 
 - [x] **42. A short message after a wrong password** (done 2026-12-30, 25844b1) `app` (reviewer, 2026-12-30, seen in the owner's screenshot): after a refused log on the window shows ten red lines from TIA Portal ("Error when calling method 'Retrieve' of type ...", the path twice, two full stops at the end).
   - *What it gives:* You see at once that the user name or the password was wrong, and just type it again.
@@ -1303,6 +1307,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-30 05:16 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 25844b1 (v0.15.0-rc.3-126-g25844b1)
 - 2026-12-30 05:21 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit e5767e2 (v0.15.0-rc.3-127-ge5767e2)
 - 2026-12-30 05:22 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit d62e7ad (v0.15.0-rc.3-128-gd62e7ad)
+- 2026-12-30 05:36 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit deb47e8 (v0.15.0-rc.3-131-gdeb47e8)
 
 ## Questions for the reviewer
 
@@ -1343,6 +1348,9 @@ before each item, act on the answers and delete answered questions once done. Cl
   the project already has, moving one between two F-CPUs, a device that itself has fail-safe modules, and `tia_set_io_system` itself (built and tried since, see item 26, step 3).
 
 ## Needs the owner
+
+- **Which connection block do these two Festo CPX modules have in the plant? (item 41, 2 minutes, one answer for each type)** The project does not name it, so their sockets are not drawn: **CPX-F8DE-P** (2597424, fail-safe inputs: four M12, or clamps?) and **8DO-H** (CPX-8DA-H, outputs: four M12, or another block?). A photo of the front or the number on the block is enough.
+- **Look at the input modules in *Ports* (item 41):** a CPX terminal with *16DI-D* now shows the eight sockets; press one. Is a socket where it is in the plant, and is pin 4 / pin 2 with its tag what you want to read there? It is in the next review build.
 
 - [x] **May Claude put a standard device into the IO system of a fail-safe PLC, and take it out?** **Yes, with review (the owner, 2026-12-30 03:38 UTC: "Allow with review"). Built in 984f846.** Build it in item 26, step 3, with exactly these limits: only a device without any fail-safe module; **always** as a change to review, also when *Review first* is off; all fail-safe values and
   F-addresses of the PLC and its stations read before and after, the device put back if one differs or cannot be read; the answer tells the user to check the collective F-signature in TIA Portal after compiling. Moving a device between two PLCs: both are checked. Fail-safe devices stay refused. Tests for each limit, then a try on the `_Test` copy, not saved. *The question was:* (2026-12-30, item 26, step 3; a decision). The test you allowed is done: 0 differences in 3,424 safety values and addresses after compiling, with the device in, out and deleted (details under *Questions for the reviewer*). If yes, as for a standard module: only a device without
