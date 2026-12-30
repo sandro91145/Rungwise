@@ -66,6 +66,28 @@ static partial class NamesProbe
                 Back("ET 1: back to the first CPU, no values written", own, () => { Connector(2).DisconnectFromIoSystem(); Node(2).DisconnectFromSubnet(); Node(2).ConnectToSubnet(net); Connector(2).ConnectToIoSystem(system); });
                 Back("ET 1: old values written back", own, () => { Node(2).SetAttribute("Address", "192.168.0.50"); Connector(2).SetAttribute("PnDeviceNumber", 77); Start(made[2], "DI", 100); Start(made[2], "DQ", 200); });
                 UndoProbe.Compile(made[0], "CPU, as before the move");
+
+                // two controllers in one subnet, both IO systems with the same name (the reviewer, bug 176): is one IO system, reached in two ways, "the same"?
+                Add("OrderNumber:6ES7 513-1AL02-0AB0/V2.9", "ZZ_Cpu_3");
+                dynamic system3 = null;
+                Do("third CPU into the first subnet, IO system with the first one's name", () => { Node(4).SetAttribute("Address", "192.168.0.200"); Node(4).ConnectToSubnet(net); system3 = First(Interfaces(made[4]), "IoControllers").CreateIoSystem("ZZ_Io"); });
+                if (system3 != null)
+                {
+                    Do("ET 2: to the third CPU", () => { Connector(3).DisconnectFromIoSystem(); Connector(3).ConnectToIoSystem(system3); });
+                    object Through(int cpu) => First(Interfaces(made[cpu]), "IoControllers").IoSystem;
+                    var ways = new (string way, string of, object system)[]
+                    {
+                        ("created", "1", system), ("CPU 1", "1", Through(0)), ("ET 1", "1", Connector(2).ConnectedToIoSystem),
+                        ("created", "3", system3), ("CPU 3", "3", Through(4)), ("ET 2", "3", Connector(3).ConnectedToIoSystem),
+                    };
+                    foreach (var w in ways) Console.WriteLine("    IO system " + w.of + " through " + w.way + ": name '" + ((dynamic)w.system).Name + "', number " + Get(w.system, "Number"));
+                    for (var a = 0; a < ways.Length; a++)
+                        for (var b = a + 1; b < ways.Length; b++)
+                        {
+                            bool equal = ways[a].system.Equals(ways[b].system), hash = ways[a].system.GetHashCode() == ways[b].system.GetHashCode();
+                            Console.WriteLine("    " + ways[a].of + "/" + ways[a].way + " and " + ways[b].of + "/" + ways[b].way + ": Equals " + equal + ", same hash code " + hash + (equal == (ways[a].of == ways[b].of) ? "" : "   WRONG"));
+                        }
+                }
             }
             finally
             {
