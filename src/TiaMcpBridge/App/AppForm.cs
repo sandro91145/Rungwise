@@ -1334,7 +1334,8 @@ namespace TiaMcpBridge.App
                 SetContent(page, new PortsView(project.Name, stations.Select(x => x.name).ToList(), (index, done, failed) =>
                     worker.Run(s => PortPictures.Read(stations[index].device), done, e => failed("This device could not be read: " + Offline.PlainWords.Said(e)), PortsView.Doing),
                     () => OpenPorts(again: true), Switches.ReadOnly ? (Action<string, string, string, string>)null : ProposePort,
-                    id => PreviewPending(pendingItems.FirstOrDefault(i => i.Id == id)), (index, ioLink, from) => ListSignals(project.Path, stations[index].name, stations[index].device, index, ioLink, from)));
+                    id => PreviewPending(pendingItems.FirstOrDefault(i => i.Id == id)), (index, ioLink, from) => ListSignals(project.Path, stations[index].name, stations[index].device, index, ioLink, from),
+                    (index, done, failed) => worker.Run(s => PortSignals.OfSockets(s, stations[index].device), done, e => failed("The tags could not be read: " + Offline.PlainWords.Said(e)), "reading the tags of " + stations[index].name)));
                 ShowWaitingPorts();
             }, e => { if (!page.IsDisposed) ShowMessage(page, "Could not read the devices: " + Offline.PlainWords.Said(e)); }, PortsView.Doing);
         }

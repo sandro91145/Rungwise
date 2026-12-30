@@ -27,6 +27,7 @@ namespace TiaMcpBridge.App
         readonly Panel side;
         readonly Action<string, string, string, string> propose;
         readonly Action<int, string, string> signals;
+        readonly Action<int, Action<Dictionary<string, List<ChannelTag>>>, Action<string>> tags;
         List<PortWaiting> waiting = new List<PortWaiting>();
         int current = -1, failed, readingAt = -1;
         bool outdated, reading, stopped, filling, closed;
@@ -40,8 +41,10 @@ namespace TiaMcpBridge.App
         internal string Shape => shape.Text;
         internal bool CardOpen => side.Visible;
 
-        public PortsView(string project, List<string> names, Action<int, Action<DevicePicture>, Action<string>> read, Action again, Action<string, string, string, string> propose = null, Action<string> review = null, Action<int, string, string> signals = null)
+        public PortsView(string project, List<string> names, Action<int, Action<DevicePicture>, Action<string>> read, Action again, Action<string, string, string, string> propose = null, Action<string> review = null, Action<int, string, string> signals = null,
+                         Action<int, Action<Dictionary<string, List<ChannelTag>>>, Action<string>> tags = null)
         {
+            this.tags = tags;
             this.signals = signals;
             this.propose = propose;
             this.names = names;
@@ -210,12 +213,40 @@ namespace TiaMcpBridge.App
         {
             Canvas.Selected = port;
             if (closed) return;
+            if (port.IsSocket) ReadTags(current);
             var (text, canList) = SignalsOf(port);
             Card.Show(names[current], port, propose != null, Choices(PortCard.ConnectedTo).Count > 0 || port.PartnerCanChange && port.Partner == null, Partner(port) >= 0,
-                      waiting.Where(w => w.Station == names[current] && w.Port == port.Address).ToList(), text, canList);
+                      waiting.Where(w => w.Station == names[current] && w.Port == port.Address).ToList(), text, canList, c => TagOf(pictures[current], c));
             side.Visible = true;
             side.AutoScrollPosition = Point.Empty;
             PlaceCard();
+        }
+
+        readonly HashSet<DevicePicture> tagsAsked = new HashSet<DevicePicture>();
+
+        /// <summary>The tags of all sockets of a device at once, when the first of them is pressed.</summary>
+        void ReadTags(int index)
+        {
+            var picture = pictures[index];
+            if (tags == null || picture.Tags != null || !tagsAsked.Add(picture)) return;
+            void There()
+            {
+                if (IsDisposed || current != index || pictures[index] != picture) return;
+                if (CardOpen && Canvas.Selected?.IsSocket == true) Show(Canvas.Selected);
+            }
+            tags(index, found => { picture.Tags = found; There(); }, problem => { picture.TagsProblem = problem; There(); });
+        }
+
+        /// <summary>What the card says under a channel.</summary>
+        static string TagOf(DevicePicture picture, ChannelPicture channel)
+        {
+            if (channel.Address == null) return "The addresses of this module are not as its manual says.";
+            if (picture.TagsProblem != null) return picture.TagsProblem;
+            if (picture.Tags == null) return "Reading its tag...";
+            if (!picture.Tags.TryGetValue(channel.Address, out var on)) return "TIA Portal names no PLC for this address.";
+            if (on.Count == 0) return "No tag";
+            string One(ChannelTag t) => t.Name + (t.Address == channel.Address ? "" : " (" + t.Address + ")") + (string.IsNullOrWhiteSpace(t.Comment) ? "" : ": " + t.Comment.Trim());
+            return string.Join("\n", on.Take(3).Select(One)) + (on.Count > 3 ? "\nand " + (on.Count - 3) + " more" : "");
         }
 
         void PlaceCard()
@@ -315,6 +346,7 @@ namespace TiaMcpBridge.App
         {
             string Button(int? ranges) => "Tags and addresses" + (ranges == null ? "" : " (" + ranges + (ranges == 1 ? " range)" : " ranges)"));
             if (signals == null) return (null, false);
+            if (port.IsSocket) return port.Addresses == 0 ? (null, false) : ("Tags and where they are used", true);
             if (port.IoLink) return port.Addresses == 0 ? ("No addresses of its own, so no tags.", false) : (Button(port.Addresses), true);
             if (port.Partner == null) return ("Tags: not known here, because the topology of the project names no partner.", false);
             var at = Partner(port);
@@ -329,7 +361,7 @@ namespace TiaMcpBridge.App
         {
             var port = Canvas.Selected;
             if (port == null) return;
-            if (port.IoLink) signals(current, port.Key, names[current] + ", " + port.Label);
+            if (port.IoLink || port.IsSocket) signals(current, port.Key, names[current] + ", " + (port.IsSocket ? "slot " + port.On.Slot + ", " : "") + port.Label);
             else signals(Partner(port), null, names[current] + ", " + port.Label);
         }
 

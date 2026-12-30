@@ -18,6 +18,10 @@ namespace TiaMcpBridge.Viewer
         public int Addresses;
         /// <summary>What the drawing leaves out, in words; null when nothing.</summary>
         public string Note;
+        /// <summary>By address ("%I100.3") the tags on the channels of its sockets (item 41); null until they were read.</summary>
+        public Dictionary<string, List<ChannelTag>> Tags;
+        /// <summary>Why they could not be read; null when they could, or nobody asked yet.</summary>
+        public string TagsProblem;
     }
 
     internal sealed class ModulePicture
@@ -25,6 +29,10 @@ namespace TiaMcpBridge.Viewer
         public string Slot, Name, Article;
         /// <summary>The words of the yellow mark: "F" (fail-safe), "F part" (only some of its addresses), "F ?" (could not be read). Null: standard, no mark.</summary>
         public string FailSafe;
+        /// <summary>What its front looks like, with its sockets; null: not known.</summary>
+        public ModuleFront Front;
+        /// <summary>It has inputs or outputs.</summary>
+        public bool HasIo;
     }
 
     internal sealed class PortPicture
@@ -37,7 +45,10 @@ namespace TiaMcpBridge.Viewer
         public bool Off, Check;
         /// <summary>Only for an IO-Link port (item 40): the master it is on, and what it is set to. It has no partner.</summary>
         public string Master, SetTo;
-        /// <summary>Only for an IO-Link port: the module its socket is on; null when that is the device itself.</summary>
+        /// <summary>Only for a socket of an I/O module (item 41): its signals. It is no port: nothing to switch and no partner.</summary>
+        public List<ChannelPicture> Channels;
+        public bool IsSocket => Channels != null;
+        /// <summary>Only for an IO-Link port or a socket: the module it is on; null when that is the device itself.</summary>
         public ModulePicture On;
         /// <summary>Only for an IO-Link port: how many ranges of inputs and outputs it has.</summary>
         public int Addresses;
@@ -54,7 +65,7 @@ namespace TiaMcpBridge.Viewer
         public bool PartnerCanChange;
 
         /// <summary>For a screen reader and the tip: everything the picture says, in words.</summary>
-        public string InWords => IoLink ? "Port " + Label + ", set to " + SetTo : "Port " + Label + (Partner == null ? ", free" : ", connected to " + Partner) + (Off ? ", off" : "") + (Check ? ", worth a look" : "");
+        public string InWords => IsSocket ? "Socket " + Label + " of slot " + On?.Slot + ", " + string.Join(", ", Channels.Select(c => "pin " + c.Pin + " " + (c.Address ?? "address not known"))) : IoLink ? "Port " + Label + ", set to " + SetTo : "Port " + Label + (Partner == null ? ", free" : ", connected to " + Partner) + (Off ? ", off" : "") + (Check ? ", worth a look" : "");
     }
 
     internal sealed class PortChoice
@@ -96,7 +107,7 @@ namespace TiaMcpBridge.Viewer
         public string Says => Spots == null ? (Closed ? "General shape of a field block, one housing: on the real device the sockets are in other places." : "General shape: on the real device the ports may be in other places.") : "Drawn after the manual of " + Words + ", " + (With ?? Article) + ".";
 
         bool Fits(DevicePicture d) => d.Article != null && d.Article.StartsWith(Article, StringComparison.OrdinalIgnoreCase) &&
-            (With == null || d.Modules.Any(m => Is(m, With))) && (Spots == null || SpotsFit(d.Ports.Where(p => !p.IoLink || p.On == null).ToList()));
+            (With == null || d.Modules.Any(m => Is(m, With))) && (Spots == null || SpotsFit(d.Ports.Where(p => p.On == null).ToList()));
 
         /// <summary>Every port has one place, and no name is missing: a combo port has two places, for its RJ45 socket and its SFP slot, and the project uses one of them.</summary>
         bool SpotsFit(List<PortPicture> ports) =>
@@ -414,7 +425,26 @@ namespace TiaMcpBridge.Viewer
         public string FailSafe;
 
         /// <summary>For the line under the picture.</summary>
-        public string Says => Shape.Says + (Ports.Any(p => p.port.On != null && !Shape.Closed) ? " The IO-Link sockets are on their module; their places on it are not known." : "");
+        public string Says
+        {
+            get
+            {
+                var blank = Shape.Closed ? 0 : Modules.Count(m => m.module.HasIo && m.module.Front == null && !Device.Ports.Any(p => p.On == m.module));
+                return Shape.Says + (Ports.Any(p => p.port.IoLink && p.port.On != null && !Shape.Closed) ? " The IO-Link sockets are on their module; their places on it are not known." : "") +
+                       (blank == 0 ? "" : blank == 1 ? " The sockets of 1 I/O module are not known here." : " The sockets of " + blank + " I/O modules are not known here.");
+            }
+        }
+
+        /// <summary>From millimetres on the front of a module to units in the picture.</summary>
+        public static Box OnFront(ModuleFront front, Box module, Box mm)
+        {
+            var scale = module.H / front.Height;
+            return new Box(module.X + mm.X * scale, module.Y + mm.Y * scale, mm.W * scale, mm.H * scale);
+        }
+
+        /// <summary>Whether a module of this height shows its real front: smaller than this its sockets could not be told apart, and they stand in rows as on a general module.</summary>
+        public static bool ShowsFront(ModulePicture module, float height) => module.Front != null && height >= module.Front.Height * FrontScale;
+        const float FrontScale = 3.19f;
         public float Width, Height;
         /// <summary>The device's name: on the general shapes in the head, under a drawn article, whose front has no room for it.</summary>
         public Box Title;
@@ -427,7 +457,8 @@ namespace TiaMcpBridge.Viewer
             var shape = DeviceShape.For(device);
             var layout = new DeviceLayout { Device = device, Shape = shape };
             // on the front of the device: the network ports, then the IO-Link sockets that are not on a module of their own
-            var network = device.Ports.Where(p => !p.IoLink).Concat(device.Ports.Where(p => p.IoLink && (shape.Closed || p.On == null))).ToList();
+            bool Network(PortPicture p) => !p.IoLink && !p.IsSocket;
+            var network = device.Ports.Where(Network).Concat(device.Ports.Where(p => !Network(p) && (shape.Closed || p.On == null))).ToList();
             var count = network.Count;
             var perRow = Math.Max(1, count > 16 ? Math.Max(8, shape.PortsPerRow) : count > 8 ? Math.Max(6, shape.PortsPerRow) : shape.PortsPerRow);
             var rows = (count + perRow - 1) / perRow;
@@ -461,11 +492,12 @@ namespace TiaMcpBridge.Viewer
                 layout.FailSafe = device.Modules.Any(m => m.FailSafe == "F ?") ? "F ?" : device.Modules.All(m => m.FailSafe == "F") ? "F" : "F part";
             var next = layout.Rail(modules, 0, layout.Head.Right, top, height, BesideHead);
             var y = top + height + RailGap + (shape.Spots == null ? 0 : 26);
+            var rowHeight = modules.Max(m => (float?)(m.Front == null ? ModuleH : (float)Math.Ceiling(m.Front.Height * FrontScale))) ?? ModuleH;
             while (next < modules.Count)
             {
                 layout.Continues.Add(("continues with slot " + modules[next].Slot, new Box(Margin, y - Rise - 19, 300, 17)));
-                next = layout.Rail(modules, next, Margin, y, ModuleH, PerRail);
-                y += ModuleH + RailGap;
+                next = layout.Rail(modules, next, Margin, y, rowHeight, PerRail);
+                y += rowHeight + RailGap;
             }
             var bodies = layout.Rails.Concat(new[] { layout.Head }).ToList();
             layout.Width = bodies.Max(b => b.Right) + Depth + Margin;
@@ -487,11 +519,12 @@ namespace TiaMcpBridge.Viewer
                 var under = module.FailSafe == null ? Pad : MarkH;
                 var rows = Math.Max(1, (int)((height - SocketsTop - under + Gap) / (PortH + Gap)));
                 var columns = (sockets.Count + rows - 1) / rows;
-                var width = sockets.Count == 0 ? ModuleW : SocketsLeft + columns * (PortW + Gap);
+                var real = ShowsFront(module, height);
+                var width = real ? module.Front.Width * height / module.Front.Height : sockets.Count == 0 ? ModuleW : SocketsLeft + columns * (PortW + Gap);
                 if (x > left && x + width > left + room) break;
                 Modules.Add((module, new Box(x, y, width, height)));
                 for (var i = 0; i < sockets.Count; i++)
-                    Ports.Add((sockets[i], new Box(x + SocketsLeft + i % columns * (PortW + Gap), y + SocketsTop + i / columns * (PortH + Gap), PortW, PortH)));
+                    Ports.Add((sockets[i], real ? OnFront(module.Front, new Box(x, y, width, height), module.Front.Spots.Find(s => s.Printed == sockets[i].Label).Box) : new Box(x + SocketsLeft + i % columns * (PortW + Gap), y + SocketsTop + i / columns * (PortH + Gap), PortW, PortH)));
                 x += width;
             }
             if (x > left) Rails.Add(new Box(left, y, x - left, height));

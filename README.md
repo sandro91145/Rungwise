@@ -167,6 +167,10 @@ Open it with **Start → TIA MCP Bridge**, by double-clicking `TiaMcpBridge.exe`
 
   ![The window with the tags behind a port: address, tag, type, comment and where it is used, and below the uses of the chosen tag](docs/images/port-signals.png)
 
+  **Sockets of I/O modules:** a module whose front is known is drawn with its real sockets, so far the Festo CPX-M-16DE-D (*16DI-D*). Press one and the card shows for each pin the address and the tag on it, or *No tag*. The sockets of other I/O modules are not shown, and the line under the picture says how many.
+
+  ![An I/O station with input modules drawn with their eight sockets, and the card of socket X1: pin 4 with its tag, pin 2 without one](docs/images/ports-sockets.png)
+
   Each device is drawn as one of five general shapes: controller, switch, I/O station, other device, drive.
 
   ![The five general shapes, with made-up devices](docs/images/ports-shapes.png)

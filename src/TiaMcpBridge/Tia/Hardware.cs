@@ -305,18 +305,21 @@ namespace TiaMcpBridge.Tia
             return (parts[0].Trim(), parts.Length > 1 && parts[1].Trim().Length > 0 ? parts[1].Trim() : Text(item, "FirmwareVersion"));
         }
 
-        internal static List<string> Addresses(Module module, bool failSafeOnly = false)
+        internal static List<string> Addresses(Module module, bool failSafeOnly = false) =>
+            Ranges(module, failSafeOnly).Select(r => "%" + r.area + r.start + (r.bytes > 1 ? "…" + (r.start + r.bytes - 1) : "")).Distinct().ToList();
+
+        /// <summary>The input and output bytes of a module, each stretch once.</summary>
+        internal static List<(char area, int start, int bytes)> Ranges(Module module, bool failSafeOnly = false)
         {
-            var found = new List<string>();
+            var found = new List<(char, int, int)>();
             foreach (var part in module.Parts.Where((_, i) => !failSafeOnly || module.IsFailSafe(i)))
                 foreach (var address in Late.Has(part, "Addresses") ? Late.Items(Late.Get(part, "Addresses")) : new List<object>())
                 {
                     var io = Late.Str(address, "IoType");
-                    var area = io == "Input" ? "%I" : io == "Output" ? "%Q" : null;     // Diagnosis and Substitute have no I/O bytes
-                    if (area == null || !(Late.TryGet(address, "StartAddress") is int start) || start < 0) continue;
-                    var bytes = Late.TryGet(address, "Length") is int bits ? Math.Max(1, (bits + 7) / 8) : 1;
-                    var text = area + start + (bytes > 1 ? "…" + (start + bytes - 1) : "");
-                    if (!found.Contains(text)) found.Add(text);
+                    var area = io == "Input" ? 'I' : io == "Output" ? 'Q' : '\0';     // Diagnosis and Substitute have no I/O bytes
+                    if (area == '\0' || !(Late.TryGet(address, "StartAddress") is int start) || start < 0) continue;
+                    var range = (area, start, Late.TryGet(address, "Length") is int bits ? Math.Max(1, (bits + 7) / 8) : 1);
+                    if (!found.Contains(range)) found.Add(range);
                 }
             return found;
         }

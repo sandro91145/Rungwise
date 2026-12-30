@@ -46,9 +46,19 @@ namespace TiaMcpBridge.Viewer
                     {
                         g.DrawLine(line, box.X, box.Y, box.X, box.Bottom);
                         g.DrawLine(line, box.X, box.Y, box.X + DeviceLayout.Depth, box.Y - DeviceLayout.Rise);
+                        if (DeviceLayout.ShowsFront(module, box.H))
+                        {
+                            foreach (var mark in module.Front.Marks) Draw(g, mark, DeviceLayout.OnFront(module.Front, box, mark.Box), plate, edge, inkBrush, centre);
+                            g.FillRectangle(plateBrush, box.X + 32, box.Y + 9, 58, 20);
+                            g.DrawString(module.Slot ?? "", small, inkBrush, Rect(box.X + 32, box.Y + 9, 58, 20), centre);
+                            if (module.FailSafe == null) g.DrawString(module.Name ?? "", small, inkBrush, Rect(box.X + 4, box.Bottom - 21, box.W - 8, 18), centre);
+                        }
+                        else
+                        {
                         g.FillRectangle(plateBrush, box.X + 5, box.Y + 8, box.W - 10, 22);
                         g.DrawString(module.Slot ?? "", small, inkBrush, Rect(box.X + 1, box.Y + 8, box.W - 2, 22), centre);
                         g.DrawString(module.Name ?? "", small, inkBrush, Rect(box.X + 14, box.Y + 36, 18, box.H - (module.FailSafe != null ? 66 : 44)), upright);
+                        }
                         // fail-safe in words, not only by the yellow
                         if (module.FailSafe == null) continue;
                         using (var yellow = new SolidBrush(C(0xF2C230))) g.FillRectangle(yellow, box.X + 4, box.Bottom - 26, box.W - 8, 18);
@@ -86,6 +96,13 @@ namespace TiaMcpBridge.Viewer
 
                     foreach (var (port, box) in layout.Ports)
                     {
+                        if (port.IsSocket)
+                        {
+                            var module = layout.Modules.Find(m => m.module == port.On);
+                            var real = module.module != null && DeviceLayout.ShowsFront(module.module, module.box.H) ? module.module.Front.Spots.Find(s => s.Printed == port.Label) : null;
+                            Socket(g, port, box, real == null ? new Box(box.X + (box.W - 44) / 2, box.Y + 8, 44, 44) : DeviceLayout.OnFront(module.module.Front, module.box, real.Socket), p, port == selected, focused, ink, plate, edge, label, centre);
+                            continue;
+                        }
                         if (port.IoLink) { Round(g, port, box, p, port == selected, focused, ink, label, centre); continue; }
                         var spot = layout.Shape.Spots?.Find(s => s.Is(port));
                         if (spot == null) Port(g, port, box, p, port == selected, focused, ink, label, centre);
@@ -110,6 +127,26 @@ namespace TiaMcpBridge.Viewer
                 g.DrawPolygon(line, wall);
             }
             g.DrawRectangle(line, b.X, b.Y, b.W, b.H);
+        }
+
+        /// <summary>A socket of an I/O module: an M12 as on the device, without the blue of IO-Link or the green of a cable: the project does not say what is plugged in.</summary>
+        static void Socket(Graphics g, PortPicture port, Box box, Box s, Palette p, bool selected, bool focused, Color ink, Color plate, Color edge, Font font, StringFormat centre)
+        {
+            if (selected)
+            {
+                using (var path = Theme.RoundedRect(Rect(box.X + 1, box.Y + 1, box.W - 2, box.H - 2), 8))
+                {
+                    using (var fill = new SolidBrush(p.Surface)) g.FillPath(fill, path);
+                    using (var ring = new Pen(focused ? p.Accent : ink, 3)) g.DrawPath(ring, path);
+                }
+                ink = p.Text;
+            }
+            using (var ring = new SolidBrush(plate)) g.FillEllipse(ring, s.X, s.Y, s.W, s.H);
+            using (var line = new Pen(edge, 1.4f)) g.DrawEllipse(line, s.X, s.Y, s.W, s.H);
+            using (var dark = new SolidBrush(C(0x20262B))) g.FillEllipse(dark, s.X + s.W * .16f, s.Y + s.H * .16f, s.W * .68f, s.H * .68f);
+            using (var white = new SolidBrush(Color.White))
+                foreach (var (x, y) in new[] { (.38f, .38f), (.62f, .38f), (.38f, .62f), (.62f, .62f), (.5f, .5f) }) g.FillEllipse(white, s.X + s.W * x - 2, s.Y + s.H * y - 2, 4, 4);
+            using (var brush = new SolidBrush(ink)) g.DrawString(port.Label, font, brush, Rect(box.X + 2, s.Bottom, box.W - 4, box.Bottom - s.Bottom), centre);
         }
 
         /// <summary>An IO-Link port: a round M12 socket, blue where the network ports are green, "off" in words.</summary>

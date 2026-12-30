@@ -109,6 +109,21 @@ namespace TiaMcpBridge.Viewer
             return rows;
         }
 
+        /// <summary>Only what lies on these single bits ("%I100.3"); a stretch without a tag is cut down to them.</summary>
+        internal static List<SignalRow> OnBits(List<SignalRow> rows, List<string> addresses)
+        {
+            var bits = addresses.Select(a => (text: a, at: At(a))).Where(a => a.at != null).ToList();
+            bool On(SignalRow r, (char area, long from, int bits)? at) => r.Area == at.Value.area && r.From <= at.Value.from && at.Value.from < r.To;
+            var found = new List<SignalRow>();
+            foreach (var row in rows)
+            {
+                var on = bits.Where(b => On(row, b.at)).ToList();
+                if (row.Tag != null) { if (on.Count > 0) found.Add(row); }
+                else found.AddRange(on.Select(b => new SignalRow { Module = row.Module, Plc = row.Plc, Note = row.Note, Area = row.Area, Address = b.text, From = b.at.Value.from, To = b.at.Value.from + 1 }));
+            }
+            return found.OrderBy(r => r.Plc, StringComparer.Ordinal).ThenBy(r => r.From).ToList();
+        }
+
         /// <summary>What no tag lies on: whole bytes together, single bits by their byte.</summary>
         static IEnumerable<(long from, long to, string text)> Free(SignalRange range, bool[] taken)
         {

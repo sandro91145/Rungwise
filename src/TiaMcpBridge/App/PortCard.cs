@@ -51,17 +51,17 @@ namespace TiaMcpBridge.App
         internal List<string> Texts => Controls.Cast<Control>().Where(c => c.Tag as string != "hidden" && !(c is FlatButton)).Select(c => c is CardButton b && b.Caption != null ? b.Caption + ": " + b.Text : c is CardSwitch ? c.AccessibleName : c.Text).ToList();
         internal Control Part(string name) => Controls.Cast<Control>().FirstOrDefault(c => c.Name == name && c.Tag as string != "hidden");
 
-        public void Show(string device, PortPicture port, bool canChange, bool canChoosePartner, bool partnerThere, List<PortWaiting> waiting, string signals = null, bool canList = false)
+        public void Show(string device, PortPicture port, bool canChange, bool canChoosePartner, bool partnerThere, List<PortWaiting> waiting, string signals = null, bool canList = false, Func<ChannelPicture, string> tagOf = null)
         {
             var focused = Controls.Cast<Control>().FirstOrDefault(c => c.Focused)?.Name;
             SuspendLayout();
             foreach (var c in Controls.Cast<Control>().ToList()) { Controls.Remove(c); c.Dispose(); }
             lines.Clear();
             more = null;
-            AccessibleName = "Port " + port.Label + " of " + device;
+            AccessibleName = (port.IsSocket ? "Socket " : "Port ") + port.Label + " of " + device;
 
             title = Words(port.Label, p => p.Text, Theme.Semibold(13f));
-            pill = Words(port.Off ? "Off" : port.IoLink ? "IO-Link port" : port.Partner != null ? "Connected" : "Free", p => !port.Off && (port.IoLink || port.Partner != null) ? p.Success : p.Muted, Theme.Semibold(8.5f));
+            pill = Words(port.IsSocket ? (port.On.Front.Area == 'I' ? "Inputs" : "Outputs") : port.Off ? "Off" : port.IoLink ? "IO-Link port" : port.Partner != null ? "Connected" : "Free", p => !port.Off && (port.IoLink || port.Partner != null) ? p.Success : p.Muted, Theme.Semibold(8.5f));
             where = Words(device + ", " + port.Title, p => p.Muted, Theme.Font(8.5f));
             if (port.Checks.Count > 0)
             {
@@ -71,7 +71,11 @@ namespace TiaMcpBridge.App
                 lines.Add(new Line { Left = check, Whole = true, Gap = 6 });
             }
 
-            if (!port.IoLink)
+            foreach (var channel in port.Channels ?? new List<ChannelPicture>())
+                lines.Add(new Line { Left = Words("Pin " + channel.Pin, p => p.Muted, Theme.Font(9f)), Right = Words(channel.Address ?? NotThere, p => channel.Address == null ? p.Muted : p.Text, Theme.Semibold(9f)),
+                                     Below = tagOf == null ? null : Words(tagOf(channel), p => p.Text, Theme.Font(9f)) });
+
+            if (!port.IoLink && !port.IsSocket)
             {
                 var asked = waiting.FirstOrDefault(w => w.Setting == "partner");
                 var go = Add(new CardButton { Name = ConnectedTo, Caption = ConnectedTo, Text = port.Partner ?? "Nothing in the topology", Glyph = partnerThere ? '>' : ' ', Enabled = partnerThere, Border = true });

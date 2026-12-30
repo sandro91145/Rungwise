@@ -1,5 +1,8 @@
 # Unreleased
 
+**Press a socket of an input module.** In the *Ports* drawing the Festo module CPX-M-16DE-D (*16DI-D* in TIA Portal) has its real front with the eight sockets X1 to X8. Press one: the card shows for each pin the address, the tag with its comment or *No tag*, and a button to where
+it is used. The line under the picture says how many other I/O modules have sockets that are not known here; nothing is guessed.
+
 **A short message after a wrong password.** After a refused log on the window says in one line that the user name or password is wrong or the user is switched off; TIA Portal's own ten lines are behind *Details*. Any other reason, such as a UMC server that does not answer, keeps TIA Portal's text.
 
 **From the port to the program.** In the *Ports* tab, *Tags and addresses* on a port's card lists what hangs on it: the addresses of the partner device or of the IO-Link port, the tag on each with type and comment, and the networks where it is used; press one to open it. A word over two inputs, a bit in a word

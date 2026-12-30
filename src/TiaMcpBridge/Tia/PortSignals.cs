@@ -28,14 +28,23 @@ namespace TiaMcpBridge.Tia
             public List<string> NotRead = new List<string>();
         }
 
-        /// <param name="ioLink">The key of an IO-Link port of this device; null: the whole device.</param>
+        /// <param name="ioLink">The key of an IO-Link port or a socket of this device; null: the whole device.</param>
         public static Found Read(TiaSession session, object device, string ioLink)
         {
             var found = new Found();
             var name = Late.Str(device, "Name");
             var modules = Hardware.ModulesOf(device);
             var ranges = new List<SignalRange>();
-            if (ioLink != null)
+            List<string> sockets = null;
+            if (ioLink != null && ioLink.StartsWith(PortPictures.SocketKey, StringComparison.Ordinal))
+            {
+                var at = PortPictures.SocketAt(device, ioLink);
+                if (at == null) { found.Why = "This socket is not in the project any more. Read the devices again."; return found; }
+                sockets = at.Value.addresses;
+                if (sockets.Count == 0) { found.Why = "The addresses of this module are not as its manual says, so none is given for a single socket."; return found; }
+                ranges.AddRange(RangesOf(session, at.Value.module.Slot + "  " + Late.Str(at.Value.module.Item, "Name"), at.Value.module.Parts, at.Value.module.IsFailSafe));
+            }
+            else if (ioLink != null)
             {
                 var port = IoLink.Of(device).Masters.SelectMany(m => m.Ports.Select(p => (key: PortPictures.KeyOf(m, p), port: p))).FirstOrDefault(p => p.key == ioLink).port;
                 if (port == null) { found.Why = "This IO-Link port is not in the project any more. Read the devices again."; return found; }
@@ -52,15 +61,48 @@ namespace TiaMcpBridge.Tia
             }
             found.Ranges = ranges.Count;
             found.Plcs = ranges.Select(r => r.Plc).Where(p => p != null).Distinct().ToList();
+            found.Rows = RowsOf(session, ranges);
+            if (sockets != null) found.Rows = Signals.OnBits(found.Rows, sockets);
+            Comments(session, found.Rows);
+            return found;
+        }
+
+        static List<SignalRow> RowsOf(TiaSession session, List<SignalRange> ranges)
+        {
             var sizes = new Dictionary<string, TypeSizes>();
-            found.Rows = Signals.Rows(ranges, plc => TagsOf(session.ResolvePlc(plc)), (plc, type) =>
+            return Signals.Rows(ranges, plc => TagsOf(session.ResolvePlc(plc)), (plc, type) =>
             {
                 if (!sizes.TryGetValue(plc, out var of)) sizes[plc] = of = TypeSizes.For(session.ResolvePlc(plc));
                 return of.Bytes(type);
             });
+        }
+
+        static void Comments(TiaSession session, List<SignalRow> rows)
+        {
             string culture = null;
             try { culture = session.EditingCulture(); } catch { /* optional */ }
-            foreach (var tag in found.Rows.Select(r => r.Tag).Where(t => t != null).Distinct()) tag.Comment = PlcOps.ReadComment(Late.TryGet(tag.Item, "Comment"), culture);
+            foreach (var tag in rows.Select(r => r.Tag).Where(t => t != null).Distinct()) tag.Comment = PlcOps.ReadComment(Late.TryGet(tag.Item, "Comment"), culture);
+        }
+
+        /// <summary>The tags on every channel of the sockets of a device (item 41), by address, the one that means the channel itself first. An address without a PLC is not in it.</summary>
+        public static Dictionary<string, List<ChannelTag>> OfSockets(TiaSession session, object device)
+        {
+            var found = new Dictionary<string, List<ChannelTag>>();
+            var ranges = new List<SignalRange>();
+            var channels = new List<string>();
+            foreach (var module in Hardware.ModulesOf(device).Where(m => !m.IsRack))
+            {
+                if (!(ModuleFront.For(Late.Str(module.Item, "TypeIdentifier")) is ModuleFront front)) continue;
+                ranges.AddRange(RangesOf(session, module.Slot, module.Parts, module.IsFailSafe));
+                var own = Hardware.Ranges(module);
+                channels.AddRange(front.Spots.SelectMany(s => s.Pins).Select(p => front.AddressOf(p.bit, own)).Where(a => a != null));
+            }
+            var rows = RowsOf(session, ranges);
+            var on = channels.Distinct().ToDictionary(c => c, c => Signals.OnBits(rows, new List<string> { c }).Where(r => r.Plc != null).ToList());
+            Comments(session, on.Values.SelectMany(r => r).ToList());
+            foreach (var channel in on.Where(c => c.Value.Count > 0))
+                found[channel.Key] = channel.Value.Where(r => r.Tag != null && !r.Unsure).OrderBy(r => r.To - r.From)
+                    .Select(r => new ChannelTag { Name = r.Tag.Name, Address = r.Tag.Address, Comment = r.Tag.Comment }).ToList();
             return found;
         }
 

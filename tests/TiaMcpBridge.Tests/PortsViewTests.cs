@@ -70,7 +70,15 @@ namespace TiaMcpBridge.Tests
             {
                 Asked.Add(index);
                 Waiting.Enqueue(() => { if (Broken == null) done(Devices[index]); else failed(Broken); });
-            }, () => Again++, CanChange ? (station, port, setting, value) => Proposed.Add(station + " | " + port + " | " + setting + " | " + value) : (Action<string, string, string, string>?)null, id => Reviewed.Add(id), Lists ? (device, ioLink, from) => Listed.Add(Devices[device].Name + " | " + (ioLink ?? "-") + " | " + from) : (Action<int, string, string>?)null);
+            }, () => Again++, CanChange ? (station, port, setting, value) => Proposed.Add(station + " | " + port + " | " + setting + " | " + value) : (Action<string, string, string, string>?)null, id => Reviewed.Add(id), Lists ? (device, ioLink, from) => Listed.Add(Devices[device].Name + " | " + (ioLink ?? "-") + " | " + from) : (Action<int, string, string>?)null,
+                (device, done, failed) => TagsAsked.Enqueue(() => { if (Broken == null) done(Tags); else failed(Broken); }));
+
+            public readonly Queue<Action> TagsAsked = new Queue<Action>();
+            public readonly Dictionary<string, List<ChannelTag>> Tags = new Dictionary<string, List<ChannelTag>>
+            {
+                ["%I100.0"] = new List<ChannelTag> { new ChannelTag { Name = "Door_Closed", Address = "%I100.0", Comment = "Front door is closed" }, new ChannelTag { Name = "Doors", Address = "%IW100" } },
+                ["%I100.1"] = new List<ChannelTag>(),
+            };
 
             public void Answer(int count = 100) { while (count-- > 0 && Waiting.Count > 0) { Assert.Single(Waiting); Waiting.Dequeue()(); } }
         }
@@ -580,6 +588,52 @@ namespace TiaMcpBridge.Tests
                     Assert.True(Enumerable.Range(0, picture.Width).Select(x => picture.GetPixel(x, picture.Height / 4).ToArgb()).Distinct().Count() > 5);
                 }
             }, scaling, dark: dark, lists: true);
+        }
+
+        [Theory]
+        [InlineData(1f, false, "ports-sockets.png")]
+        [InlineData(1f, true, "ports-sockets-dark.png")]
+        public void A_socket_shows_its_pins_with_address_and_tag(float scaling, bool dark, string file)
+        {
+            OnUi((form, view, plant) =>
+            {
+                plant.Devices[2] = DeviceShapesTests.FrontTerminal(3, "IO_1");
+                plant.Answer();
+                var device = plant.Devices[2];
+                var first = device.Ports.First(p => p.IsSocket);
+                view.Pick(2, first.Key);
+                Assert.Same(first, view.Canvas.Selected);
+                Assert.Equal(2, view.Card.Texts.Count(t => t == "Reading its tag..."));
+                Assert.DoesNotContain(view.Card.Texts, t => t.StartsWith(PortCard.ConnectedTo));            // it is no network port
+                plant.TagsAsked.Dequeue()();
+                Assert.Contains("%I100.0", view.Card.Texts);
+                Assert.Contains("Door_Closed: Front door is closed\nDoors (%IW100)", view.Card.Texts);
+                Assert.Contains("No tag", view.Card.Texts);
+                Press(view, "Signals");
+                Assert.Equal("IO_1 | " + first.Key + " | IO_1, slot " + first.On.Slot + ", X1", plant.Listed.Last());
+                Application.DoEvents();
+                var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+                if (!string.IsNullOrEmpty(folder))
+                    using (var picture = new Bitmap(view.Width, view.Height)) { view.DrawToBitmap(picture, new Rectangle(Point.Empty, view.Size)); picture.Save(System.IO.Path.Combine(folder, file)); }
+                view.Pick(2, device.Ports.Last(p => p.IsSocket).Key);
+                Assert.Empty(plant.TagsAsked);                                                              // read once for the whole device
+                Assert.Contains("TIA Portal names no PLC for this address.", view.Card.Texts);
+            }, scaling, dark: dark, lists: true);
+        }
+
+        [Fact]
+        public void Tags_that_cannot_be_read_are_not_called_missing()
+        {
+            OnUi((form, view, plant) =>
+            {
+                plant.Devices[2] = DeviceShapesTests.FrontTerminal(1, "IO_1");
+                plant.Answer();
+                view.Pick(2, plant.Devices[2].Ports.First(p => p.IsSocket).Key);
+                plant.Broken = "The tags could not be read: busy";
+                plant.TagsAsked.Dequeue()();
+                Assert.Equal(2, view.Card.Texts.Count(t => t == "The tags could not be read: busy"));
+                Assert.DoesNotContain("No tag", view.Card.Texts);
+            }, lists: true);
         }
 
         [Fact]

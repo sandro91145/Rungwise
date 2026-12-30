@@ -239,5 +239,53 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(new[] { "%I10.0 Start_PLC_1", "%I10.1…7 " }, found.Rows.Select(r => r.Address + " " + r.Tag?.Name));
             Assert.Contains("not in the project any more", PortSignals.Read(session, device, "IO-Link 9 P9 gone").Why);
         }
+
+        const string Cpx16 = "GSD:GSDML-V2.34-FESTO-CPX-20220412.XML/M/CPX_016_000";
+
+        DeviceItem Inputs(string name, int slot, int start, int bits, string type, params DeviceItem[] of) =>
+            new DeviceItem { Name = name, TypeIdentifier = type, PositionNumber = slot }.At("Input", start, bits, of);
+
+        [Fact]
+        public void Every_socket_of_an_input_module_has_the_address_of_its_pins_and_the_tag_there()
+        {
+            var device = new Device { Name = "Terminal_1" };
+            device.Add(new DeviceItem { Name = "Terminal_1", TypeIdentifier = "GSD:GSDML-V2.34-FESTO-CPX-20220412.XML/DAP/1", PositionNumber = 0, Classification = "HM" });
+            device.Add(Inputs("Doors", 3, 10, 16, Cpx16, Cpu("PLC_1")));
+            device.Add(Inputs("16DI-D", 4, 20, 16, Cpx16.Replace("CPX_016", "CPX_011"), Cpu("PLC_1")));     // only its name says 16DI-D: no sockets
+            device.Add(Inputs("Loose", 5, 30, 16, Cpx16));
+            device.Add(Inputs("Odd", 6, 40, 32, Cpx16, Cpu("PLC_1")));
+
+            var picture = PortPictures.Read(device);
+            Assert.All(picture.Ports, p => Assert.True(p.IsSocket));
+            string Print(string slot) => string.Join("; ", picture.Ports.Where(p => p.On.Slot == slot).Select(p => p.Label + " " + string.Join(" ", p.Channels.Select(c => c.Pin + "=" + c.Address))));
+            // Festo, P.BE-CPX-EA-EN 1105h, page 2-29: pin 4 has the even input, pin 2 the odd one
+            Assert.Equal("X1 4=%I10.0 2=%I10.1; X2 4=%I10.2 2=%I10.3; X3 4=%I10.4 2=%I10.5; X4 4=%I10.6 2=%I10.7; X5 4=%I11.0 2=%I11.1; X6 4=%I11.2 2=%I11.3; X7 4=%I11.4 2=%I11.5; X8 4=%I11.6 2=%I11.7", Print("3"));
+            Assert.Equal("", Print("4"));
+            Assert.Equal("X1 4= 2=", Print("6").Split(';')[0]);                                                 // four bytes are not this module: no address is claimed
+
+            var tags = PortSignals.OfSockets(session, device);
+            var start = Assert.Single(tags["%I10.0"]);
+            Assert.Equal(("Start_PLC_1", "%I10.0", "Start button"), (start.Name, start.Address, start.Comment));
+            Assert.Empty(tags["%I10.1"]);                                                                       // free: no tag
+            Assert.False(tags.ContainsKey("%I30.0"));                                                           // nobody's address is not the same as no tag
+            Assert.DoesNotContain(tags.Keys, k => k.StartsWith("%I20.") || k.StartsWith("%I40."));
+
+            var found = PortSignals.Read(session, device, picture.Ports[0].Key);
+            Assert.Equal(new[] { "%I10.0 Start_PLC_1", "%I10.1 " }, found.Rows.Select(r => r.Address + " " + r.Tag?.Name));
+            Assert.Equal(new[] { "Conveyor" }, PortSignals.Where(session, found, null).ByRow[found.Rows[0]].Select(u => u.Block));
+            Assert.Contains("not as its manual says", PortSignals.Read(session, device, picture.Ports.First(p => p.On.Slot == "6").Key).Why);
+            Assert.Contains("not in the project any more", PortSignals.Read(session, device, "Socket 9 X1").Why);
+        }
+
+        [Fact]
+        public void A_word_over_a_channel_is_its_tag_too_after_the_one_that_means_the_channel()
+        {
+            Call("tia_write_tags", new JsonObject { ["plc"] = "PLC_1", ["table"] = "Io", ["tags"] = new JsonArray(new JsonObject { ["name"] = "All", ["data_type"] = "Word", ["address"] = "%IW10" }) });
+            var device = new Device { Name = "Terminal_1" };
+            device.Add(Inputs("Doors", 3, 10, 16, Cpx16, Cpu("PLC_1")));
+            var tags = PortSignals.OfSockets(session, device);
+            Assert.Equal(new[] { "Start_PLC_1", "All" }, tags["%I10.0"].Select(t => t.Name));
+            Assert.Equal(new[] { "All" }, tags["%I11.7"].Select(t => t.Name));
+        }
     }
 }

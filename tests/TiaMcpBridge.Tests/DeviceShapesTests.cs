@@ -147,6 +147,62 @@ namespace TiaMcpBridge.Tests
             return device;
         }
 
+        /// <summary>A terminal with this many modules whose front is known, and what stands on them.</summary>
+        internal static DevicePicture FrontTerminal(int fronts = 3, string name = "Terminal_1")
+        {
+            var device = LinkTerminal();
+            device.Name = name;
+            var start = 100;
+            for (var n = 0; n < fronts; n++, start += 2)
+            {
+                var module = new ModulePicture { Slot = (device.Modules.Count + 1).ToString(), Name = "16DI-D_" + (n + 1), Front = ModuleFront.All[0], HasIo = true };
+                device.Modules.Add(module);
+                device.Ports.AddRange(module.Front.Spots.Select(s => new PortPicture
+                {
+                    Key = "Socket " + module.Slot + " " + s.Printed, Label = s.Printed, Title = "slot " + module.Slot + ", " + module.Name, On = module, Addresses = 2,
+                    Channels = s.Pins.Select(p => new ChannelPicture { Pin = p.pin, Address = "%I" + (start + p.bit / 8) + "." + p.bit % 8 }).ToList(),
+                }));
+            }
+            return device;
+        }
+
+        [Fact]
+        public void A_front_has_every_bit_once_and_its_sockets_apart_inside_the_module()
+        {
+            foreach (var front in ModuleFront.All)
+            {
+                Assert.False(string.IsNullOrEmpty(front.Source));
+                Assert.Equal(Enumerable.Range(0, front.Bytes * 8), front.Spots.SelectMany(s => s.Pins).Select(p => p.bit).OrderBy(b => b));
+                var plate = new Box(0, 0, front.Width, front.Height);
+                Assert.All(front.Spots, s => Assert.True(s.Box.Inside(plate) && s.Socket.Inside(s.Box), s.Printed));
+                Assert.All(front.Marks, m => Assert.True(m.Box.Inside(plate) && !front.Spots.Any(s => s.Box.Overlaps(m.Box))));
+            }
+            Assert.Same(ModuleFront.All[0], ModuleFront.For("GSD:GSDML-V2.34-FESTO-CPX-20220412.XML/M/CPX_016_000"));
+            foreach (var other in new[] { null, "", "GSD:GSDML-V2.34-FESTO-CPX-20220412.XML/M/CPX_011_000", "GSD:GSDML-OTHER.XML/M/CPX_016_000" }) Assert.Null(ModuleFront.For(other));
+        }
+
+        [Fact]
+        public void The_sockets_of_a_module_are_on_its_real_front_and_every_one_can_be_reached()
+        {
+            foreach (var count in new[] { 1, 3, 9 })
+            {
+                var device = FrontTerminal(count);
+                var layout = DeviceLayout.Of(device);
+                AllInPlace(layout, device);
+                foreach (var (port, box) in layout.Ports.Where(p => p.port.IsSocket))
+                {
+                    var module = layout.Modules.Single(m => m.module == port.On).box;
+                    Assert.True(box.Inside(module));
+                    Assert.Equal(50f / 107, module.W / module.H, 2);
+                    Assert.Equal(int.Parse(port.Label.Substring(1)) > 4, box.X > module.X + module.W / 2);     // X5 to X8 are on the right
+                }
+            }
+            var general = FrontTerminal(1);
+            general.Modules[2].HasIo = general.Modules[4].HasIo = general.Modules[5].HasIo = true;              // the first and the third... with a socket or without
+            var without = general.Modules.Count(m => m.HasIo && m.Front == null && !general.Ports.Any(p => p.On == m));
+            Assert.Contains("The sockets of " + without + " I/O module", DeviceLayout.Of(general).Says);
+        }
+
         static DevicePicture Block(string article)
         {
             var device = Device(DeviceKind.IoStation, 2, 8, "Block_1");

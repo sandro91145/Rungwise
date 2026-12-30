@@ -31,7 +31,7 @@ namespace TiaMcpBridge.Tia
             var several = ports.Select(p => p.Interface).Distinct().Count() > 1;
             // a module in a module ("1.1": a bus adapter, a submodule of a GSD device) has no slot of its own on the rail
             var plugged = modules.Where(m => m != head && !(m.Slot ?? "").Contains(".") && !IsRail(m) && !IsPortOnly(m))
-                .OrderBy(m => BySlot(m.Slot)).Select(m => (item: m.Item, picture: new ModulePicture { Slot = m.Slot, Name = Late.Str(m.Item, "Name"), Article = Hardware.OrderNumber(m.Item).order, FailSafe = FailSafe(m) })).ToList();
+                .OrderBy(m => BySlot(m.Slot)).Select(m => (item: m.Item, module: m, picture: new ModulePicture { Slot = m.Slot, Name = Late.Str(m.Item, "Name"), Article = Hardware.OrderNumber(m.Item).order, FailSafe = FailSafe(m) , Front = ModuleFront.For(Late.Str(m.Item, "TypeIdentifier")), HasIo = Hardware.Ranges(m).Count > 0 })).ToList();
             var picture = new DevicePicture
             {
                 Name = Late.Str(device, "Name"),
@@ -51,7 +51,32 @@ namespace TiaMcpBridge.Tia
                 var printed = sockets[master] != null && sockets.Values.Count(s => s == sockets[master]) == 1 ? sockets[master] : null;
                 picture.Ports.AddRange(master.Ports.Select(p => Picture(master, p, on, printed)));
             }
+            foreach (var (item, module, drawn) in plugged)
+                if (drawn.Front != null) picture.Ports.AddRange(drawn.Front.Spots.Select(s => Picture(drawn, s, Hardware.Ranges(module))));
             return picture;
+        }
+
+        internal const string SocketKey = "Socket ";
+
+        static PortPicture Picture(ModulePicture module, SocketSpot spot, List<(char area, int start, int bytes)> ranges)
+        {
+            var picture = new PortPicture
+            {
+                Key = SocketKey + module.Slot + " " + spot.Printed, Label = spot.Printed, Title = "slot " + module.Slot + ", " + module.Name, On = module,
+                Channels = spot.Pins.Select(p => new ChannelPicture { Pin = p.pin, Address = module.Front.AddressOf(p.bit, ranges) }).ToList(),
+            };
+            picture.Addresses = picture.Channels.Count(c => c.Address != null);
+            picture.Settings.Add(("Module", module.Front.Words));
+            return picture;
+        }
+
+        /// <summary>The module and the channels of a socket by its key, read again from the project; null when it is not there any more.</summary>
+        internal static (Hardware.Module module, List<string> addresses)? SocketAt(object device, string key)
+        {
+            foreach (var module in Hardware.ModulesOf(device).Where(m => !m.IsRack))
+                if (ModuleFront.For(Late.Str(module.Item, "TypeIdentifier")) is ModuleFront front && front.Spots.Find(s => SocketKey + module.Slot + " " + s.Printed == key) is SocketSpot spot)
+                    return (module, spot.Pins.Select(p => front.AddressOf(p.bit, Hardware.Ranges(module))).Where(a => a != null).ToList());
+            return null;
         }
 
         /// <summary>Which general shape: a wrong guess draws another box, never another port.</summary>
