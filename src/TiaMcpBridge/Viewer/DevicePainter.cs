@@ -39,7 +39,7 @@ namespace TiaMcpBridge.Viewer
                 using (var upright = new StringFormat(StringFormatFlags.DirectionVertical | StringFormatFlags.NoWrap) { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter })
                 {
                     // from the back to the front: the rails right of and below the head first
-                    foreach (var rail in layout.Rails) Body(g, rail, front, top, side, line);
+                    foreach (var rail in layout.Bodies) Body(g, rail, front, top, side, line);
                     Body(g, layout.Head, front, top, layout.Rails.Count > 0 && layout.Rails[0].Y == layout.Head.Y ? Color.Empty : side, line);
 
                     foreach (var (module, box) in layout.Modules)

@@ -1,5 +1,7 @@
 # Unreleased
 
+**Modules without an exact drawing stand upright.** In the *Ports* tab a module or field block whose real front is not known here is now tall and narrow, its ports numbered from top to bottom in two columns, not a wide box. Modules with their real front keep their size.
+
 **What changed in the hardware?** Ask Claude to keep the hardware of the project in a file, and later to compare (`tia_hardware_changes`): stations gone, new or renamed, modules replaced, moved or taken out, firmware, I/O addresses, IP addresses and PROFINET names, IO systems, ports and cables, each in one line, fail-safe parts first. A renamed station is recognized by its other data, and what it was recognized by is said. A file from another project is refused. The file stays where you put it.
 
 **A sequence as a table to read or print.** Ask Claude for the table of a GRAPH block, or of all in a folder (`offline_sequence_table`, on an export): for each step what it does, what it waits for in words, its times, supervision and interlock, and where it goes. Every way out of a step has its own line, parallel paths are named where they begin and end, and what runs always, before and after the sequence, is listed too. Where a tag has a comment, the comment is shown and the name stands beside it. A short sequence comes in the chat, a longer one as a page to print or a file for Excel. **Fixed:** the call tree left out calls that SCL inside a LAD or FBD block makes to a member of its own, so a block could look as if fewer blocks, or none, called it.

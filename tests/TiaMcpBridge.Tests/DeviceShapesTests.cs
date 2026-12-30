@@ -299,6 +299,65 @@ namespace TiaMcpBridge.Tests
             Assert.Contains("The sockets of " + without + " I/O module", DeviceLayout.Of(general).Says);
         }
 
+        [Theory]
+        [InlineData(1, 1, 1)]
+        [InlineData(2, 1, 2)]
+        [InlineData(3, 2, 2)]
+        [InlineData(4, 2, 2)]
+        [InlineData(8, 2, 4)]
+        [InlineData(16, 2, 8)]
+        [InlineData(20, 3, 7)]
+        public void Ports_without_a_known_place_stand_upright_numbered_from_top_to_bottom(int ports, int columns, int rows)
+        {
+            // item 62: eight ports were two rows of four, a wide module that no plant has
+            var station = Device(DeviceKind.IoStation, 2, 20, "Upright_1");
+            Link(station, station.Modules[3], ports);                                              // a fail-safe one: its mark stays free
+            Link(station, station.Modules[15], 1);
+            var drawn = FrontTerminal(3);
+            var exact = DeviceLayout.Of(drawn);
+            var free = drawn.Modules.Last(m => m.Front == null);
+            Link(drawn, free, ports);
+            var block = new DevicePicture { Name = "Block_1", Article = "54600", Kind = DeviceKind.IoStation };
+            for (var i = 1; i <= ports; i++) block.Ports.Add(new PortPicture { Key = "X1/P" + i, Label = "P" + i });
+            foreach (var device in new[] { station, drawn, block })
+            {
+                var layout = DeviceLayout.Of(device);
+                AllInPlace(layout, device);
+                var on = layout.Ports.Where(p => device == block || p.port.IoLink && p.port.On == (device == station ? device.Modules[3] : free)).ToList();
+                Assert.Equal(ports, on.Count);
+                Assert.Equal(columns, on.Select(p => p.box.X).Distinct().Count());
+                Assert.Equal(rows, on.Select(p => p.box.Y).Distinct().Count());
+                Assert.Equal(on.Select(p => p.port), on.OrderBy(p => p.box.X).ThenBy(p => p.box.Y).Select(p => p.port));      // down the first column, then the next
+                for (var i = 1; i < rows; i++) Assert.Same(on[i].port, layout.Next(on[i - 1].port, 0, 1));                    // the arrow key down is the next number
+                var body = device == block ? layout.Head : layout.Modules.Single(m => m.module == on[0].port.On).box;
+                Assert.All(on, p => Assert.True(p.box.Inside(body)));
+                if (device == block || ports >= 8 && ports <= 16) Assert.True(body.H > 1.4f * body.W, "not upright: " + body.W + " x " + body.H);
+                Assert.All(layout.Modules, m => Assert.Contains(layout.Bodies, b => m.box.Inside(b)));
+                Assert.All(layout.Rails.Concat(layout.Bodies).Concat(new[] { layout.Head, layout.Title }), b => Assert.True(b.Right <= layout.Width && b.Bottom <= layout.Height));
+                foreach (var (module, box) in layout.Modules)
+                {
+                    if (module.FailSafe != null) Assert.All(layout.Ports.Where(p => p.port.On == module && !layout.ShowsFront(module)), p => Assert.True(p.box.Bottom <= box.Bottom - 26, "a socket covers the F mark"));
+                    Assert.All(layout.Modules.Where(o => o.module != module), o => Assert.False(o.box.Overlaps(box)));
+                    if (device == station) Assert.Equal(layout.Rails.Single(r => r.Y == box.Y).H, box.H);                     // no exact front: the whole row grows
+                    if (!layout.ShowsFront(module)) continue;
+                    var before = exact.Modules.Single(m => m.module == module).box;                                           // an exact front keeps its size
+                    Assert.True(exact.ShowsFront(module));
+                    Assert.Equal((before.W, before.H), (box.W, box.H));
+                }
+                if (device != block) Assert.All(layout.Continues, c => Assert.False(c.box.Overlaps(layout.Title) || layout.Bodies.Any(b => b.Overlaps(c.box) || b.Overlaps(layout.Title) && layout.Shape.Spots != null)));
+                if (device == drawn) Assert.Equal((exact.Head.W, exact.Head.H, exact.Modules.Count(m => exact.ShowsFront(m.module))), (layout.Head.W, layout.Head.H, layout.Modules.Count(m => layout.ShowsFront(m.module))));
+#if NETFRAMEWORK
+                var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+                foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
+                    using (var picture = Draw(layout, palette, 1f, on.Last().port))
+                    {
+                        for (var x = 0; x < picture.Width; x += 3) Assert.Equal(palette.Window.ToArgb(), picture.GetPixel(x, picture.Height - 1).ToArgb());
+                        if (!string.IsNullOrEmpty(folder)) picture.Save(System.IO.Path.Combine(folder, "upright-" + (device == block ? "block" : device == station ? "station" : "front") + "-" + ports + (palette.Dark ? "-dark" : "") + ".png"));
+                    }
+#endif
+            }
+        }
+
         static DevicePicture Block(string article)
         {
             var device = Device(DeviceKind.IoStation, 2, 8, "Block_1");

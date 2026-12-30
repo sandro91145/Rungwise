@@ -100,6 +100,8 @@ namespace TiaMcpBridge.Viewer
         public float Top;
         public bool Display;
         public int PortsPerRow;
+        /// <summary>Tall and narrow, its ports from top to bottom in two columns, as the field blocks in the plant (item 62).</summary>
+        public bool Upright;
         /// <summary>One closed housing (a field block, a door module, a key panel): its slots are data areas that exist only in the project, so no modules are drawn beside it, every socket is on its front (item 40) and one place under it opens all its addresses (item 49).</summary>
         public bool Closed;
 
@@ -623,7 +625,7 @@ namespace TiaMcpBridge.Viewer
         };
 
         static DeviceShape Block(string article) =>
-            new DeviceShape { Kind = DeviceKind.Other, Words = "field block", Article = article, Closed = true, Width = 260, Height = 240, Top = 60, PortsPerRow = 3 };
+            new DeviceShape { Kind = DeviceKind.Other, Words = "field block", Article = article, Closed = true, Upright = true, Width = 182, Height = 420, Top = 60 };
 
         public static DeviceShape For(DevicePicture device) =>
             All.Where(s => s.Article != null && s.Fits(device))
@@ -706,6 +708,8 @@ namespace TiaMcpBridge.Viewer
         public Box? Display;
         /// <summary>The body behind each row of modules; the first one continues the head.</summary>
         public readonly List<Box> Rails = new List<Box>();
+        /// <summary>The same rows for the painter, from left to right: a new part wherever the height changes, because a module with its real front keeps its size beside a higher one.</summary>
+        public readonly List<Box> Bodies = new List<Box>();
         public readonly List<(ModulePicture module, Box box)> Modules = new List<(ModulePicture, Box)>();
         public readonly List<(PortPicture port, Box box)> Ports = new List<(PortPicture, Box)>();
         /// <summary>Above each row of modules but the first: that it is the same station and no other device.</summary>
@@ -755,6 +759,7 @@ namespace TiaMcpBridge.Viewer
             var network = device.Ports.Where(Network).Concat(device.Ports.Where(p => !Network(p) && !p.IsHousing && (shape.Closed || p.On == null))).ToList();
             var count = network.Count;
             var perRow = Math.Max(1, count > 16 ? Math.Max(8, shape.PortsPerRow) : count > 8 ? Math.Max(6, shape.PortsPerRow) : shape.PortsPerRow);
+            if (shape.Upright) perRow = Columns(count);
             var rows = (count + perRow - 1) / perRow;
             var inRow = Math.Min(perRow, Math.Max(count, 1));
             var width = Math.Max(shape.Width, 2 * Pad + inRow * PortW + (inRow - 1) * Gap);
@@ -777,7 +782,8 @@ namespace TiaMcpBridge.Viewer
             {
                 var row = i / perRow;
                 var left = Margin + (width - (inRow * PortW + (inRow - 1) * Gap)) / 2;
-                layout.Ports.Add((network[i], new Box(left + (i - row * perRow) * (PortW + Gap), top + height - Pad - (rows - row) * (PortH + Gap) + Gap, PortW, PortH)));
+                layout.Ports.Add((network[i], shape.Upright ? new Box(left + i / rows * (PortW + Gap), top + shape.Top + i % rows * (PortH + Gap), PortW, PortH)
+                                                            : new Box(left + (i - row * perRow) * (PortW + Gap), top + height - Pad - (rows - row) * (PortH + Gap) + Gap, PortW, PortH)));
             }
 
             var front = shape.With == null ? null : device.Modules.FirstOrDefault(m => DeviceShape.Is(m, shape.With));
@@ -788,18 +794,18 @@ namespace TiaMcpBridge.Viewer
             // terminals beside a head that only has its general shape: the modules are higher than it, or their terminals could not be read
             var beside = shape.Spots == null && modules.Any(m => m.Front?.Scale > 4) ? Math.Max(height, rowHeight) : height;
             var next = layout.Rail(modules, 0, layout.Head.Right, top, beside, BesideHead);
-            var y = top + beside + RailGap + (shape.Spots == null ? 0 : 26);
+            var y = top + Math.Max(beside, layout.Rails.Count == 0 ? 0 : layout.Rails[0].H) + RailGap + (shape.Spots == null ? 0 : 26);
             while (next < modules.Count)
             {
                 layout.Continues.Add(("continues with slot " + modules[next].Slot, new Box(Margin, y - Rise - 19, 300, 17)));
                 next = layout.Rail(modules, next, Margin, y, rowHeight, PerRail);
-                y += rowHeight + RailGap;
+                y += layout.Rails.Last().H + RailGap;
             }
             var bodies = layout.Rails.Concat(new[] { layout.Head }).ToList();
             layout.Width = bodies.Max(b => b.Right) + Depth + Margin;
             layout.Height = bodies.Max(b => b.Bottom) + Margin;
             // the inputs and outputs of one housing: under it, not on it, or they would look like one more socket
-            var under = layout.Head.Bottom + 8;
+            var under = Math.Max(layout.Head.Bottom, layout.Rails.Count == 0 ? 0 : layout.Rails[0].Bottom) + 8;      // modules may reach further down than the head
             if (device.Ports.Find(p => p.IsHousing) is PortPicture io)
             {
                 var bar = new Box(Margin, under, Math.Min(BarW, layout.Head.W), BarH);
@@ -818,31 +824,53 @@ namespace TiaMcpBridge.Viewer
             return layout;
         }
 
+        /// <summary>Ports whose places are not known stand upright, as on most real modules: one column, from the third port on two, and more only above 16, to stay readable.</summary>
+        static int Columns(int ports) => ports <= 2 ? 1 : ports <= 16 ? 2 : (ports + 7) / 8;
+
         /// <summary>Modules side by side from this one on, as many as the row has room for, at least one. Gives the first that is left.</summary>
         int Rail(List<ModulePicture> modules, int first, float x, float y, float height, float room)
         {
             var left = x;
+            var row = new List<(ModulePicture module, List<PortPicture> sockets, bool real, bool whole, float width, float needs)>();
             for (; first < modules.Count; first++)
             {
                 var module = modules[first];
                 var sockets = Device.Ports.Where(p => p.On == module).ToList();
-                var under = module.FailSafe == null ? Pad : MarkH;
-                var rows = Math.Max(1, (int)((height - SocketsTop - under + Gap) / (PortH + Gap)));
-                var columns = (sockets.Count + rows - 1) / rows;
                 var whole = sockets.Count == 1 && sockets[0].IsModule;
                 var real = module.Front != null && (sockets.Count > 0 || module.Front.Whole != null) && sockets.All(p => p.Spot != null || p.IsModule && module.Front.Whole != null) && height >= module.Front.Height * module.Front.Scale - 1;
-                if (real) fronts.Add(module);
-                var width = real ? module.Front.Width * height / module.Front.Height : sockets.Count == 0 || whole ? ModuleW : SocketsLeft + columns * (PortW + Gap);
-                if (x > left && x + width > left + room) break;
-                Modules.Add((module, new Box(x, y, width, height)));
-                if (whole) Ports.Add((sockets[0], real ? OnFront(module.Front, new Box(x, y, width, height), module.Front.Whole.Value) : new Box(x + 3, y + height - under - WholeH, ModuleW - 6, WholeH)));
-                else for (var i = 0; i < sockets.Count; i++)
-                    Ports.Add((sockets[i], real ? OnFront(module.Front, new Box(x, y, width, height), sockets[i].IsModule ? module.Front.Whole.Value : sockets[i].Spot.Box) : new Box(x + SocketsLeft + i % columns * (PortW + Gap), y + SocketsTop + i / columns * (PortH + Gap), PortW, PortH)));
+                var plain = !real && !whole && sockets.Count > 0;
+                var columns = Columns(sockets.Count);
+                var width = real ? module.Front.Width * height / module.Front.Height : plain ? SocketsLeft + columns * (PortW + Gap) : ModuleW;
+                if (row.Count > 0 && x + width > left + room) break;
+                row.Add((module, sockets, real, whole, width, plain ? SocketsTop + (sockets.Count + columns - 1) / columns * (PortH + Gap) - Gap + Under(module) : 0));
                 x += width;
             }
-            if (x > left) Rails.Add(new Box(left, y, x - left, height));
+            if (row.Count == 0) return first;
+
+            // the row is as high as its highest module needs; a real front keeps its size, and beside one (or a drawn head) only the module that needs it is higher
+            var tallest = Math.Max(height, row.Max(m => m.needs));
+            var exact = row.Any(m => m.real) || Shape.Spots != null && y == Head.Y;
+            x = left;
+            foreach (var (module, sockets, real, whole, width, needs) in row)
+            {
+                if (real) fronts.Add(module);
+                var box = new Box(x, y, width, real ? height : exact ? Math.Max(height, needs) : tallest);
+                Modules.Add((module, box));
+                var rows = (sockets.Count + Columns(sockets.Count) - 1) / Columns(sockets.Count);
+                for (var i = 0; i < sockets.Count; i++)
+                    Ports.Add((sockets[i], real ? OnFront(module.Front, box, sockets[i].IsModule ? module.Front.Whole.Value : sockets[i].Spot.Box)
+                                         : whole ? new Box(x + 3, box.Bottom - Under(module) - WholeH, ModuleW - 6, WholeH)
+                                         : new Box(x + SocketsLeft + i / rows * (PortW + Gap), y + SocketsTop + i % rows * (PortH + Gap), PortW, PortH)));
+                if (Bodies.Count > 0 && Bodies[Bodies.Count - 1] is Box last && last.Y == y && last.H == box.H) Bodies[Bodies.Count - 1] = new Box(last.X, y, box.Right - last.X, box.H);
+                else Bodies.Add(box);
+                x += width;
+            }
+            Rails.Add(new Box(left, y, x - left, tallest));
             return first;
         }
+
+        /// <summary>What stays free below the sockets of a module: more when it carries the yellow mark.</summary>
+        static float Under(ModulePicture module) => module.FailSafe == null ? Pad : MarkH;
 
         /// <summary>The port at a point (in units), or null.</summary>
         public PortPicture At(float x, float y) => Ports.Where(p => p.box.Has(x, y)).Select(p => p.port).FirstOrDefault();
