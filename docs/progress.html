@@ -191,8 +191,8 @@ details.fin[open] summary::before{content:"▾ "}
 <script>
 {
 /* ===== DATA: edit here when items finish. An item: [text, who ("vm" | "you"), done day or ""] ===== */
-const ASOF="30 Dec, 22:17 UTC · work now in Rungwise";
-const FIGS=[["1588","tests passing"],["502","backlog items done"],["11","open for the VM"],["16","of your tasks"],["1215","commits since v0.14.2"]];
+const ASOF="30 Dec, 22:18 UTC · work now in Rungwise";
+const FIGS=[["1588","tests passing"],["502","backlog items done"],["11","open for the VM"],["16","of your tasks"],["1216","commits since v0.14.2"]];
 const DAYS=[["4 Dec",48],["5 Dec",3],["6 Dec",17],["7 Dec",139],["8 Dec",23],["9 Dec",7],["10 Dec",73],["13 Dec",3],["14 Dec",95],["17 Dec",55],["18 Dec",92],["19 Dec",13],["20 Dec",21],["21 Dec",27],["22 Dec",13],["23 Dec",13],["24 Dec",16],["28 Dec",16],["29 Dec",39],["30 Dec",31]];
 const OPEN=11;
 /* What the VM works on, looked up at every check, and its session: [item exactly as in the list, so that it is marked there; when; link]. A new session after a restart has a new link. */
@@ -260,7 +260,7 @@ const ABILITY={days:["2026-12-07","2026-12-19","2026-12-24","2026-12-30"],rows:[
  ["Hardware and ports",[null,null,null,75]],
 ]};
 /* written by tools/bug-count.py from docs/BUGS.md; do not edit by hand */
-const BUGS={"weeks": [{"from": "2026-12-06", "to": "2026-12-06", "found": [5, 5, 0], "new": 0, "owner": 0, "fixed": 10}, {"from": "2026-12-07", "to": "2026-12-13", "found": [12, 11, 3], "new": 2, "owner": 0, "fixed": 26}, {"from": "2026-12-14", "to": "2026-12-20", "found": [13, 17, 3], "new": 14, "owner": 1, "fixed": 33}, {"from": "2026-12-21", "to": "2026-12-27", "found": [16, 23, 11], "new": 15, "owner": 7, "fixed": 50}, {"from": "2026-12-28", "to": "2027-01-03", "found": [29, 34, 11], "new": 37, "owner": 11, "fixed": 74}], "open": [], "total": 193};
+const BUGS={"weeks": [{"from": "2026-12-06", "to": "2026-12-06", "found": [5, 5, 0], "new": 0, "owner": 0, "fixed": 10}, {"from": "2026-12-07", "to": "2026-12-13", "found": [12, 11, 3], "new": 2, "owner": 0, "fixed": 26}, {"from": "2026-12-14", "to": "2026-12-20", "found": [13, 17, 3], "new": 14, "owner": 1, "fixed": 33}, {"from": "2026-12-21", "to": "2026-12-27", "found": [16, 23, 11], "new": 15, "owner": 7, "fixed": 50}, {"from": "2026-12-28", "to": "2027-01-03", "found": [29, 35, 11], "new": 38, "owner": 11, "fixed": 74}], "open": [["annoying", "`tia_read_networks` on a data block answers \"has only 0 networks\" and not its title, comment, author and version, which `tia_edit_networks` can set there"]], "total": 194};
 /* ===== end of DATA ===== */
 
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
