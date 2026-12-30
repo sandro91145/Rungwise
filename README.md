@@ -159,7 +159,7 @@ Open it with **Start → TIA MCP Bridge**, by double-clicking `TiaMcpBridge.exe`
 
   ![Compare with before: the backup and the block now side by side, the changed operand highlighted on both sides](docs/images/compare-view.png)
 
-- **Ports** (the button in the header): pick a device of the project, press a PROFINET port on its drawing, and read its settings and what is worth a look. **Go to the partner** follows the cable to the device at the other end. It works with the keyboard too, and only reads: the project, not the real cables.
+- **Ports** (the button in the header): pick a device of the project, press a PROFINET port on its drawing, and read its settings and what is worth a look. **Go to the partner** follows the cable to the device at the other end. It works with the keyboard too, and shows the project, not the real cables. **Change...** (or a double-click on a setting) sets another speed, turns the port on or off, or chooses its partner: the change opens as a review with old and new value, and nothing is written before you press *Apply*. A setting the port lacks is grey. Stations with a safety side are refused.
 
   ![The Ports tab: the devices on the left, a switch drawn with its eight ports, and the settings of the chosen port on the right](docs/images/ports-tab.png)
 

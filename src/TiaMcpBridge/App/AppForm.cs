@@ -912,6 +912,8 @@ namespace TiaMcpBridge.App
         {
             foreach (var page in documents.Pages.ToList())
                 if (page.Tag is TreeItem t && t.Plc == item.Plc && item.Targets.Contains(t.Name)) OpenItem(t);
+            if (item.Kind == Staging.Kinds.Port && documents.Pages.FirstOrDefault(p => p.Name == PortsKey)?.Controls.OfType<PortsView>().FirstOrDefault() is PortsView ports)
+                ports.ReadAgain(PortSettings.StationsOf(PortSettings.Plan.Read(Staging.Payload(item))));
         }
 
         Staging.Item SelectedPending() => pendingList.SelectedItems.Count > 0 ? pendingList.SelectedItems[0].Tag as Staging.Item : null;
@@ -938,7 +940,7 @@ namespace TiaMcpBridge.App
                     wrapper.Controls.Add(banner);
                 }
                 SetContent(page, wrapper);
-                SetPageStatus(page, "Review " + string.Join(", ", item.Targets) + ": left what is in TIA Portal now, right Claude's proposal.");
+                SetPageStatus(page, "Review " + string.Join(", ", item.Targets) + ": left what is in TIA Portal now, right the proposal.");
             }, e => Fail("Could not prepare the review", e), "preparing a review");
         }
 
@@ -1311,8 +1313,17 @@ namespace TiaMcpBridge.App
                 if (page.IsDisposed || !Equals(page.Tag, project.Path)) return;
                 SetContent(page, new PortsView(project.Name, stations.Select(x => x.name).ToList(), (index, done, failed) =>
                     worker.Run(s => PortPictures.Read(stations[index].device), done, e => failed("This device could not be read: " + Offline.PlainWords.Said(e)), PortsView.Doing),
-                    () => OpenPorts(again: true)));
+                    () => OpenPorts(again: true), ProposePort));
             }, e => { if (!page.IsDisposed) ShowMessage(page, "Could not read the devices: " + Offline.PlainWords.Said(e)); }, PortsView.Doing);
+        }
+
+        /// <summary>A change chosen in the Ports tab: checked as Claude's are, then opened for review; Apply there writes it.</summary>
+        void ProposePort(string station, string port, string setting, string value)
+        {
+            if (Switches.ReadOnly) { SetStatus(ReadOnlyText); return; }
+            if (!connected) { SetStatus("Connect to TIA Portal first."); return; }
+            ShowStatus("Checking the change of " + station + "...");
+            worker.Run(s => PortSettings.Propose(s, station, port, setting, value), item => { RefreshPending(true); PreviewPending(item); }, e => Fail("The port cannot be changed like this", e), "checking a change of a port");
         }
 
         void CloseTab(DocPage page)

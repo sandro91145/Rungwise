@@ -10,7 +10,7 @@ namespace TiaMcpBridge.App
 {
     /// <summary>
     /// The Ports tab (backlog item 29, after docs/port-view-sketch.html): pick a device, press a port on its drawing, read its settings, follow the cable.
-    /// Only shows. The devices are read one at a time, the picked one first, so that other work of the app gets its turn in between and Stop acts at once.
+    /// A change (item 26, step 4) is only proposed here: the app opens it for review, with old and new value, and nothing is written before Apply there. The devices are read one at a time, the picked one first, so that other work of the app gets its turn in between and Stop acts at once.
     /// </summary>
     internal sealed class PortsView : UserControl, IThemed
     {
@@ -23,9 +23,10 @@ namespace TiaMcpBridge.App
         readonly DevicePicture[] pictures;
         readonly string[] problems;
         readonly Label head, title, checks, shape;
-        readonly FlatButton stop, go;
-        int current = -1, failed;
-        bool reading, stopped, filling;
+        readonly FlatButton stop, go, change;
+        readonly Action<string, string, string, string> propose;
+        int current = -1, failed, readingAt = -1;
+        bool outdated, reading, stopped, filling;
         string wantedPort;
 
         internal ListView Devices { get; }
@@ -34,13 +35,15 @@ namespace TiaMcpBridge.App
         internal DeviceCanvas Canvas { get; }
         internal FlatButton Go => go;
         internal FlatButton Stop => stop;
+        internal FlatButton Change => change;
         internal string Head => head.Text;
         internal string Title => title.Text;
         internal string Checks => checks.Text;
         internal string Shape => shape.Text;
 
-        public PortsView(string project, List<string> names, Action<int, Action<DevicePicture>, Action<string>> read, Action again)
+        public PortsView(string project, List<string> names, Action<int, Action<DevicePicture>, Action<string>> read, Action again, Action<string, string, string, string> propose = null)
         {
+            this.propose = propose;
             this.names = names;
             this.read = read;
             pictures = new DevicePicture[names.Count];
@@ -76,7 +79,11 @@ namespace TiaMcpBridge.App
             go = new FlatButton("Go to the partner", "link", (s, e) => GoToPartner(), "Show the port at the other end of the cable");
             var goRow = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 40, WrapContents = false, Padding = new Padding(6, 4, 0, 0) };
             goRow.Controls.Add(go);
+            change = new FlatButton("Change...", "gear", (s, e) => OpenChoices(), "Choose another value for the selected setting; you see old and new before it is applied") { Enabled = false };
+            if (propose != null) goRow.Controls.Add(change);
             Settings = List("Settings of the port", ("Setting", 190), ("Value", 170));
+            Settings.SelectedIndexChanged += (s, e) => change.Enabled = Choices().Count > 0;
+            Settings.ItemActivate += (s, e) => OpenChoices();
             var details = new Panel { Dock = DockStyle.Fill };
             details.Controls.Add(Settings);
             details.Controls.Add(goRow);
@@ -138,6 +145,7 @@ namespace TiaMcpBridge.App
                      : stopped ? -1 : Enumerable.Range(0, names.Count).Where(i => pictures[i] == null && problems[i] == null).DefaultIfEmpty(-1).First();
             if (reading || next < 0) { Say(); return; }
             reading = true;
+            readingAt = next;
             Say();
             read(next, picture => Done(next, picture, null), problem => Done(next, null, problem));
         }
@@ -146,6 +154,7 @@ namespace TiaMcpBridge.App
         {
             if (IsDisposed) return;
             reading = false;
+            if (outdated) { outdated = false; Next(); return; }      // changed while it was read
             pictures[index] = picture;
             problems[index] = problem;
             failed = problem == null ? 0 : failed + 1;
@@ -164,7 +173,7 @@ namespace TiaMcpBridge.App
             head.Text = (left == 0 ? names.Count + " devices" : done + " of " + names.Count + " devices read" + (stopped ? ", stopped" : ", reading the rest")) +
                         (check == 0 ? "" : ", " + check + (check == 1 ? " port" : " ports") + " to check") +
                         (names.Count - done - left > 0 ? ", " + (names.Count - done - left) + " could not be read" : "") +
-                        ". From the project, not the real cables. Read only.";
+                        ". From the project, not the real cables.";
             stop.Enabled = left > 0;
             stop.Text = stopped ? "Go on reading" : "Stop reading";
         }
@@ -197,7 +206,7 @@ namespace TiaMcpBridge.App
             checks.Text = "";
             shape.Text = "";
             FitChecks();
-            go.Enabled = false;
+            go.Enabled = change.Enabled = false;
         }
 
         void ShowDevice()
@@ -229,10 +238,71 @@ namespace TiaMcpBridge.App
             FitChecks();
             Settings.BeginUpdate();
             Settings.Items.Clear();
-            if (!port.IoLink) Settings.Items.Add(new ListViewItem(new[] { "Connected to", port.Partner ?? "Nothing in the topology" }));
-            foreach (var (name, value) in port.Settings) Settings.Items.Add(new ListViewItem(new[] { name, value }));
+            if (!port.IoLink) Settings.Items.Add(new ListViewItem(new[] { ConnectedTo, port.Partner ?? "Nothing in the topology" }));
+            foreach (var (name, value) in port.Settings) Settings.Items.Add(new ListViewItem(new[] { name, value }) { ForeColor = value == NotThere ? Theme.Current.Muted : Settings.ForeColor });
             Settings.EndUpdate();
+            change.Enabled = false;
             go.Enabled = Partner(port) >= 0;
+        }
+
+        const string NotThere = "not available", ConnectedTo = "Connected to";
+
+        // ---------------------------------------------------------------- changing
+
+        /// <summary>What the selected setting can be set to: words, the value for tia_set_port, and for a partner its device. Empty: it cannot be changed here.</summary>
+        internal List<(string device, string text, string setting, string value)> Choices()
+        {
+            var found = new List<(string, string, string, string)>();
+            var port = Canvas.Selected;
+            if (propose == null || port == null || Settings.SelectedItems.Count == 0) return found;
+            var row = Settings.SelectedItems[0].Text;
+            if (port.Choices.TryGetValue(row, out var choice)) found.AddRange(choice.To.Select(t => ((string)null, t.text, choice.Setting, t.value)));
+            if (row != ConnectedTo || !port.PartnerCanChange) return found;
+            if (port.Partner != null) { found.Add((null, "Nothing (take the partner off)", "partner", "(none)")); return found; }
+            for (var i = 0; i < names.Count; i++)
+                if (pictures[i] != null)
+                    found.AddRange(pictures[i].Ports.Where(p => p != port && p.PartnerCanChange && p.Partner == null).Select(p => (names[i], p.Label + (p.Off ? " (off)" : ""), "partner", names[i] + ", " + p.Address)));
+            return found;
+        }
+
+        internal ContextMenuStrip Menu()
+        {
+            var menu = new ContextMenuStrip();
+            string station = names[current], port = Canvas.Selected?.Address;
+            foreach (var group in Choices().GroupBy(c => c.device ?? ""))
+            {
+                var at = menu.Items;
+                if (group.Key.Length > 0) { var device = new ToolStripMenuItem(group.Key.Replace("&", "&&")); menu.Items.Add(device); at = device.DropDownItems; }
+                foreach (var c in group) at.Add(new ToolStripMenuItem(c.text.Replace("&", "&&"), null, (s, e) => propose(station, port, c.setting, c.value)));
+            }
+            if (menu.Items.Count > 0 && menu.Items[0] is ToolStripMenuItem first && first.HasDropDownItems && pictures.Any(p => p == null))
+                menu.Items.Add(new ToolStripMenuItem("Devices that are not read yet are missing here") { Enabled = false });
+            return menu;
+        }
+
+        void OpenChoices()
+        {
+            if (Choices().Count == 0) return;
+            var row = Settings.SelectedItems[0].Bounds;
+            Menu().Show(Settings, new Point(row.Left + Settings.Columns[0].Width, row.Bottom));
+        }
+
+        /// <summary>After a change was applied: these devices once more, and those at the other end of their cables.</summary>
+        internal void ReadAgain(IEnumerable<string> stations)
+        {
+            var again = new HashSet<string>(stations);
+            foreach (var partner in Enumerable.Range(0, names.Count).Where(i => again.Contains(names[i]) && pictures[i] != null).SelectMany(i => pictures[i].Ports).Select(p => p.PartnerDevice).Where(d => d != null).ToList()) again.Add(partner);
+            var port = Canvas.Selected?.Key;
+            for (var i = 0; i < names.Count; i++)
+            {
+                if (!again.Contains(names[i])) continue;
+                pictures[i] = null;
+                problems[i] = null;
+                Devices.Items[i].SubItems[1].Text = "";
+                if (reading && readingAt == i) outdated = true;
+            }
+            if (current >= 0 && pictures[current] == null) { ShowDevice(); wantedPort = port; }
+            Next();
         }
 
         int Partner(PortPicture port) => port?.PartnerDevice == null ? -1 : names.IndexOf(port.PartnerDevice);

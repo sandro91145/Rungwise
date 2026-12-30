@@ -106,7 +106,18 @@ namespace TiaMcpBridge.Tia
                 Check = port.Check.Count > 0,
                 Checks = port.Check.Select(c => char.ToUpperInvariant(c.text[0]) + c.text.Substring(1) + ".").ToList(),
             };
-            foreach (var (name, value) in Ports.SettingsOf(port)) picture.Settings.Add((Labels[name], InWords(name, value)));
+            picture.Address = PortSettings.Name(port);
+            picture.PartnerCanChange = true;
+            foreach (var (name, value) in Ports.SettingsOf(port))
+            {
+                picture.Settings.Add((Labels[name], InWords(name, value)));
+                if (name == "alternative_partners" && value is true) picture.PartnerCanChange = false;
+                if (value == null || !PortSettings.Settable(name)) continue;
+                var choice = new PortChoice { Setting = name };
+                if (value is bool now) choice.To.Add((InWords(name, !now), now ? "false" : "true"));
+                else choice.To.AddRange(PortSettings.Speeds(port.Service).Where(s => s != (string)value).Select(s => (InWords(name, s), s)));
+                if (choice.To.Count > 0) picture.Choices[Labels[name]] = choice;
+            }
             return picture;
         }
 

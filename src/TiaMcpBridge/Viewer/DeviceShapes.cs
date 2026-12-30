@@ -41,8 +41,20 @@ namespace TiaMcpBridge.Viewer
         public List<string> Checks = new List<string>();
         public readonly List<(string name, string value)> Settings = new List<(string, string)>();
 
+        /// <summary>For a change (tia_set_port): the port as the tool finds it ("X1 P1R (Port_1)"), and by the name of a setting above what it can be set to, in words and as the tool takes it.</summary>
+        public string Address;
+        public readonly Dictionary<string, PortChoice> Choices = new Dictionary<string, PortChoice>();
+        /// <summary>False for IO-Link and for a port that may have several partners.</summary>
+        public bool PartnerCanChange;
+
         /// <summary>For a screen reader and the tip: everything the picture says, in words.</summary>
         public string InWords => IoLink ? "Port " + Label + ", set to " + SetTo : "Port " + Label + (Partner == null ? ", free" : ", connected to " + Partner) + (Off ? ", off" : "") + (Check ? ", worth a look" : "");
+    }
+
+    internal sealed class PortChoice
+    {
+        public string Setting;
+        public List<(string text, string value)> To = new List<(string, string)>();
     }
 
     /// <summary>

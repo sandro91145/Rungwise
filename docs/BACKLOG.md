@@ -708,7 +708,7 @@ They were written from the desk: where the project or TIA Portal shows something
     - **Tried on V21 and V20 (55e0e09)**, own stations in an empty scratch project, nothing saved: a port off and on, a partner on and off, a fixed speed and back, monitoring back. The same answers in both, and the port lists before and after are identical. Five wrong requests refused. 1 to 3 s a call.
       Seen in tests only: putting back when something else changed. Not tried: a big project (only the stations concerned are read, so it should not matter), fibre.
     - Found there: after a complete put-back the answer still warned that TIA Portal may have changed part of it (bug 178, also in steps 2 and 3).
-    - **Left:** the same from the *Ports* tab, with old and new value, a setting the port lacks greyed out.
+    - **From the *Ports* tab: built.** Select a setting, *Change...* (or a double-click): it opens as a review with old and new value, and is written with *Apply* there, also while *Review first* is off. What the port lacks is grey. Both ends are read again afterwards. *Left:* try it in the app on V20 and V21, then the owner's review build.
 - [ ] **27. Testing with PLCSIM Advanced** `simulation` `simulated PLC only` **No longer waits:** the owner installed PLCSIM Advanced V8 on 2026-12-29. Its turn comes after 28, 29 and 26; step 1 (read only) first. Before that, check that it starts and finds its licence, and write the exact version here.
   - **Testing with PLCSIM Advanced** (the owner, 2026-12-19): change values
     and test the code on a simulated PLC. Use S7-PLCSIM Advanced and its documented .NET API; plain S7-PLCSIM has no such
@@ -1213,6 +1213,7 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-30 02:49 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 24ba692 (v0.15.0-rc.3-96-g24ba692)
 - 2026-12-30 02:58 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 639682e (v0.15.0-rc.3-97-g639682e)
 - 2026-12-30 03:13 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 55e0e09 (v0.15.0-rc.3-100-g55e0e09)
+- 2026-12-30 03:25 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\dev\Rungwise\tools\HwProbe\bin\Release\net48\HwProbe.exe` · commit 05cb2e7 (v0.15.0-rc.3-104-g05cb2e7)
 
 ## Questions for the reviewer
 
@@ -1247,9 +1248,15 @@ before each item, act on the answers and delete answered questions once done. Cl
   list of safety blocks with their dates, with the device in and with it out again. The rest of step 3 is read and good; nothing changed in it.
   **The owner allows the test, 2026-12-30 03:13 UTC** ("Allow the test"): on a `_Test` copy only, hardware and safety program compiled there, never saved, never downloaded, the project closed without saving at the end. Do it when the piece of step 4 in hand is finished. Write the result here and put the decision about the feature under *Needs the owner*; until then `tia_set_io_system` keeps
   refusing everything with a safety side. Say also what was not tried, for example V21 or a full rebuild of the safety program.
+  **VM, 2026-12-30, 03:35 UTC: the facts** (V20, F-CPU 1517F `_Test` copy without a safety password, `tools/HwProbe fbeside io`, 05cb2e7; closed without saving, file unchanged). A new standard ET 200SP with a DI, a DQ and a server module went into the F-CPU's IO system (68 devices, then 69), out again, and was deleted. After each of the three steps
+  hardware and software were compiled and read: all 2,309 attributes of the 62 fail-safe items (F-addresses among them), 788 I/O addresses of the 69 stations, signature, consistency and dates of the 108 safety blocks, the Safety Administration. **0 differences in 3,424 values each time, no errors, no safety block with another date.** Compiled twice with nothing done: also 0.
+  **What it does not show:** the hardware was compiled anew each time (18 s), but TIA Portal saw no reason to compile a safety block again (software 2 s), so a full rebuild of the safety program was not tried. The collective F-signature cannot be read by Openness. V21 not tried (its F-CPU copies ask for a log on). Not tried either: taking out a standard device
+  the project already has, moving one between two F-CPUs, a device that itself has fail-safe modules, and `tia_set_io_system` itself (it still refuses).
 
 ## Needs the owner
 
+- [ ] **May Claude put a standard device into the IO system of a fail-safe PLC, and take it out?** (2026-12-30, item 26, step 3; a decision). The test you allowed is done: 0 differences in 3,424 safety values and addresses after compiling, with the device in, out and deleted (details under *Questions for the reviewer*). If yes, as for a standard module: only a device without
+  any fail-safe module, always as a change to review, all fail-safe values and F-addresses read before and after, the device put back if one differs, and you check the collective F-signature in TIA Portal after compiling. If no, it stays as it is: every PLC with a safety program is refused.
 - [x] **May the VM test a standard device in the IO system of a fail-safe PLC?** **Yes, for the test (the owner, 2026-12-30 03:13 UTC).** (2026-12-30, item 26, step 3; a decision). On a `_Test` copy, never saved, never downloaded: put a standard device into the F-CPU's IO system and take it out, compile hardware and safety program, compare all safety values. Until a yes stands here, `tia_set_io_system` keeps
   refusing every PLC with a safety program. The yes is for the test only; whether Claude may do it is decided with the result.
 

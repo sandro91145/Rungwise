@@ -193,6 +193,27 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void The_Ports_tab_offers_what_can_be_set_and_its_change_always_waits_for_review()
+        {
+            et1[1].SetAttribute("EndOfSyncDomain", true);
+            var picture = PortPictures.Read(devices["ET_1"]);
+            var port = picture.Ports[1];
+            Assert.Equal("X1 P2R (Port_2)", port.Address);
+            Assert.Equal(new[] { "on", "speed", "monitoring", "end_of_topology_discovery", "end_of_accessible_devices", "end_of_sync_domain" }, port.Choices.Values.Select(c => c.Setting));
+            Assert.Equal(("Continues", "false"), port.Choices["Sync domain"].To.Single());
+            Assert.DoesNotContain(port.Choices["Speed and duplex"].To, t => t.text == "Automatic" || t.value == "None");
+            Assert.DoesNotContain("Topology discovery", picture.Ports[0].Choices.Keys);               // hidden by its partner
+            var before = All();
+            var item = PortSettings.Propose(session, "ET_1", port.Address, "partner", "ET_2, X1 P1R (Port_1)");      // Review first is off here
+            Assert.Equal(before, All());
+            Assert.Equal(Staging.States.Pending, item.Status);
+            Assert.Equal(new[] { "ET_1", "ET_2" }, PortSettings.StationsOf(PortSettings.Plan.Read(Staging.Payload(item))));
+            foreach (var to in port.Choices["Speed and duplex"].To.Where(t => t.value.StartsWith("100 ", StringComparison.Ordinal)))
+                Staging.Apply(session, PortSettings.Propose(session, "ET_1", port.Address, "speed", to.value));
+            Assert.Equal(TransmissionRateAndDuplex.TP100MbpsFullDuplex, et1[1].Attributes["TransmissionRateAndDuplex"]);
+        }
+
+        [Fact]
         public void In_review_it_waits_and_is_checked_again_when_it_is_applied()
         {
             Staging.Forced = true;

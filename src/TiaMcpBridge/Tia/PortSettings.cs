@@ -59,15 +59,35 @@ namespace TiaMcpBridge.Tia
             var plan = new Plan { Station = station, Port = (port ?? "").Trim(), Setting = (setting ?? "").Trim().ToLowerInvariant(), Value = (value ?? "").Trim() };
             var c = Check(session, plan, exactly: false);
             if (!review) return Write(session.Project, c);
-            var staged = Staging.Staged(Staging.Stage(session, null, "tia_set_port", Staging.Kinds.Port, plan.Json(), i =>
-            {
-                i.Targets = new List<string> { plan.Station };
-                i.Summary = Where(c.Target) + ": " + plan.Setting + " " + c.Old + " -> " + c.New;
-            }));
+            var staged = Staging.Staged(Stage(session, c));
             staged["change"] = new Dictionary<string, object> { [plan.Setting] = c.Old + " -> " + c.New };
             if (Notes(c) is var notes && notes.Count > 0) staged["notes"] = notes;
             return staged;
         }
+
+        static Staging.Item Stage(TiaSession session, Checked c) => Staging.Stage(session, null, "tia_set_port", Staging.Kinds.Port, c.Plan.Json(), i =>
+        {
+            i.Targets = new List<string> { c.Plan.Station };
+            i.Summary = Where(c.Target) + ": " + c.Plan.Setting + " " + c.Old + " -> " + c.New;
+        });
+
+        /// <summary>From the Ports tab: always as a change to review, also while Review first is off, so a person sees old and new value before it is applied.</summary>
+        internal static Staging.Item Propose(TiaSession session, string station, string port, string setting, string value) =>
+            Stage(session, Check(session, new Plan { Station = station, Port = port, Setting = setting, Value = value }, exactly: true));
+
+        /// <summary>The stations whose ports the change can touch, as far as the plan says.</summary>
+        internal static IEnumerable<string> StationsOf(Plan plan)
+        {
+            yield return plan.Station;
+            var cut = plan.Setting == Partner ? plan.Value.LastIndexOf(", ", StringComparison.Ordinal) : -1;
+            if (cut > 0) yield return plan.Value.Substring(0, cut);
+        }
+
+        internal static bool Settable(string setting) => Ports.Settings.Any(s => s.name == setting && CanSet.Contains(s.attribute));
+
+        /// <summary>Every speed TIA Portal knows, in the words of tia_list_ports; which of them the port can do is only known by trying.</summary>
+        internal static List<string> Speeds(object service) =>
+            Value(service, Speed) is Enum now ? Enum.GetNames(now.GetType()).Where(n => n != "None").Select(Ports.Speed).Distinct().ToList() : new List<string>();
 
         internal static Dictionary<string, object> Apply(TiaSession session, Plan plan) => Write(session.Project, Check(session, plan, exactly: true));
 
@@ -195,7 +215,7 @@ namespace TiaMcpBridge.Tia
             if (label.EndsWith("R", StringComparison.Ordinal)) yield return label.Substring(0, label.Length - 1);
         }
 
-        static string Name(Ports.Port port) => (port.Interface == null ? "" : port.Interface + " ") + port.Name;
+        internal static string Name(Ports.Port port) => (port.Interface == null ? "" : port.Interface + " ") + port.Name;
         static string Where(State s) => "'" + s.Port.Station + "' " + Name(s.Port);
 
         static List<string> Notes(Checked c)
