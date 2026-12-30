@@ -120,7 +120,7 @@ namespace TiaMcpBridge.Tests
     public class AddressCheckTests
     {
         static SignalRange Module(string name, char area, int start, int bytes, string plc = "PLC_1", bool safe = false) =>
-            new SignalRange { Device = "ET_1", Module = "slot 1, " + name, Item = name, Plc = plc, Area = area, Start = start, Bytes = bytes, FailSafe = safe };
+            new SignalRange { Device = "ET_1", Module = "slot 1, " + name, Item = name, Stations = { "ET_1" }, Names = { name, name + " part/1" }, Plc = plc, Area = area, Start = start, Bytes = bytes, FailSafe = safe };
         static SignalTag Tag(string name, string type, string address) => new SignalTag { Name = name, Type = type, Address = address };
         static Usage Use(string operand, string block = "Conveyor", string access = "R") => new Usage { Operand = operand, Block = block, BlockType = "FC", Network = 2, Access = access };
         static AddressCheck Of(SignalRange[] ranges, SignalTag[] tags, params Usage[] uses) =>
@@ -165,6 +165,18 @@ namespace TiaMcpBridge.Tests
             var check = Of(ranges, new[] { Tag("Start", "Bool", "%I0.0"), Tag("Message", "\"Telegram\"", "%I56.0") }, Use("%I20.3"), Use("\"ET_1~Drive\""));
             Assert.Equal(new[] { "ET_1, slot 1, Spare: %I10…11, %Q10" }, Said(check, AddressCheck.Kind.ModuleUnused));
             Assert.Equal((1, 1, 6), (check.FailSafeLeftOut, check.ByIdentifier, check.Modules));
+        }
+
+        [Theory]
+        [InlineData("ET_1~Drive_part_1", 1, 1)]             // a part inside the module, written as TIA Portal writes it
+        [InlineData("ET_1~Drive~Ident", 1, 1)]
+        [InlineData("ET_2~Drive", 2, 0)]                    // the same name in another station says nothing about this one
+        [InlineData("ET_1~Ident_profile", 0, 2)]            // something without addresses of its own: which module it means is not known
+        [InlineData("Local~Common", 2, 0)]
+        public void An_identifier_counts_for_its_own_station_and_for_what_is_inside_a_module(string operand, int unused, int byIdentifier)
+        {
+            var check = Of(new[] { Module("Drive", 'I', 40, 12), Module("Reader", 'I', 60, 30) }, new SignalTag[0], Use("\"" + operand + "\""));
+            Assert.Equal((unused, byIdentifier), (check.Of(AddressCheck.Kind.ModuleUnused).Count(), check.ByIdentifier));
         }
 
         [Fact]

@@ -83,7 +83,18 @@ namespace TiaMcpBridge.Viewer
                 check.Findings.Add(new Finding { Kind = Kind.SameBits, Address = group.First().tag.Address, What = string.Join(", ", group.Select(g => g.tag.Name)), Tags = group.Select(g => g.tag).ToList(), Area = group.Key.area, From = group.Key.from });
 
             // (4) modules without any tag on them and without any use; one that a program block reaches by its hardware identifier is no finding
-            var identifiers = new HashSet<string>(used.Where(u => u.Operand[0] == '"' && u.Operand.IndexOf('~') > 0).Select(u => u.Operand.Trim('"')).Select(n => n.Substring(n.LastIndexOf('~') + 1)), StringComparer.OrdinalIgnoreCase);
+            var identifiers = used.Where(u => u.Operand[0] == '"' && u.Operand.IndexOf('~') > 0).Select(u => u.Operand.Trim('"')).Distinct(StringComparer.OrdinalIgnoreCase).Select(n => n.Split('~').Select(Plain).ToArray()).ToList();
+            bool ByName(SignalRange r)
+            {
+                foreach (var path in identifiers.Where(i => r.Stations.Any(s => Plain(s) == i[0])))
+                {
+                    if (path.Skip(1).Any(p => r.Names.Any(n => Plain(n) == p))) return true;
+                    // it names something of this station that has no addresses of its own: which module it means is not known, so none is called unused.
+                    // "Local" is the PLC's own station and always has such names (Local~Common)
+                    if (path[0] != "local" && !mine.Any(o => o.Device == r.Device && path.Skip(1).Any(p => o.Names.Any(n => Plain(n) == p)))) return true;
+                }
+                return false;
+            }
             var bare = used.Where(u => u.Operand[0] == '%').Select(u => Signals.At(u.Operand)).Where(a => a != null).Select(a => a.Value).ToList();
             foreach (var module in mine.GroupBy(r => (r.Device, r.Module)))
             {
@@ -92,13 +103,16 @@ namespace TiaMcpBridge.Viewer
                                                bare.Any(a => a.area == r.Area && a.from < r.To && r.From < a.from + Math.Max(1, a.bits));
                 if (module.Any(Touched)) continue;
                 if (module.Any(r => r.FailSafe)) { check.FailSafeLeftOut++; continue; }
-                if (module.Any(r => r.Item != null && identifiers.Contains(r.Item))) { check.ByIdentifier++; continue; }
+                if (module.Any(ByName)) { check.ByIdentifier++; continue; }
                 var first = module.OrderBy(r => r.Area).ThenBy(r => r.Start).First();
                 check.Findings.Add(new Finding { Kind = Kind.ModuleUnused, Address = string.Join(", ", module.OrderBy(r => r.Area).ThenBy(r => r.Start).Select(r => r.Text).Distinct()), What = module.Key.Device + ", " + module.Key.Module.Trim(), Device = module.Key.Device, Area = first.Area, From = first.From });
             }
             check.Findings.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Area != b.Area ? a.Area.CompareTo(b.Area) : a.From != b.From ? a.From.CompareTo(b.From) : string.Compare(a.What, b.What, StringComparison.OrdinalIgnoreCase));
             return check;
         }
+
+        /// <summary>A name as TIA Portal writes it in a hardware identifier: "IN/OUT 12 Byte" is IN_OUT_12_Byte there.</summary>
+        static string Plain(string name) => new string((name ?? "").Trim().Select(c => char.IsLetterOrDigit(c) || c == '-' ? char.ToLowerInvariant(c) : '_').ToArray());
 
         /// <summary>One line for an answer or a list.</summary>
         internal static string Line(Finding f) =>

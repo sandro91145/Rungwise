@@ -141,11 +141,18 @@ namespace TiaMcpBridge.Tia
                 if (progress != null) progress(say); else JobProgress.Set(say);
                 try
                 {
-                    foreach (var module in Hardware.ModulesOf(device))
+                    var modules = Hardware.ModulesOf(device);
+                    var head = Hardware.Head(modules.Where(m => !m.IsRack).ToList());
+                    var stations = new List<string> { name };
+                    if (head != null) stations.Add(Late.Str(head.Item, "Name"));
+                    if (head != null && Hardware.IsA(head.Item, "CPU")) stations.Add("Local");
+                    foreach (var module in modules)
                         foreach (var range in RangesOf(session, (module.IsRack || module.Slot == null ? "" : "slot " + module.Slot + ", ") + Late.Str(module.Item, "Name"), module.Parts, module.IsFailSafe).Where(r => r.Plc == null || r.Plc == plc.Label))
                         {
                             range.Device = name;
                             range.Item = Late.Str(module.Item, "Name");
+                            range.Stations = stations;
+                            range.Names = module.Parts.Select(p => Late.Str(p, "Name")).Where(p => p != null).ToList();
                             ranges.Add(range);
                         }
                 }
@@ -184,6 +191,7 @@ namespace TiaMcpBridge.Tia
             if (check.FailSafeLeftOut > 0) left.Add(check.FailSafeLeftOut + " fail-safe modules without a tag: the safety program can reach them through their F-I/O data block");
             if (check.ByIdentifier > 0) left.Add(check.ByIdentifier + " modules without a tag whose hardware identifier the program uses");
             if (check.OwnerNotKnown > 0) left.Add(check.OwnerNotKnown + " tags or addresses on modules for which TIA Portal names no PLC");
+            if (check.SizeNotKnown > 0) left.Add(check.SizeNotKnown + " tags whose size is not known: a module behind one of them is not called unused");
             if (left.Count > 0) answer["not_listed"] = left;
             if (notRead.Count > 0) answer["not_read"] = notRead;
             answer["note"] = "A list to check, not a verdict: an address can be kept for a later station, or be exchanged with another PLC. Not seen: addresses reached by pointer, and modules a library block reads by their hardware identifier.";

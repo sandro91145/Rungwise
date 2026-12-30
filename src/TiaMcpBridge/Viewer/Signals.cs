@@ -11,6 +11,8 @@ namespace TiaMcpBridge.Viewer
         public string Module, Plc;
         /// <summary>The station, and the module's own name; only where several stations are read together.</summary>
         public string Device, Item;
+        /// <summary>For the names of hardware identifiers ("station~module~part"): what the station can be called, and the module with what is built into it.</summary>
+        public List<string> Stations = new List<string>(), Names = new List<string>();
         public char Area;              // 'I' or 'Q'
         public int Start, Bytes;
         /// <summary>A fail-safe module: beside its signals it exchanges PROFIsafe bytes, which never have a tag.</summary>
