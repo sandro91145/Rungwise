@@ -505,6 +505,35 @@ namespace TiaMcpBridge.Tests
 #endif
         }
 
+        [Fact]
+        public void The_relay_module_has_an_address_for_each_channel_and_the_energy_meter_is_pressed_as_a_whole()
+        {
+            var device = IoStation("Station_P", "192.168.0.40", 40);
+            var plug = device.Add(Item("Adapter_1", "OrderNumber:6ES7 193-6AR00-0AA0/V0.0", 127).With("TypeName", "BusAdapter"));
+            foreach (var n in new[] { 1, 2 })
+            {
+                var port = plug.Add(Item("Port_" + n, null!, n, builtIn: true).With("Label", "P" + n + "R"));
+                port.Port = new NetworkPort(port);
+            }
+            device.Add(Item("RQ_1", "OrderNumber:6ES7 132-6HD01-0BB1/V0.0", 11).With("TypeName", "RQ 4x120VDC/230VAC/5A NO ST")).Add(Item("RQ_1", null!, 1, builtIn: true).At("Output", 500, 8));
+            device.Add(Item("Meter_1", "OrderNumber:6ES7 134-6PA20-0CU0/V6.0", 12).With("TypeName", "AI EnergyMeter 480VAC/RC HF")).Add(Item("Meter_1", null!, 1, builtIn: true).At("Input", 1000, 256).At("Output", 1000, 160));
+            var picture = PortPictures.Read(device);
+            var relays = picture.Ports.Where(p => p.On?.Slot == "11").ToList();
+            Assert.Equal(new[] { ("RQ0+", "1", "%Q500.0"), ("RQ1+", "2", "%Q500.1"), ("RQ2+", "3", "%Q500.2"), ("RQ3+", "4", "%Q500.3") }, relays.Select(p => (p.Label, p.Channels.Single().Pin, p.Channels.Single().Address)));
+            var meter = Assert.Single(picture.Ports, p => p.On?.Slot == "12");
+            Assert.True(meter.IsModule);
+            var layout = TiaMcpBridge.Viewer.DeviceLayout.Of(picture);
+            Assert.True(layout.ShowsFront(relays[0].On) && layout.ShowsFront(meter.On));
+            var (shown, box) = layout.Modules.Single(m => m.module == meter.On);
+            var press = layout.Ports.Single(p => p.port == meter).box;
+            Assert.All(shown.Front.Marks, m => Assert.False(press.Overlaps(TiaMcpBridge.Viewer.DeviceLayout.OnFront(shown.Front, box, m.Box)), m.Kind + " " + m.Text));
+#if NETFRAMEWORK
+            var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+            using (var chosen = DeviceShapesTests.Draw(layout, TiaMcpBridge.App.Theme.Light, 1.4f, relays[1]))
+                if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "rqem.png"));
+#endif
+        }
+
         [Theory]
         [InlineData(56, 40, "%I200.0", "%I200.1", "%Q300.0")]
         [InlineData(48, 40, null, null, null)]                    // not the bytes of the manual: no address is shown

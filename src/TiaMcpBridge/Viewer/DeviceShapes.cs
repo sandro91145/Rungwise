@@ -718,7 +718,7 @@ namespace TiaMcpBridge.Viewer
                 layout.FailSafe = device.Modules.Any(m => m.FailSafe == "F ?") ? "F ?" : device.Modules.All(m => m.FailSafe == "F") ? "F" : "F part";
             var rowHeight = modules.Max(m => (float?)(m.Front == null ? ModuleH : (float)Math.Ceiling(m.Front.Height * m.Front.Scale))) ?? ModuleH;
             // terminals beside a head that only has its general shape: the modules are higher than it, or their terminals could not be read
-            var beside = shape.Spots == null && modules.Any(m => m.Front?.Spots.Any(s => s.Terminal) == true) ? Math.Max(height, rowHeight) : height;
+            var beside = shape.Spots == null && modules.Any(m => m.Front?.Scale > 4) ? Math.Max(height, rowHeight) : height;
             var next = layout.Rail(modules, 0, layout.Head.Right, top, beside, BesideHead);
             var y = top + beside + RailGap + (shape.Spots == null ? 0 : 26);
             while (next < modules.Count)

@@ -53,7 +53,7 @@ namespace TiaMcpBridge.Viewer
         /// <summary>For a module without sockets of its own: where its inputs and outputs are pressed as a whole, on a place that is blank on the device.</summary>
         public Box? Whole;
 
-        public static readonly List<ModuleFront> All = new List<ModuleFront> { Cpx16(), CpxLink(), Breaker(4), Breaker(2), PowerF(), Digital8(false), Digital8(true), ValveInterface(), Supply(20), Supply(40) };
+        public static readonly List<ModuleFront> All = new List<ModuleFront> { Cpx16(), CpxLink(), Breaker(4), Breaker(2), PowerF(), Digital8(false), Digital8(true), ValveInterface(), Supply(20), Supply(40), Relay4(), EnergyMeter() };
 
         public static ModuleFront For(string type) => type == null ? null : All.FirstOrDefault(f => f.Type.IsMatch(type));
 
@@ -196,6 +196,39 @@ namespace TiaMcpBridge.Viewer
             front.Area = area; front.Bytes = 1;
             front.Marks.AddRange(new[] { Mark.Led(1.6f, 10.5f, "DIAG", true), Mark.Panel(2, 19.7f, 11, 29.5f), Mark.Led(1.6f, 65.9f, "PWR", true) });
             for (var n = 0; n < 8; n++) front.Marks.Add(Mark.Led(n % 2 == 0 ? 3 : 7, 52 + n / 2 * 3, "", true));
+            return front;
+        }
+
+        /// <summary>
+        /// Siemens RQ 4x120VDC-230VAC/5A NO ST, 20 x 73 mm: four relays, channel n between terminals n + 1 and n + 5. Terminal n + 1 is the one to press. The terminals below 12 are left out: they are
+        /// others on a BaseUnit B0 than on a B1, and the project does not say which it is.
+        /// </summary>
+        static ModuleFront Relay4()
+        {
+            var front = Wired("6ES7 ?132-6HD01-0BB1", "RQ 4x120VDC-230VAC/5A NO ST", 20, 5.8f,
+                "Siemens, manual RQ 4x120VDC-230VAC/5A NO ST, 06/2020, A5E03576775-AG, pages 11 and 12 (terminals), 15 (addresses) and 16 (figure 5-1, front and lamps), https://cache.industry.siemens.com/dl/files/566/66912566/att_837800/v1/et200sp_rq_4x120vdc_230vac_5a_no_st_manual_en-US_en-US.pdf; 2026-12-30",
+                Enumerable.Range(0, 4).Select(n => (n + 1, "RQ" + n + "+", 'Q', n)).ToArray(), "RQ0-", "RQ1-", "RQ2-", "RQ3-", "RES", "RES", "RES", "RES");
+            front.Area = 'Q'; front.Bytes = 1;
+            front.Marks.AddRange(new[]
+            {
+                Mark.Led(1.6f, 12.2f, "DIAG", true), Mark.Panel(1.4f, 21, 17.2f, 28.5f), Mark.Led(1.6f, 66.2f, "PWR", true),
+                Mark.Led(1.6f, 51.5f, "", true), Mark.Led(5.5f, 51.5f, "", true), Mark.Led(1.6f, 54.2f, "", true), Mark.Led(5.5f, 54.2f, "", true),
+            });
+            return front;
+        }
+
+        /// <summary>
+        /// Siemens AI Energy Meter 480VAC/RC HF, 20 x 73 mm, on a BaseUnit U0. Its addresses hold the measured values that were chosen, not one for each terminal: it is pressed as a whole.
+        /// Terminals without a name in the manual stay empty. Of the lamps the four green ones are drawn, not the red one below each.
+        /// </summary>
+        static ModuleFront EnergyMeter()
+        {
+            var front = Wired("6ES7 ?134-6PA20-0CU0", "AI Energy Meter 480VAC/RC HF", 20, 4.7f,
+                "Siemens, manual AI Energy Meter 480VAC/RC HF, 03/2021, A5E42674880-AD, pages 22 (figure 3-1, terminals) and 119 (figure 14-1, front and lamps), https://cache.industry.siemens.com/dl/files/689/109759689/att_960967/v1/et200sp_ai_energymeter_480vac_rt_hf_manual_en-US_en-US.pdf; 2026-12-30",
+                new (int, string, char, int)[0], "UL1", "IL1", "N", "IL1", "", "IL2", "UL2", "IL2", "", "IL3", "UL3", "IL3", "IN", "IN", "", "", "24 V", "M");
+            front.Whole = new Box(6, 50.5f, 13, 14); front.Least = 4.4f;
+            front.Marks.AddRange(new[] { Mark.Led(1.6f, 9.7f, "DIAG", true), Mark.Panel(1.4f, 19, 17.4f, 29.7f), Mark.Led(1.6f, 66, "PWR", true) });
+            for (var i = 0; i < 4; i++) front.Marks.Add(Mark.Led(1.6f, 50.7f + i * 3.6f, "", true));
             return front;
         }
 
