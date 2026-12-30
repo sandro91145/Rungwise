@@ -121,12 +121,22 @@ and titles are compared separately, so a translation alone shows as *texts only*
 
 ### A sequence as a table
 
-`offline_sequence_table` with `name` (a GRAPH block, or a folder for all its GRAPH blocks) makes a table to read or print:
+`offline_sequence_table` with `name` (a GRAPH block, or a folder for all its GRAPH blocks) makes a table to read or print. It is short, with three columns:
+
+- **Step**, **Does** and **Goes on when**, one line for each way out of a step. The next step is named only when it is not simply the next line (`→ S8`); a jump, parallel paths and the end always are.
+- The comment of a tag stands in “ ” in place of its name; the name stands beside it only when two tags have the same comment.
+- At most three signals of a condition and three actions of a step are shown, then *+ 4 more*. Where a part would change the sense, only the number is given: *one of 5 conditions*, *NOT (one of 4 conditions)*. An action that needs the interlock says *with interlock*.
+- A step nobody can leave, a step no transition leads to and a transition that is never true are always named.
+- The last line says what is not shown (supervision, interlock, permanent instructions, step times, what is shortened), with counts.
+
+Up to 60 lines come in the answer. More needs `file`: `.html` to read and print (A4), or `.csv` for Excel. A file that exists is replaced only with `overwrite=true`.
+
+`full=true` gives everything:
 
 - One line for each way out of a step, from left to right as drawn: what the step does, what this way waits for, where it goes. A second way out is marked *other way out*, a jump *(jump)*. Parallel paths are named at the step where they begin and at the steps where they end.
 - The conditions are in the words of `why_off`. Where a tag, a DB member or a local has a comment, the comment stands in “ ” and the column *Names* gives the name and the address. Two tags with the same comment keep their name beside it.
 - Supervision, interlock, longest step time and warning time have their own column. Permanent instructions before and after the sequence, and the inputs that switch it from outside, are listed around the table. Of a call or a box there you see its name and what it writes, not its inputs: read those in the block.
-- Up to 30 lines come in the answer, with long conditions cut and the place of the whole one named. More needs `file`: `.html` to read and print (A4 across, one sequence per page), or `.csv` for Excel. Nothing is cut in the page. A file that exists is replaced only with `overwrite=true`.
+- Up to 30 lines come in the answer, with long conditions cut and the place of the whole one named. Nothing is cut in a file; the page is A4 across.
 
 It shows the program as it was exported, not which step is active.
 

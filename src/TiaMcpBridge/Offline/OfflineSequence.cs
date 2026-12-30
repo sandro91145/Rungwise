@@ -12,21 +12,28 @@ namespace TiaMcpBridge.Offline
     /// </summary>
     internal static partial class OfflineWhyOff
     {
-        internal sealed class SheetRow { public string Step, From, Does, Waits, To, Guard, Names; }
+        internal sealed class SheetRow
+        {
+            public string Step, From, Does, Waits, To, Guard, Names;
+            /// <summary>The three cells of the short table (item 63).</summary>
+            public string[] Short;
+        }
 
         internal sealed class Sheet
         {
             public string Block, Folder, Title;
             public int Steps, Transitions;
+            /// <summary>What the short table leaves out: counted, so that its last line can say it.</summary>
+            public int Supervised, Interlocked, Commented, CutConditions, CutActions;
             public List<SheetRow> Rows = new List<SheetRow>();
             /// <summary>What runs in every cycle, whatever step is active; and what switches the sequence from outside.</summary>
             public List<string> Before = new List<string>(), After = new List<string>(), Outside = new List<string>();
         }
 
-        const int ChatRows = 30, ChatCell = 260, ChatChars = 14000;
-        internal static readonly string[] SheetHeads = { "Step", "Comes from", "Does", "Waits for", "Goes to", "Supervision and interlock", "Names" };
+        const int ChatRows = 30, ShortChatRows = 60, ChatCell = 260, ChatChars = 14000;
+        internal static readonly string[] SheetHeads = { "Step", "Comes from", "Does", "Waits for", "Goes to", "Supervision and interlock", "Names" }, ShortHeads = { "Step", "Does", "Goes on when" };
 
-        public static Dictionary<string, object> Sequence(OfflineExport export, string plc, string name, string file, bool overwrite)
+        public static Dictionary<string, object> Sequence(OfflineExport export, string plc, string name, string file, bool overwrite, bool full)
         {
             if (string.IsNullOrWhiteSpace(name)) throw new UserError("'name' is missing: the GRAPH block, or a folder with GRAPH blocks.");
             if (!string.IsNullOrWhiteSpace(file)) file = Viewer.IoList.CheckPath(file, overwrite, ".html", ".csv");
@@ -59,19 +66,20 @@ namespace TiaMcpBridge.Offline
             if (file != null)
             {
                 var csv = file.EndsWith(".csv", StringComparison.OrdinalIgnoreCase);
-                Viewer.IoList.SaveText(file, csv ? Csv(sheets, Viewer.IoList.Separator) : Html(sheets, export.Name + "/" + plc), overwrite);
+                Viewer.IoList.SaveText(file, csv ? Csv(sheets, Viewer.IoList.Separator, full) : Html(sheets, export.Name + "/" + plc, full), overwrite);
                 answer["file"] = file;
             }
             else
             {
-                var text = string.Concat(sheets.Select(s => Markdown(s, ChatCell)));
-                if (sheets.Sum(s => s.Rows.Count) > ChatRows || text.Length > ChatChars)
+                var text = string.Concat(sheets.Select(s => full ? Markdown(s, ChatCell) : ShortMarkdown(s)));
+                if (sheets.Sum(s => s.Rows.Count) > (full ? ChatRows : ShortChatRows) || text.Length > ChatChars)
                     throw new UserError((sheets.Count == 1 ? sheets[0].Block + " has " + sheets[0].Steps + " steps" : sheets.Count + " sequences with " + sheets.Sum(s => s.Steps) + " steps") +
                                         ": too long for a table in the chat. Ask the user where to write it and give 'file': a full path ending with .html (to read and print) or .csv (for Excel).");
                 answer["table"] = text;
             }
             if (unread.Count > 0) answer["not_read"] = unread;
-            answer["note"] = "The program as it was exported, not what happens now. A text in “ ” is the comment somebody wrote for a tag; 'Names' gives the tag behind it. When several ways out are true at once, the leftmost is taken.";
+            answer["note"] = !full ? "Give the user the table as it is, with its last line. The program as it was exported, not what happens now. A text in “ ” is the comment of a tag. When several ways out are true at once, the first is taken."
+                : "The program as it was exported, not what happens now. A text in “ ” is the comment somebody wrote for a tag; 'Names' gives the tag behind it. When several ways out are true at once, the leftmost is taken.";
             return OfflineIncomplete.Put(answer, OfflineIncomplete.Line(export, plc));
         }
 
@@ -215,7 +223,11 @@ namespace TiaMcpBridge.Offline
 
         static Sheet SheetOf(Viewer.GraphSequence q, Wording words, string block)
         {
-            var sheet = new Sheet { Block = block, Steps = q.Steps.Count, Transitions = q.Transitions.Count };
+            var sheet = new Sheet
+            {
+                Block = block, Steps = q.Steps.Count, Transitions = q.Transitions.Count, Commented = q.Steps.Count(s => !string.IsNullOrWhiteSpace(s.Comment)),
+                Supervised = q.Steps.Count(s => s.Supervisions.Any(v => Guards(v, "SvCoil"))), Interlocked = q.Steps.Count(s => s.Interlocks.Any(v => Guards(v, "IlCoil"))),
+            };
             var steps = q.Steps.GroupBy(s => "S" + s.Number).ToDictionary(g => g.Key, g => g.First());
             var transitions = q.Transitions.GroupBy(t => "T" + t.Number).ToDictionary(g => g.Key, g => g.First());
             // through branches to what stands on that side, in the order it is drawn
@@ -268,20 +280,45 @@ namespace TiaMcpBridge.Offline
                 return lines.Count == 0 ? "no transition leads to it: it never becomes active" : string.Join("; ", lines);
             }
 
-            foreach (var key in Order(steps, waits, targets, into, sources))
+            // the short table: the next step is named only when it is not simply the next line
+            string GoesOn(string transition, string step, string below)
             {
+                var (needs, operands) = Needs(transitions[transition].Condition, "TrCoil");
+                var text = needs == null ? "no condition is programmed" : needs == "TRUE" ? "at once" : needs == "FALSE" ? "never true: a fixed FALSE" : needs == "(open)" ? "never true: its input is open" : null;
+                if (text == null)
+                {
+                    text = Shorten(words.Say(needs, operands), out var cut);
+                    if (cut) sheet.CutConditions++;
+                }
+                var with = sources[transition].Where(s => s != step).ToList();
+                if (with.Count > 0) text += "; and " + string.Join(", ", with) + " active too (parallel paths end)";
+                var to = targets[transition];
+                if (to.Count == 1 && !to[0].jump && to[0].key == below) return text;
+                return text + " → " + (to.Count == 0 ? "no step" : string.Join(" and ", to.Select(t => (t.key == "END" ? "end" : t.key) + (t.jump ? " (jump)" : "")))) + (to.Count > 1 ? " (parallel, at the same time)" : "");
+            }
+
+            var order = Order(steps, waits, targets, into, sources);
+            for (var n = 0; n < order.Count; n++)
+            {
+                var key = order[n];
                 var step = steps[key];
+                var below = n + 1 < order.Count ? order[n + 1] : null;
+                var brief = key + (string.IsNullOrEmpty(step.Name) || step.Name == key ? "" : " " + step.Name) + (step.Init || into[key].Count > 0 ? "" : " (never active: no transition leads to it)");
+                var does = Row(() => ShortDoes(step, words, sheet)).text;
                 var (text, names) = Row(() => Does(step, words) + "\u0001" + Guard(step, words));
                 var parts = text.Split('\u0001');
                 var name = Named(step) + (string.IsNullOrWhiteSpace(step.Comment) ? "" : ": " + Regex.Replace(step.Comment.Trim(), @"\s+", " "));
                 var ways = waits[key];
-                if (ways.Count == 0) sheet.Rows.Add(new SheetRow { Step = name, From = From(key), Does = parts[0], Guard = parts[1], Waits = "", To = "no transition follows: once active it stays active", Names = names });
+                if (ways.Count == 0) sheet.Rows.Add(new SheetRow { Step = name, From = From(key), Does = parts[0], Guard = parts[1], Waits = "", To = "no transition follows: once active it stays active", Names = names,
+                                                                     Short = new[] { brief, does, "never: no transition follows, once active it stays active" } });
                 for (var i = 0; i < ways.Count; i++)
                 {
                     var (needs, more) = Row(() => Said(ways[i], key));
                     var which = ways.Count == 1 ? "" : "Way " + (i + 1) + " of " + ways.Count + ": ";
+                    var on = Row(() => GoesOn(ways[i], key, ways.Count == 1 ? below : null)).text;
                     sheet.Rows.Add(new SheetRow
                     {
+                        Short = new[] { i == 0 ? brief : key + ", other way", i == 0 ? does : "", on },
                         Step = i == 0 ? name : Named(step) + " (other way out)", From = i == 0 ? From(key) : "", Does = i == 0 ? parts[0] : "", Guard = i == 0 ? parts[1] : "", Waits = which + needs, To = To(ways[i]),
                         Names = string.Join("; ", (i == 0 ? new[] { names, more } : new[] { more }).Where(n => n.Length > 0).SelectMany(n => n.Split(new[] { "; “" }, StringSplitOptions.None).Select((x, k) => k == 0 ? x : "“" + x)).Distinct()),
                     });
@@ -290,7 +327,7 @@ namespace TiaMcpBridge.Offline
             foreach (var t in transitions.Keys.Where(t => sources[t].Count == 0))
             {
                 var (needs, names) = Row(() => Said(t, null));
-                sheet.Rows.Add(new SheetRow { Step = "(no step before it)", From = "", Does = "", Guard = "", Waits = needs, To = To(t), Names = names });
+                sheet.Rows.Add(new SheetRow { Step = "(no step before it)", From = "", Does = "", Guard = "", Waits = needs, To = To(t), Names = names, Short = new[] { "(no step before it)", "", Row(() => GoesOn(t, null, null)).text } });
             }
             return sheet;
         }
@@ -321,6 +358,8 @@ namespace TiaMcpBridge.Offline
         /// <summary>A tag, member or local in the text of an action, with names in quotes at every place.</summary>
         static readonly Regex InAction = new Regex(@"(""[^""]+""|#(""[^""]+""|\w+))(\.(""[^""]+""|\w+)|\[[^\]]*\])*", RegexOptions.Compiled);
 
+        const string Nothing = "nothing, it only waits";
+
         static string Does(Viewer.GraphStep step, Wording words)
         {
             var lines = new List<string>();
@@ -335,7 +374,124 @@ namespace TiaMcpBridge.Offline
                 said = q == "" ? said : q == "N" ? (text.Contains(":=") ? "while active: " : "on while active: ") + said : q == "S" ? "sets, and it stays on: " + said : q == "R" ? "resets: " + said : q == "CALL" ? "calls " + said : q + " " + said;
                 lines.Add((string.IsNullOrEmpty(a.Event) ? "" : "at event " + a.Event + ": ") + said + (a.Interlock ? " (only with the interlock)" : ""));
             }
-            return lines.Count == 0 ? "nothing, it only waits" : string.Join("; ", lines);
+            return lines.Count == 0 ? Nothing : string.Join("; ", lines);
+        }
+
+        /// <summary>The first three actions in few words. One that needs the interlock says so, also when it is among those not shown.</summary>
+        static string ShortDoes(Viewer.GraphStep step, Wording words, Sheet sheet)
+        {
+            var said = new List<(string text, bool interlock)>();
+            foreach (var a in step.Actions)
+            {
+                var text = Does(new Viewer.GraphStep { Actions = { a } }, words);
+                if (text == Nothing) continue;
+                text = Regex.Replace(text, "^(at event [^:]+: )?(on while active: |while active: |sets, and it stays on: |resets: )", m => m.Groups[1].Value + (m.Groups[2].Value[0] == 's' ? "set " : m.Groups[2].Value[0] == 'r' ? "reset " : ""));
+                said.Add((text.Replace(" (only with the interlock)", " (with interlock)"), a.Interlock));
+            }
+            if (said.Count == 0) return "waits";
+            var more = said.Skip(Shown).ToList();
+            if (more.Count > 0) sheet.CutActions++;
+            var locked = more.Count(m => m.interlock);
+            return string.Join("; ", said.Take(Shown).Select(x => x.text)) + (more.Count == 0 ? "" : "; + " + more.Count + " more" + (locked == 0 ? "" : " (" + locked + " with interlock)"));
+        }
+
+        const int Shown = 3;
+
+        /// <summary>
+        /// A condition with at most three signals. Of an AND the first ones stay and the rest is counted; an OR, or a group in brackets, is never shown in part, because
+        /// its sense would change: "one of 5 conditions". A NOT always stays in front of what it turns round. What cannot be taken apart for sure stays whole.
+        /// </summary>
+        internal static string Shorten(string text, out bool cut)
+        {
+            cut = false;
+            var all = Signals(text);
+            if (all <= Shown) return text;
+            var (op, terms) = Split(text);
+            if (op == null) { var group = Group(text); cut = group != text; return group; }
+            cut = true;
+            if (op != "AND") return Counted(op, terms);
+            var said = new List<string>();
+            int used = 0, left = all;
+            foreach (var term in terms)
+            {
+                if (used >= Shown) break;
+                var n = Signals(term);
+                var whole = used + n <= Shown;
+                said.Add(whole ? term : Group(term));
+                used += whole ? n : 1;
+                left -= n;
+            }
+            return string.Join(" AND ", said) + (left == 0 ? "" : ", + " + left + " more");
+        }
+
+        /// <summary>"NOT (a OR b OR c OR d)" as "NOT (one of 4 conditions)".</summary>
+        static string Group(string term)
+        {
+            var not = term.StartsWith("NOT ", StringComparison.Ordinal) ? "NOT " : "";
+            var inner = Bare(term.Substring(not.Length));
+            var (op, terms) = Split(inner);
+            return op == null ? term : not + "(" + Counted(op, terms) + ")";
+        }
+
+        static string Counted(string op, List<string> terms)
+        {
+            List<string> Flat(string term) { var (o, inner) = Split(Bare(term)); return o == op ? inner.SelectMany(Flat).ToList() : new List<string> { term }; }
+            terms = terms.SelectMany(Flat).ToList();                                  // (a OR b) OR c are three
+            var signals = terms.Sum(Signals);
+            return op == "AND" ? "all of " + signals + " signals" : op == "XOR" ? "an odd number of " + terms.Count + " conditions" : "one of " + terms.Count + " conditions" + (signals > terms.Count ? " with " + signals + " signals" : "");
+        }
+
+        static int Signals(string text)
+        {
+            var (op, terms) = Split(text);
+            if (op != null) return terms.Sum(Signals);
+            var inner = Bare(text.StartsWith("NOT ", StringComparison.Ordinal) ? text.Substring(4) : text);
+            return inner == text ? 1 : Signals(inner);
+        }
+
+        /// <summary>Without the brackets round the whole of it.</summary>
+        static string Bare(string text)
+        {
+            text = text.Trim();
+            if (text.Length < 2 || text[0] != '(') return text;
+            var plain = Masked(text);
+            return plain != null && plain.IndexOf('\u0001') == 0 && plain.All(x => x == '\u0001') ? text.Substring(1, text.Length - 2) : text;
+        }
+
+        /// <summary>The same text with everything in quotes or brackets blanked out, so that an AND in a comment is no operator. Null when the brackets do not match.</summary>
+        static string Masked(string text)
+        {
+            var b = new StringBuilder(text.Length);
+            var depth = 0;
+            var end = '\0';
+            foreach (var x in text)
+            {
+                if (end != '\0') { b.Append('\u0001'); if (x == end) end = '\0'; continue; }
+                var opens = x == '“' ? '”' : x == '"' || x == '\'' ? x : x == '[' ? ']' : '\0';
+                if (opens != '\0') { end = opens; b.Append('\u0001'); continue; }
+                if (x == ')') { depth--; b.Append(depth == 0 && b.Length < text.Length - 1 ? '\u0002' : '\u0001'); if (depth < 0) return null; continue; }
+                if (x == '(') depth++;
+                b.Append(depth > 0 ? '\u0001' : x);
+            }
+            return depth == 0 && end == '\0' ? b.ToString() : null;
+        }
+
+        /// <summary>The parts of the operator that binds least, OR before XOR before AND; no operator for one signal.</summary>
+        static (string op, List<string> terms) Split(string text)
+        {
+            var plain = Masked(text);
+            if (plain != null)
+                foreach (var op in new[] { "OR", "XOR", "AND" })
+                {
+                    var at = Regex.Matches(plain, " " + op + " ").Cast<Match>().Select(m => m.Index).ToList();
+                    if (at.Count == 0) continue;
+                    var terms = new List<string>();
+                    var from = 0;
+                    foreach (var a in at) { terms.Add(text.Substring(from, a - from).Trim()); from = a + op.Length + 2; }
+                    terms.Add(text.Substring(from).Trim());
+                    return (op, terms);
+                }
+            return (null, null);
         }
 
         static string Guard(Viewer.GraphStep step, Wording words)
@@ -411,13 +567,42 @@ namespace TiaMcpBridge.Offline
             return b.Append('\n').ToString();
         }
 
-        static string Csv(List<Sheet> sheets, char separator)
+        static bool Guards(Viewer.Network n, string coil) => Needs(n, coil).text is string needs && needs != "TRUE" && needs != "(open)";
+
+        /// <summary>The last line of a short table: what is not in it, and how to get it.</summary>
+        static string LeftOut(Sheet s)
+        {
+            string Count(int n, string one, string many) => n == 0 ? null : n + " " + (n == 1 ? one : many);
+            var parts = new[]
+            {
+                Count(s.CutConditions, "condition is shortened", "conditions are shortened"), Count(s.CutActions, "step does more than is shown", "steps do more than is shown"),
+                Count(s.Supervised, "step has a supervision", "steps have a supervision"), Count(s.Interlocked, "step has an interlock", "steps have an interlock"), Count(s.Commented, "step has a comment", "steps have a comment"),
+                Count(s.Before.Count + s.After.Count, "permanent instruction", "permanent instructions"), Count(s.Outside.Count, "line on what switches it from outside", "lines on what switches it from outside"), "the step times",
+            };
+            return "Not shown here: " + string.Join(", ", parts.Where(p => p != null)) + ". Ask for the full table (full=true).";
+        }
+
+        static string ShortMarkdown(Sheet s)
+        {
+            string Cell(string text) => (text ?? "").Replace("\\", "\\\\").Replace("|", "\\|").Replace("<", "&lt;").Replace("\n", " ");
+            var b = new StringBuilder("## " + Cell(s.Block) + (string.IsNullOrWhiteSpace(s.Title) ? "" : ": " + Cell(s.Title)) + "\n\n| " + string.Join(" | ", ShortHeads) + " |\n|---|---|---|\n");
+            foreach (var r in s.Rows) b.Append("| " + string.Join(" | ", r.Short.Select(Cell)) + " |\n");
+            return b.Append("\n" + LeftOut(s) + "\n\n").ToString();
+        }
+
+        static string Csv(List<Sheet> sheets, char separator, bool full)
         {
             var b = new StringBuilder();
             void Line(IEnumerable<string> cells) => b.Append(string.Join(separator.ToString(), cells.Select(x => Viewer.IoList.Cell(x != null && x.Length > 30000 ? x.Substring(0, 30000) + " … (cut: Excel takes no more; the .html file has all)" : x, separator, true)))).Append("\r\n");
-            Line(new[] { "Block" }.Concat(SheetHeads));
+            Line(new[] { "Block" }.Concat(full ? SheetHeads : ShortHeads));
             foreach (var s in sheets)
             {
+                if (!full)
+                {
+                    foreach (var r in s.Rows) Line(new[] { s.Block }.Concat(r.Short));
+                    Line(new[] { s.Block, "", LeftOut(s), "" });
+                    continue;
+                }
                 foreach (var l in s.Before) Line(new[] { s.Block, "always, before the sequence", "", l, "", "", "", "" });
                 foreach (var r in s.Rows) Line(new[] { s.Block }.Concat(Cells(r)));
                 foreach (var l in s.After) Line(new[] { s.Block, "always, after the sequence", "", l, "", "", "", "" });
@@ -426,13 +611,25 @@ namespace TiaMcpBridge.Offline
             return b.ToString();
         }
 
-        static string Html(List<Sheet> sheets, string export)
+        static string Html(List<Sheet> sheets, string export, bool full)
         {
             string E(string text) => System.Net.WebUtility.HtmlEncode(text ?? "");
             var b = new StringBuilder("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>" + E(sheets.Count == 1 ? sheets[0].Block : sheets.Count + " sequences") + "</title><style>" +
                 "body{font:13px/1.4 'Segoe UI',Arial,sans-serif;color:#111;background:#fff;margin:24px}h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:18px 0 4px}p,li{max-width:110ch}table{border-collapse:collapse;width:100%;table-layout:fixed}" +
                 "th,td{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}li{overflow-wrap:anywhere;white-space:pre-wrap}th{background:#eee}td:first-child{font-weight:600}td:last-child{font-size:11px;color:#444}" +
                 "section+section{break-before:page;margin-top:40px}thead{display:table-header-group}tr{break-inside:avoid}@page{size:A4 landscape;margin:10mm}@media print{body{margin:0;font-size:10px}}</style></head><body>\n");
+            if (!full)
+            {
+                b.Replace("size:A4 landscape", "size:A4").Replace("td:last-child{font-size:11px;color:#444}", "td:first-child{font-weight:600}");
+                foreach (var s in sheets)
+                {
+                    b.Append("<section><h1>" + E(s.Block) + (string.IsNullOrWhiteSpace(s.Title) ? "" : ": " + E(s.Title)) + "</h1>\n<p>" + s.Steps + " steps, as exported in " + E(export) + ", not live. A text in “ ” is the comment of a tag.</p>\n<table><colgroup><col style=\"width:20%\"><col style=\"width:32%\"><col style=\"width:48%\"></colgroup><thead><tr>" +
+                             string.Concat(ShortHeads.Select(h => "<th>" + E(h) + "</th>")) + "</tr></thead><tbody>\n");
+                    foreach (var r in s.Rows) b.Append("<tr>" + string.Concat(r.Short.Select(x => "<td>" + E(x) + "</td>")) + "</tr>\n");
+                    b.Append("</tbody></table>\n<p>" + E(LeftOut(s)) + "</p></section>\n");
+                }
+                return b.Append("</body></html>\n").ToString();
+            }
             foreach (var s in sheets)
             {
                 b.Append("<section><h1>" + E(s.Block) + (string.IsNullOrWhiteSpace(s.Title) ? "" : ": " + E(s.Title)) + "</h1>\n<p>" + s.Steps + " steps, " + s.Transitions + " transitions. From the export " + E(export) +

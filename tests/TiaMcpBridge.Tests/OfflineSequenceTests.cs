@@ -65,8 +65,8 @@ namespace TiaMcpBridge.Tests
                 "<MultilingualTextItem ID=\"" + id++ + "\" CompositionName=\"Items\"><AttributeList><Culture>de-DE</Culture><Text>" + t.comment + "</Text></AttributeList></MultilingualTextItem></ObjectList></MultilingualText></ObjectList></SW.Tags.PlcTag>")) + "</ObjectList></SW.Tags.PlcTagTable>");
         }
 
-        Dictionary<string, object> Ask(string name, string? file = null, bool overwrite = false) { OfflineExports.Open(dir); return OfflineExports.SequenceTable(dir, null, name, file, overwrite); }
-        List<string> Lines(string name) => ((string)Ask(name)["table"]).Split('\n').ToList();
+        Dictionary<string, object> Ask(string name, string? file = null, bool overwrite = false, bool full = true) { OfflineExports.Open(dir); return OfflineExports.SequenceTable(dir, null, name, file, overwrite, full); }
+        List<string> Lines(string name, bool full = true) => ((string)Ask(name, full: full)["table"]).Split('\n').ToList();
         static string[] Cells(List<string> lines, string start) => lines.Single(l => l.StartsWith("| " + start, StringComparison.Ordinal)).Trim('|', ' ').Split(new[] { " | " }, StringSplitOptions.None);
 
         void Station(string folder = "Program blocks/Station")
@@ -154,6 +154,70 @@ namespace TiaMcpBridge.Tests
             var rows = File.ReadAllLines(csv);
             Assert.Equal(41, rows.Length);
             Assert.Contains("'a   b'", rows[1]);                                                  // blanks in a text constant are part of it
+        }
+
+        [Theory]
+        [InlineData("\"a\" AND \"b\" AND NOT \"c\"", "\"a\" AND \"b\" AND NOT \"c\"")]
+        [InlineData("\"a\" AND NOT \"b\" AND \"c\" AND \"d\" AND \"e\"", "\"a\" AND NOT \"b\" AND \"c\", + 2 more")]
+        [InlineData("\"a\" OR \"b\" OR \"c\" OR \"d\" OR \"e\"", "one of 5 conditions")]
+        [InlineData("(\"a\" AND \"b\") OR (\"c\" AND \"d\")", "one of 2 conditions with 4 signals")]
+        [InlineData("\"a\" AND \"b\" OR \"c\" AND \"d\"", "one of 2 conditions with 4 signals")]
+        [InlineData("((\"a\" AND \"b\") OR \"c\") OR \"d\"", "one of 3 conditions with 4 signals")]
+        [InlineData("NOT (\"a\" OR \"b\" OR \"c\" OR \"d\")", "NOT (one of 4 conditions)")]
+        [InlineData("NOT (\"a\" AND \"b\" AND \"c\" AND \"d\")", "NOT (all of 4 signals)")]
+        [InlineData("NOT (\"a\" OR \"b\") AND \"c\" AND \"d\"", "NOT (\"a\" OR \"b\") AND \"c\", + 1 more")]
+        [InlineData("(\"a\" OR \"b\" OR \"c\" OR \"d\") AND NOT \"e\"", "(one of 4 conditions) AND NOT \"e\"")]
+        [InlineData("\"a\" AND \"b\" AND NOT (\"c\" OR \"d\") AND \"e\"", "\"a\" AND \"b\" AND NOT (one of 2 conditions), + 1 more")]
+        [InlineData("\"a\" XOR \"b\" XOR \"c\" XOR \"d\"", "an odd number of 4 conditions")]
+        [InlineData("“Door open AND (locked” AND \"x OR y\" AND [time in S2 'A AND B'] > T#5S", "“Door open AND (locked” AND \"x OR y\" AND [time in S2 'A AND B'] > T#5S")]
+        [InlineData("\"a\" AND (\"b\" AND \"c\" AND \"d\" AND \"e\"", "\"a\" AND (\"b\" AND \"c\" AND \"d\" AND \"e\"")]     // brackets that do not match: not touched
+        public void A_long_condition_is_shortened_without_changing_its_sense(string whole, string brief)
+        {
+            Assert.Equal(brief, OfflineWhyOff.Shorten(whole, out var cut));
+            Assert.Equal(whole != brief, cut);
+        }
+
+        [Fact]
+        public void The_short_table_has_three_columns_and_names_the_next_step_only_when_it_is_not_the_next_line()
+        {
+            Station();
+            var lines = Lines("Seq", full: false);
+            Assert.Contains("| Step | Does | Goes on when |", lines);
+            Assert.Equal(new[] { "S1 Home", "waits", "“Part there” AND “Station is ready”" }, Cells(lines, "S1 "));
+            Assert.Equal(new[] { "S2 Choose", "\"Valve\"; set \"Lamp\" (with interlock)", "“Gripper closed” (\"BG2\") → S3" }, Cells(lines, "S2 Choose"));      // one comment, two tags: the names
+            Assert.Equal("“Gripper closed” (\"BG3\") → S4", Cells(lines, "S2, other way").Last());
+            Assert.Equal("at once → S1 (jump)", Cells(lines, "S3 ").Last());
+            Assert.Equal("“Part there” → S5 and S6 (parallel, at the same time)", Cells(lines, "S4 ").Last());
+            Assert.Equal("“Part there”; and S6 active too (parallel paths end) → end", Cells(lines, "S5 ").Last());
+            Assert.Contains("Not shown here: 1 step has a supervision, 1 step has an interlock, 2 permanent instructions, the step times. Ask for the full table (full=true).", lines);
+            Assert.DoesNotContain(lines, l => l.Contains("Mode: ") || l.Contains("T#"));
+
+            var csv = Path.Combine(dir, "short.csv");
+            Ask("Seq", csv, full: false);
+            var rows = File.ReadAllLines(csv);
+            Assert.Equal(9, rows.Length);                                                          // the heads, 7 ways out, what is left out
+            Assert.Contains("Not shown here: ", rows[8]);
+            var html = Path.Combine(dir, "short.html");
+            Ask("Seq", html, full: false);
+            var page = File.ReadAllText(html);
+            Assert.Contains("Not shown here: ", page);
+            Assert.Contains("<th>Goes on when</th></tr>", page);
+            Assert.DoesNotContain("Mode: ", page);
+        }
+
+        [Fact]
+        public void The_short_table_marks_every_cut_and_keeps_the_faults()
+        {
+            var never = "<Transition Number=\"2\" Name=\"T2\" ProgrammingLanguage=\"FBD\"><FlgNet><Parts><Part Name=\"TrCoil\" UId=\"30\" /></Parts><Wires><Wire UId=\"50\"><OpenCon UId=\"1\" /><NameCon UId=\"30\" Name=\"in\" /></Wire></Wires></FlgNet></Transition>";
+            Graph("Program blocks", "Seq",
+                Step(1, "Home", string.Concat(Enumerable.Range(1, 5).Select(n => Action(n == 2 ? "R" : "N", "\"Out" + n + "\"", n == 5 ? " Interlock=\"true\"" : "")))) + Step(2, "Stuck") + Step(3, "Dead end") + Step(4, "Lost"),
+                Transition(1, "T1", Enumerable.Range(1, 7).Select(n => new[] { "In" + n }).ToArray()) + never + Transition(3, "T3"), "", "S1>T1 T1>S2 S2>T2 T2>S3 S4>T3 T3>S1!");
+            var lines = Lines("Seq", full: false);
+            Assert.Equal(new[] { "S1 Home", "\"Out1\"; reset \"Out2\"; \"Out3\"; + 2 more (1 with interlock)", "\"In1\" AND \"In2\" AND \"In3\", + 4 more" }, Cells(lines, "S1 "));
+            Assert.Equal("never true: its input is open", Cells(lines, "S2 ").Last());
+            Assert.Equal("never: no transition follows, once active it stays active", Cells(lines, "S3 ").Last());
+            Assert.StartsWith("S4 Lost (never active: no transition leads to it)", Cells(lines, "S4 ")[0]);
+            Assert.Contains("Not shown here: 1 condition is shortened, 1 step does more than is shown, the step times. Ask for the full table (full=true).", lines);
         }
 
         [Fact]

@@ -275,7 +275,7 @@ tool answers and what it cannot see: [docs/OFFLINE-MODE.md](docs/OFFLINE-MODE.md
 | `offline_find_references` | Where a tag, block or member is used; library blocks through their callers and instance DBs. With `words=true`: finds a place by words (*door station 3*) in names, titles and comments of every language |
 | `offline_compare` | Two exports, or two PLCs of one: what is the same, changed, only on one side; safety blocks listed first. `format=markdown` gives a table to paste into a ticket |
 | `offline_instances` | Every instance DB of one function block, and which one is set unlike the others (start values that differ from the rest) |
-| `offline_sequence_table` | One GRAPH sequence, or all of a folder, as a table: what each step does and waits for, its supervision, where it goes. Longer ones as a page to print (`.html`) or for Excel (`.csv`) |
+| `offline_sequence_table` | One GRAPH sequence, or all of a folder, as a short table: what each step does and when it goes on (`full=true`: also supervision, interlock, times, names and permanent instructions). Longer ones as a page to print (`.html`) or for Excel (`.csv`) |
 | `offline_file_export` | Keeps a checked copy of an export in a history folder you name, by PLC and date, and says what changed since the one before |
 | `offline_history` | What changed in each filed export, since when a block is as it is, and the report of one export for a ticket |
 | `offline_check` | What in the whole export is worth a look: written twice, GRAPH, never used, timers and limits; also *why is this output off*. A list to check, not a verdict |

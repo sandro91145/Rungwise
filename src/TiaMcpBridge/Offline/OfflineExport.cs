@@ -1062,10 +1062,10 @@ namespace TiaMcpBridge.Offline
         }
 
         /// <summary>A GRAPH sequence as a table (backlog item 54).</summary>
-        public static Dictionary<string, object> SequenceTable(string exportName, string plcName, string name, string file, bool overwrite)
+        public static Dictionary<string, object> SequenceTable(string exportName, string plcName, string name, string file, bool overwrite, bool full = false)
         {
             var export = Find(exportName);
-            return OfflineWhyOff.Sequence(export, ResolvePlc(export, plcName), name, file, overwrite);
+            return OfflineWhyOff.Sequence(export, ResolvePlc(export, plcName), name, file, overwrite, full);
         }
 
         /// <summary>Places by words (backlog item 52): names, titles and comments in every language, best first, by block.</summary>

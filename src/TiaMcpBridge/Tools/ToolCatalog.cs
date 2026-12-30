@@ -993,17 +993,18 @@ Rules:
             {
                 Name = "offline_sequence_table",
                 Title = "A GRAPH sequence as a table (offline)",
-                Description = "One GRAPH block of an opened export, or all of a folder, as a table to print: per step what it does, waits for and where it goes; one step alone: offline_check. " +
-                              "Short ones come in the answer, longer ones need 'file'.",
+                Description = "One GRAPH block of an export, or all of a folder, as a short table: what each step does, when it goes on; one step: offline_check. " +
+                              "Long ones need 'file'.",
                 WritesFiles = true,
                 InputSchema = new Schema()
                     .Str("name", "Block or folder.", true)
+                    .Bool("full", null, false)
                     .Str("file", "Full path, .html or .csv.")
                     .Bool("overwrite", "Only if the user agreed.", false)
                     .Str("export", null)
                     .Str("plc", null)
                     .Build(),
-                Handler = a => Offline.OfflineExports.SequenceTable(a.Str("export"), a.Str("plc"), a.Str("name", true), a.Str("file"), a.Bool("overwrite", false)),
+                Handler = a => Offline.OfflineExports.SequenceTable(a.Str("export"), a.Str("plc"), a.Str("name", true), a.Str("file"), a.Bool("overwrite", false), a.Bool("full", false)),
             });
             all.Add(new Tool
             {
