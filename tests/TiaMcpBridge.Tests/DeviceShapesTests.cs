@@ -202,6 +202,27 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void The_valve_interface_is_as_high_as_the_modules_beside_it_and_is_pressed_as_a_whole()
+        {
+            const string gsd = "GSD:GSDML-V2.34-FESTO-CPX-20220412.XML/M/";
+            var device = FrontTerminal(3);
+            var valves = new ModulePicture { Slot = "9", Name = "VTSA-CB-IS_1", Front = ModuleFront.For(gsd + "CPX_193_008_CB_IS"), HasIo = true, FailSafe = "F" };
+            device.Modules.Add(valves);
+            device.Ports.Add(new PortPicture { Key = "Module 9", Label = "I/Q", Title = "slot 9, VTSA-CB-IS_1", On = valves, IsModule = true, Addresses = 2, Channels = new List<ChannelPicture> { new ChannelPicture { Pin = "Inputs", Address = "%I10…15" }, new ChannelPicture { Pin = "Outputs", Address = "%Q10…15" } } });
+            var layout = DeviceLayout.Of(device);
+            AllInPlace(layout, device);
+            Assert.True(layout.ShowsFront(valves));
+            Assert.Single(layout.Modules.Where(m => m.module.Front != null).Select(m => m.box.H).Distinct());
+            Assert.Contains("a module without sockets", device.Ports.Last().InWords);
+            foreach (var other in new[] { "CPX_193_008_CB_IS_O", "CPX_193_008", "CPX_071_010" }) Assert.Null(ModuleFront.For(gsd + other));
+#if NETFRAMEWORK
+            var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+            using (var chosen = Draw(layout, TiaMcpBridge.App.Theme.Light, 1.4f, device.Ports[0]))
+                if (!string.IsNullOrEmpty(folder)) chosen.Save(System.IO.Path.Combine(folder, "vtsa.png"));
+#endif
+        }
+
+        [Fact]
         public void The_two_ports_of_the_CPX_master_are_left_with_X1_above_X2()
         {
             var device = MasterTerminal("X2", "X1");

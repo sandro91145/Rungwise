@@ -53,7 +53,7 @@ namespace TiaMcpBridge.Viewer
         /// <summary>For a module without sockets of its own: where its inputs and outputs are pressed as a whole, on a place that is blank on the device.</summary>
         public Box? Whole;
 
-        public static readonly List<ModuleFront> All = new List<ModuleFront> { Cpx16(), CpxLink(), Breaker(4), Breaker(2), PowerF(), Digital8(false), Digital8(true) };
+        public static readonly List<ModuleFront> All = new List<ModuleFront> { Cpx16(), CpxLink(), Breaker(4), Breaker(2), PowerF(), Digital8(false), Digital8(true), ValveInterface() };
 
         public static ModuleFront For(string type) => type == null ? null : All.FirstOrDefault(f => f.Type.IsMatch(type));
 
@@ -126,6 +126,19 @@ namespace TiaMcpBridge.Viewer
         }
 
         /// <summary>
+        /// Festo VABA-S6-1-X...-F1-CB, 50 x 142.6 mm: the pneumatic interface between a CPX terminal and its valves, with the fail-safe module CPX-FVDA-P2 inside and three safe zones for the valves.
+        /// Nothing is plugged into its front. The GSD file calls it VTSA-CB-IS; its VTSA-CB-IS-O has a safe output on an M12 instead of the third zone, and is not drawn.
+        /// </summary>
+        static ModuleFront ValveInterface() => new ModuleFront
+        {
+            Type = new Regex(@"^GSD:GSDML-[^/]*FESTO-CPX-[^/]*/M/CPX_193_008_CB_IS$", RegexOptions.IgnoreCase), Words = "VABA-S6-1-X...-F1-CB with CPX-FVDA-P2", Width = 50, Height = 142.6f, Least = 107 * 3.19f / 142.6f,
+            Source = "Festo, manual CPX-FVDA-P2, 8022607, 2023-11e, pages 7 (versions), 22 (figure 2, front of version 2) and 24, https://docs.rs-online.com/6d2a/A700000014531283.pdf; size from the catalogue Valve terminals VTSA 2020/08, page 91, " +
+                     "https://ftp.festo.com/public/PNEUMATIC/SOFTWARE_SERVICE/Documentation/2021/EN/TYP4445-G_EN.PDF; GSD file of 2022-04-12 (three safe zones, no output); 2026-12-30",
+            Spots = new List<SocketSpot>(), Whole = new Box(9, 84, 32, 24),
+            Marks = new List<Mark> { Mark.Screw(8, 11), Mark.Screw(42, 11), Mark.Panel(4, 25, 21, 42), Mark.Panel(25, 25, 21, 42), Mark.Led(21, 74, "", true), Mark.Line(0, 118, 50, 118) },
+        };
+
+        /// <summary>
         /// Siemens F-PM-E 24VDC/8A PPM ST, 20 x 72 mm, on a BaseUnit C0: a fail-safe power module with two inputs and one output.
         /// </summary>
         static ModuleFront PowerF()
@@ -181,7 +194,9 @@ namespace TiaMcpBridge.Viewer
         }
 
         /// <summary>The smallest scale, in units per millimetre, at which everything on the front can be read: the name in a terminal needs more than a round socket.</summary>
-        internal float Scale => Spots.Any(s => s.Terminal) ? 4.4f : 3.19f;
+        internal float Scale => Least ?? (Spots.Any(s => s.Terminal) ? 4.4f : 3.19f);
+        /// <summary>For a module that is higher than the others of its terminal: drawn smaller, so that all have one height.</summary>
+        public float? Least;
 
         internal char AreaOf(SocketSpot spot) => spot?.Area ?? Area;
 
