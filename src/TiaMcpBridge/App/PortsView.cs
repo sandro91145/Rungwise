@@ -213,7 +213,7 @@ namespace TiaMcpBridge.App
         {
             Canvas.Selected = port;
             if (closed) return;
-            if (port.IsSocket) ReadTags(current);
+            if (port.IsSocket && !port.IsModule) ReadTags(current);
             var (text, canList) = SignalsOf(port);
             Card.Show(names[current], port, propose != null, Choices(PortCard.ConnectedTo).Count > 0 || port.PartnerCanChange && port.Partner == null, Partner(port) >= 0,
                       waiting.Where(w => w.Station == names[current] && w.Port == port.Address).ToList(), text, canList, c => TagOf(pictures[current], c));
@@ -361,7 +361,7 @@ namespace TiaMcpBridge.App
         {
             var port = Canvas.Selected;
             if (port == null) return;
-            if (port.IoLink || port.IsSocket) signals(current, port.Key, names[current] + ", " + (port.IsSocket ? "slot " + port.On.Slot + ", " : "") + port.Label);
+            if (port.IoLink || port.IsSocket) signals(current, port.Key, names[current] + ", " + (port.IsModule ? "slot " + port.On.Slot : (port.IsSocket ? "slot " + port.On.Slot + ", " : "") + port.Label));
             else signals(Partner(port), null, names[current] + ", " + port.Label);
         }
 

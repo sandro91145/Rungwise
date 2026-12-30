@@ -257,7 +257,11 @@ namespace TiaMcpBridge.Tests
 
             var picture = PortPictures.Read(device);
             Assert.All(picture.Ports, p => Assert.True(p.IsSocket));
-            string Print(string slot) => string.Join("; ", picture.Ports.Where(p => p.On.Slot == slot).Select(p => p.Label + " " + string.Join(" ", p.Channels.Select(c => c.Pin + "=" + c.Address))));
+            var whole = Assert.Single(picture.Ports, p => p.IsModule);                                           // sockets not known: the module as a whole
+            Assert.Equal(("Module 4", "I", "Inputs %I20…21"), (whole.Key, whole.Label, whole.Channels.Single().Pin + " " + whole.Channels.Single().Address));
+            Assert.Equal(new[] { "%I20…21 " }, PortSignals.Read(session, device, whole.Key).Rows.Select(r => r.Address + " " + r.Tag?.Name));
+            Assert.Contains("not in the project any more", PortSignals.Read(session, device, "Module 9").Why);
+            string Print(string slot) => string.Join("; ", picture.Ports.Where(p => p.On.Slot == slot && !p.IsModule).Select(p => p.Label + " " + string.Join(" ", p.Channels.Select(c => c.Pin + "=" + c.Address))));
             // Festo, P.BE-CPX-EA-EN 1105h, page 2-29: pin 4 has the even input, pin 2 the odd one
             Assert.Equal("X1 4=%I10.0 2=%I10.1; X2 4=%I10.2 2=%I10.3; X3 4=%I10.4 2=%I10.5; X4 4=%I10.6 2=%I10.7; X5 4=%I11.0 2=%I11.1; X6 4=%I11.2 2=%I11.3; X7 4=%I11.4 2=%I11.5; X8 4=%I11.6 2=%I11.7", Print("3"));
             Assert.Equal("", Print("4"));

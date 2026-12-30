@@ -48,6 +48,8 @@ namespace TiaMcpBridge.Viewer
         /// <summary>Only for a socket of an I/O module (item 41): its signals. It is no port: nothing to switch and no partner.</summary>
         public List<ChannelPicture> Channels;
         public bool IsSocket => Channels != null;
+        /// <summary>A whole I/O module whose sockets are not known here: its channels are its stretches of inputs and outputs.</summary>
+        public bool IsModule;
         /// <summary>Only for an IO-Link port or a socket: the module it is on; null when that is the device itself.</summary>
         public ModulePicture On;
         /// <summary>Only for an IO-Link port: how many ranges of inputs and outputs it has.</summary>
@@ -65,7 +67,7 @@ namespace TiaMcpBridge.Viewer
         public bool PartnerCanChange;
 
         /// <summary>For a screen reader and the tip: everything the picture says, in words.</summary>
-        public string InWords => IsSocket ? "Socket " + Label + " of slot " + On?.Slot + ", " + string.Join(", ", Channels.Select(c => "pin " + c.Pin + " " + (c.Address ?? "address not known"))) : IoLink ? "Port " + Label + ", set to " + SetTo : "Port " + Label + (Partner == null ? ", free" : ", connected to " + Partner) + (Off ? ", off" : "") + (Check ? ", worth a look" : "");
+        public string InWords => IsModule ? "I/O module in " + Title + ", " + string.Join(", ", Channels.Select(c => c.Address)) + ", its sockets are not known here" : IsSocket ? "Socket " + Label + " of slot " + On?.Slot + ", " + string.Join(", ", Channels.Select(c => "pin " + c.Pin + " " + (c.Address ?? "address not known"))) : IoLink ? "Port " + Label + ", set to " + SetTo : "Port " + Label + (Partner == null ? ", free" : ", connected to " + Partner) + (Off ? ", off" : "") + (Check ? ", worth a look" : "");
     }
 
     internal sealed class PortChoice
@@ -408,7 +410,7 @@ namespace TiaMcpBridge.Viewer
     {
         public const float Margin = 24, Depth = 34, Rise = 24;                 // room for the top and right side that give the depth
         const float PortW = 72, PortH = 80, Gap = 10, Pad = 14;
-        const float ModuleW = 46, ModuleH = 236, RailGap = 50, SocketsLeft = 40, SocketsTop = 34, MarkH = 30;
+        internal const float ModuleW = 46, ModuleH = 236, RailGap = 50, SocketsLeft = 40, SocketsTop = 34, MarkH = 30;
         const float BesideHead = 14 * ModuleW, PerRail = 16 * ModuleW;         // more go on a rail below: 60 modules in one row would be unreadable
 
         public DevicePicture Device;
@@ -429,9 +431,9 @@ namespace TiaMcpBridge.Viewer
         {
             get
             {
-                var blank = Shape.Closed ? 0 : Modules.Count(m => m.module.HasIo && m.module.Front == null && !Device.Ports.Any(p => p.On == m.module));
+                var blank = Shape.Closed ? 0 : Modules.Count(m => m.module.HasIo && m.module.Front == null && !Device.Ports.Any(p => p.On == m.module && !p.IsModule));
                 return Shape.Says + (Ports.Any(p => p.port.IoLink && p.port.On != null && !Shape.Closed) ? " The IO-Link sockets are on their module; their places on it are not known." : "") +
-                       (blank == 0 ? "" : blank == 1 ? " The sockets of 1 I/O module are not known here." : " The sockets of " + blank + " I/O modules are not known here.");
+                       (blank == 0 ? "" : blank == 1 ? " The sockets of 1 I/O module are not known here; press its I/O for addresses and tags." : " The sockets of " + blank + " I/O modules are not known here; press their I/O for addresses and tags.");
             }
         }
 
@@ -445,6 +447,8 @@ namespace TiaMcpBridge.Viewer
         /// <summary>Whether a module of this height shows its real front: smaller than this its sockets could not be told apart, and they stand in rows as on a general module.</summary>
         public static bool ShowsFront(ModulePicture module, float height) => module.Front != null && height >= module.Front.Height * FrontScale;
         const float FrontScale = 3.19f;
+        /// <summary>The place to press on a module whose sockets are not known.</summary>
+        internal const float WholeH = 48;
         public float Width, Height;
         /// <summary>The device's name: on the general shapes in the head, under a drawn article, whose front has no room for it.</summary>
         public Box Title;
@@ -519,11 +523,13 @@ namespace TiaMcpBridge.Viewer
                 var under = module.FailSafe == null ? Pad : MarkH;
                 var rows = Math.Max(1, (int)((height - SocketsTop - under + Gap) / (PortH + Gap)));
                 var columns = (sockets.Count + rows - 1) / rows;
-                var real = ShowsFront(module, height);
-                var width = real ? module.Front.Width * height / module.Front.Height : sockets.Count == 0 ? ModuleW : SocketsLeft + columns * (PortW + Gap);
+                var whole = sockets.Count == 1 && sockets[0].IsModule;
+                var real = !whole && ShowsFront(module, height);
+                var width = real ? module.Front.Width * height / module.Front.Height : sockets.Count == 0 || whole ? ModuleW : SocketsLeft + columns * (PortW + Gap);
                 if (x > left && x + width > left + room) break;
                 Modules.Add((module, new Box(x, y, width, height)));
-                for (var i = 0; i < sockets.Count; i++)
+                if (whole) Ports.Add((sockets[0], new Box(x + 3, y + height - under - WholeH, ModuleW - 6, WholeH)));
+                else for (var i = 0; i < sockets.Count; i++)
                     Ports.Add((sockets[i], real ? OnFront(module.Front, new Box(x, y, width, height), module.Front.Spots.Find(s => s.Printed == sockets[i].Label).Box) : new Box(x + SocketsLeft + i % columns * (PortW + Gap), y + SocketsTop + i / columns * (PortH + Gap), PortW, PortH)));
                 x += width;
             }

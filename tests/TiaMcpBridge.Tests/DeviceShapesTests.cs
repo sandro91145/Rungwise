@@ -148,6 +148,12 @@ namespace TiaMcpBridge.Tests
         }
 
         /// <summary>A terminal with this many modules whose front is known, and what stands on them.</summary>
+        internal static PortPicture Whole(ModulePicture module) => new PortPicture
+        {
+            Key = "Module " + module.Slot, Label = "I/Q", Title = "slot " + module.Slot + ", " + module.Name, On = module, IsModule = true, Addresses = 2,
+            Channels = new List<ChannelPicture> { new ChannelPicture { Pin = "Inputs", Address = "%I0…1" }, new ChannelPicture { Pin = "Outputs", Address = "%Q4" } },
+        };
+
         internal static DevicePicture FrontTerminal(int fronts = 3, string name = "Terminal_1")
         {
             var device = LinkTerminal();
@@ -197,6 +203,13 @@ namespace TiaMcpBridge.Tests
                     Assert.Equal(int.Parse(port.Label.Substring(1)) > 4, box.X > module.X + module.W / 2);     // X5 to X8 are on the right
                 }
             }
+            var strips = Device(DeviceKind.IoStation, 2, 60, "Long_1");
+            foreach (var module in strips.Modules.Where((_, i) => i % 5 != 0)) { module.HasIo = true; strips.Ports.Add(Whole(module)); }
+            var many = DeviceLayout.Of(strips);
+            AllInPlace(many, strips);
+            Assert.All(many.Ports.Where(p => p.port.IsModule), p => Assert.True(p.box.Inside(many.Modules.Single(m => m.module == p.port.On).box)));
+            Assert.All(many.Modules, m => Assert.Equal(DeviceLayout.ModuleW, m.box.W));                         // as narrow as before
+            Assert.Contains("The sockets of 48 I/O modules are not known here; press", many.Says);
             var general = FrontTerminal(1);
             general.Modules[2].HasIo = general.Modules[4].HasIo = general.Modules[5].HasIo = true;              // the first and the third... with a socket or without
             var without = general.Modules.Count(m => m.HasIo && m.Front == null && !general.Ports.Any(p => p.On == m));

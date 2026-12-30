@@ -44,6 +44,13 @@ namespace TiaMcpBridge.Tia
                 if (sockets.Count == 0) { found.Why = "The addresses of this module are not as its manual says, so none is given for a single socket."; return found; }
                 ranges.AddRange(RangesOf(session, at.Value.module.Slot + "  " + Late.Str(at.Value.module.Item, "Name"), at.Value.module.Parts, at.Value.module.IsFailSafe));
             }
+            else if (ioLink != null && ioLink.StartsWith(PortPictures.ModuleKey, StringComparison.Ordinal))
+            {
+                var module = modules.FirstOrDefault(m => !m.IsRack && PortPictures.ModuleKey + m.Slot == ioLink);
+                if (module == null) { found.Why = "This module is not in the project any more. Read the devices again."; return found; }
+                foreach (var part in PortPictures.Inside(modules.Where(m => !m.IsRack).ToList(), module)) ranges.AddRange(RangesOf(session, part.Slot + "  " + Late.Str(part.Item, "Name"), part.Parts, part.IsFailSafe));
+                if (ranges.Count == 0) found.Why = "This module has no addresses of its own.";
+            }
             else if (ioLink != null)
             {
                 var port = IoLink.Of(device).Masters.SelectMany(m => m.Ports.Select(p => (key: PortPictures.KeyOf(m, p), port: p))).FirstOrDefault(p => p.key == ioLink).port;

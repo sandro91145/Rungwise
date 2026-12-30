@@ -621,6 +621,29 @@ namespace TiaMcpBridge.Tests
             }, scaling, dark: dark, lists: true);
         }
 
+        [Theory]
+        [InlineData(false, "ports-module.png")]
+        [InlineData(true, "ports-module-dark.png")]
+        public void A_module_whose_sockets_are_not_known_says_so_and_leads_to_its_tags(bool dark, string file)
+        {
+            OnUi((form, view, plant) =>
+            {
+                var device = plant.Devices[2] = DeviceShapesTests.FrontTerminal(1, "IO_1");
+                foreach (var module in new[] { device.Modules[1], device.Modules[5] }) { module.HasIo = true; device.Ports.Add(DeviceShapesTests.Whole(module)); }
+                plant.Answer();
+                var whole = device.Ports.Last();
+                view.Pick(2, whole.Key);
+                foreach (var text in new[] { "Slot " + whole.On.Slot, "I/O module", "Inputs", "%I0…1", "Outputs", "%Q4", "Where its sockets are and which channel each has is not known here." }) Assert.Contains(text, view.Card.Texts);
+                Assert.Empty(plant.TagsAsked);
+                Press(view, "Signals");
+                Assert.Equal("IO_1 | " + whole.Key + " | IO_1, slot " + whole.On.Slot, plant.Listed.Last());
+                Application.DoEvents();
+                var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+                if (!string.IsNullOrEmpty(folder))
+                    using (var picture = new Bitmap(view.Width, view.Height)) { view.DrawToBitmap(picture, new Rectangle(Point.Empty, view.Size)); picture.Save(System.IO.Path.Combine(folder, file)); }
+            }, dark: dark, lists: true);
+        }
+
         [Fact]
         public void Tags_that_cannot_be_read_are_not_called_missing()
         {

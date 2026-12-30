@@ -31,7 +31,7 @@ namespace TiaMcpBridge.Tia
             var several = ports.Select(p => p.Interface).Distinct().Count() > 1;
             // a module in a module ("1.1": a bus adapter, a submodule of a GSD device) has no slot of its own on the rail
             var plugged = modules.Where(m => m != head && !(m.Slot ?? "").Contains(".") && !IsRail(m) && !IsPortOnly(m))
-                .OrderBy(m => BySlot(m.Slot)).Select(m => (item: m.Item, module: m, picture: new ModulePicture { Slot = m.Slot, Name = Late.Str(m.Item, "Name"), Article = Hardware.OrderNumber(m.Item).order, FailSafe = FailSafe(m) , Front = ModuleFront.For(Late.Str(m.Item, "TypeIdentifier")), HasIo = Hardware.Ranges(m).Count > 0 })).ToList();
+                .OrderBy(m => BySlot(m.Slot)).Select(m => (item: m.Item, module: m, picture: new ModulePicture { Slot = m.Slot, Name = Late.Str(m.Item, "Name"), Article = Hardware.OrderNumber(m.Item).order, FailSafe = FailSafe(m) , Front = ModuleFront.For(Late.Str(m.Item, "TypeIdentifier")), HasIo = Inside(modules, m).Any(x => Hardware.Ranges(x).Count > 0) })).ToList();
             var picture = new DevicePicture
             {
                 Name = Late.Str(device, "Name"),
@@ -53,10 +53,23 @@ namespace TiaMcpBridge.Tia
             }
             foreach (var (item, module, drawn) in plugged)
                 if (drawn.Front != null) picture.Ports.AddRange(drawn.Front.Spots.Select(s => Picture(drawn, s, Hardware.Ranges(module))));
+            if (!DeviceLayout.Of(picture).Shape.Closed)          // on one housing it would look like one more socket
+                foreach (var (item, module, drawn) in plugged)
+                    if (drawn.HasIo && !picture.Ports.Any(p => p.On == drawn)) picture.Ports.Add(Whole(drawn, Inside(modules, module).SelectMany(m => Hardware.Ranges(m)).Distinct().ToList()));
             return picture;
         }
 
-        internal const string SocketKey = "Socket ";
+        internal const string SocketKey = "Socket ", ModuleKey = "Module ";
+
+        /// <summary>A module and what is plugged into it ("2" and "2.1").</summary>
+        internal static List<Hardware.Module> Inside(List<Hardware.Module> modules, Hardware.Module module) =>
+            modules.Where(m => m == module || module.Slot != null && (m.Slot ?? "").StartsWith(module.Slot + ".", StringComparison.Ordinal)).ToList();
+
+        static PortPicture Whole(ModulePicture module, List<(char area, int start, int bytes)> ranges) => new PortPicture
+        {
+            Key = ModuleKey + module.Slot, Label = string.Join("/", ranges.Select(r => r.area).Distinct().OrderBy(a => a)), Title = "slot " + module.Slot + ", " + module.Name, On = module, IsModule = true, Addresses = ranges.Count,
+            Channels = ranges.Select(r => new ChannelPicture { Pin = r.area == 'I' ? "Inputs" : "Outputs", Address = Signals.Bytes(r.area, r.start, r.bytes) }).ToList(),
+        };
 
         static PortPicture Picture(ModulePicture module, SocketSpot spot, List<(char area, int start, int bytes)> ranges)
         {

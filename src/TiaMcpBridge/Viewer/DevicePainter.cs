@@ -57,7 +57,7 @@ namespace TiaMcpBridge.Viewer
                         {
                         g.FillRectangle(plateBrush, box.X + 5, box.Y + 8, box.W - 10, 22);
                         g.DrawString(module.Slot ?? "", small, inkBrush, Rect(box.X + 1, box.Y + 8, box.W - 2, 22), centre);
-                        g.DrawString(module.Name ?? "", small, inkBrush, Rect(box.X + 14, box.Y + 36, 18, box.H - (module.FailSafe != null ? 66 : 44)), upright);
+                        g.DrawString(module.Name ?? "", small, inkBrush, Rect(box.X + 14, box.Y + 36, 18, box.H - (module.FailSafe != null ? 66 : 44) - (layout.Ports.Any(o => o.port.IsModule && o.port.On == module) ? DeviceLayout.WholeH : 0)), upright);
                         }
                         // fail-safe in words, not only by the yellow
                         if (module.FailSafe == null) continue;
@@ -96,6 +96,7 @@ namespace TiaMcpBridge.Viewer
 
                     foreach (var (port, box) in layout.Ports)
                     {
+                        if (port.IsModule) { Terminals(g, port, box, p, port == selected, focused, ink, edge, label, centre); continue; }
                         if (port.IsSocket)
                         {
                             var module = layout.Modules.Find(m => m.module == port.On);
@@ -127,6 +128,27 @@ namespace TiaMcpBridge.Viewer
                 g.DrawPolygon(line, wall);
             }
             g.DrawRectangle(line, b.X, b.Y, b.W, b.H);
+        }
+
+        /// <summary>The inputs and outputs of a module whose sockets are not known: a sign for terminals, no picture of them.</summary>
+        static void Terminals(Graphics g, PortPicture port, Box box, Palette p, bool selected, bool focused, Color ink, Color edge, Font font, StringFormat centre)
+        {
+            if (selected)
+            {
+                using (var path = Theme.RoundedRect(Rect(box.X + 1, box.Y + 1, box.W - 2, box.H - 2), 8))
+                {
+                    using (var fill = new SolidBrush(p.Surface)) g.FillPath(fill, path);
+                    using (var ring = new Pen(focused ? p.Accent : ink, 3)) g.DrawPath(ring, path);
+                }
+                ink = p.Text;
+            }
+            var sign = Rect(box.X + (box.W - 22) / 2, box.Y + 6, 22, 20);
+            using (var line = new Pen(selected ? ink : edge, 1.4f))
+            {
+                g.DrawRectangle(line, sign.X, sign.Y, sign.Width, sign.Height);
+                foreach (var x in new[] { 4f, 13f }) foreach (var y in new[] { 3.5f, 11.5f }) g.DrawEllipse(line, sign.X + x, sign.Y + y, 5, 5);
+            }
+            using (var brush = new SolidBrush(ink)) g.DrawString(port.Label, font, brush, Rect(box.X, box.Y + 27, box.W, box.H - 29), centre);
         }
 
         /// <summary>A socket of an I/O module: an M12 as on the device, without the blue of IO-Link or the green of a cable: the project does not say what is plugged in.</summary>
