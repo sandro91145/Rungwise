@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Port panel sketch</title>
+<meta name="claude:search" content="Clickable sketch of a slimmer settings panel for the Ports tab of a desktop app. Pick a device, press a port on its drawing and read its settings in a narrow card that can be closed; a window lists the tags and addresses behind the port. Mock-up with made-up devices, light and dark.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#15171c);--card:light-dark(#fff,#1d2026);--alt:light-dark(#f1f3f6,#252932);--line:light-dark(#e1e5eb,#30353f);--ink:light-dark(#1f2328,#e6e8eb);--mute:light-dark(#5d6573,#9aa3af);--acc:light-dark(#2563eb,#4f8ef7);--soft:light-dark(#dce8fd,#1f3a60);--ok:light-dark(#12803b,#34d399);--bad:light-dark(#dc2626,#f87171);--badsoft:light-dark(#fdeaea,#3b2024);--box:light-dark(#edf1f4,#59636b);--side:light-dark(#a3aeb6,#30393d);--lid:light-dark(#fff,#77838b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:8px}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{display:flex;gap:6px;align-items:center;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto}
+header button{padding:9px 14px;white-space:nowrap;min-height:44px}header button[aria-pressed=true]{background:var(--soft);font-weight:600}
+header i{display:inline-block;width:8px;height:8px;border-radius:9px;background:var(--bad);margin-left:7px}
+main{flex:1;display:flex;position:relative}
+#stage{flex:1;display:grid;place-items:center;padding:28px 20px 70px}
+#dev{width:min(100%,680px)}svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{fill:var(--ink);font-weight:600}.p{cursor:pointer}.p:focus{outline:none}.ring{fill:none;stroke:none}.p:focus .ring,.p:hover .ring{stroke:var(--mute)}.p.on .ring{stroke:var(--acc)}
+aside{width:300px;flex:none;margin:16px 16px 16px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;align-self:flex-start;box-shadow:0 6px 24px #0002;overflow:hidden}
+aside[hidden]{display:none}
+.top{display:flex;align-items:center;gap:10px;padding:14px 8px 10px 16px}.top b{font-size:20px}.top small{color:var(--mute);display:block}
+.pill{margin-left:auto;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--alt);color:var(--mute)}.pill.ok{color:var(--ok)}
+.x{width:44px;height:44px;font-size:19px;color:var(--mute)}.x:hover,.go:hover,summary:hover{background:var(--alt)}
+.warn{margin:0 12px 10px;padding:9px 12px;border-radius:10px;background:var(--badsoft);color:var(--bad);font-size:14px}
+.go{display:flex;align-items:center;gap:10px;width:calc(100% - 24px);margin:0 12px 10px;padding:9px 12px;border:1px solid var(--line);text-align:left}.go span{flex:1}.go small{display:block;color:var(--mute)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 16px;min-height:44px}.row span:first-child{color:var(--mute)}.row b{font-weight:600;text-align:right}
+.sw{width:44px;height:26px;border-radius:99px;background:var(--mute);position:relative;flex:none}.sw::after{content:"";position:absolute;inset:3px auto 3px 3px;width:20px;border-radius:99px;background:#fff}.sw[aria-checked=true]{background:var(--acc)}.sw[aria-checked=true]::after{left:21px}
+select{font:inherit;font-weight:600;color:inherit;background:var(--alt);border:0;border-radius:8px;padding:7px 8px;max-width:160px}
+summary{cursor:pointer;padding:11px 16px;color:var(--mute);border-top:1px solid var(--line)}
+.new{color:var(--acc)!important}
+#bar{position:absolute;left:16px;bottom:16px;display:flex;align-items:center;gap:12px;background:var(--acc);color:#fff;border-radius:12px;padding:6px 8px 6px 16px}#bar[hidden]{display:none}#bar button{padding:8px 12px;min-height:40px;background:#fff3}
+footer{padding:10px 16px;color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
+.tags{display:block;width:calc(100% - 24px);margin:6px 12px 12px;padding:10px;min-height:44px;background:var(--soft);font-weight:600}
+dialog{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 48px);border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:0;box-shadow:0 12px 40px #0005}dialog::backdrop{background:#0007}
+dialog .top small{font-size:14px}#find{font:16px "Segoe UI",system-ui,sans-serif;color:inherit;background:var(--alt);border:0;border-radius:8px;padding:9px 12px;width:calc(100% - 32px);margin:0 16px 10px;min-height:44px}
+.scroll{overflow:auto;max-height:52vh}table{border-collapse:collapse;width:100%}th{text-align:left;color:var(--mute);font-weight:400;font-size:13px}td,th{padding:9px 16px;border-top:1px solid var(--line);vertical-align:top}td:first-child{font-weight:600;white-space:nowrap}td small{display:block;color:var(--mute);font-size:13px}.none{color:var(--mute)}td a{color:var(--acc);cursor:pointer;display:block}
+@media(max-width:640px){td,th{padding:8px 10px}main{flex-direction:column}#stage{padding:20px 16px}aside{width:auto;margin:0 16px 80px;align-self:stretch}}
+</style></head><body>
+<header id="devs"></header>
+<main><div id="stage"><div id="dev"></div></div><aside id="panel" aria-label="Selected port"></aside>
+<div id="bar" hidden><span></span><button id="undo">Undo</button></div></main>
+<dialog id="win" aria-label="What is connected"></dialog>
+<footer>Sketch with made-up devices. The drawing stays as it is in the app; new are the panel and the window with the tags. Press a port, or press it again to close the panel.</footer>
+<script>{
+const net=(n,to,o={})=>({n,to,on:true,speed:'Automatic',mon:false,more:[['Autonegotiation','On'],['Topology discovery','Continues'],['Accessible devices','Continues']],...o});
+const io=(n,set,adr,o={})=>({n,io:true,set,adr,more:[['Slot','4'],['Sub-slot','2'],['Fail-safe','No']],...o});
+const D=[
+{name:'Switch_1',ports:[net('P1','PLC_1, P1'),net('P2','IO_1, P1'),net('P3','Robot_1, P1'),net('P4','Drive_1, P1',{on:false,warn:'This port is off, but a cable to Drive_1 is planned.'}),net('P5'),net('P6'),net('P7'),net('P8')]},
+{name:'IO_1',ports:[net('P1','Switch_1, P2'),net('P2'),io('X6','IO-Link, 8 bytes','%I20…27, %Q20…27'),io('X7','Digital input','%I28.0')]},
+{name:'Robot_1',ports:[net('P1','Switch_1, P3'),net('P2')]}];
+const T={Drive_1:[['%QW64','Conveyor_Speed','Speed for belt 1',['Conveyor_Call, network 4']],['%IW64','Conveyor_Actual','Actual speed',['Conveyor_Call, network 6','HMI_Data, network 2']],['%Q66.0','Conveyor_Enable','Drive released',['Conveyor_Call, network 3']],['%I66.0','','',[]]],
+Robot_1:[['%I100.0','Robot_InHome','Robot in home position',['Robot_Call, network 2','Station_Seq, step 3']],['%Q100.0','Robot_Start','Start the program',['Robot_Call, network 5']]],
+IO_1:[['%I28.0','Part_Present','Part on the fixture',['Station_Seq, step 2']],['%IB20','Pressure_Raw','Pressure sensor',['Pressure_Call, network 1']]],
+X6:[['%IB20','Pressure_Raw','Pressure sensor',['Pressure_Call, network 1']],['%IB21','','',[]],['%QB20','Sensor_Cmd','Command to the sensor',['Pressure_Call, network 3']]],X7:[['%I28.0','Part_Present','Part on the fixture',['Station_Seq, step 2']]]};
+const tags=q=>T[q.io?q.n:(q.to||'').split(', ')[0]]||[];
+const win=(q,v)=>{const w=$('win'),t=tags(q);w.innerHTML=`<div class="top"><div><b>${q.io?v.name+', '+q.n:q.to}</b><small>${q.io?q.set:'on '+v.name+', '+q.n}: ${t.length} addresses, ${t.filter(x=>!x[1]).length} without a tag</small></div><button class="x" id="wx" style="margin-left:auto" aria-label="Close">✕</button></div><input id="find" placeholder="Find a tag, address or comment" aria-label="Find"><div class="scroll"><table><thead><tr><th>Address<th>Tag<th>Used in</thead><tbody id="tb"></tbody></table></div>`;
+const fill=()=>{const f=$('find').value.toLowerCase();$('tb').innerHTML=t.filter(x=>x.join(' ').toLowerCase().includes(f)).map(x=>`<tr><td>${x[0]}<td>${x[1]||'<span class="none">no tag</span>'}<small>${x[2]}</small><td>${x[3].map(u=>`<a>${u}</a>`).join('')||'<span class="none">not used</span>'}`).join('')};fill();$('find').oninput=fill;$('wx').onclick=()=>w.close();w.showModal()};
+let d=0,p=3,log=[];
+const $=i=>document.getElementById(i),bad=q=>q.warn&&!q.on;
+const sock=(q,i,n)=>{const c=Math.min(4,n),x=52+i%c*(c<3?150:112),y=66+(i/c|0)*112,on=i===p;
+ const f=q.io?`<circle cx="${x+30}" cy="${y+26}" r="25" fill="#23282d" stroke="#7b868e" stroke-width="3"/><circle cx="${x+30}" cy="${y+26}" r="15" fill="#3b444b"/>${[[0,-8],[8,0],[0,8],[-8,0],[0,0]].map(a=>`<circle cx="${x+30+a[0]}" cy="${y+26+a[1]}" r="2.4" fill="#e8c65a"/>`).join('')}`
+ :`<rect x="${x-4}" y="${y}" width="68" height="52" rx="5" fill="#23282d" stroke="#7b868e" stroke-width="3"/>`+(!q.on?`<rect x="${x+8}" y="${y+10}" width="44" height="32" rx="4" fill="#5f6a72"/><text x="${x+30}" y="${y+31}" text-anchor="middle" font-size="14" style="fill:#fff">off</text>`:q.to?`<rect x="${x+10}" y="${y+9}" width="40" height="34" rx="4" fill="#118a55"/>${[0,1,2].map(k=>`<rect x="${x+19+k*10}" y="${y+15}" width="3" height="21" fill="#d9f5e6"/>`).join('')}`:`<path d="M${x+14} ${y+12}h32v20h-8v8h-16v-8h-8z" fill="#0b0d0f" stroke="#7b868e"/>`);
+ return `<g class="p ${on?'on':''}" tabindex="0" role="button" aria-label="Port ${q.n}" data-i="${i}"><rect class="ring" x="${x-13}" y="${y-10}" width="86" height="96" rx="10" stroke-width="3.5" pointer-events="all"/>${f}<text x="${x+30}" y="${y+75}" text-anchor="middle" font-size="16">${q.n}</text>${bad(q)?`<circle cx="${x+66}" cy="${y-2}" r="12" fill="#d3241c"/><text x="${x+66}" y="${y+4}" text-anchor="middle" font-size="16" style="fill:#fff">!</text>`:''}</g>`};
+const set=(q,k,v)=>{log.push([q,k,q[k]]);q[k]=v;draw()};
+function draw(){
+ const v=D[d],n=v.ports.length,h=n>4?300:190,q=v.ports[p];
+ $('devs').innerHTML=D.map((x,i)=>`<button data-d="${i}" aria-pressed="${i===d}">${x.name}${x.ports.some(bad)?'<i title="Something to check"></i>':''}</button>`).join('');
+ $('dev').innerHTML=`<svg viewBox="0 0 540 ${h+34}"><g transform="translate(2 32)"><path d="M0 0L34-30H532L498 0z" fill="var(--lid)" stroke="var(--side)"/><path d="M498 0L532-30V${h-30}L498 ${h}z" fill="var(--side)"/><rect width="498" height="${h}" fill="var(--box)" stroke="var(--side)"/><text x="20" y="33" font-size="18">${v.name}</text>${v.ports.map((x,i)=>sock(x,i,n)).join('')}</g></svg>`;
+ const a=$('panel');a.hidden=!q;
+ if(q){const chg=k=>log.some(l=>l[0]===q&&l[1]===k)?' new':'';
+ a.innerHTML=`<div class="top"><div><b>${q.n}</b><small>${v.name}</small></div><span class="pill ${q.io||q.on&&q.to?'ok':''}">${q.io?'IO-Link port':!q.on?'Off':q.to?'Connected':'Free'}</span><button class="x" id="x" aria-label="Close panel">✕</button></div>`+
+ (bad(q)?`<div class="warn">${q.warn}</div>`:'')+
+ (q.io?`<div class="row"><span>Set to</span><b>${q.set}</b></div><div class="row"><span>Address</span><b>${q.adr}</b></div>`
+ :`<button class="go" id="go" ${q.to?'':'disabled'}><span><small>Connected to</small>${q.to||'Nothing planned'}</span>${q.to?'→':''}</button>
+ <div class="row"><span class="${chg('on')}">Port</span><button class="sw" id="on" role="switch" aria-checked="${q.on}" aria-label="Port on"></button></div>
+ <div class="row"><label for="speed" class="${chg('speed')}">Speed</label><select id="speed">${['Automatic','100 Mbit/s full','10 Mbit/s full'].map(s=>`<option ${s===q.speed?'selected':''}>${s}</option>`).join('')}</select></div>
+ <div class="row"><span class="${chg('mon')}">Monitoring</span><button class="sw" id="mon" role="switch" aria-checked="${q.mon}" aria-label="Monitoring"></button></div>`)+
+ (tags(q).length?`<button class="tags" id="tg">Show tags and addresses (${tags(q).length})</button>`:'')+`<details><summary>${q.more.length} more settings</summary>${q.more.map(m=>`<div class="row"><span>${m[0]}</span><b>${m[1]}</b></div>`).join('')}</details>`;
+ $('x').onclick=()=>{p=-1;draw()};if($('tg'))$('tg').onclick=()=>win(q,v);
+ if(!q.io){$('on').onclick=()=>set(q,'on',!q.on);$('mon').onclick=()=>set(q,'mon',!q.mon);$('speed').onchange=e=>set(q,'speed',e.target.value);
+ $('go').onclick=()=>{const[t,k]=q.to.split(', '),i=D.findIndex(x=>x.name===t);if(i>=0){d=i;p=D[i].ports.findIndex(x=>x.n===k);draw()}}}}
+ $('bar').hidden=!log.length;$('bar').firstElementChild.textContent=log.length+(log.length>1?' changes wait':' change waits')+' for your review'}
+$('devs').onclick=e=>{const b=e.target.closest('[data-d]');if(b){d=+b.dataset.d;p=0;draw()}};
+const pick=e=>{const g=e.target.closest('.p');if(g){p=p===+g.dataset.i?-1:+g.dataset.i;draw()}};
+$('dev').onclick=pick;$('dev').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}};
+$('undo').onclick=()=>{const l=log.pop();l[0][l[1]]=l[2];draw()};
+draw()}</script></body></html>
