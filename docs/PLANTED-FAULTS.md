@@ -64,3 +64,41 @@ The checks were written with these faults in mind, so the new number says that t
 
 The same export: `what='all'` now also names the release input left open (12), and `timers_and_limits` shows the limit in the wrong unit (7) as
 `"ZZ_Pressure_07" > 6000.0 // Pressure in bar, 0 to 10`. The bridge does not call that one wrong: a person has to compare.
+
+# Second round: 20 new faults
+
+Backlog item 51. **This list was written and committed before any block was made or any tool run on it**, and is not changed afterwards; what turns out differently is said under the result.
+Everything is made up. *Expected* has the same words as in the first round, from the tools' own descriptions; **missed** = no answer is expected to show it.
+
+| # | Language | Fault | Expected | Where |
+|---|---|---|---|---|
+| 21 | LAD | The stop button opens when pressed (its comment says so), but the network asks for it closed the wrong way round: the motor runs only while stop is pressed | knowledge | `why_off` shows condition and comment |
+| 22 | LAD | The self-holding contact goes round the stop button too: once started, the motor never stops | shown | `why_off` |
+| 23 | SCL | A speed is a length divided by a time that is 0 after a restart; nothing asks for 0 first | shown | reading the block |
+| 24 | SCL | Parts are counted without an edge: the counter goes up in every cycle while the sensor is on | shown | reading the block |
+| 25 | LAD | An alarm is set and reset by the same condition in two networks: it never stays | shown | `why_off` |
+| 26 | SCL | A timer is called only inside an IF: when the IF is false, it is not called and its output stays as it was | shown | reading the block |
+| 27 | SCL | A measured position (Real) is compared with `= 100.0`: it is almost never exactly that | shown | `timers_and_limits` |
+| 28 | SCL | A CASE sequence goes to step 30, and there is no branch 30: it stands still there | shown | reading the block |
+| 29 | GRAPH | The step moves a cylinder out, the transition after it waits for the sensor "cylinder is in" | knowledge | `why_off` for the step shows sensor and comment |
+| 30 | SCL | The scaling of an analogue value has its lower and upper limit swapped | shown | reading the block |
+
+Five groups of six blocks each, built alike; in each group one copy is wrong:
+
+| # | Language | Fault in one of six | Expected | Where |
+|---|---|---|---|---|
+| 31 | LAD | The door contact is missing | named | `built_alike` |
+| 32 | LAD | The sensor of the neighbour station is used: the number was not changed after copying | named | `built_alike` |
+| 33 | SCL | A time is T#20S, in the others T#2S | named | `built_alike` |
+| 34 | LAD | One contact is negated | named | `built_alike` |
+| 35 | FBD | The call uses the instance DB of another station | named | `built_alike`, `written_twice` |
+
+Five of tags against hardware, on a scratch station with input, output and analogue modules:
+
+| # | Fault | Expected | Where |
+|---|---|---|---|
+| 36 | Two digits swapped in a tag's address: no module is there | named | `tia_list_hardware what='addresses'` |
+| 37 | Two tags with different names on the same input bit | named | the same |
+| 38 | The program reads an input by its address, without a tag, where the module was before it got another address | named | the same |
+| 39 | A Word tag begins at the last byte of a module: its second half is outside | named | the same |
+| 40 | Two sensors are swapped: each tag's comment names the terminal of the other | knowledge | the hardware list shows address and slot, the comment is beside the tag |

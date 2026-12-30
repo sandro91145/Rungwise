@@ -1170,7 +1170,7 @@ They were written from the desk: where the project or TIA Portal shows something
     | GRAPH: change one step or transition (48) | yes | tried before |
     | `why_off` for a step, `built_alike`, open inputs and the other checks on exports | yes | ten checks, twelve steps and three GRAPH blocks: the same content |
     | Fail-safe addresses named one by one (bug 170) | yes | **not tried:** needs a station with fail-safe modules, and those V21 copies ask for a log on. What marks a PROFIsafe part was read alike in both (`HwProbe coupler`) |
-    | Short message after a wrong password (45) | yes | **not tried:** needs a person at the log on window; V21's text is tested from its own resource file |
+    | Short message after a wrong password (42) | yes | **not tried:** needs a person at the log on window; V21's text is tested from its own resource file |
     | Clean up old backups (34) | yes | does not depend on the version: it only reads the backup folder |
 
   - *Looked wrong and was not:* the field block's pin showed *No tag* though a tag was made there. The calls had moved the block to the other PLC, which has no such tag.
