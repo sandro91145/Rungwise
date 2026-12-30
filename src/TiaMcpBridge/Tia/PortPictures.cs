@@ -82,10 +82,19 @@ namespace TiaMcpBridge.Tia
             foreach (var (module, ranges) in areas)
             {
                 var safe = FailSafe(module);
+                if (Bits(module, ranges) is List<ChannelPicture> bits) { picture.Channels.AddRange(bits); continue; }
                 picture.Channels.AddRange(ranges.Select(r => new ChannelPicture { Pin = "Slot " + (module.Slot ?? "?") + (r.area == 'I' ? ", inputs" : ", outputs") + (safe == null ? "" : " (" + safe + ")"), Address = Signals.Bytes(r.area, r.start, r.bytes) }));
             }
-            picture.Addresses = picture.Channels.Count;
+            picture.Addresses = areas.Sum(a => a.ranges.Count);
             return picture;
+        }
+
+        /// <summary>Socket and pin of every bit of a field block's module, where the maker's device file names them; null when it does not, or the project has another size than that.</summary>
+        internal static List<ChannelPicture> Bits(Hardware.Module module, List<(char area, int start, int bytes)> ranges)
+        {
+            var words = BlockBits.Of(Late.Str(module.Item, "TypeIdentifier"));
+            return words == null || ranges.Count != 1 || ranges[0].bytes != 1 ? null
+                 : words.Select((w, bit) => new ChannelPicture { Pin = w, Address = "%" + ranges[0].area + ranges[0].start + "." + bit, HasTag = true }).ToList();
         }
 
         /// <summary>A module and what is plugged into it ("2" and "2.1").</summary>

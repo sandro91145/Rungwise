@@ -220,7 +220,7 @@ namespace TiaMcpBridge.App
         {
             Canvas.Selected = port;
             if (closed) return;
-            if (port.IsSocket && !port.IsModule) ReadTags(current);
+            if (port.IsSocket && (!port.IsModule || port.Channels.Any(c => c.HasTag))) ReadTags(current);
             var (text, canList) = SignalsOf(port);
             Card.Show(names[current], port, propose != null, Choices(PortCard.ConnectedTo).Count > 0 || port.PartnerCanChange && port.Partner == null, Partner(port) >= 0,
                       waiting.Where(w => w.Station == names[current] && w.Port == port.Address).ToList(), text, canList, c => TagOf(pictures[current], c));

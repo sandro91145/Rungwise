@@ -73,9 +73,9 @@ namespace TiaMcpBridge.App
 
             foreach (var channel in port.Channels ?? new List<ChannelPicture>())
                 lines.Add(new Line { Left = Words(port.IsModule ? channel.Pin : (port.Spot?.Terminal == true ? "Terminal " : "Pin ") + channel.Pin, p => p.Muted, Theme.Font(9f)), Right = Words(channel.Address ?? NotThere, p => channel.Address == null ? p.Muted : p.Text, Theme.Semibold(9f)),
-                                     Below = tagOf == null || port.IsModule ? null : Words(tagOf(channel), p => p.Text, Theme.Font(9f)) });
+                                     Below = tagOf == null || port.IsModule && !channel.HasTag ? null : Words(tagOf(channel), p => p.Text, Theme.Font(9f)) });
 
-            if (port.IsModule) lines.Add(new Line { Left = Words(port.IsHousing ? "The device is one housing; the slots are how the project divides its data. Which of its connections an address belongs to is not known here." : port.On?.Front?.About is string about ? about : port.On?.Front?.Whole != null ? "The addresses are those of the whole module, not of one of its connections." : "Where its sockets are and which channel each has is not known here.", p => p.Muted, Theme.Font(8.5f)), Whole = true, Gap = 4 });
+            if (port.IsModule) lines.Add(new Line { Left = Words(port.IsHousing && port.Channels.Any(c => c.HasTag) ? "Sockets and pins are named as in the maker's device file. Where each socket is on the housing is not known here." : port.IsHousing ? "The device is one housing; the slots are how the project divides its data. Which of its connections an address belongs to is not known here." : port.On?.Front?.About is string about ? about : port.On?.Front?.Whole != null ? "The addresses are those of the whole module, not of one of its connections." : "Where its sockets are and which channel each has is not known here.", p => p.Muted, Theme.Font(8.5f)), Whole = true, Gap = 4 });
 
             if (!port.IoLink && !port.IsSocket)
             {

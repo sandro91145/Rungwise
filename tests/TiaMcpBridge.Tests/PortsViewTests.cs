@@ -644,6 +644,34 @@ namespace TiaMcpBridge.Tests
             }, dark: dark, lists: true);
         }
 
+        [Theory]
+        [InlineData(false, "ports-block.png")]
+        [InlineData(true, "ports-block-dark.png")]
+        public void The_card_of_a_field_block_names_socket_pin_address_and_tag(bool dark, string file)
+        {
+            OnUi((form, view, plant) =>
+            {
+                var device = plant.Devices[2] = new DevicePicture { Name = "IO_1", Article = "555280" };
+                foreach (var n in new[] { 1, 2 }) device.Ports.Add(new PortPicture { Key = n.ToString(), Label = "P" + n + "R", Title = "P" + n + "R" });
+                var io = new PortPicture { Key = "Inputs and outputs", Label = "I/O: 2 slots", Title = "all its inputs and outputs", IsModule = true, IsHousing = true, Addresses = 2, Channels = new List<ChannelPicture>() };
+                for (var bit = 0; bit < 8; bit++) io.Channels.Add(new ChannelPicture { Pin = "Socket " + bit / 2 + ", pin " + (bit % 2 == 0 ? 4 : 2), Address = "%I100." + bit, HasTag = true });
+                io.Channels.Add(new ChannelPicture { Pin = "Slot 4, inputs", Address = "%I101" });
+                device.Ports.Add(io);
+                plant.Answer();
+                view.Pick(2, io.Key);
+                Assert.Equal(8, view.Card.Texts.Count(t => t == "Reading its tag..."));                     // not under the status byte
+                plant.TagsAsked.Dequeue()();
+                foreach (var text in new[] { "Inputs and outputs", "2 slots", "Socket 0, pin 4", "%I100.0", "Door_Closed: Front door is closed\nDoors (%IW100)", "Slot 4, inputs", "%I101" }) Assert.Contains(text, view.Card.Texts);
+                Assert.Contains(view.Card.Texts, t => t.Contains("Where each socket is on the housing is not known here."));
+                Press(view, "Signals");
+                Assert.Equal("IO_1 | " + io.Key + " | IO_1, all inputs and outputs", plant.Listed.Last());
+                Application.DoEvents();
+                var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+                if (!string.IsNullOrEmpty(folder))
+                    using (var picture = new Bitmap(view.Width, view.Height)) { view.DrawToBitmap(picture, new Rectangle(Point.Empty, view.Size)); picture.Save(System.IO.Path.Combine(folder, file)); }
+            }, dark: dark, lists: true);
+        }
+
         [Fact]
         public void Tags_that_cannot_be_read_are_not_called_missing()
         {

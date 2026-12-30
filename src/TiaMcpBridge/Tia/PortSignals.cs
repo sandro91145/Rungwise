@@ -100,6 +100,12 @@ namespace TiaMcpBridge.Tia
             var channels = new List<string>();
             foreach (var module in Hardware.ModulesOf(device).Where(m => !m.IsRack))
             {
+                if (PortPictures.Bits(module, Hardware.Ranges(module)) is List<ChannelPicture> bits)
+                {
+                    ranges.AddRange(RangesOf(session, module.Slot, module.Parts, module.IsFailSafe));
+                    channels.AddRange(bits.Select(b => b.Address));
+                    continue;
+                }
                 if (!(ModuleFront.For(Late.Str(module.Item, "TypeIdentifier")) is ModuleFront front) || front.Spots.All(s => s.Pins.Length == 0)) continue;
                 ranges.AddRange(RangesOf(session, module.Slot, module.Parts, module.IsFailSafe));
                 var own = Hardware.Ranges(module);

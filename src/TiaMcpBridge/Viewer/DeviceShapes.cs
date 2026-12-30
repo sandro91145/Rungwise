@@ -474,7 +474,7 @@ namespace TiaMcpBridge.Viewer
             SzV(),
             Mvk55516(), Mvk55510(), Mvk55562(), Mvk55563(),    // before the general blocks of these numbers, which stay for a use that does not fit the drawing
             // Murrelektronik MVK (225 x 63 mm; product PDFs of 55510, 55516, 55557, 55562, 55563 and 54600, sources in backlog item 33) and Siemens ET 200eco PN
-            Block("55510"), Block("55516"), Block("55557"), Block("55562"), Block("55563"), Block("54600"), Block("6ES7 148-6"),
+            Block("55510"), Block("55516"), Block("55557"), Block("55562"), Block("55563"), Block("54600"), Block("555280"), Block("555290"), Block("6ES7 148-6"),
 
             new DeviceShape
             {

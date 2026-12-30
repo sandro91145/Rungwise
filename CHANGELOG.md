@@ -2,7 +2,7 @@
 
 **One housing is drawn as one housing.** In the *Ports* drawing the door modules MGB, the key panel KP32F, the drive 8400 protec and the PN/PN coupler no longer have their data areas (*Keys/Leds*, *PROFIsafe*) beside them like plugged-in modules. A place under the housing, *I/O: 3 slots*, opens all addresses and tags by slot. Field blocks have it too, so that their own inputs and outputs can be pressed.
 
-**Two more field blocks and a laser scanner are drawn after their documents**: Murrelektronik 555280 and 555290, and the Keyence SZ-V32N seen from above.
+**Two more field blocks and a laser scanner are drawn after their documents**: Murrelektronik 555280 and 555290, and the Keyence SZ-V32N seen from above. On the two field blocks *I/O* lists every socket and pin with its address and tag.
 
 **Change one step or transition of a GRAPH block.** "Add the sensor to the transition after step 7" no longer needs a new block: `tia_read_networks` lists the steps and transitions of a GRAPH block and reads single ones (`part`: *S7*, *T3*), and `tia_edit_networks` replaces them: conditions, interlock, supervision, actions, times, comments and the name. Everything else in the block stays as it was. When a step or transition is renamed, its structure in the instance DB is renamed with it, and the answer says what that means for the next download. Steps, transitions and branches are still added or removed in TIA Portal.
 

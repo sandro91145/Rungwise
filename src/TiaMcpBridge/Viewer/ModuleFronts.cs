@@ -8,6 +8,8 @@ namespace TiaMcpBridge.Viewer
     /// <summary>One signal of a socket: the pin, the address it has in this project, and, once it was read, the tag there.</summary>
     internal sealed class ChannelPicture
     {
+        /// <summary>One bit in the card of a whole housing: its tag stands below it, as at a socket.</summary>
+        public bool HasTag;
         public string Pin;
         /// <summary>"%I100.3"; null when the module's addresses are not as its manual says, or not there.</summary>
         public string Address;

@@ -396,6 +396,37 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void The_bits_of_a_field_block_have_their_socket_and_pin_where_the_device_file_says_so()
+        {
+            const string file = "GSD:GSDML-V2.3-MURRELEKTRONIK-MVK_MPNIO-20160928-093000.XML/M/";
+            var device = new Device { Name = "Block_1" };
+            device.Add(new DeviceItem { Name = "Block_1", TypeIdentifier = "OrderNumber:555280", PositionNumber = 0, Classification = "HM" });
+            device.Add(Inputs("Ports 0-3", 2, 10, 8, file + "12", Cpu("PLC_1")));
+            device.Add(Inputs("Ports 4-7", 3, 11, 8, file + "13", Cpu("PLC_1")));
+            device.Add(Inputs("Status", 4, 12, 8, file + "16", Cpu("PLC_1")));                      // a status byte has no pins
+            var io = Assert.Single(PortPictures.Read(device).Ports);
+            Assert.Equal(("I/O: 3 slots", 3, 17), (io.Label, io.Addresses, io.Channels.Count));
+            string At(int i) => io.Channels[i].Pin + " " + io.Channels[i].Address;
+            // "Bit x = pin 4, Bit x+1 = pin 2"
+            Assert.Equal(new[] { "Socket 0, pin 4 %I10.0", "Socket 0, pin 2 %I10.1", "Socket 1, pin 4 %I10.2", "Socket 3, pin 2 %I10.7", "Socket 4, pin 4 %I11.0", "Socket 7, pin 2 %I11.7", "Slot 4, inputs %I12" }, new[] { 0, 1, 2, 7, 8, 15, 16 }.Select(At));
+            Assert.Equal(16, io.Channels.Count(c => c.HasTag));
+            var tags = PortSignals.OfSockets(session, device);
+            Assert.Equal("Start_PLC_1", Assert.Single(tags["%I10.0"]).Name);
+            Assert.Empty(tags["%I10.1"]);
+            Assert.Equal(16, tags.Count);
+
+            // one byte for all pins 4, one for all pins 2: bit number = socket number
+            Assert.Equal("Socket 5, pin 4", TiaMcpBridge.Viewer.BlockBits.Of(file + "4")[5]);
+            Assert.Equal("Socket 5, pin 2", TiaMcpBridge.Viewer.BlockBits.Of(file + "17")[5]);
+            // not said for a status byte, another edition of the file or another device; and not for another size than the file's
+            foreach (var type in new[] { file + "19", file + "3", file.Replace("2016", "2019") + "12", "OrderNumber:555280", null }) Assert.Null(TiaMcpBridge.Viewer.BlockBits.Of(type!));
+            var odd = new Device { Name = "Block_2" };
+            odd.Add(new DeviceItem { Name = "Block_2", TypeIdentifier = "OrderNumber:555280", PositionNumber = 0, Classification = "HM" });
+            odd.Add(Inputs("Ports 0-3", 2, 20, 16, file + "12", Cpu("PLC_1")));
+            Assert.Equal("Slot 2, inputs %I20…21", Assert.Single(Assert.Single(PortPictures.Read(odd).Ports).Channels) is var c ? c.Pin + " " + c.Address : "");
+        }
+
+        [Fact]
         public void A_word_over_a_channel_is_its_tag_too_after_the_one_that_means_the_channel()
         {
             Call("tia_write_tags", new JsonObject { ["plc"] = "PLC_1", ["table"] = "Io", ["tags"] = new JsonArray(new JsonObject { ["name"] = "All", ["data_type"] = "Word", ["address"] = "%IW10" }) });
