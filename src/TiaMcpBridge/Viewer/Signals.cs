@@ -24,7 +24,7 @@ namespace TiaMcpBridge.Viewer
 
     internal sealed class SignalTag
     {
-        public string Name, Type, Address, Comment;
+        public string Name, Type, Address, Comment, Table;
         /// <summary>The tag in TIA Portal, to read its comment only when it is shown.</summary>
         internal object Item;
     }

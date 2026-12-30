@@ -34,6 +34,15 @@ namespace TiaMcpBridge.Viewer
         /// <summary>Tags of unknown size, tags on modules whose PLC TIA Portal does not name: neither right nor wrong.</summary>
         public int SizeNotKnown, OwnerNotKnown;
 
+        /// <summary>What is left out, in words.</summary>
+        public IEnumerable<string> LeftOut()
+        {
+            if (FailSafeLeftOut > 0) yield return FailSafeLeftOut + " fail-safe modules without a tag: the safety program can reach them through their F-I/O data block";
+            if (ByIdentifier > 0) yield return ByIdentifier + " modules without a tag whose hardware identifier the program uses";
+            if (OwnerNotKnown > 0) yield return OwnerNotKnown + " tags or addresses on modules for which TIA Portal names no PLC";
+            if (SizeNotKnown > 0) yield return SizeNotKnown + " tags have a size that is not known: a module behind one of them is not called unused";
+        }
+
         public IEnumerable<Finding> Of(Kind kind) => Findings.Where(f => f.Kind == kind);
 
         /// <param name="ranges">The modules of this PLC, and those whose PLC is not named (Plc null).</param>

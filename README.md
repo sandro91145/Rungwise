@@ -167,6 +167,8 @@ Open it with **Start → TIA MCP Bridge**, by double-clicking `TiaMcpBridge.exe`
 
   ![The window with the tags behind a port: address, tag, type, comment and where it is used, and below the uses of the chosen tag](docs/images/port-signals.png)
 
+  **Do tags and hardware fit together?** (right-click the PLC in the project tree) compares a whole PLC: tags on addresses no module has, addresses the program uses without a module, two tags on the same bits, and modules nobody uses. A list to check, not a verdict.
+
   **Sockets of I/O modules:** a module whose front is known is drawn with its real sockets, so far the Festo CPX-M-16DE-D (*16DI-D*). Press one and the card shows for each pin the address and the tag on it, or *No tag*. On other I/O modules press *I*, *Q* or *I/Q*: the card gives the addresses of the whole module and leads to its tags, and says that its sockets are not known here.
 
   ![An I/O station with input modules drawn with their eight sockets, and the card of socket X1: pin 4 with its tag, pin 2 without one](docs/images/ports-sockets.png)

@@ -154,6 +154,8 @@ namespace TiaMcpBridge.App
                 if (tree.SelectedNode?.Tag is TreeItem item && (item.Kind == TreeKind.Block || item.Kind == TreeKind.Type))
                     FindReferences("\"" + item.Name + "\"", contains: false);
             });
+            var fits = treeMenu.Items.Add("Do tags and hardware fit together?", null, (s, e) => CheckAddresses(SelectedPlc()));
+            treeMenu.Opening += (s, e) => fits.Enabled = connected && SelectedPlc() != null;
             treeMenu.Items.Add("Refresh", null, (s, e) => LoadTree());
             tree.ContextMenuStrip = treeMenu;
 
@@ -323,6 +325,7 @@ namespace TiaMcpBridge.App
                 themeButton.SetIcon(Theme.IsDark ? "sun" : "moon");
                 Theme.Apply(this);
                 foreach (var w in signalWindows) w.Style();
+                foreach (var w in addressWindows) w.Style();
                 Invalidate(true);
             };
             Theme.Changed += themeChanged;
@@ -475,7 +478,7 @@ namespace TiaMcpBridge.App
                 containsChange.Clear();
                 RefreshChangesList();
                 ReloadChangedTabs();
-                foreach (var w in signalWindows.Where(w => !Equals(w.Tag, root.Path)).ToList()) w.Close();
+                foreach (var w in signalWindows.Cast<Form>().Concat(addressWindows).Where(w => !Equals(w.Tag, root.Path)).ToList()) w.Close();
                 // another project than the one the tab was made for: its devices are not these
                 if (documents.Pages.FirstOrDefault(p => p.Name == PortsKey) is DocPage ports && !Equals(ports.Tag, root.Path)) OpenPorts(select: false);
             }, e =>
@@ -1337,6 +1340,8 @@ namespace TiaMcpBridge.App
                     id => PreviewPending(pendingItems.FirstOrDefault(i => i.Id == id)), (index, ioLink, from) => ListSignals(project.Path, stations[index].name, stations[index].device, index, ioLink, from),
                     (index, done, failed) => worker.Run(s => PortSignals.OfSockets(s, stations[index].device), done, e => failed("The tags could not be read: " + Offline.PlainWords.Said(e)), "reading the tags of " + stations[index].name)));
                 ShowWaitingPorts();
+                if (wantedDevice != null) PickDevice(wantedDevice);
+                wantedDevice = null;
             }, e => { if (!page.IsDisposed) ShowMessage(page, "Could not read the devices: " + Offline.PlainWords.Said(e)); }, PortsView.Doing);
         }
 
@@ -1369,6 +1374,43 @@ namespace TiaMcpBridge.App
             window.FormClosed += (s, e) => signalWindows.Remove(window);
             window.Show(this);
         }
+
+        readonly List<AddressWindow> addressWindows = new List<AddressWindow>();
+        string wantedDevice;
+
+        /// <summary>Tags, program and hardware of a PLC against each other (item 46), in a window of its own.</summary>
+        void CheckAddresses(string plc)
+        {
+            if (!connected || projectRoot == null || plc == null) return;
+            var project = projectRoot.Path;
+            if (addressWindows.FirstOrDefault(w => w.Name == plc) is AddressWindow open) { open.Activate(); return; }
+            string Gone() => !connected || projectRoot == null || !Equals(projectRoot.Path, project) ? "The project is not open any more" : null;
+            var window = new AddressWindow(plc, w =>
+            {
+                void Progress(string text) { try { BeginInvoke(new Action(() => w.Progress(text))); } catch { /* closed */ } }
+                worker.Run(s => PortSignals.Check(s, s.ResolvePlc(plc), Progress), r => w.Show(r.check, r.notRead), e => w.Failed("The tags and devices could not be compared: " + Offline.PlainWords.Said(e)), "comparing the tags and devices of " + plc);
+            }, use => Gone() ?? (OpenAt(use) ? null : use.Block + " is not in the project tree any more. Press Refresh in the main window"),
+            table =>
+            {
+                if (Gone() is string gone) return gone;
+                var item = Flatten(projectRoot).FirstOrDefault(i => i.Kind == TreeKind.TagTable && i.Name == table && i.Plc == plc);
+                if (item == null) return table + " is not in the project tree any more. Press Refresh in the main window";
+                OpenItem(item);
+                return null;
+            },
+            device =>
+            {
+                if (Gone() is string gone) return gone;
+                if (OpenPortsView == null) { wantedDevice = device; OpenPorts(); return null; }
+                documents.Selected = documents.Pages.First(p => p.Name == PortsKey);
+                return PickDevice(device) ? null : device + " is not in the Ports tab. Press Read again there";
+            }) { Name = plc, Tag = project, StartPosition = FormStartPosition.CenterParent };
+            addressWindows.Add(window);
+            window.FormClosed += (s, e) => addressWindows.Remove(window);
+            window.Show(this);
+        }
+
+        bool PickDevice(string name) => OpenPortsView is PortsView ports && ports.Pick(name);
 
         /// <summary>A change chosen in the Ports tab: checked as Claude's are, then opened for review; Apply there writes it.</summary>
         void ProposePort(string station, string port, string setting, string value)

@@ -172,6 +172,13 @@ namespace TiaMcpBridge.App
 
         // ---------------------------------------------------------------- showing
 
+        internal bool Pick(string name)
+        {
+            var index = names.IndexOf(name);
+            if (index >= 0) Pick(index, null);
+            return index >= 0;
+        }
+
         internal void Pick(int index, string port)
         {
             wantedPort = port;

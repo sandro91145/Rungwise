@@ -187,11 +187,7 @@ namespace TiaMcpBridge.Tia
             var skip = Math.Max(1, from ?? 1) - 1;
             var rows = kinds.ToDictionary(k => k.key, k => check.Of(k.kind).Skip(skip).Take(limit ?? 40).Select(AddressCheck.Line).ToList());
             foreach (var k in kinds) answer[k.key] = rows[k.key];
-            var left = new List<string>();
-            if (check.FailSafeLeftOut > 0) left.Add(check.FailSafeLeftOut + " fail-safe modules without a tag: the safety program can reach them through their F-I/O data block");
-            if (check.ByIdentifier > 0) left.Add(check.ByIdentifier + " modules without a tag whose hardware identifier the program uses");
-            if (check.OwnerNotKnown > 0) left.Add(check.OwnerNotKnown + " tags or addresses on modules for which TIA Portal names no PLC");
-            if (check.SizeNotKnown > 0) left.Add(check.SizeNotKnown + " tags whose size is not known: a module behind one of them is not called unused");
+            var left = check.LeftOut().ToList();
             if (left.Count > 0) answer["not_listed"] = left;
             if (notRead.Count > 0) answer["not_read"] = notRead;
             answer["note"] = "A list to check, not a verdict: an address can be kept for a later station, or be exchanged with another PLC. Not seen: addresses reached by pointer, and modules a library block reads by their hardware identifier.";
@@ -236,8 +232,8 @@ namespace TiaMcpBridge.Tia
         }
 
         static List<SignalTag> TagsOf(PlcRef plc) =>
-            PlcOps.AllTagTables(plc).SelectMany(t => Late.Items(Late.TryGet(t.item, "Tags")))
-                  .Select(t => new SignalTag { Item = t, Address = Late.TryGet(t, "LogicalAddress") as string }).Where(t => Signals.At(t.Address) != null)
+            PlcOps.AllTagTables(plc).SelectMany(t => Late.Items(Late.TryGet(t.item, "Tags")).Select(tag => (tag, table: Late.Str(t.item, "Name"))))
+                  .Select(t => new SignalTag { Item = t.tag, Table = t.table, Address = Late.TryGet(t.tag, "LogicalAddress") as string }).Where(t => Signals.At(t.Address) != null)
                   .Select(t => { t.Name = Late.Str(t.Item, "Name"); t.Type = Late.TryGet(t.Item, "DataTypeName") as string; return t; }).ToList();
     }
 }

@@ -115,7 +115,7 @@ namespace TiaMcpBridge.App
             if (found != null) Fill();
         }
 
-        static ListView List(string name, params (string text, int width)[] columns)
+        internal static ListView List(string name, params (string text, int width)[] columns)
         {
             var list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false, BorderStyle = BorderStyle.None, AccessibleName = name };
             foreach (var (text, width) in columns) list.Columns.Add(text, width);
