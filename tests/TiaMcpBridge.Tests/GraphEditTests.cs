@@ -97,6 +97,7 @@ namespace TiaMcpBridge.Tests
             var xml = Fixture();
             var merged = Merge(xml, "S2", Part(xml, "S2").Replace("Name=\"Fill\"", "Name=\"Fill_Tank\""));
             Assert.Equal(new[] { "Fill → Fill_Tank" }, merged.Renamed);
+            Assert.Contains("sequence: Fill → Fill_Tank", NetworkEdit.Changes(xml, merged.Xml));      // "CHART1" says nothing to a technician
             Assert.Contains("<Member Name=\"Fill_Tank\" Datatype=\"G7_StepPlus_V6\"", merged.Xml);
             Assert.DoesNotContain("Name=\"Fill\"", merged.Xml);
             Assert.Equal(2, merged.Xml.Split(new[] { "\"Fill_Tank\"" }, StringSplitOptions.None).Length - 1);

@@ -523,7 +523,8 @@ namespace TiaMcpBridge.Tia
         }
 
         static string Part(string key) =>
-            key != null && key.Length > 1 && key[0] == 'N' && char.IsDigit(key[1]) ? "network " + key.Substring(1) : key ?? "?";
+            key != null && key.Length > 1 && key[0] == 'N' && char.IsDigit(key[1]) ? "network " + key.Substring(1)
+            : key != null && key.StartsWith("CHART", StringComparison.Ordinal) ? "sequence" + (key == "CHART1" ? "" : " " + key.Substring(5)) : key ?? "?";
     }
 }
 
