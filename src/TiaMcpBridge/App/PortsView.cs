@@ -67,7 +67,7 @@ namespace TiaMcpBridge.App
             Canvas.PortPicked += port => { if (port == Canvas.Selected && CardOpen) CloseCard(); else { closed = false; Show(port); } };
             Canvas.PortMoved += Show;
             // a general shape must not pass for the real front (item 33)
-            shape = new Label { Dock = DockStyle.Bottom, Height = 28, Padding = new Padding(12, 4, 8, 0), Font = Theme.Font(9f), UseMnemonic = false, AutoEllipsis = true };
+            shape = new WrapLabel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(12, 4, 8, 8), Font = Theme.Font(9f), UseMnemonic = false };   // on as many lines as it needs
 
             Card = new PortCard();
             Card.Closed += CloseCard;
@@ -348,6 +348,19 @@ namespace TiaMcpBridge.App
             head.ForeColor = p.Muted;
             shape.ForeColor = p.Muted;
             Canvas.Invalidate();
+        }
+    }
+
+    /// <summary>A docked label as high as its text needs at the width that is left for it: a plain one stays on one line.</summary>
+    internal sealed class WrapLabel : Label
+    {
+        int left;
+
+        /// <summary>The layout asks with the width that is left; the label itself, when its text changes, asks with none: then the last one counts.</summary>
+        public override Size GetPreferredSize(Size proposed)
+        {
+            if (proposed.Width > 1) left = proposed.Width;
+            return base.GetPreferredSize(new Size(left, 0));
         }
     }
 

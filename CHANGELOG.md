@@ -1,5 +1,7 @@
 # Unreleased
 
+**A short message after a wrong password.** After a refused log on the window says in one line that the user name or password is wrong or the user is switched off; TIA Portal's own ten lines are behind *Details*. Any other reason, such as a UMC server that does not answer, keeps TIA Portal's text.
+
 **From the port to the program.** In the *Ports* tab, *Tags and addresses* on a port's card lists what hangs on it: the addresses of the partner device or of the IO-Link port, the tag on each with type and comment, and the networks where it is used; press one to open it. A word over two inputs, a bit in a word
 and a PLC data type over a whole telegram are found too, and with two PLCs only the tags of the one the device belongs to. Without a partner in the topology, or when it is a PLC or has no addresses, the card says so.
 

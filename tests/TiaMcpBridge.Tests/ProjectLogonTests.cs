@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json.Nodes;
 using TiaMcpBridge.Mcp;
 using TiaMcpBridge.Tia;
@@ -253,7 +254,10 @@ namespace TiaMcpBridge.Tests
             session.OpenProject(ProjectFile("Line2", "protected:Project:engineer:right"), upgrade: false);
             Assert.Equal(2, requests.Count);
             Assert.Equal(2, requests[1].Attempt);
-            Assert.Contains("incorrect", requests[1].Error);
+            Assert.Equal("The user name or password is wrong, or this user is switched off. Try again.", requests[1].Error);
+            Assert.StartsWith("Error when calling method", requests[1].Details);
+            Assert.EndsWith("activate your user account..", requests[1].Details);               // all of it, as it came
+            Assert.Null(requests[0].Details);
             Assert.Equal("engineer", requests[1].UserName); // pre-filled with what was typed
         }
 
@@ -263,8 +267,88 @@ namespace TiaMcpBridge.Tests
             for (var i = 0; i < 3; i++) answers.Enqueue(Logon("engineer", "wrong" + i));
             var e = Assert.Throws<UserError>(() => session.OpenProject(ProjectFile("Line3", "protected:Project:engineer:right"), upgrade: false));
             Assert.Contains("Could not log on", e.Message);
+            Assert.Contains("(The user name or password is wrong, or this user is switched off). Check", e.Message);
+            Assert.DoesNotContain("Siemens.Engineering", e.Message);
             Assert.Equal(3, requests.Count);
         }
+
+        // V20's text as in the log of 2026-12-29 (path made up); V21 has the same sentences in its resources, read 2026-12-30
+        const string Lines = "Error when calling method 'Retrieve' of type 'Siemens.Engineering.ProjectComposition'.\r\n\r\nUnable to retrieve the project.\r\n\r\nUnable to open the project under path 'C:\\Projects\\Line1\\Line1.ap20'.\r\n\r\n" +
+                             "The project is protected. Either login or authentication is failed with provided credentials. ";
+
+        [Theory]
+        [InlineData("Either your credentials are incorrect or the user account you are trying to log in with is deactivated. Log in with correct credentials or contact a user who can activate your user account..", true)]
+        [InlineData("Unknown user and/or incorrect password.", true)]
+        [InlineData("The UMC server cannot be reached..", false)]
+        [InlineData("The password has expired..", false)]
+        [InlineData("Benutzername oder Passwort ist falsch..", false)]                       // a language not seen yet: TIA Portal's own words, no guess
+        public void Only_a_reason_about_the_user_or_password_is_said_in_short(string reason, bool wrong)
+        {
+            Assert.Equal(wrong, LogonFailure.IsWrong(Lines + reason));
+            Assert.Equal("Unable to retrieve the project. The project is protected. Either login or authentication is failed with provided credentials. " + reason.Replace("..", "."), LogonFailure.Shorter(Lines + reason));
+        }
+
+        [Theory]
+        [InlineData("Not enough memory.", "Not enough memory.")]
+        [InlineData("Wait...", "Wait...")]
+        [InlineData("Unable to open 'C:\\Projects\\Line1\\Line1.ap21'.", "Unable to open 'C:\\Projects\\Line1\\Line1.ap21'.")]   // all there is: kept
+        [InlineData("", "")]
+        public void Another_error_keeps_its_text(string text, string shorter)
+        {
+            Assert.False(LogonFailure.IsWrong(text));
+            Assert.Equal(shorter, LogonFailure.Shorter(text));
+        }
+
+#if NETFRAMEWORK
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void The_window_says_it_in_short_and_shows_all_on_request(bool dark)
+        {
+            Exception? failed = null;
+            var ui = new System.Threading.Thread(() =>
+            {
+                var before = TiaMcpBridge.App.Theme.PaletteForTest;
+                try
+                {
+                    TiaMcpBridge.App.Theme.PaletteForTest = dark ? TiaMcpBridge.App.Theme.Dark : TiaMcpBridge.App.Theme.Light;
+                    using (var window = new TiaMcpBridge.App.LogonDialog(new ProjectLogonRequest { ProjectName = "Line1", ProjectPath = @"C:\Projects\Line1\Line1.ap20", UserName = "engineer", Attempt = 2, Error = LogonFailure.Wrong + " Try again.", Details = Lines }))
+                    {
+                        IEnumerable<System.Windows.Forms.Control> All(System.Windows.Forms.Control c) => c.Controls.Cast<System.Windows.Forms.Control>().SelectMany(x => new[] { x }.Concat(All(x)));
+                        void Picture(string name)
+                        {
+                            System.Windows.Forms.Application.DoEvents();
+                            using (var picture = new System.Drawing.Bitmap(window.Width, window.Height))
+                            {
+                                window.DrawToBitmap(picture, new System.Drawing.Rectangle(System.Drawing.Point.Empty, window.Size));
+                                var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
+                                if (!string.IsNullOrEmpty(folder)) picture.Save(Path.Combine(folder, "logon-" + name + (dark ? "-dark" : "") + ".png"));
+                            }
+                        }
+                        window.Show();
+                        Picture("short");
+                        var details = All(window).OfType<System.Windows.Forms.Button>().Single(b => b.Text == "Details");
+                        var text = All(window).OfType<System.Windows.Forms.TextBox>().Single(t => t.Multiline);
+                        Assert.False(text.Visible);
+                        var height = window.Height;
+                        details.PerformClick();
+                        Picture("details");
+                        Assert.True(text.Visible && text.ReadOnly && window.Height > height);
+                        Assert.Contains("Unable to retrieve the project.", text.Text);
+                        details.PerformClick();
+                        Assert.False(text.Visible);
+                    }
+                    using (var first = new TiaMcpBridge.App.LogonDialog(new ProjectLogonRequest { ProjectName = "Line1", ProjectPath = "x" })) Assert.DoesNotContain(first.Controls.Cast<System.Windows.Forms.Control>().SelectMany(c => c.Controls.Cast<System.Windows.Forms.Control>()), c => c.Text == "Details");
+                }
+                catch (Exception e) { failed = e; }
+                finally { TiaMcpBridge.App.Theme.PaletteForTest = before; }
+            });
+            ui.SetApartmentState(System.Threading.ApartmentState.STA);
+            ui.Start();
+            ui.Join();
+            Assert.True(failed == null, failed?.ToString());
+        }
+#endif
 
         [Fact]
         public void CancelStopsWithAClearMessage()
@@ -406,7 +490,7 @@ namespace TiaMcpBridge.Tests
             Assert.Throws<UserError>(() => session.OpenProject(file, upgrade: false));             // the user cancels the window
             Assert.Equal(new string[] { null }, launchedWith);
             var request = Assert.Single(requests);
-            Assert.Contains("incorrect", request.Error);
+            Assert.StartsWith("The user name or password is wrong", request.Error);
             Assert.Null(LogonStore.Get(file).Password);
         }
 #endif

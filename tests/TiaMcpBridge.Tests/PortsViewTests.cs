@@ -539,6 +539,10 @@ namespace TiaMcpBridge.Tests
                 view.Pick(1, null);
                 if (dark) { Press(view, "More"); view.ShowWaiting(Waits("7", "Switch_1", 4, "on", "true")); }
                 Application.DoEvents();
+                // the line under the drawing is there in full, however narrow the window
+                var says = All(view).OfType<Label>().Single(l => l.Text == view.Shape && l.Text != "");
+                var needs = TextRenderer.MeasureText(says.Text, says.Font, new Size(says.Width - says.Padding.Horizontal, int.MaxValue), TextFormatFlags.WordBreak).Height;
+                Assert.True(says.Height >= needs && says.Right <= view.Canvas.Right && says.Bottom <= says.Parent!.ClientSize.Height, $"{says.Bounds} in {says.Parent!.ClientSize}, needs {needs}");
                 using (var picture = new Bitmap(view.Width, view.Height))
                 {
                     view.DrawToBitmap(picture, new Rectangle(Point.Empty, view.Size));

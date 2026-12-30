@@ -93,7 +93,7 @@ namespace TiaMcpBridge.Viewer
         public string Source;
 
         /// <summary>For the line under the picture: is this the device, or a general shape?</summary>
-        public string Says => Spots == null ? (Closed ? "General shape of a field block, one housing: on" : "General shape: on the real device the ports may be in other places.") : "Drawn after the manual of " + Words + ", " + (With ?? Article) + ".";
+        public string Says => Spots == null ? (Closed ? "General shape of a field block, one housing: on the real device the sockets are in other places." : "General shape: on the real device the ports may be in other places.") : "Drawn after the manual of " + Words + ", " + (With ?? Article) + ".";
 
         bool Fits(DevicePicture d) => d.Article != null && d.Article.StartsWith(Article, StringComparison.OrdinalIgnoreCase) &&
             (With == null || d.Modules.Any(m => Is(m, With))) && (Spots == null || SpotsFit(d.Ports.Where(p => !p.IoLink || p.On == null).ToList()));
@@ -414,7 +414,7 @@ namespace TiaMcpBridge.Viewer
         public string FailSafe;
 
         /// <summary>For the line under the picture.</summary>
-        public string Says => Shape.Says + (Ports.Any(p => p.port.On != null) ? " The IO-Link sockets are on their module, by slot and sub-slot: their places on it are not known." : "");
+        public string Says => Shape.Says + (Ports.Any(p => p.port.On != null && !Shape.Closed) ? " The IO-Link sockets are on their module; their places on it are not known." : "");
         public float Width, Height;
         /// <summary>The device's name: on the general shapes in the head, under a drawn article, whose front has no room for it.</summary>
         public Box Title;

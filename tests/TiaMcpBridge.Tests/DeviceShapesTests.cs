@@ -225,7 +225,7 @@ namespace TiaMcpBridge.Tests
             AllInPlace(layout, device);
             Assert.All(layout.Ports, p => Assert.True(p.box.Inside(layout.Head)));
             Assert.Equal(device.Ports, layout.Ports.Select(p => p.port));                      // the network ports first, then by slot
-            Assert.Contains("one housing", layout.Says);
+            Assert.Equal("General shape of a field block, one housing: on the real device the sockets are in other places.", layout.Says);
             Assert.Equal("F part", layout.FailSafe);                                           // the mark of its modules is not lost
             foreach (var module in device.Modules) module.FailSafe = "F";
             Assert.Equal("F", DeviceLayout.Of(device).FailSafe);

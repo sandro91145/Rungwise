@@ -241,7 +241,7 @@ namespace Siemens.Engineering
                 LogonRequests++;
                 umacDelegate(credentials);
                 if (credentials.Type.ToString() != parts[1] || credentials.Name != parts[2] || credentials.Password != parts[3])
-                    throw new EngineeringTargetInvocationException("The user name or password is incorrect.");
+                    throw new EngineeringTargetInvocationException("Error when calling method 'Open' of type 'Siemens.Engineering.ProjectComposition'.\n\nUnable to open the project under path '" + path.FullName + "'.\n\nThe project is protected. Either login or authentication is failed with provided credentials. Either your credentials are incorrect or the user account you are trying to log in with is deactivated. Log in with correct credentials or contact a user who can activate your user account..");
             }
             var p = new Project(Path.GetFileNameWithoutExtension(path.Name), path, this) { IsModified = FakeHooks.ChangedWhenOpened };
             List.Add(p);

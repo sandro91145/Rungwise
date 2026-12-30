@@ -22,7 +22,7 @@ namespace TiaMcpBridge.App
         readonly CheckBox remember;
         ProjectLogon answer;
 
-        LogonDialog(ProjectLogonRequest request)
+        internal LogonDialog(ProjectLogonRequest request)
         {
             Text = "Log on - " + request.ProjectName;
             Font = Theme.Font(9f);
@@ -47,11 +47,26 @@ namespace TiaMcpBridge.App
                 AutoSize = true, MaximumSize = new Size(426, 0), ForeColor = Color.FromArgb(90, 90, 90), UseMnemonic = false, Margin = new Padding(0, 0, 0, 10),
             });
             if (!string.IsNullOrEmpty(request.Error))
+            {
                 root.Controls.Add(new Label
                 {
                     Text = request.Error + (request.Attempt >= 3 ? "\nLast attempt." : ""),
-                    AutoSize = true, MaximumSize = new Size(426, 0), ForeColor = Color.FromArgb(196, 43, 28), UseMnemonic = false, Margin = new Padding(0, 0, 0, 10),
+                    AutoSize = true, MaximumSize = new Size(426, 0), ForeColor = Color.FromArgb(196, 43, 28), UseMnemonic = false, Margin = new Padding(0, 0, 0, request.Details == null ? 10 : 4),
                 });
+                if (request.Details != null)
+                {
+                    // TIA Portal's own words, to read or to copy; closed until asked for
+                    var text = new TextBox
+                    {
+                        Text = request.Details.Replace("\r", "").Replace("\n", Environment.NewLine), Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, TabStop = false,
+                        Size = new Size(420, 120), Visible = false, Margin = new Padding(0, 0, 0, 10), AccessibleName = "What TIA Portal said",
+                    };
+                    var details = new Button { Text = "Details", AutoSize = true, MinimumSize = new Size(80, 26), Margin = new Padding(0, 0, 0, 10), AccessibleName = "Details: what TIA Portal said" };
+                    details.Click += (s, e) => { text.Visible = !text.Visible; details.Text = text.Visible ? "Hide details" : "Details"; };
+                    root.Controls.Add(details);
+                    root.Controls.Add(text);
+                }
+            }
 
             var grid = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Margin = new Padding(0) };
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100));

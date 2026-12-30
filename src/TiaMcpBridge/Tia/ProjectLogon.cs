@@ -20,6 +20,8 @@ namespace TiaMcpBridge.Tia
         public string UserName { get; set; }
         /// <summary>Why the previous attempt failed (wrong password...), or null on the first attempt.</summary>
         public string Error { get; set; }
+        /// <summary>TIA Portal's whole text, when Error says it in short; else null.</summary>
+        public string Details { get; set; }
         public int Attempt { get; set; } = 1;
     }
 
@@ -46,6 +48,30 @@ namespace TiaMcpBridge.Tia
             var ptr = Marshal.SecureStringToGlobalAllocUnicode(s);
             try { return Marshal.PtrToStringUni(ptr) ?? ""; }
             finally { Marshal.ZeroFreeGlobalAllocUnicode(ptr); }
+        }
+    }
+
+    /// <summary>
+    /// TIA Portal's error after a log on, for a person (backlog item 42). V20 and V21 put the reason behind the same lines: the method, what could not be
+    /// done, the path, "Either login or authentication is failed with provided credentials." and then the reason. Only the reasons that are about the user
+    /// name or the password get the short sentence; a UMC server that does not answer, an expired password or another language keep TIA Portal's text.
+    /// </summary>
+    internal static class LogonFailure
+    {
+        internal const string Wrong = "The user name or password is wrong, or this user is switched off.";
+
+        // Siemens.Automation.Umac.BL.resources of V20 and V21 (read 2026-12-30); only English is installed here
+        static readonly string[] Refused = { "Either your credentials are incorrect or the user account you are trying to log in with is deactivated", "Unknown user and/or incorrect password" };
+
+        public static bool IsWrong(string text) => text != null && Refused.Any(r => text.IndexOf(r, StringComparison.OrdinalIgnoreCase) >= 0);
+
+        /// <summary>TIA Portal's text without the line that names the method, without a line that only repeats the project's path, and with one full stop at the end.</summary>
+        public static string Shorter(string text)
+        {
+            var parts = (text ?? "").Replace("\r", "").Split('\n').Select(p => p.Trim()).Where(p => p.Length > 0).ToList();
+            var kept = parts.Where(p => p.IndexOf("'Siemens.Engineering.", StringComparison.Ordinal) < 0 && !System.Text.RegularExpressions.Regex.IsMatch(p, @"\.(ap|zap)\d+(_\d+)?['""]?\.?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToList();
+            if (kept.Count == 0) kept = parts;
+            return System.Text.RegularExpressions.Regex.Replace(string.Join(" ", kept), @"(?<!\.)\.\.$", ".");
         }
     }
 
@@ -256,7 +282,7 @@ namespace TiaMcpBridge.Tia
         ProjectArchive archive;              // null: a project file
 
         ProjectLogon current;
-        string lastError;
+        string lastError, lastDetails;
         bool savedTried;
         int attempt;
 
@@ -313,7 +339,10 @@ namespace TiaMcpBridge.Tia
                                                             : OpenFailure(file.FullName, error.Message));
                     }
                     if (usedSaved) LogonStore.ForgetPassword(file.FullName);
-                    lastError = "TIA Portal did not accept the log on: " + error.Message;
+                    var wrong = LogonFailure.IsWrong(error.Message);
+                    var reason = wrong ? LogonFailure.Wrong : LogonFailure.Shorter(error.Message);
+                    lastError = wrong ? reason + " Try again." : "TIA Portal did not accept the log on: " + reason;
+                    lastDetails = reason == error.Message.Trim() ? null : error.Message.Trim();
                     Log.Warn("Log on to " + file.Name + " failed (attempt " + attempt + "): " + WithoutUser(error.Message));
                     // unpacked before the log on was asked for: the next attempt opens that project instead of unpacking into a folder in use
                     if (archive?.Unpacked() is FileInfo unpacked)
@@ -323,7 +352,7 @@ namespace TiaMcpBridge.Tia
                         method = method == "RetrieveWithUpgrade" ? "OpenWithUpgrade" : "Open";
                     }
                     if (attempt >= maxAttempts)
-                        throw new UserError("Could not log on to project " + file.Name + " (" + WithoutUser(error.Message) + "). Check the user type, user name and password." + left);
+                        throw new UserError("Could not log on to project " + file.Name + " (" + WithoutUser(reason).TrimEnd('.') + "). Check the user type, user name and password." + left, WithoutUser(error.Message));
                 }
             }
         }
@@ -486,6 +515,7 @@ namespace TiaMcpBridge.Tia
                 UserName = current?.UserName ?? presetUser ?? known?.UserName,
                 UserType = current?.UserType ?? NormalizeType(presetType) ?? known?.UserType ?? "local",
                 Error = lastError,
+                Details = lastDetails,
                 Attempt = attempt,
             };
             JobProgress.Set("Project " + file.Name + " is protected: waiting for the user to log on in the Log on window on the PC");
