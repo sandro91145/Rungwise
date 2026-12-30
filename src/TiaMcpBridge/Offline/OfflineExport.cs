@@ -1061,6 +1061,65 @@ namespace TiaMcpBridge.Offline
             return answer;
         }
 
+        /// <summary>Places by words (backlog item 52): names, titles and comments in every language, best first, by block.</summary>
+        public static Dictionary<string, object> FindWords(string exportName, string plcName, string query, int? limit)
+        {
+            const int Blocks = 15, Lines = 4, AtLeast = 5;
+            if (string.IsNullOrWhiteSpace(query)) throw new UserError("'operand' is missing: the words to look for, for example: door station 3.");
+            var watch = Stopwatch.StartNew();
+            var export = Find(exportName);
+            var plcs = string.IsNullOrWhiteSpace(plcName) ? export.Plcs.ToList() : new List<string> { ResolvePlc(export, plcName) };
+            var read = plcs.Select(p => OfflineWords.Of(export, p)).ToList();
+            var found = OfflineWords.Ask(read.SelectMany(r => r.Places).ToList(), query);
+            if (found.Words.Count == 0) throw new UserError("There is no word in '" + query + "' to look for.");
+            var whole = found.Blocks.Where(b => b.Tier < 4).ToList();
+            // a few with only some of the words as well when there are hardly any with all
+            var from = whole.Count >= AtLeast ? whole : found.Blocks;
+            var shown = from.Take(limit ?? (whole.Count >= AtLeast ? Blocks : Math.Max(AtLeast, 10))).ToList();
+            var uses = new Dictionary<string, List<Viewer.Usage>>(StringComparer.OrdinalIgnoreCase);
+            string UsedIn(string plc, string tag)
+            {
+                if (!uses.TryGetValue(plc, out var all)) uses[plc] = all = AllUsages(export, plc).Where(u => u.BlockType != "PlcTagTable" && u.Access != "Declaration").ToList();
+                var own = all.Where(u => string.Equals(u.Operand, "\"" + tag + "\"", StringComparison.OrdinalIgnoreCase) || (u.Operand ?? "").StartsWith("\"" + tag + "\".", StringComparison.OrdinalIgnoreCase)).ToList();
+                return own.Count == 0 ? "; no use found" : "; used in " + own[0].Block + ", " + own[0].Where + (own.Count > 1 ? " and " + (own.Count - 1) + " more" : "");
+            }
+            var rows = shown.Select(b =>
+            {
+                var row = new Dictionary<string, object> { [b.Item.IsTagTable ? "tag_table" : b.Item.IsDataType ? "data_type" : "block"] = b.Item.Name };
+                if (plcs.Count > 1) row["plc"] = b.Item.Plc;
+                row["type"] = b.Item.Type;
+                if (!string.IsNullOrEmpty(b.Item.Folder)) row["folder"] = b.Item.Folder;
+                if (b.Item.IsSafety) row["safety"] = true;
+                if (b.Tier == 2) row["words_from"] = "the place and the block's name, title or folder together";
+                if (b.Tier == 3) row["words_from"] = "different lines of one network";
+                if (b.Tier == 4) row["words_here"] = b.Here == found.Everything ? "all, but far apart" : string.Join(", ", found.Words.Where((w, i) => i < 30 && (b.Here & 1 << i) != 0));
+                row["places"] = b.Hits.Take(Lines).Select(h => OfflineWords.Line(h.Place, found.Words, export.Language) + (h.Place.Kind == OfflineWords.Kind.Tag && h.Place.Where != "constant" ? UsedIn(b.Item.Plc, h.Place.Name) : "")).ToList();
+                if (b.Hits.Count > Lines) row["more_places"] = b.Hits.Count - Lines;
+                return row;
+            }).ToList();
+            string Count(int n) => n + (n == 1 ? " block, data type or tag table" : " blocks, data types and tag tables");
+            var answer = new Dictionary<string, object>
+            {
+                ["export"] = export.Name,
+                ["words"] = found.Words,
+                ["result"] = found.Blocks.Count == 0 ? "None of the words is in a name, title or comment."
+                    : whole.Count > 0 ? "All words together in " + Count(whole.Count) + ", best first" + (from == whole ? "." : "; then some with only a part of them.") : "No place has all words; " + Count(found.Blocks.Count) + " with some of them, best first.",
+                ["found"] = rows,
+            };
+            if (found.Ignored.Count > 0) answer["words_ignored"] = found.Ignored;
+            if (found.Nowhere.Count > 0) answer["words_nowhere"] = found.Nowhere;
+            var left = new List<string>();
+            if (from.Count > shown.Count) left.Add(Count(from.Count - shown.Count) + " more: use a more telling word, or limit");
+            if (from == whole && found.Blocks.Count > whole.Count) left.Add(Count(found.Blocks.Count - whole.Count) + " with only some of the words");
+            if (left.Count > 0) answer["left_out"] = left;
+            var unread = read.SelectMany(r => r.Unread).ToList();
+            if (unread.Count > 0) answer["not_read"] = unread.Take(10).ToList();
+            answer["note"] = "Names, titles and comments say what somebody wrote, perhaps long ago: read the network before relying on one. Words are not translated: try those the plant uses, in its language.";
+            answer["next"] = "offline_read_networks shows a network; offline_find_references without words=true where a tag is used.";
+            answer["seconds"] = Math.Round(watch.Elapsed.TotalSeconds, 1);
+            return OfflineIncomplete.Put(answer, plcs.Select(p => OfflineIncomplete.Line(export, p)).ToArray());
+        }
+
         /// <summary>
         /// Where is it used, on two lines (reviewer, 2026-12-17): two PLCs of one export, or the same PLC of two exports, side
         /// by side per block: how many uses both have (the same block, access and instruction), and each use only one side has,

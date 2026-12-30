@@ -213,6 +213,10 @@ Every answer that touches one of these says so:
   with the bigger export open beside it for the compares: 143 s altogether, no error, the slowest call 3.5 s (the first
   `timers_and_limits` and `all`). Memory went up and down between 95 and 194 MB as .NET freed it, with no upward trend
   (115 MB at the end, also after the folder was opened again halfway); handles and threads stayed the same.
+- `offline_find_references` with `words=true` finds a place without knowing a name: `operand` = *door station 3*. It searches block, tag and
+  member names, block and network titles, steps, transitions and comments, in every language of the export. Capitals, ä/ae, accents, `_` and
+  spaces do not matter; 3 finds *ST03*, not *ST30*. Places with all words come first, then blocks with some of them (`words_here`); the hits are
+  grouped by block, and `left_out` counts the rest. `words_nowhere` names words nobody wrote. Words are not translated, and a comment may be out of date.
 - Where an answer names PLC tags (`offline_find_references`, `written_twice`, `never_used`, `why_off`), `tag_notes`
   gives each tag's address and comment from its tag table once (in the export's language; at most 40 tags, comments
   cut at 80 characters), so the lines themselves stay short.

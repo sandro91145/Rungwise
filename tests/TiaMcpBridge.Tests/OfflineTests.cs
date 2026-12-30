@@ -71,6 +71,9 @@ namespace TiaMcpBridge.Tests
         public void An_export_folder_is_read_without_TIA_Portal_or_a_project()
         {
             var open = Call("offline_open", new JsonObject { ["folder"] = Fixture });
+            // backlog item 52: the same tool finds places by words
+            var byWords = Call("offline_find_references", new JsonObject { ["operand"] = "zzz nowhere", ["words"] = true });
+            Assert.Equal(2, byWords["words_nowhere"].AsArray().Count);
             Assert.False(session.IsConnected);
             Assert.Equal("Line_Export", open["export"]!.GetValue<string>());
             Assert.Equal("en-US", open["language"]!.GetValue<string>());
@@ -3833,6 +3836,7 @@ namespace TiaMcpBridge.Tests
                 "The history folder … cannot be written: …. Nothing was filed.",
                 "The history must be a folder of its own, not in the export folder and ",
                 "There is no history in … yet: offline_file_export files the first expo",
+                "There is no word in '…' to look for.",
                 "This Windows user may not write into …. Nothing was filed.…Somebody el",
                 "This looks like another PLC of the same name: only … of its … objects ",
                 "from=… is past the end: there are …. Start again without 'from'.",
@@ -3850,6 +3854,7 @@ namespace TiaMcpBridge.Tests
                 "'name' is missing: the block, data type, tag table or library link to ",
                 "'name' must name a function block (or a library block) whose instance ",
                 "'operand' is missing: the tag, DB member, #local, %address or block to",
+                "'operand' is missing: the words to look for, for example: door station",
                 "'rename' pairs a part of the left side's names with the right side's: ",
                 "'to' must not be smaller than 'from'.",
                 "'what' must be 'written_twice' (an output or memory written in more th",

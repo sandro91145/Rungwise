@@ -1,5 +1,7 @@
 # Unreleased
 
+**Find a place by words.** "Where is the door of station 3 handled?" needs no tag name any more: `offline_find_references` with `words=true` searches names, titles, steps and comments of an export in every language, the best places first, grouped by block. It says which words nobody wrote, and it calls a comment a comment.
+
 **One housing is drawn as one housing.** In the *Ports* drawing the door modules MGB, the key panel KP32F, the drive 8400 protec and the PN/PN coupler no longer have their data areas (*Keys/Leds*, *PROFIsafe*) beside them like plugged-in modules. A place under the housing, *I/O: 3 slots*, opens all addresses and tags by slot. Field blocks have it too, so that their own inputs and outputs can be pressed.
 
 **Two more field blocks and a laser scanner are drawn after their documents**: Murrelektronik 555280 and 555290, and the Keyence SZ-V32N seen from above. On the two field blocks *I/O* lists every socket and pin with its address and tag.

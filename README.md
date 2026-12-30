@@ -272,7 +272,7 @@ tool answers and what it cannot see: [docs/OFFLINE-MODE.md](docs/OFFLINE-MODE.md
 | `offline_open` | The export's PLCs, TIA Portal version, language and counts, and the files it could not read |
 | `offline_list_blocks` | Blocks, data types, tag tables and library links, by folder |
 | `offline_read_networks` | One object, as `tia_read_networks` does online: networks, GRAPH steps and transitions, SCL and STL lines, DB members, tags |
-| `offline_find_references` | Where a tag, block or member is used; library blocks through their callers and instance DBs |
+| `offline_find_references` | Where a tag, block or member is used; library blocks through their callers and instance DBs. With `words=true`: finds a place by words (*door station 3*) in names, titles and comments of every language |
 | `offline_compare` | Two exports, or two PLCs of one: what is the same, changed, only on one side; safety blocks listed first. `format=markdown` gives a table to paste into a ticket |
 | `offline_instances` | Every instance DB of one function block, and which one is set unlike the others (start values that differ from the rest) |
 | `offline_file_export` | Keeps a checked copy of an export in a history folder you name, by PLC and date, and says what changed since the one before |

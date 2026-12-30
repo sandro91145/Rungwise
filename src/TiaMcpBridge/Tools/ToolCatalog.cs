@@ -863,19 +863,21 @@ Rules:
             {
                 Name = "offline_find_references",
                 Title = "Where is it used, in an export folder (offline)",
-                Description = "Where one tag, DB member, block or address is used in an opened export, read or written; for why an output is off use offline_check what='why_off', for whole " +
-                              "blocks of two PLCs offline_compare. Answered as tia_find_references does; uses inside library blocks are not in an export. With other_plc or " +
-                              "other_export: one operand on two lines side by side, per block the uses on both and on one side only (a missing interlock stands out).",
+                Description = "Where one tag, DB member, block or address is used in an opened export, read or written; why an output is off: offline_check what='why_off'. " +
+                              "Uses inside library blocks are not in an export. words=true finds a place by words. With other_plc or " +
+                              "other_export: two lines side by side, per block the uses on both and on one side.",
                 InputSchema = new Schema()
                     .Str("operand", "E.g. Conveyor_Run, \"Line_Data\".cycleCount, %Q10.0 or a block name; #Fault: only locals.", true)
                     .Str("export", "Export name or path, when several.")
                     .Str("plc", "Only this PLC folder (default: all).")
                     .Bool("contains", "Also operands that only contain the text.", true)
+                    .Bool("words", "operand is words (door station 3) in names, titles, comments", false)
                     .Int("limit", "Most usages (default 200).", 200)
                     .Str("other_plc", "Side by side: a second PLC (of other_export, if given).")
                     .Str("other_export", "Side by side: a second export (name or path).")
                     .Build(),
-                Handler = a => string.IsNullOrWhiteSpace(a.Str("other_plc")) && string.IsNullOrWhiteSpace(a.Str("other_export"))
+                Handler = a => a.Bool("words", false) ? Offline.OfflineExports.FindWords(a.Str("export"), a.Str("plc"), a.Str("operand", true), a.Int("limit"))
+                    : string.IsNullOrWhiteSpace(a.Str("other_plc")) && string.IsNullOrWhiteSpace(a.Str("other_export"))
                     ? Offline.OfflineExports.FindReferences(a.Str("export"), a.Str("plc"), a.Str("operand", true), a.Bool("contains", true), a.Int("limit"))
                     : Offline.OfflineExports.FindReferencesOnTwo(a.Str("export"), a.Str("plc"), a.Str("other_export"), a.Str("other_plc"), a.Str("operand", true), a.Bool("contains", true), a.Int("limit")),
             });

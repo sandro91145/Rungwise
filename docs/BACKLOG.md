@@ -1186,13 +1186,17 @@ They were written from the desk: where the project or TIA Portal shows something
     same condition, one that holds itself round its stop, a measured value compared with *equal*, a CASE without the branch it goes to, copies with a single coil, words past the end of their module. With them 12 named, 5 shown, 3 knowledge. The old 20: 14 named, as before.
     False alarms: 2 new lines on Project B, both true and harmless; none on Project A and Line1. **For the reviewer's estimate:** 4 of 20 is the honest number for faults the checks were not written for.
 
-- [ ] **52. Find by words: comments, titles and names** `offline` `only reads` (reviewer, 2026-12-30)
+- [x] **52. Find by words: comments, titles and names** `offline` `only reads` (reviewer, 2026-12-30) **Done 2026-12-30:** `offline_find_references` with `words=true`; ten fresh questions on two real exports: 8 of 20 answers useful at once, 9 said which word nobody wrote, 3 did not help
   - *What it gives:* "Where is the door of station 3 handled?" gets an answer without knowing one tag name.
   - *Today:* `offline_find_references` needs the exact operand. Comments, network titles, step names and tag comments cannot be searched as one.
   - *What to build:* A search over names, block and network titles, comments in every language, step and transition names and tag comments, offline first. Each hit with block, network and the text around it; best hits first: all words in one place before single words. Small spelling differences (ä/ae, capitals, _ and spaces) do not matter. Prefer an existing tool with one more argument over a new tool.
   - *What can go wrong:* Hundreds of hits for a common word: group by block and say how many were left out. A comment that is out of date: call it a comment, not a fact. The tool list has a size limit.
   - *Done when:* Ten questions a technician would ask are tried on two real exports and the useful first answers are counted here; under five seconds after the export is read; tests with three languages.
   - *Not in it:* Translating words from one language into another.
+  - *Result:* two rounds of ten questions, each written down before its first answer. **The fresh ten, asked once and not tuned for:** Project A 3 useful first answers, 5 where a word is nowhere in the export and that is said, 2 no help; Project B 5, 4 and 1.
+    The first ten led to four corrections (long block descriptions had "all words" by chance; *Not-Halt* was two words; words far apart in a block counted as one place; data types came before the block); after them 9 of 10 useful on Project A and 5 of 10 on Project B, which is flattering, because they were tuned for.
+    What did not help: the program says it in other words (*Handbetrieb* / *Einrichten*), or the words stand in different places of one block; then the answer says "all, but far apart". Whether an answer is useful was judged by me, not by a technician.
+    Speed: opened in 1.4 to 1.7 s; the first question under 3 s, every later one about 0.1 s (about 59,000 and 51,000 places).
 
 - [ ] **53. The I/O list as a table for Excel** `hardware` `only reads` (reviewer, 2026-12-30)
   - *What it gives:* The electrician gets one file: address, tag, comment, station, module, socket, and whether the program uses it.
