@@ -124,7 +124,7 @@ namespace TiaMcpBridge.Tests
         {
             Assert.Equal("Station_5: interface X1: IP address 192.168.0.15 → 192.168.0.95", Assert.Single(Lines(p => S(p, 5).Modules[0].Interfaces[0]["ip"] = "192.168.0.95")));
             Assert.Equal("Station_5: interface X1: router none → 192.168.0.1", Assert.Single(Lines(p => S(p, 5).Modules[0].Interfaces[0]["router"] = "192.168.0.1")));
-            Assert.Equal("Station_5: port X1 P1: on → off", Assert.Single(Lines(p => S(p, 5).Ports[0].Settings["on"] = "off")));
+            Assert.Equal("Station_5: port X1 P1: on → off", Assert.Single(Lines(p => { S(p, 5).Ports[0].Settings["on"] = "off"; S(p, 5).Ports[0].Settings.Remove("speed"); })));       // a port that is off offers no speed
             Assert.Equal("Station_5: port X1 P1: speed automatic → 100 Mbit/s full duplex", Assert.Single(Lines(p => S(p, 5).Ports[0].Settings["speed"] = "100 Mbit/s full duplex")));
             Assert.Equal("Station_4: port X1 P2 is now connected to Station_5 X1 P1", Assert.Single(Lines(p => Cable(p, "Station_4", "X1 P2", "Station_5", "X1 P1"))));
             void Pull(Picture p) { S(p, 2).Ports[1].Partners.Clear(); S(p, 3).Ports[0].Partners.Clear(); }

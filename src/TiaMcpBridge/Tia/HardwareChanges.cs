@@ -210,8 +210,6 @@ namespace TiaMcpBridge.Tia
             ("ip", "IP address"), ("mask", "subnet mask"), ("router", "router"), ("ip_set_by", "IP address set by"), ("profinet_name", "PROFINET device name"), ("subnet", "subnet"), ("io_system", "IO system"),
             ("device_number", "device number"), ("controller_of", "controller of IO system"), ("address", "bus address"), ("type", "bus type"),
         };
-        /// <summary>These come and go with a partner; the cable says it already.</summary>
-        static readonly HashSet<string> OfTheCable = new HashSet<string>(StringComparer.Ordinal) { "medium", "cable", "cable_length", "signal_delay_by", "signal_delay_time" };
 
         internal static List<Change> Compare(Picture old, Picture now)
         {
@@ -229,7 +227,7 @@ namespace TiaMcpBridge.Tia
                 if (was.Group != s.Group) Add(Names, "group: " + Quoted(was.Group, "none") + " → " + Quoted(s.Group, "none"));
                 if (was.NotRead != null || s.NotRead != null) continue;                             // said as not compared
                 Modules(was, s, Add);
-                PortsOf(was, s, old.TiaVersion == now.TiaVersion, Add);
+                PortsOf(was, s, Add);
                 foreach (var (a, b) in Match(was.IoLink, s.IoLink, p => p.Name))
                 {
                     if (a == null || b == null) { Add(PortSetting, (a ?? b).Name + (a == null ? ": new, " : ": gone, was ") + "set to " + (a ?? b).SetTo, (a ?? b).FailSafe); continue; }
@@ -329,16 +327,16 @@ namespace TiaMcpBridge.Tia
             }
         }
 
-        static void PortsOf(Station was, Station now, bool sameVersion, Action<int, string, bool?> add)
+        static void PortsOf(Station was, Station now, Action<int, string, bool?> add)
         {
             // a port that came or went belongs to a module that did, which is said there
             foreach (var (a, b) in Match(was.Ports, now.Ports, p => p.Name).Where(p => p.was != null && p.now != null))
                 foreach (var key in Ports.Settings.Select(s => s.name))
                 {
-                    var had = a.Settings.TryGetValue(key, out var x);
-                    var has = b.Settings.TryGetValue(key, out var y);
-                    if (x == y || had != has && (!sameVersion || OfTheCable.Contains(key))) continue;
-                    add(PortSetting, "port " + b.Name + ": " + (key == "on" ? "" : key.Replace('_', ' ') + " ") + (x ?? "not offered") + " → " + (y ?? "not offered"), false);
+                    // a port that is off offers no speed any more, one with a partner no end of topology discovery (V20, tools/HwProbe changes, 2026-12-30:
+                    // seven lines for one port switched off): what comes and goes follows from another change, which is said
+                    if (!a.Settings.TryGetValue(key, out var x) || !b.Settings.TryGetValue(key, out var y) || x == y) continue;
+                    add(PortSetting, "port " + b.Name + ": " + (key == "on" ? "" : key.Replace('_', ' ') + " ") + x + " → " + y, false);
                 }
         }
 
@@ -419,7 +417,7 @@ namespace TiaMcpBridge.Tia
             if (changes.Count > 0) answer["changes"] = shown.Select(Line).ToList();
             if (changes.Count > 0) Hardware.LeftOut(answer, "changes", first, shown.Count, changes.Count);
             if (answer.TryGetValue("left_out", out var text)) answer["left_out"] = ((string)text).Replace(", or name one station", "");
-            answer["note"] = "Compared: stations, modules, order numbers, firmware, I/O addresses, network settings, ports, cables of the topology, IO-Link ports. Not compared: the parameters of the modules, F-addresses, the program, and what is really plugged in.";
+            answer["note"] = "Compared: stations, modules, order numbers, firmware, I/O addresses, network settings, ports (settings offered both times), cables of the topology, IO-Link ports. Not compared: the parameters of the modules, F-addresses, the program, and what is really plugged in.";
             return answer;
         }
 
