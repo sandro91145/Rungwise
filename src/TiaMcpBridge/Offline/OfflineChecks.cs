@@ -101,7 +101,7 @@ namespace TiaMcpBridge.Offline
                     Why = "A step with no way in never runs, and one with no way out stops the sequence there." });
 
             var (odd, cannotTell) = OfflineLimits.Odd(export, plc);
-            groups.Add(new Group { Head = "odd logic (six checks): " + Number(odd.Count), // one block with the same thing 16 times (three real PLCs, 2026-12-29) must not hide the others
+            groups.Add(new Group { Head = "odd logic (" + OfflineOddLogic.Checks + "): " + Number(odd.Count), // one block with the same thing 16 times (three real PLCs, 2026-12-29) must not hide the others
                 Rows = odd.GroupBy(o => o.Kind + "|" + o.Block).SelectMany(g => g.Select((o, i) => (o, i))).OrderBy(x => x.i).Select(x => x.o.ToString()).ToList(), Room = 8, See = "what='odd_logic'",
                 Why = "A list to check: each of these can be on purpose." });
 
@@ -137,7 +137,7 @@ namespace TiaMcpBridge.Offline
             {
                 ["export"] = export.Name + "/" + plc,
                 ["check"] = "odd_logic",
-                ["result"] = found.Count == 0 ? "Nothing found by the six checks." : found.Count + (found.Count == 1 ? " place" : " places") + " to check; each can be on purpose.",
+                ["result"] = found.Count == 0 ? "Nothing found by the " + OfflineOddLogic.Checks + "." : found.Count + (found.Count == 1 ? " place" : " places") + " to check; each can be on purpose.",
                 ["by_kind"] = found.GroupBy(f => f.Kind).ToDictionary(g => g.Key, g => (object)g.Take(max).Select(f => f.ToString()).Concat(g.Count() > max ? new[] { "… " + (g.Count() - max) + " more (limit=N)" } : new string[0]).ToList()),
                 ["read_only"] = "Read from the exported files, without TIA Portal.",
             };

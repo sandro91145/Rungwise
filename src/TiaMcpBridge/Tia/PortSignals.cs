@@ -183,7 +183,7 @@ namespace TiaMcpBridge.Tia
             finally { JobProgress.Restore(before); }
             var kinds = new[]
             {
-                (kind: AddressCheck.Kind.TagOutside, key: "tags_outside_every_module"), (kind: AddressCheck.Kind.UseOutside, key: "addresses_used_without_a_module"),
+                (kind: AddressCheck.Kind.TagOutside, key: "tags_outside_every_module"), (kind: AddressCheck.Kind.TagPast, key: "tags_past_the_end_of_a_module"), (kind: AddressCheck.Kind.UseOutside, key: "addresses_used_without_a_module"),
                 (kind: AddressCheck.Kind.SameBits, key: "tags_on_the_same_bits"), (kind: AddressCheck.Kind.ModuleUnused, key: "modules_without_tag_or_use"),
             };
             var answer = new Dictionary<string, object>

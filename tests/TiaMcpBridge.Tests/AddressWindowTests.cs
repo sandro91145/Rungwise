@@ -54,7 +54,7 @@ namespace TiaMcpBridge.Tests
         static void Press(Control c, string method) => c.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(c, new object[] { EventArgs.Empty });
 
         [Fact]
-        public void The_counts_the_four_kinds_and_the_filter()
+        public void The_counts_the_five_kinds_and_the_filter()
         {
             OnUi((w, log) =>
             {
@@ -64,10 +64,11 @@ namespace TiaMcpBridge.Tests
                 w.Show(Check(), new List<string> { "Recipe: know-how protected" });
                 Assert.Null(w.Message);
                 Assert.Equal("3 input and output tags and 2 modules with addresses compared. 4 lines to check", w.Summary);
-                Assert.Equal("Module without tag or use (1)", w.Only.Items[4]);
+                Assert.Equal("Tag reaches past its module (0)", w.Only.Items[2]);
+                Assert.Equal("Module without tag or use (1)", w.Only.Items[5]);
                 Assert.Equal(new[] { "Tag outside every module: %I5.0 Old", "Used, but no module there: %I7.1 no tag", "Also on the same bits: %I0.0 Start, Go", "Module without tag or use: %I10…11 IO_1, slot 2, DI_2" }, Said(w));
                 Assert.StartsWith("Not read: Recipe: know-how protected. A list to check, not a verdict", w.Note);
-                w.Only.SelectedIndex = 4;
+                w.Only.SelectedIndex = 5;
                 Assert.Single(Said(w));
                 w.Only.SelectedIndex = 0;
                 w.Search.Box.Text = "old";

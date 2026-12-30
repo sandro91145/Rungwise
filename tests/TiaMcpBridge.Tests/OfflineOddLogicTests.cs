@@ -81,7 +81,7 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
-        public void Each_of_the_six_is_named_with_its_place()
+        public void Each_of_the_first_six_is_named_with_its_place()
         {
             Scl("Times", "\"T1\".TON(IN := \"Start\", PT := T#0s);\n#t2(IN := \"Start\", PT := T#0ms);", "VAR\n  t2 : TOF_TIME;\nEND_VAR\n");
             Fbd("Horns", ("SCoil", "Horn", new[] { "Fault" }));
@@ -101,6 +101,72 @@ namespace TiaMcpBridge.Tests
                 "timer with time 0 | Times, line 7: the time of TON \"T1\" is the constant T#0s",
                 "timer with time 0 | Times, line 8: the time of TOF_TIME #t2 is the constant T#0ms",
             }, found);
+        }
+
+        [Fact]
+        public void The_four_of_the_second_round_are_named_with_their_place()
+        {
+            Fbd("Horns", ("SCoil", "Horn", new[] { "Hot Auto" }), ("Coil", "Lamp", new[] { "Start !Stop", "Lamp" }), ("RCoil", "Horn", new[] { "Auto Hot" }));
+            Scl("Axis", "\"InPlace\" := \"Position\" = 100.0;\nIF #speed <> REAL#-2.5 THEN\n  #x := 1;\nEND_IF;");
+            Scl("Steps", "CASE #step OF\n  0, 10:\n    IF \"Start\" THEN\n      #step := 20;\n    END_IF;\n  20..25:\n    #step := 30;\n  40:\n    #step := 0;\nEND_CASE;");
+            Assert.Equal(new[]
+            {
+                "CASE goes to a value without a branch | Steps, line 10: #step becomes 30, and its CASE has no branch 30 and no ELSE: nothing happens there",
+                "holds itself, nothing switches it off | Horns, network 2: \"Lamp\" holds itself past every other condition: once on, nothing in this export switches it off",
+                "measured value compared with = | Axis, line 4: \"Position\" = 100.0: a measured or calculated value is almost never exactly this",
+                "measured value compared with = | Axis, line 5: #speed <> REAL#-2.5: a measured or calculated value is almost never exactly this",
+                "set and reset by the same condition | Horns, network 1: \"Horn\" is set here and reset in network 3 by the same condition: the later one always wins",
+            }, Look().found);
+        }
+
+        [Fact]
+        public void Code_that_only_looks_like_the_four_is_not_named()
+        {
+            // held after the stop; one more condition in the reset; reset elsewhere; a memory bit, which the HMI can switch off
+            Fbd("Holds", ("SCoil", "Horn", new[] { "Hot" }), ("RCoil", "Horn", new[] { "Hot Ack" }), ("Coil", "Flag", new[] { "Start !Stop", "Flag" }), ("Coil", "Lamp", new[] { "Start !Stop", "Lamp !Stop" }));
+            Fbd("Valves", ("Coil", "Valve", new[] { "Start", "Valve" }), ("RCoil", "Valve", new[] { "Stop" }));
+            // zero, whole numbers, an assignment, a comparison that is no equal
+            Scl("Axis", "#a := \"Position\" = 0.0;\n#b := \"Count\" = 100;\n#c := 100.5;\n#d := \"Position\" >= 100.0;");
+            // an ELSE; a named branch; asked outside the CASE; a CASE inside, with its own numbers
+            Scl("Steps", "CASE #step OF\n  0: #step := 30;\n  1: ;\n  ELSE #step := 0;\nEND_CASE;");
+            Scl("Named", "CASE #step OF\n  0: #step := 30;\n  #LAST: ;\nEND_CASE;");
+            Scl("After", "CASE #step OF\n  0: #step := 30;\n  1: ;\nEND_CASE;\nIF #step = 30 THEN\n  #step := 0;\nEND_IF;");
+            Scl("Inner", "CASE #step OF\n  0:\n    CASE #mode OF\n      1: #step := 5;\n      2: #mode := 1;\n    END_CASE;\n  5: #step := 0;\nEND_CASE;");
+            var (found, cannotTell) = Look();
+            Assert.Empty(found);
+            Assert.Equal(1, cannotTell);
+        }
+
+        [Fact]
+        public void A_bit_that_holds_itself_is_explained_by_its_coil_and_not_by_its_contact()
+        {
+            Fbd("Pumps", ("Coil", "Lamp", new[] { "Start !Stop", "Lamp" }));
+            var trace = string.Join("\n", (IEnumerable<string>)OfflineWhyOff.Check(OfflineExports.FindOrOpen(dir), "PLC_1", "Lamp")["trace"]);
+            Assert.Contains("on when (\"Start\" AND NOT \"Stop\") OR \"Lamp\"", trace);
+        }
+
+        [Fact]
+        public void Copies_with_a_single_coil_are_compared_and_different_ones_are_not_mixed()
+        {
+            foreach (var s in new[] { "S110", "S120", "S130", "S140" })
+                Fbd(s + "_Gate", ("Coil", s + "_Open", new[] { s + "_Start " + (s == "S120" ? "" : "!") + s + "_Fault" }));
+            Fbd("Horns", ("Coil", "Horn", new[] { "Fault" })); Fbd("Lamps", ("Coil", "Lamp", new[] { "Fault" })); Fbd("Fans", ("Coil", "Fan", new[] { "Fault" }));
+            var group = Assert.Single(OfflineAlike.Find(OfflineExports.FindOrOpen(dir), "PLC_1").Groups);
+            Assert.Equal(4, group.Members.Count);
+            Assert.StartsWith("S120_Gate, network 1: ", Assert.Single(group.Differences).ToString());
+        }
+
+        [Theory]
+        [InlineData("\"Sequence_DB\"();", "", "called in Main, line 4")]
+        [InlineData("#Seq();", "VAR\n  Seq : \"Sequence\";\nEND_VAR\n", "called in Main")]
+        [InlineData("#x := 1;", "", "no block in this export calls it")]
+        public void A_block_called_by_its_instance_is_called(string call, string declared, string said)
+        {
+            Scl("Sequence", "\"Lamp\" := \"Start\";");
+            Scl("Main", call, declared);
+            File.WriteAllText(Path.Combine(Blocks, "Sequence_DB.xml"), "<?xml version=\"1.0\" encoding=\"utf-8\"?><Document><Engineering version=\"V20\" /><SW.Blocks.InstanceDB ID=\"0\"><AttributeList><InstanceOfName>Sequence</InstanceOfName><InstanceOfType>FB</InstanceOfType><Name>Sequence_DB</Name><Number>7</Number><ProgrammingLanguage>DB</ProgrammingLanguage></AttributeList></SW.Blocks.InstanceDB></Document>");
+            var called = string.Join("\n", (IEnumerable<string>)OfflineWhyOff.Check(OfflineExports.FindOrOpen(dir), "PLC_1", "Lamp")["called"]);
+            Assert.Contains(said, called);
         }
 
         [Fact]

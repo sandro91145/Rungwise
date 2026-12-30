@@ -10,7 +10,7 @@ namespace TiaMcpBridge.Viewer
     /// </summary>
     internal sealed class AddressCheck
     {
-        internal enum Kind { TagOutside, UseOutside, SameBits, ModuleUnused }
+        internal enum Kind { TagOutside, TagPast, UseOutside, SameBits, ModuleUnused }
 
         internal sealed class Finding
         {
@@ -77,6 +77,16 @@ namespace TiaMcpBridge.Viewer
             var uses = Signals.UsesOf(outside, plc, used);
             foreach (var row in outside)
                 check.Findings.Add(new Finding { Kind = Kind.TagOutside, Address = row.Address, What = row.Tag.Name, Note = row.Note, Tags = { row.Tag }, Uses = uses[row], Area = row.Area, From = row.From });
+
+            // (1b) a word that begins on a module and ends where none is (planted fault 39). Not a structure: one over a telegram can be longer on purpose
+            foreach (var p in placed.Where(p => p.bits >= 16 && p.bits <= 64 && On(mine, p.area, p.from, p.from + p.bits)))
+            {
+                var missing = Enumerable.Range(0, (int)(p.bits / 8)).Select(i => p.from + i * 8L).Where(b => !On(mine, p.area, b, b + 8) && !On(open, p.area, b, b + 8)).ToList();
+                if (missing.Count == 0) continue;
+                var row = new SignalRow { Plc = plc, Tag = p.tag, Address = p.tag.Address, Area = p.area, From = p.from, To = p.from + p.bits };
+                check.Findings.Add(new Finding { Kind = Kind.TagPast, Address = row.Address, What = p.tag.Name, Note = "no module at " + string.Join(", ", missing.Select(b => "%" + p.area + "B" + b / 8)), Tags = { p.tag },
+                                                 Uses = Signals.UsesOf(new List<SignalRow> { row }, plc, used)[row], Area = p.area, From = p.from });
+            }
 
             // (2) addresses written in the program without a tag, where no module is
             foreach (var group in used.Where(u => u.Operand[0] == '%').Select(u => (use: u, at: Signals.At(u.Operand))).Where(u => u.at != null).GroupBy(u => (u.at.Value.area, u.at.Value.from, bits: Math.Max(1, u.at.Value.bits))))

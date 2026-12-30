@@ -144,6 +144,15 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_word_that_reaches_past_its_module_is_listed_with_the_missing_byte()
+        {
+            var ranges = new[] { Module("DI", 'I', 100, 2), Module("AI", 'I', 102, 8), Module("DI_2", 'I', 200, 2), Module("Open", 'I', 300, 1), Module("Shared", 'I', 301, 1, plc: null), Module("Long", 'I', 400, 2) };
+            var check = Of(ranges, new[] { Tag("Two", "Word", "%IW101"), Tag("Past", "Word", "%IW201"), Tag("Real", "DWord", "%ID200"), Tag("Named", "Word", "%IW300"), Tag("Message", "\"Telegram\"", "%I400.0"), Tag("Bit", "Bool", "%I201.7") }, Use("%IW201"));
+            Assert.Equal(new[] { "%ID200 Real (DWord): Conveyor, network 2; no module at %IB202, %IB203", "%IW201 Past (Word): Conveyor, network 2; no module at %IB202" }, Said(check, AddressCheck.Kind.TagPast).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+            Assert.Empty(check.Of(AddressCheck.Kind.TagOutside));
+        }
+
+        [Fact]
         public void Addresses_in_the_program_without_a_module_are_listed_once()
         {
             var check = Of(new[] { Module("DI", 'I', 0, 2) }, new SignalTag[0], Use("%I0.1"), Use("%I8.1"), Use("%I8.1", "Main"), Use("%QW6", "Main", "W"), Use("%MW6"), Use("%I9.0", access: "Declaration"));

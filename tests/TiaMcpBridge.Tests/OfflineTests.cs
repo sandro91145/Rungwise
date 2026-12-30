@@ -845,7 +845,7 @@ namespace TiaMcpBridge.Tests
             Assert.True(first.IsHead && first.Item == null && first.Text.StartsWith("safety blocks with an interlock, release or bypass input wired to TRUE or FALSE: ", StringComparison.Ordinal), first.Text);
             // the owner's order (2026-12-23), a reason on every head with findings, and all findings, also what what='all' cuts
             var heads = rows.Where(r => r.Plc == "PLC_Line_A" && r.IsHead).Select(r => r.Text.Substring(0, 12)).ToList();
-            Assert.Equal(new[] { "safety block", "interlock, r", "interlock, r", "written in m", "odd logic (s", "timers and l", "never used b" }, heads.Where(h => !h.StartsWith("GRAPH", StringComparison.Ordinal)));
+            Assert.Equal(new[] { "safety block", "interlock, r", "interlock, r", "written in m", "odd logic (t", "timers and l", "never used b" }, heads.Where(h => !h.StartsWith("GRAPH", StringComparison.Ordinal)));
             Assert.All(rows.Where(r => !r.IsHead), r => Assert.DoesNotContain("… and ", r.Text));
             Assert.NotNull(rows.Single(r => r.Plc == "PLC_Line_A" && r.Text == "written in more than one place: 2").Why);
             var twice = rows.First(r => r.Text.StartsWith("\"Release\": ", StringComparison.Ordinal));

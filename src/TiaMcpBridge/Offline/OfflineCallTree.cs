@@ -117,6 +117,18 @@ namespace TiaMcpBridge.Offline
 
         static readonly Regex SclMember = new Regex(@"^\s*(?<name>[A-Za-z_]\w*)\s*(\{[^}]*\})?\s*:\s*""(?<type>[^""]+)""", RegexOptions.Compiled | RegexOptions.Multiline);
 
+        /// <summary>The blocks that call this one in any way the export shows, also as a member of their own (#Sequence();).</summary>
+        internal static List<string> CallersOf(OfflineExport export, string plc, string name)
+        {
+            var items = export.Items.Where(i => i.Plc == plc).ToList();
+            var blocks = items.Where(i => i.Type == "OB" || i.Type == "FB" || i.Type == "FC" || i.Type == OfflineItem.LibraryBlock)
+                              .GroupBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            var instanceOf = items.Where(i => i.Type == "InstanceDB" && !string.IsNullOrEmpty(i.InstanceOf))
+                                  .GroupBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().InstanceOf, StringComparer.OrdinalIgnoreCase);
+            return Edges(export, plc, blocks, instanceOf).Where(e => !string.Equals(e.Key, name, StringComparison.OrdinalIgnoreCase) && e.Value.Any(x => string.Equals(x.Callee, name, StringComparison.OrdinalIgnoreCase)))
+                                                         .Select(e => e.Key).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
         /// <summary>Caller → the blocks it calls in order, each once per instance; from the cross-reference the export already has.</summary>
         static Dictionary<string, List<Edge>> Edges(OfflineExport export, string plc, Dictionary<string, OfflineItem> blocks, Dictionary<string, string> instanceOf)
         {

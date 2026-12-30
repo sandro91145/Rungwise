@@ -21,7 +21,10 @@ namespace TiaMcpBridge.Offline
         }
 
         internal const string ZeroTime = "timer with time 0", NoReset = "set and nowhere reset", Never = "can never be on",
-                              Twice = "assigned twice in one SCL block", Limits = "on and off limits overlap", Shared = "timer or counter called twice";
+                              Twice = "assigned twice in one SCL block", Limits = "on and off limits overlap", Shared = "timer or counter called twice",
+                              Both = "set and reset by the same condition", Holds = "holds itself, nothing switches it off", Exact = "measured value compared with =", NoBranch = "CASE goes to a value without a branch";
+        /// <summary>How many kinds there are, for the texts.</summary>
+        internal const string Checks = "ten checks";
 
         /// <summary>What the pass over the blocks collects.</summary>
         internal sealed class Collected
@@ -30,6 +33,8 @@ namespace TiaMcpBridge.Offline
             /// <summary>Operands handed to a call in SCL or STL text: the called block may write them.</summary>
             public readonly HashSet<string> Passed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             /// <summary>Timer and counter calls: instance (a local with its block) → where.</summary>
+            /// <summary>Coils that can only go off when they are off already, seen in their own network.</summary>
+            public readonly List<(string operand, string block, string place)> Holding = new List<(string, string, string)>();
             public readonly List<(string instance, string block, string place, string shown, bool conditional)> Timers = new List<(string, string, string, string, bool)>();
         }
 
@@ -186,6 +191,13 @@ namespace TiaMcpBridge.Offline
                     }
                     continue;
                 }
+                if (e.Name == "Eq" || e.Name == "Ne")
+                {
+                    var (left, right) = (read.Text(e.UId, "in1"), read.Text(e.UId, "in2"));
+                    var fix = IsExact(left) ? left : IsExact(right) ? right : null;
+                    if (fix != null) c.Found.Add(new Finding { Kind = Exact, Block = block, Place = place, Text = Equal(fix == left ? right : left, e.Name == "Eq" ? "=" : "<>", fix) });
+                    continue;
+                }
                 if (e.Name == "Coil" || e.Name == "SCoil" || e.Name == "RCoil")
                 {
                     var operand = read.Text(e.UId, "operand");
@@ -193,6 +205,8 @@ namespace TiaMcpBridge.Offline
                     if (operand == null) continue;
                     if (need.Never && need.Clash != null && e.Name != "RCoil" && !e.Negated.Contains("operand") && !MeantOff.IsMatch(operand))
                         c.Found.Add(new Finding { Kind = Never, Block = block, Place = place, Text = Clash(operand, need.Clash) });
+                    // what must hold for it to be off: that it is off already
+                    if (e.Name == "Coil" && !e.Negated.Contains("operand") && !need.Never && read.Pin(e, "in", false).Bits.Contains("-" + operand)) c.Holding.Add((operand, block, place));
                     if (e.Name != "Coil") switches.Add(new Switch { Operand = operand, Place = place, On = e.Name == "SCoil", When = need });
                 }
                 else if (e.Name == "Sr" || e.Name == "Rs")
@@ -214,6 +228,57 @@ namespace TiaMcpBridge.Offline
         static string Clash(string operand, string bit) => operand + " can never be on: " + bit + " is asked both on and off in series";
 
         // ------------------------------------------------------------ SCL
+
+        static readonly Regex Decimal = new Regex(@"^(?:L?REAL#)?[-+]?\d[\d_]*\.\d+(?:E[-+]?\d+)?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        /// <summary>A number with a decimal point, not 0.0: a measured or calculated value is almost never exactly that.</summary>
+        static bool IsExact(string text) { var t = (OfflineLimits.UserConstant(text) ?? text ?? "").Trim(); return Decimal.IsMatch(t) && Number(t) != 0; }
+        static string Equal(string operand, string sign, string number) => (operand ?? "a calculated value") + " " + sign + " " + number + ": a measured or calculated value is almost never exactly this";
+
+        static readonly Regex EqualTo = new Regex(@"(?<op>" + Op + @")\s*(?<s><>|(?<![:<>])=)\s*(?<n>(?:L?REAL#)?[-+]?\d[\d_]*\.\d+(?:E[-+]?\d+)?)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        static readonly Regex CaseOf = new Regex(@"(?<![#\w""])CASE\s+(?<op>" + Op + @")\s+OF(?!\w)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        static readonly Regex CaseToken = new Regex(@"""[^""\n]*""|#?[\p{L}_]\w*|;", RegexOptions.Compiled);
+        static readonly Regex Label = new Regex(@"\G\s*(?<l>[^:;=()]+?)\s*:(?!=)", RegexOptions.Compiled);
+
+        /// <summary>A CASE that gives its own variable a number none of its branches has: with no ELSE nothing happens there any more. Only with plain numbers everywhere.</summary>
+        static void Branches(Collected c, string block, Func<int, string> place, string code)
+        {
+            foreach (Match head in CaseOf.Matches(code))
+            {
+                var op = head.Groups["op"].Value;
+                var ranges = new List<(long from, long to)>();
+                var (depth, end, plain) = (0, -1, true);
+                void Read(int at)
+                {
+                    var label = Label.Match(code, at);
+                    if (!label.Success) return;
+                    foreach (var part in label.Groups["l"].Value.Split(','))
+                    {
+                        var ends = part.Split(new[] { ".." }, StringSplitOptions.None).Select(t => long.TryParse(t.Trim(), out var n) ? n : (long?)null).ToList();
+                        if (ends.Any(n => n == null)) plain = false; else ranges.Add((ends[0].Value, ends[ends.Count - 1].Value));
+                    }
+                }
+                Read(head.Index + head.Length);
+                foreach (Match t in CaseToken.Matches(code, head.Index + head.Length))
+                {
+                    var word = t.Value.ToUpperInvariant();
+                    if (word == "IF" || word == "CASE" || word == "FOR" || word == "WHILE" || word == "REPEAT") depth++;
+                    else if (word == "END_CASE" && depth == 0) { end = t.Index; break; }
+                    else if (word == "ELSE" && depth == 0) plain = false;
+                    else if (word == "END_IF" || word == "END_CASE" || word == "END_FOR" || word == "END_WHILE" || word == "END_REPEAT") { depth--; if (depth == 0) Read(t.Index + t.Length); }
+                    else if (word == ";" && depth == 0) Read(t.Index + 1);
+                }
+                if (end < 0 || !plain || ranges.Count < 2) continue;
+                var own = Regex.Escape(op);
+                foreach (var g in Regex.Matches(code.Substring(head.Index, end - head.Index), @"(?<![\w.""])" + own + @"\s*:=\s*(?<n>-?\d+)\s*;", RegexOptions.IgnoreCase).Cast<Match>().GroupBy(m => m.Groups["n"].Value))
+                {
+                    if (!long.TryParse(g.Key, out var n) || ranges.Any(r => r.from <= n && n <= r.to)) continue;
+                    // handled outside the CASE: IF step = 30, or CASE again
+                    if (Regex.IsMatch(code, own + @"\s*(?:=|<>|<=|>=|<|>)\s*" + g.Key + @"(?!\d)", RegexOptions.IgnoreCase) || CaseOf.Matches(code).Cast<Match>().Count(m => Same(m.Groups["op"].Value, op)) > 1) continue;
+                    var line = code.Take(head.Index + g.First().Index).Count(x => x == '\n') + 1;
+                    c.Found.Add(new Finding { Kind = NoBranch, Block = block, Place = place(line), Text = op + " becomes " + g.Key + ", and its CASE has no branch " + g.Key + " and no ELSE: nothing happens there" });
+                }
+            }
+        }
 
         sealed class Statement { public string Text, Condition; public int At, End, Line, Depth; }
 
@@ -298,6 +363,10 @@ namespace TiaMcpBridge.Offline
             if (begin.Success) code = Regex.Replace(declared, @"[^\n]", " ") + Regex.Replace(begin.Value, @"[^\n]", " ") + code.Substring(begin.Index + begin.Length);
             string Place(int line) => before + "line " + line;
             var statements = Statements(code);
+            Branches(c, block, Place, code);
+            foreach (Match m in EqualTo.Matches(code))
+                if (IsExact(m.Groups["n"].Value))
+                    c.Found.Add(new Finding { Kind = Exact, Block = block, Place = Place(code.Take(m.Index).Count(x => x == '\n') + 1), Text = Equal(m.Groups["op"].Value, m.Groups["s"].Value, m.Groups["n"].Value) });
 
             foreach (var s in statements)
             {
@@ -361,9 +430,17 @@ namespace TiaMcpBridge.Offline
 
         // ------------------------------------------------------------ what needs the whole block, or the whole PLC
 
+        static string Whole(Need n) => n.Whole && !n.Never && n.Bits.Count + n.Compares.Count > 0 ? string.Join("|", n.Bits.Concat(n.Compares.Select(x => x.Shown)).OrderBy(x => x, StringComparer.OrdinalIgnoreCase)) : null;
+
         /// <summary>One output of one block: on below A and off above B, with A above B, so both are asked in between.</summary>
         public static void Block(Collected c, string block, List<object> switches)
         {
+            // set and reset by the very same condition, in LAD/FBD: the later one always wins
+            foreach (var g in switches.Cast<Switch>().Where(s => !s.Place.Contains("line ") && Whole(s.When) != null).GroupBy(s => s.Operand + "\n" + Whole(s.When), StringComparer.OrdinalIgnoreCase))
+            {
+                var (on, off) = (g.FirstOrDefault(s => s.On), g.FirstOrDefault(s => !s.On));
+                if (on != null && off != null) c.Found.Add(new Finding { Kind = Both, Block = block, Place = on.Place, Text = on.Operand + " is set here and reset in " + off.Place + " by the same condition: the later one always wins" });
+            }
             foreach (var g in switches.Cast<Switch>().Where(s => s.When.Whole && s.When.Compares.Count == 1 && s.When.Bits.Count == 0).GroupBy(s => s.Operand, StringComparer.OrdinalIgnoreCase))
                 foreach (var on in g.Where(s => s.On))
                     foreach (var off in g.Where(s => !s.On))
@@ -394,6 +471,15 @@ namespace TiaMcpBridge.Offline
             var written = writes.Select(u => (use: u, range: Bits(Address(u.Operand)))).Where(w => w.range != null).ToList();
             var passed = c.Passed.Select(p => Bits(Address(p))).Where(r => r != null).ToList();
             var cannot = 0;
+            // a holding contact round everything that could switch it off. Outputs only, as below: the HMI can switch a memory bit off
+            foreach (var h in c.Holding)
+            {
+                var own = Bits(Address(h.operand));
+                if (own == null || own.Value.area != 'Q' || own.Value.length != 1) { cannot++; continue; }
+                bool Hits((char area, int from, int length)? r) => r.Value.area == 'Q' && r.Value.from <= own.Value.from && own.Value.from < r.Value.from + r.Value.length;
+                if (written.Count(w => Hits(w.range)) > 1 || passed.Any(Hits)) continue;
+                found.Add(new Finding { Kind = Holds, Block = h.block, Place = h.place, Text = h.operand + " holds itself past every other condition: once on, nothing in this export switches it off" });
+            }
             foreach (var g in writes.GroupBy(u => u.Operand, StringComparer.OrdinalIgnoreCase))
             {
                 if (!g.All(u => u.Access == "W" && (SetOnly.IsMatch(u.Context ?? "") || u.Context == "SCL" && u.Value == "TRUE"))) continue;

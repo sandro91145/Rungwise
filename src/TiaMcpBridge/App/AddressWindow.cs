@@ -13,7 +13,7 @@ namespace TiaMcpBridge.App
     {
         internal static readonly (AddressCheck.Kind kind, string one)[] Kinds =
         {
-            (AddressCheck.Kind.TagOutside, "Tag outside every module"), (AddressCheck.Kind.UseOutside, "Used, but no module there"),
+            (AddressCheck.Kind.TagOutside, "Tag outside every module"), (AddressCheck.Kind.TagPast, "Tag reaches past its module"), (AddressCheck.Kind.UseOutside, "Used, but no module there"),
             (AddressCheck.Kind.SameBits, "Also on the same bits"), (AddressCheck.Kind.ModuleUnused, "Module without tag or use"),
         };
 

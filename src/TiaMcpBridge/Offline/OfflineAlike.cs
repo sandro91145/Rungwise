@@ -270,7 +270,9 @@ namespace TiaMcpBridge.Offline
 
         internal static List<Group> Grouped(List<Member> members)
         {
-            var open = members.Where(m => m.Places.Count >= 3).ToList();
+            // one coil is enough: a place names what is written, less the block's own name, so two blocks are not alike by chance
+            // (from 3 places on, small copies were left out; planted faults 31, 32 and 34; no other line on three real exports)
+            var open = members.Where(m => m.Places.Count > 0).ToList();
             var like = new Dictionary<Member, List<(Member other, double much)>>();
             foreach (var m in open) like[m] = new List<(Member, double)>();
             for (var i = 0; i < open.Count; i++)

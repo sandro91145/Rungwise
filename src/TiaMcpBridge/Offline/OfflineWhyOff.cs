@@ -194,11 +194,18 @@ namespace TiaMcpBridge.Offline
         {
             var item = Block(c, name);
             if (item == null || item.Type == "OB") return null;
-            var calls = OfflineExports.AllUsages(c.Export, c.Plc).Where(u => u.Access == "Call" && Same(u.Operand, "\"" + name + "\""))
+            // SCL and STL name only the instance DB: "Sequence_DB"(); (planted fault 29: "it never runs" was said of a block that is called)
+            var instances = new HashSet<string>(c.Export.Items.Where(i => i.Plc == c.Plc && Same(i.InstanceOf, name)).Select(i => "\"" + i.Name + "\"").Concat(new[] { "\"" + name + "\"" }), StringComparer.OrdinalIgnoreCase);
+            var calls = OfflineExports.AllUsages(c.Export, c.Plc).Where(u => u.Access == "Call" && instances.Contains(u.Operand ?? ""))
                                       .GroupBy(u => u.Block + "|" + u.Where).Select(g => g.First()).ToList();
             if (calls.Count == 0)
+            {
+                // as a member of another block: #Sequence();
+                var callers = OfflineCallTree.CallersOf(c.Export, c.Plc, name);
+                if (callers.Count > 0) return name + ": called in " + string.Join(", ", callers.Take(3)) + (callers.Count > 3 ? " and " + (callers.Count - 3) + " more blocks" : "");
                 return name + ": " + (item.IsSafety ? "no call in this export; the safety program's main block is called by its F-OB"
                                                     : "no block in this export calls it: unless a library block does, it never runs");
+            }
             return name + ": called in " + string.Join("; ", calls.Take(3).Select(u => u.Block + ", " + u.Where + CalledWhen(c, u, name))) + (calls.Count > 3 ? " and " + (calls.Count - 3) + " more places" : "");
         }
 
@@ -598,6 +605,7 @@ namespace TiaMcpBridge.Offline
                 foreach (var t in wire.Targets.Where(t => t.Kind == Viewer.EndpointKind.Pin && t.Pin == "operand" && net.Elements.ContainsKey(t.UId)))
                 {
                     var coil = net.Elements[t.UId];
+                    if (coil.Name == "Contact" || coil.Name == "PContact" || coil.Name == "NContact") continue;      // it holds itself: its contact only reads it (planted fault 22)
                     if (coil.Name == "Sr" || coil.Name == "Rs")
                     {
                         var s = Feed(coil.UId, "S") ?? Feed(coil.UId, "S1") ?? "(open)";
