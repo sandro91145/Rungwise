@@ -1143,6 +1143,104 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Done when:* On the V20 copy the door modules, the key panel and a field block show no false modules, every address that could be pressed before still can, tests, looked at in light and dark. The owner looks at it.
   - *Not in it:* New drawings (item 33).
 
+- **Batch 6: work that needs nobody at the PC** (reviewer, 2026-12-30; the owner is away: "give him tasks that don't need me"). First the rest of item 41 (sockets of 555280 and 555290), then these in this order; a serious bug comes before all of them. Rules as in batch 4. What only the owner can look at goes on their list, and you go on.
+
+- [ ] **50. Everything built since rc.3, once on V21** `tests` `only scratch projects` (reviewer, 2026-12-30)
+  - *What it gives:* What works in the V20 plant works the same in V21.
+  - *Today:* Since rc.3 the hardware changes, the port settings, the IO system, the port card, the tags behind a port and the GRAPH edit came in. Most were tried on V20 first, some on V21 only in part.
+  - *What to build:* A list of each new tool and view with *V20* and *V21* beside it, from the items above. Then every gap on V21 with scratch projects that open without a log on. Fix what differs; each bug goes into `docs/BUGS.md`.
+  - *What can go wrong:* A V21 attribute has another name or another value and the bridge says *not known* instead of failing; that is easy to overlook, so compare the answers and not only the absence of errors.
+  - *Done when:* The table is filled, each empty place has a reason (for example *needs a log on*), and no difference is left unexplained.
+  - *Not in it:* The F-CPU copies and Project C, which ask for a log on.
+
+- [ ] **51. Planted faults, second round** `tests` `offline` (reviewer, 2026-12-30)
+  - *What it gives:* A number for how well the tools find mistakes today, not a feeling.
+  - *Today:* The first round (`docs/PLANTED-FAULTS.md`): 8 of 20 named. Since then `odd_logic`, `why_off` for a step, tags against hardware and `built_alike` came in.
+  - *What to build:* Write and commit a list of 20 **new** faults of the kind a technician makes first, as in round one, then the blocks, then run the checks. Among them five in groups of blocks built alike and five of tags against hardware. Run the old 20 again too. Add a check only for what can be named without guessing.
+  - *What can go wrong:* Faults chosen because a check finds them: that is why the list is committed before any tool runs. New checks that raise false alarms on the real exports: count those before and after.
+  - *Done when:* Both tables are in the file with *named*, *shown* and *not seen*, the false alarms on two real exports are counted, and the reviewer can set the estimate on the progress page from it.
+  - *Not in it:* Faults in the safety program, and faults only somebody who knows the machine can see.
+
+- [ ] **52. Find by words: comments, titles and names** `offline` `only reads` (reviewer, 2026-12-30)
+  - *What it gives:* "Where is the door of station 3 handled?" gets an answer without knowing one tag name.
+  - *Today:* `offline_find_references` needs the exact operand. Comments, network titles, step names and tag comments cannot be searched as one.
+  - *What to build:* A search over names, block and network titles, comments in every language, step and transition names and tag comments, offline first. Each hit with block, network and the text around it; best hits first: all words in one place before single words. Small spelling differences (ä/ae, capitals, _ and spaces) do not matter. Prefer an existing tool with one more argument over a new tool.
+  - *What can go wrong:* Hundreds of hits for a common word: group by block and say how many were left out. A comment that is out of date: call it a comment, not a fact. The tool list has a size limit.
+  - *Done when:* Ten questions a technician would ask are tried on two real exports and the useful first answers are counted here; under five seconds after the export is read; tests with three languages.
+  - *Not in it:* Translating words from one language into another.
+
+- [ ] **53. The I/O list as a table for Excel** `hardware` `only reads` (reviewer, 2026-12-30)
+  - *What it gives:* The electrician gets one file: address, tag, comment, station, module, socket, and whether the program uses it.
+  - *Today:* All of it is in the bridge (hardware list, tags, sockets, uses), but only device by device on the screen.
+  - *What to build:* One file for a PLC or a station, written to a folder the user names: a CSV that Excel opens with umlauts and separate columns. Rows also for channels without a tag and tags without a channel, marked as such. A button in *Ports* and a way for Claude to write it; Claude's answer is only the path and the counts.
+  - *What can go wrong:* A text that starts with `=`, `+`, `-` or `@` is run by Excel as a formula: write it so that it stays text. An existing file: never overwrite without being told. Sockets that are not known stay empty and are not guessed.
+  - *Done when:* On the V20 copy the rows agree with the hardware list and the tag tables (counts and ten rows by hand), the file opens in the order of the stations, tests for the formula case and for umlauts.
+  - *Not in it:* Reading a list back in, and pictures.
+
+- [ ] **54. The sequences of a station as one table** `offline` `only reads` (reviewer, 2026-12-30)
+  - *What it gives:* A readable sheet of what a station does, step by step, made from the program as it really is.
+  - *Today:* The checks look at single steps and `why_off` explains one; nobody gives the whole sequence for reading or printing.
+  - *What to build:* For one GRAPH block or all of a folder: step, what it switches on, what it waits for, its time and supervision, where it goes next, branches marked. Conditions in the plain words of `why_off`, tag comments instead of names where there are any. As a table in the chat for a short one, as a file for more.
+  - *What can go wrong:* Parallel and alternative branches read as one line and mislead. A condition too long for a cell: shorten it and say where the whole one is. Permanent instructions before and after the sequence are easily forgotten.
+  - *Done when:* Three real sequences of different length are compared with the export line by line, one with branches; made-up ones in the tests; nothing left out without a word.
+  - *Not in it:* Comparing with a sequence chart from engineering: the owner says those are rarely right.
+
+- [ ] **55. What changed in the hardware since last time** `hardware` `only reads` (reviewer, 2026-12-30)
+  - *What it gives:* "Since Monday station 12 has another module and the robot another address", without looking through the device view.
+  - *Today:* Two exports can be compared, but an export holds the program only. The hardware is only read as it is now.
+  - *What to build:* Keep the answer of the hardware and port list as a file, on request, and compare the project with it: stations added or gone, module, order number, firmware, address, IP address, device name, port settings, partner. In words, most important first; fail-safe parts marked.
+  - *What can go wrong:* A station renamed looks like one gone and one new: match by more than the name and say so. A file from another project: refuse or warn. The file holds plant data: it stays in the user's folder and never goes into the repository.
+  - *Done when:* On a scratch project each kind of change is made by hand in V20 and V21 and named exactly; no change gives no line; tests for each kind.
+  - *Not in it:* Putting old values back.
+
+- [ ] **56. A map of the network** `app` `only reads` (reviewer, 2026-12-30)
+  - *What it gives:* See at a glance which switch feeds which station, and what goes dark when one fails.
+  - *Today:* *Ports* shows one device and its partners. The whole network is only a list.
+  - *What to build:* A view in the app: controllers, switches and devices as boxes, the cables of the topology between them, by IO system. Click a box to open it in *Ports*. Findings of the port checks as a mark at the cable. Devices without a cable in the topology stand apart and are counted. First a sketch as an HTML file with made-up devices in `docs`, for the owner; build after it, do not wait.
+  - *What can go wrong:* Seventy devices as a tangle: switches first, their devices in a tidy column, zoom and a search. A project without topology: say it, and show the devices by IO system instead. It shows the project and not the real cabling: say that in the view.
+  - *Done when:* On the V20 copy every cable of `tia_list_ports` is on the map once and none more, it opens in a few seconds, looked at in light and dark and at 150 %, usable with the keyboard. The owner looks at it.
+  - *Not in it:* Changing cables on the map, and online states.
+
+- [ ] **57. LAD and FBD: change one operand or one constant** `changes projects` (reviewer, 2026-12-30)
+  - *What it gives:* "Use the other sensor in network 7" is a small, sure change and not a network written anew.
+  - *Today:* `tia_edit_networks` replaces a whole network from XML that Claude writes. A small slip there changes more than was asked.
+  - *What to build:* An edit that names network, old operand and new operand (or constant, or turns a contact into its opposite) and changes exactly that place in the export, everything else character for character, as item 48 does it. Several places in one network: refuse and list them, unless all are asked for. The same way through backup, review and compile as every change.
+  - *What can go wrong:* Another data type, an operand that does not exist, a local name that is also a tag, a slice or an index. An output exchanged for one that is written elsewhere: say so. Fail-safe blocks stay refused.
+  - *Done when:* Each kind of change on scratch blocks in V20 and V21: only that place differs in the export after, 0 errors when compiled, the backup gives the first export again; one test for each refusal.
+  - *Not in it:* Adding a contact: item 58.
+
+- [ ] **58. LAD and FBD: add or take out one condition** `changes projects` (reviewer, 2026-12-30)
+  - *What it gives:* "The motor may only start when the guard is closed" as one contact in the right place.
+  - *Today:* The README says it: contacts and coils are not possible. Claude has to write the network's XML by itself or use SCL.
+  - *What to build:* After item 57. Add a normally open or closed contact in series with a coil or a box input (in FBD: one more input of the AND in front of it), and take a named one out. The bridge builds the wires. The answer says the condition before and after in the words of `why_off`.
+  - *What can go wrong:* Parallel branches: in series with the whole or only with one branch is a big difference, so the condition before and after decides, and when the place is not clear the edit is refused with the choices. Numbers of parts and wires that collide. Edges, set and reset coils.
+  - *Done when:* Twelve made-up networks (series, parallel, box, set and reset, FBD with and without AND) in V20 and V21: opened, compiled with 0 errors, and `why_off` gives exactly the asked condition; the backup gives the first export again.
+  - *Not in it:* Drawing whole new networks, and safety blocks.
+
+- [ ] **59. GRAPH: add and take out a step** `changes projects` (reviewer, 2026-12-30)
+  - *What it gives:* "Put a step for the cylinder between 7 and 8" without the editor.
+  - *Today:* Item 48 changes what is there. Steps and branches are added in TIA Portal.
+  - *What to build:* First only look, on scratch projects in V20 and V21: a step with its transition put into a straight part, exported again, compiled, the interface and the step numbers compared. If that is safe: put one step and transition after a named one, and take one out, in straight parts only. If not: write down why, and leave it out.
+  - *What can go wrong:* Jumps and branches that point at the neighbour, a number that is taken, the first step, structures left over in the interface (item 48 found that). The instance DB changes and the sequence starts anew after the download: say it. How it looks in the editor cannot be read from the export.
+  - *Done when:* The first look stands here with its facts. If built: a step added and taken out again gives the first export, 0 errors, tests for each refusal; the look in the editor goes on the owner's list.
+  - *Not in it:* Branches, and several steps at once.
+
+- [ ] **60. Title, comment, author and version of a block** `changes projects` (reviewer, 2026-12-30)
+  - *What it gives:* After a change the block says who changed what and when, as many plants ask for.
+  - *Today:* The bridge reads some of it and changes none of it by itself; it is in the README's plan.
+  - *What to build:* Read and set title, comment (each language), author, family and version of a block, and title and comment of a network. Only what is named changes. Offer it in the answer after a change, never do it unasked.
+  - *What can go wrong:* A version in another form than 0.1, a language the project does not have, fields TIA Portal sets itself. Blocks of a library type and protected blocks: refuse with the reason. Fail-safe blocks: refuse.
+  - *Done when:* Set and read back in V20 and V21, the logic part of the export identical, other languages kept, a test for each refusal.
+  - *Not in it:* Writing comments for a whole block by itself.
+
+- [ ] **61. One long day with the new views** `app` `only reads` (reviewer, 2026-12-30)
+  - *What it gives:* The app is as quick in the evening as in the morning.
+  - *Today:* Long runs were tried before the *Ports* tab, the drawings, the port card and the tag window existed.
+  - *What to build:* A script that opens and closes these views on the V20 copy for an hour, through all devices, in light and dark, with projects opened and closed between; memory, Windows drawing handles, open files and the time of each step written down. Fix what grows. Then `docs/DAILY-USE.md` and the README's *Hardware* and *Ports* lines brought in step with what is there now.
+  - *What can go wrong:* Growth that is only a cache: say what it is and where it ends. A picture or font that is never released shows after hours only, so count handles and not only memory.
+  - *Done when:* After the hour the handles are as at the start (within what is explained), no step is slower than twice its first time, and the numbers stand here.
+  - *Not in it:* New features.
+
 ## Openness allow-list log
 
 Every whitelist entry the session adds, refreshes or removes in the VM: date (UTC from 2026-12-21 15:15; the lines before are

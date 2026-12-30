@@ -648,9 +648,9 @@ tests/
 ## Roadmap
 
 **Now:** release candidate 0.15.0-rc.3, and the features being built next:
-- **Hardware:** the lists and adding a standard module are in; next come IP addresses, device names and the IO system.
-- **Ports:** the list, the checks and the drawing are in; next come exact drawings for more device types, and changing settings last.
-- Fewer false alarms among the open inputs, and a clean-up button for old backups.
+- **Hardware:** lists, standard modules, IP addresses, device names and the IO system are in; next come an I/O list for Excel and what changed in the hardware since last time.
+- **Ports:** the list, the checks, the drawing and changing settings are in; next come exact drawings for more device types and a map of the network.
+- **Small changes in LAD and FBD:** one operand or one condition, without writing the network anew.
 
 There is no fixed goal such as a 1.0: a new version comes when enough useful work is finished and tested.
 
