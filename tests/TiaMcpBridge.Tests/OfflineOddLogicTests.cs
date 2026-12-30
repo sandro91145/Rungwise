@@ -146,6 +146,16 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_timer_called_inside_an_IF_is_explained_with_the_IF()
+        {
+            Scl("Pump", "IF \"Auto\" THEN\n  \"T1\".TON(IN := \"Start\",\n            PT := T#5s);\nEND_IF;\n\"T2\".TON(IN := \"Start\", PT := T#1s);\n\"Lamp\" := \"T1\".Q AND \"T2\".Q;");
+            var trace = string.Join("\n", (IEnumerable<string>)OfflineWhyOff.Check(OfflineExports.FindOrOpen(dir), "PLC_1", "Lamp")["trace"]);
+            Assert.Contains("is output Q of TON (PT T#5s), started by \"Start\"; called only inside: IF \"Auto\" THEN, else it keeps its last state", trace);
+            Assert.Contains("is output Q of TON (PT T#1s), started by \"Start\"\n", trace);
+            Assert.Contains("    \"Auto\": ", trace);
+        }
+
+        [Fact]
         public void Copies_with_a_single_coil_are_compared_and_different_ones_are_not_mixed()
         {
             foreach (var s in new[] { "S110", "S120", "S130", "S140" })

@@ -102,3 +102,35 @@ Five of tags against hardware, on a scratch station with input, output and analo
 | 38 | The program reads an input by its address, without a tag, where the module was before it got another address | named | the same |
 | 39 | A Word tag begins at the last byte of a module: its second half is outside | named | the same |
 | 40 | Two sensors are swapped: each tag's comment names the terminal of the other | knowledge | the hardware list shows address and slot, the comment is beside the tag |
+
+## Result (2026-12-30)
+
+21 to 35 as an export with one OB, one GRAPH sequence and one group of six copies without a fault; asked: seven checks, `what='all'`, and `why_off` for 14 operands. 36 to 40 in V20 on scratch stations, nothing saved.
+*Before* is build `27a1cfc`, *after* is `d91c63a`.
+
+| | Before | After | Which, after |
+|---|---|---|---|
+| **Named** by a check | 4 of 20 | 12 of 20 | before: 35, 36, 37, 38; new: 22, 25, 27, 28, 31, 32, 34, 39 |
+| **Shown**, not called odd | 11 of 20 | 5 of 20 | 23, 24, 26, 30, 33 |
+| **Knowledge** of the machine needed | 3 of 20 | 3 of 20 | 21, 29, 40 |
+| **Not seen, or a wrong answer** | 2 of 20 | 0 | before: 22 and 39 |
+
+- **The first number to go by is 4 of 20.** The list expected 9 named. `built_alike` found 1 of its 5: it left out blocks with fewer than three boxes and coils, and it does not compare SCL (33). A word half outside its module (39) was not seen.
+- **22 was a wrong answer:** `why_off` said the motor is on "when TRUE". In LAD it took a self-holding contact for the coil. Found with it: a block that SCL calls through its instance DB "never runs" (29), and for 26 the IF round the timer was not named.
+- *After* says that the new checks work, not that 12 of 20 faults on a real PLC are found: they were written with these faults in mind. The made-up blocks are also simpler than real ones.
+- Not made into checks, because the same code is often written on purpose: a division without asking for 0 (23), counting without an edge (24), a timer called inside an IF (26), swapped limits of a scaling (30). They are in the answers.
+- 33 stands alone in `timers_and_limits` (`T#20s` in one block, `T#2s` "in 5 blocks"), but nothing calls it odd: SCL is not compared.
+- Nothing was said about the group and the sequence without a fault, but for three outputs both sequences write, which comes from the way they were made.
+
+**The 20 of the first round again, with `d91c63a`:** 14 named, 3 shown, 3 knowledge, 0 missed; the same as on 2026-12-29.
+
+**False alarms, before and after, on real exports:**
+
+| | Project A | Project B | Line1 |
+|---|---|---|---|
+| `odd_logic`, lines | 20, then 20 | 16, then 18 | 16, then 16 |
+| `built_alike`, differences | 43, then 43 | 34, then 34 | 15, then 15 |
+| Words past their module | - | - | 0 of 15 words |
+
+The two new lines are in one standard communication block: a bit is set and reset by the same signal, so the set does nothing. Both are true and harmless. *Equal*, *holds itself* and the CASE found nothing on the three, so for them only the
+planted faults and the tests speak. The other checks gave the same results as before on Project A and Project B.

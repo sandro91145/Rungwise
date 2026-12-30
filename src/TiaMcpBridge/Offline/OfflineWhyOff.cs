@@ -309,10 +309,12 @@ namespace TiaMcpBridge.Offline
                     var starts = new[] { "IN", "CU", "CD", "CLK" }.Select(Argument).Where(v => !string.IsNullOrEmpty(v)).ToList();
                     if (starts.Count == 0) continue;
                     var line = code.Substring(0, m.Index).Count(ch => ch == '\n') + 1;
+                    // not called, a timer stands still and its output keeps its last state (planted fault 26: the IF round the call was not named)
+                    var around = Around(code.Replace("\r\n", "\n").Split('\n'), line - 1);
                     return (new Viewer.Usage { Block = item.Name, Line = line },
                             "is output " + output + " of " + kind.Groups[1].Value.ToUpperInvariant() + (preset == null ? "" : " (" + (Argument("PT") != null ? "PT " : "PV ") + preset + ")") +
-                            ", started by " + string.Join(" / ", starts),
-                            starts.SelectMany(v => GlobalOrLocal.Matches(v).Cast<Match>().Select(x => x.Value)).ToList());
+                            ", started by " + string.Join(" / ", starts) + (around.Count == 0 ? "" : "; called only inside: " + string.Join(" / ", around) + ", else it keeps its last state"),
+                            starts.Concat(around).SelectMany(v => GlobalOrLocal.Matches(v).Cast<Match>().Select(x => x.Value)).ToList());
                 }
             }
             return (null, null, null);
@@ -669,7 +671,16 @@ namespace TiaMcpBridge.Offline
                    : Array.FindIndex(lines, l => Regex.IsMatch(l.Replace(" ", ""), Regex.Escape(bare) + @":="));
             if (at < 0) return ("(SCL)", new List<string>());
             var assignment = lines[at].Trim();
-            // the IF / ELSIF / CASE lines it sits in, outermost first
+            var conditions = Around(lines, at);
+            var text = (at + 1 != line ? "line " + (at + 1) + ": " : "") + assignment + (conditions.Count > 0 ? "  inside: " + string.Join(" / ", conditions) : "");
+            var right = assignment.Substring(Math.Max(0, assignment.IndexOf(":=", StringComparison.Ordinal) + 2));
+            var operands = GlobalOrLocal.Matches(right + " " + string.Join(" ", conditions)).Cast<Match>().Select(m => m.Value).Where(o => !Same(o, operand)).ToList();
+            return (text, operands);
+        }
+
+        /// <summary>The IF / ELSIF / CASE lines a line of SCL sits in, by its indent, outermost first.</summary>
+        static List<string> Around(string[] lines, int at)
+        {
             var conditions = new List<string>();
             var indent = Indent(lines[at]);
             for (var i = at - 1; i >= 0 && indent > 0; i--)
@@ -681,10 +692,7 @@ namespace TiaMcpBridge.Offline
                 else if (Regex.IsMatch(t, @"^ELSE\b", RegexOptions.IgnoreCase)) conditions.Insert(0, "ELSE (of the IF above)");
                 indent = Indent(l);
             }
-            var text = (at + 1 != line ? "line " + (at + 1) + ": " : "") + assignment + (conditions.Count > 0 ? "  inside: " + string.Join(" / ", conditions) : "");
-            var right = assignment.Substring(Math.Max(0, assignment.IndexOf(":=", StringComparison.Ordinal) + 2));
-            var operands = GlobalOrLocal.Matches(right + " " + string.Join(" ", conditions)).Cast<Match>().Select(m => m.Value).Where(o => !Same(o, operand)).ToList();
-            return (text, operands);
+            return conditions;
         }
 
         static int Indent(string line) => line.Length - line.TrimStart(' ', '\t').Length + line.Take(line.Length - line.TrimStart(' ', '\t').Length).Count(ch => ch == '\t') * 3;

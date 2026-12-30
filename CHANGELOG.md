@@ -8,7 +8,7 @@
 
 **Four more kinds of odd code, and small copies too.** `offline_check` with `what='odd_logic'` now also lists an output set and reset by the same condition, an output that holds itself round its stop condition so that nothing switches
 it off, a measured value compared with *equal*, and a CASE that goes to a step it has no branch for. `built_alike` compares copies with a single coil too, and the check of tags against hardware names a word that reaches past the end of
-its module. **Fixed:** for an output with a self-holding contact in LAD `why_off` said "on when TRUE" or named only part of the condition; and it said "no block calls it, it never runs" of a block that SCL calls through its instance DB.
+its module. **Fixed:** for an output with a self-holding contact in LAD `why_off` said "on when TRUE" or named only part of the condition; and it said "no block calls it, it never runs" of a block that SCL calls through its instance DB; for a timer that SCL calls only inside an IF, the IF was not named.
 
 **Which copy differs?** `offline_check` with `what='built_alike'` finds the blocks of an export that are built from the same pattern, for example 105 valve blocks, and lists where one differs from the others: "T#5S here; the others T#2S", "does not ask for the guard; the others do". It says *differs*, never *wrong*, with the count on both sides, the rarest first. It is part of `what='all'` and of *Worth a look* in the app.
 
