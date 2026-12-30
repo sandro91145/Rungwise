@@ -1272,6 +1272,22 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Done when:* On the four exports the chosen language is written down here with the counts. All sequences are drawn again: letters at the conditions before and after, pages before and after, and the structure check of item 64 still finds everything. Tests for: German maintained and English from a template, only English, two exports compared, the same comment at many tags, two devices with one short name. Close bug 190.
   - *Not in it:* Translating comments, changing them in the project.
 
+- [ ] **66. A condition as lines, one signal each** `offline` `only reads` (the owner, 2026-12-30 15:24 UTC, about the drawing: "to be easier to understand we should make it like SCL the info inside the transitions / A condition 1 / A condition 2 / ect"). **Right after item 65, before 57.**
+  - *What it gives:* At a transition one sees at a glance how many signals are needed and which, as in SCL code, and not a sentence to take apart.
+  - *Today:* The drawing of item 64 writes a condition as running text that breaks wherever the line is full: `“a” AND NOT “b” AND (one of 4 conditions), + 2 more`.
+  - *What to build:* (1) In the drawing each signal has a line of its own, with its operator in front, in a column of its own so that the signals stand exactly below each other:
+
+        “Part there”
+        AND      “Gripper open”
+        AND NOT  “Robot in area”
+        AND      one of 4 conditions
+        + 2 more
+
+    The first line has only NOT in front, or nothing. (2) An OR the same way with OR in front; a group in brackets that fits is moved in one step with its own lines, one that does not is counted as today. A comparison stays on one line where it fits. (3) A signal too long for its line goes on below its own beginning, never below the operator. (4) At most four signals, then "+ n more"; the rules of item 63 for what may be cut stay. (5) Actions have a line each already: look whether both look alike. (6) The short table in the chat the same way where the format allows it (`<br>` in a cell shows in Claude Desktop? try it, else leave the table as it is); the `.csv` stays one line.
+  - *What can go wrong:* AND and OR at one level without brackets: AND binds first, so the lines must show the groups, not a list that reads otherwise. A sequence that takes many more pages. Three paths side by side, where a line has room for few letters.
+  - *Done when:* All sequences are drawn again, pages before and after counted, and the structure check and the overlap check of item 64 find nothing. A separate script reads each condition back from its lines and compares it with the export: same signals, same NOT, same groups, every cut marked. Four pages looked at: a long condition, an OR, a group in an AND, three paths side by side. Tests for these. The owner's look at the drawing under *Needs the owner* names this build.
+  - *Not in it:* The full table, the GRAPH chart in the app.
+
 - [ ] **57. LAD and FBD: change one operand or one constant** `changes projects` (reviewer, 2026-12-30)
   - *What it gives:* "Use the other sensor in network 7" is a small, sure change and not a network written anew.
   - *Today:* `tia_edit_networks` replaces a whole network from XML that Claude writes. A small slip there changes more than was asked.
