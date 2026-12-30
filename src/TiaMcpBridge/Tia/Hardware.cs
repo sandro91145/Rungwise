@@ -40,8 +40,9 @@ namespace TiaMcpBridge.Tia
         public static Dictionary<string, object> List(TiaSession session, string station, string what, int? from, int? limit)
         {
             what = string.IsNullOrWhiteSpace(what) ? (string.IsNullOrWhiteSpace(station) ? "stations" : "all") : what.Trim().ToLowerInvariant();
+            if (what == "addresses") return PortSignals.CheckAnswer(session, station, from, limit);
             if (what != "stations" && what != "modules" && what != "network" && what != "all")
-                throw new UserError("what must be stations, modules, network or all, not '" + what + "'.");
+                throw new UserError("what must be stations, modules, network, addresses or all, not '" + what + "'.");
             var all = Devices(session.Project).ToList();
             var chosen = Choose(all, station);
             var answer = new Dictionary<string, object>

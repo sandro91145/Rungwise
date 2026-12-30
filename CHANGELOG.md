@@ -1,5 +1,7 @@
 # Unreleased
 
+**Tags and hardware that do not fit together.** `tia_list_hardware` with `what='addresses'` compares the tags, the program and the modules of a whole PLC: tags on addresses no module has, addresses the program uses without a module, two names for exactly the same bits, and modules nobody uses. It is a list to check, not a verdict: fail-safe modules, modules reached by their hardware identifier and what could not be read are counted beside it, never called wrong.
+
 **What does this step wait for?** Ask about a step of a GRAPH sequence, for example *Station_10#S12*: you read the transitions after it, what each needs in words, and where every condition comes from, down to the input of the plant. Its supervision, its interlock and what switches the sequence from outside are named too. `offline_check` with `what='why_off'` does it, on an export, so it says what must be true and never what is. A block's own input is now followed to what its call wires there, for outputs too.
 
 **Press a socket of an input module.** In the *Ports* drawing the Festo module CPX-M-16DE-D (*16DI-D* in TIA Portal) has its real front with the eight sockets X1 to X8. Press one: the card shows for each pin the address, the tag with its comment or *No tag*, and a button to where

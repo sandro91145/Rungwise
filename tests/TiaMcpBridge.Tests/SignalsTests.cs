@@ -116,6 +116,66 @@ namespace TiaMcpBridge.Tests
         }
     }
 
+    /// <summary>Tags, program and hardware that do not fit together (backlog item 46): each of the four kinds, and what must not be called wrong.</summary>
+    public class AddressCheckTests
+    {
+        static SignalRange Module(string name, char area, int start, int bytes, string plc = "PLC_1", bool safe = false) =>
+            new SignalRange { Device = "ET_1", Module = "slot 1, " + name, Item = name, Plc = plc, Area = area, Start = start, Bytes = bytes, FailSafe = safe };
+        static SignalTag Tag(string name, string type, string address) => new SignalTag { Name = name, Type = type, Address = address };
+        static Usage Use(string operand, string block = "Conveyor", string access = "R") => new Usage { Operand = operand, Block = block, BlockType = "FC", Network = 2, Access = access };
+        static AddressCheck Of(SignalRange[] ranges, SignalTag[] tags, params Usage[] uses) =>
+            AddressCheck.Of("PLC_1", ranges.ToList(), tags.ToList(), uses.ToList(), t => t == "Word" ? 2 : t == "\"Telegram\"" ? 24 : t == "Byte" ? 1 : -1);
+        static string[] Said(AddressCheck check, AddressCheck.Kind kind) => check.Of(kind).Select(AddressCheck.Line).ToArray();
+
+        [Fact]
+        public void Tags_outside_every_module_are_listed_with_their_use()
+        {
+            var check = Of(new[] { Module("DI", 'I', 0, 2), Module("DQ", 'Q', 4, 1) }, new[] { Tag("Start", "Bool", "%I1.7"), Tag("Gone", "Bool", "%I2.0"), Tag("Lamp", "Bool", "%Q1.0"), Tag("Mark", "Bool", "%M9.0"), Tag("Out", "Bool", "%Q4.0") }, Use("\"Gone\""), Use("\"Gone\"", "Main"));
+            Assert.Equal(new[] { "%I2.0 Gone (Bool): Conveyor, network 2 and 1 more", "%Q1.0 Lamp (Bool): no use found" }, Said(check, AddressCheck.Kind.TagOutside));
+            Assert.Equal(4, check.Tags);                                                                    // a memory bit has no module
+        }
+
+        [Fact]
+        public void A_word_that_reaches_a_module_and_a_type_of_unknown_size_are_not_simply_wrong()
+        {
+            var check = Of(new[] { Module("DI", 'I', 1, 1) }, new[] { Tag("Both", "Word", "%IW0"), Tag("Odd", "\"Unknown\"", "%I0.0") });
+            Assert.Equal(new[] { "%I0.0 Odd (\"Unknown\"): no use found; the size of \"Unknown\" is not known: it may reach a module" }, Said(check, AddressCheck.Kind.TagOutside));
+            Assert.Equal(1, check.SizeNotKnown);
+        }
+
+        [Fact]
+        public void Addresses_in_the_program_without_a_module_are_listed_once()
+        {
+            var check = Of(new[] { Module("DI", 'I', 0, 2) }, new SignalTag[0], Use("%I0.1"), Use("%I8.1"), Use("%I8.1", "Main"), Use("%QW6", "Main", "W"), Use("%MW6"), Use("%I9.0", access: "Declaration"));
+            Assert.Equal(new[] { "%I8.1: Conveyor, network 2 and 1 more", "%QW6: Main, network 2" }, Said(check, AddressCheck.Kind.UseOutside));
+        }
+
+        [Fact]
+        public void Two_names_for_the_same_bits_are_listed_but_not_a_word_over_single_bits()
+        {
+            var check = Of(new[] { Module("DI", 'I', 0, 4) }, new[] { Tag("Start", "Bool", "%I0.0"), Tag("Go", "Bool", "%I0.0"), Tag("All", "Word", "%IW0"), Tag("Raw", "Word", "%IW2") });
+            Assert.Equal(new[] { "%I0.0: Start (Bool), Go (Bool)" }, Said(check, AddressCheck.Kind.SameBits));
+            Assert.Empty(check.Of(AddressCheck.Kind.TagOutside));
+        }
+
+        [Fact]
+        public void A_module_without_tag_and_use_is_listed_but_no_fail_safe_one_and_none_used_by_its_identifier()
+        {
+            var ranges = new[] { Module("DI", 'I', 0, 2), Module("Spare", 'I', 10, 2), Module("Spare", 'Q', 10, 1), Module("Plain", 'I', 20, 1), Module("F_DI", 'I', 30, 6, safe: true), Module("Drive", 'I', 40, 12), Module("Reader", 'I', 60, 30) };
+            var check = Of(ranges, new[] { Tag("Start", "Bool", "%I0.0"), Tag("Message", "\"Telegram\"", "%I56.0") }, Use("%I20.3"), Use("\"ET_1~Drive\""));
+            Assert.Equal(new[] { "ET_1, slot 1, Spare: %I10…11, %Q10" }, Said(check, AddressCheck.Kind.ModuleUnused));
+            Assert.Equal((1, 1, 6), (check.FailSafeLeftOut, check.ByIdentifier, check.Modules));
+        }
+
+        [Fact]
+        public void A_module_whose_PLC_is_not_named_makes_nothing_wrong()
+        {
+            var check = Of(new[] { Module("Open", 'I', 0, 2, plc: null) }, new[] { Tag("Start", "Bool", "%I0.0") }, Use("%I1.0"));
+            Assert.Empty(check.Findings);
+            Assert.Equal(2, check.OwnerNotKnown);
+        }
+    }
+
     /// <summary>The same through the project: whose tags they are, a shared device, an IO-Link port, and partners without I/O.</summary>
     public class PortSignalsTests : IDisposable
     {
@@ -183,6 +243,15 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(plc == "PLC_1" ? new[] { "Conveyor" } : new string[0], uses.ByRow[found.Rows[0]].Select(u => u.Block));
             Assert.All(uses.ByRow[found.Rows[0]], u => Assert.Equal(plc, u.Plc));
             Assert.Empty(uses.NotRead);
+        }
+
+        [Fact]
+        public void The_whole_PLC_is_checked_through_the_hardware_list()
+        {
+            var answer = Call("tia_list_hardware", new JsonObject { ["what"] = "addresses", ["station"] = "PLC_1" });      // no module has %I10.0
+            Assert.Equal(new[] { "%I10.0 Start_PLC_1 (Bool): Conveyor, line 6" }, answer["tags_outside_every_module"].AsArray().Select(l => l.GetValue<string>()));
+            Assert.StartsWith("1 input and output tags and 0 modules with addresses compared: 1 tags outside every module, 0 ", answer["result"].GetValue<string>());
+            Assert.Contains("not a verdict", answer["note"].GetValue<string>());
         }
 
         [Fact]

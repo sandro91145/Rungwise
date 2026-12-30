@@ -240,7 +240,7 @@ Rules:
                                   "fail-safe) and network (IP, PROFINET name, IO system).",
                     InputSchema = new Schema()
                         .Str("station", "Station or CPU name, or a part of it.")
-                        .Str("what", "network: also IPs used twice.", false, "stations", "modules", "network", "all")
+                        .Str("what", "network: also IPs used twice; addresses: tags, uses and modules that do not match (station = CPU).", false, "stations", "modules", "network", "addresses", "all")
                         .Int("from", "First row (next page).")
                         .Int("limit", null)
                         .Build(),
@@ -502,12 +502,12 @@ Rules:
                 {
                     Name = "tia_find_references",
                     Title = "Cross-references",
-                    Description = "Where is an operand used? Lists every use of a tag, DB member, local (#x) or address (%I0.0, also E 0.0) in all blocks (LAD, FBD, SCL, STL, GRAPH), with block, network or SCL line, access (R, W, RW, Call) and instruction (Coil, TON.PT, block parameter); uses inside safety blocks are marked. A DB name also finds its members, a PLC data type or FB name its declarations and instance DBs. The first search reads everything (a minute or two on big projects).",
+                    Description = "Lists every use of a tag, DB member, local (#x) or address (%I0.0, also E 0.0) in all blocks (LAD, FBD, SCL, STL, GRAPH), with block, network or SCL line, access (R, W, RW, Call) and instruction (Coil, TON.PT, block parameter); uses inside safety blocks are marked. A DB name also finds its members, a PLC data type or FB name its declarations and instance DBs. The first search reads everything (a minute or two on big projects).",
                     InputSchema = new Schema()
                         .Str("operand", "E.g. DI_Start, \"Motor_DB\".Speed or %Q4.0; #Fault: only locals.", true)
-                        .Str("plc", "Only this PLC (default: all PLCs).")
+                        .Str("plc", "Only this PLC.")
                         .Bool("contains", "Also operands that only contain the text.", true)
-                        .Int("limit", "Most usages (default 200).", 200)
+                        .Int("limit", "Most usages.", 200)
                         .Build(),
                     Handler = a => (object)NoPlc(s, a, "usages") ?? XrefIndex.Find(s, a.Str("plc"), a.Str("operand", true), a.Bool("contains", true), a.Int("limit")),
                 },
@@ -525,7 +525,7 @@ Rules:
                         .Bool("include_tags", "false: table names and counts only.", true)
                         .Int("from", "With table: first tag, for the next page.")
                         .Bool("languages", "Comments in every language.", false)
-                        .Bool("whole", "Return every tag, however long the answer.", false)
+                        .Bool("whole", "Every tag, however long the answer.", false)
                         .Build(),
                     Handler = a => (object)NoPlc(s, a, "tables") ?? PlcOps.ListTags(s.ResolvePlc(a.Str("plc")), a.Str("table"), a.Bool("include_tags", true), s, a.Bool("whole", false), a.Int("from"), a.Bool("languages", false)),
                 },
@@ -541,7 +541,7 @@ Rules:
                         .Add("tags", new System.Text.Json.Nodes.JsonObject
                         {
                             ["type"] = "array",
-                            ["description"] = "Tags to create or update.",
+                            ["description"] = "Tags to write.",
                             ["items"] = new System.Text.Json.Nodes.JsonObject
                             {
                                 ["type"] = "object",

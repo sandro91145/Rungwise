@@ -9,6 +9,8 @@ namespace TiaMcpBridge.Viewer
     internal sealed class SignalRange
     {
         public string Module, Plc;
+        /// <summary>The station, and the module's own name; only where several stations are read together.</summary>
+        public string Device, Item;
         public char Area;              // 'I' or 'Q'
         public int Start, Bytes;
         /// <summary>A fail-safe module: beside its signals it exchanges PROFIsafe bytes, which never have a tag.</summary>
@@ -45,7 +47,7 @@ namespace TiaMcpBridge.Viewer
     internal static class Signals
     {
         internal const string FailSafeFree = "fail-safe module: its PROFIsafe bytes are here too, and need no tag";
-        const long MaxStructure = 1440 * 8;      // bits: what one PROFINET frame carries
+        internal const long MaxStructure = 1440 * 8;      // bits: what one PROFINET frame carries
         static readonly Regex Parts = new Regex(@"^%P?(?<area>[IQ])(?<size>[BWD]?)(?<byte>\d{1,7})(\.(?<bit>[0-7]))?$", RegexOptions.Compiled);
 
         internal static string Bytes(char area, long start, long bytes) => "%" + area + start + (bytes > 1 ? "…" + (start + bytes - 1) : "");
