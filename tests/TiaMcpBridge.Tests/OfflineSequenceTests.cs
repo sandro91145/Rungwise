@@ -201,7 +201,8 @@ namespace TiaMcpBridge.Tests
             Ask("Seq", html, full: false);
             var page = File.ReadAllText(html);
             Assert.Contains("Not shown here: ", page);
-            Assert.Contains("<th>Goes on when</th></tr>", page);
+            Assert.Contains("<svg ", page);                                                       // the sequence as it is drawn in the editor (item 64)
+            Assert.DoesNotContain("<table", page);
             Assert.DoesNotContain("Mode: ", page);
         }
 

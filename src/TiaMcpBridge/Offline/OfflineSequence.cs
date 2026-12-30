@@ -26,6 +26,9 @@ namespace TiaMcpBridge.Offline
             /// <summary>What the short table leaves out: counted, so that its last line can say it.</summary>
             public int Supervised, Interlocked, Commented, CutConditions, CutActions;
             public List<SheetRow> Rows = new List<SheetRow>();
+            /// <summary>For the drawing (item 64): the sequence itself, and the words of the short table beside each step and transition.</summary>
+            public Viewer.GraphSequence Sequence;
+            public readonly Viewer.SequenceWords Words = new Viewer.SequenceWords();
             /// <summary>What runs in every cycle, whatever step is active; and what switches the sequence from outside.</summary>
             public List<string> Before = new List<string>(), After = new List<string>(), Outside = new List<string>();
         }
@@ -66,7 +69,7 @@ namespace TiaMcpBridge.Offline
             if (file != null)
             {
                 var csv = file.EndsWith(".csv", StringComparison.OrdinalIgnoreCase);
-                Viewer.IoList.SaveText(file, csv ? Csv(sheets, Viewer.IoList.Separator, full) : Html(sheets, export.Name + "/" + plc, full), overwrite);
+                Viewer.IoList.SaveText(file, csv ? Csv(sheets, Viewer.IoList.Separator, full) : full ? Html(sheets, export.Name + "/" + plc) : Drawing(sheets, export.Name + "/" + plc), overwrite);
                 answer["file"] = file;
             }
             else
@@ -225,7 +228,7 @@ namespace TiaMcpBridge.Offline
         {
             var sheet = new Sheet
             {
-                Block = block, Steps = q.Steps.Count, Transitions = q.Transitions.Count, Commented = q.Steps.Count(s => !string.IsNullOrWhiteSpace(s.Comment)),
+                Sequence = q, Block = block, Steps = q.Steps.Count, Transitions = q.Transitions.Count, Commented = q.Steps.Count(s => !string.IsNullOrWhiteSpace(s.Comment)),
                 Supervised = q.Steps.Count(s => s.Supervisions.Any(v => Guards(v, "SvCoil"))), Interlocked = q.Steps.Count(s => s.Interlocks.Any(v => Guards(v, "IlCoil"))),
             };
             var steps = q.Steps.GroupBy(s => "S" + s.Number).ToDictionary(g => g.Key, g => g.First());
@@ -290,6 +293,7 @@ namespace TiaMcpBridge.Offline
                     text = Shorten(words.Say(needs, operands), out var cut);
                     if (cut) sheet.CutConditions++;
                 }
+                sheet.Words.When[transition] = (text, needs == "FALSE" || needs == "(open)");
                 var with = sources[transition].Where(s => s != step).ToList();
                 if (with.Count > 0) text += "; and " + string.Join(", ", with) + " active too (parallel paths end)";
                 var to = targets[transition];
@@ -304,7 +308,10 @@ namespace TiaMcpBridge.Offline
                 var step = steps[key];
                 var below = n + 1 < order.Count ? order[n + 1] : null;
                 var brief = key + (string.IsNullOrEmpty(step.Name) || step.Name == key ? "" : " " + step.Name) + (step.Init || into[key].Count > 0 ? "" : " (never active: no transition leads to it)");
-                var does = Row(() => ShortDoes(step, words, sheet)).text;
+                var doing = new List<string>();
+                Row(() => { doing = ShortDoes(step, words, sheet); return ""; });
+                var does = doing.Count == 0 ? "waits" : string.Join("; ", doing);
+                sheet.Words.Does[key] = doing;
                 var (text, names) = Row(() => Does(step, words) + "\u0001" + Guard(step, words));
                 var parts = text.Split('\u0001');
                 var name = Named(step) + (string.IsNullOrWhiteSpace(step.Comment) ? "" : ": " + Regex.Replace(step.Comment.Trim(), @"\s+", " "));
@@ -378,7 +385,7 @@ namespace TiaMcpBridge.Offline
         }
 
         /// <summary>The first three actions in few words. One that needs the interlock says so, also when it is among those not shown.</summary>
-        static string ShortDoes(Viewer.GraphStep step, Wording words, Sheet sheet)
+        static List<string> ShortDoes(Viewer.GraphStep step, Wording words, Sheet sheet)
         {
             var said = new List<(string text, bool interlock)>();
             foreach (var a in step.Actions)
@@ -388,11 +395,12 @@ namespace TiaMcpBridge.Offline
                 text = Regex.Replace(text, "^(at event [^:]+: )?(on while active: |while active: |sets, and it stays on: |resets: )", m => m.Groups[1].Value + (m.Groups[2].Value[0] == 's' ? "set " : m.Groups[2].Value[0] == 'r' ? "reset " : ""));
                 said.Add((text.Replace(" (only with the interlock)", " (with interlock)"), a.Interlock));
             }
-            if (said.Count == 0) return "waits";
             var more = said.Skip(Shown).ToList();
             if (more.Count > 0) sheet.CutActions++;
             var locked = more.Count(m => m.interlock);
-            return string.Join("; ", said.Take(Shown).Select(x => x.text)) + (more.Count == 0 ? "" : "; + " + more.Count + " more" + (locked == 0 ? "" : " (" + locked + " with interlock)"));
+            var lines = said.Take(Shown).Select(x => x.text).ToList();
+            if (more.Count > 0) lines.Add("+ " + more.Count + " more" + (locked == 0 ? "" : " (" + locked + " with interlock)"));
+            return lines;
         }
 
         const int Shown = 3;
@@ -611,25 +619,26 @@ namespace TiaMcpBridge.Offline
             return b.ToString();
         }
 
-        static string Html(List<Sheet> sheets, string export, bool full)
+        /// <summary>The sequences drawn as in the GRAPH editor, with the words of the short table.</summary>
+        static string Drawing(List<Sheet> sheets, string export)
+        {
+            var pages = new List<(string svg, float height)>();
+            for (var i = 0; i < sheets.Count; i++)
+            {
+                var s = sheets[i];
+                pages.AddRange(Viewer.SequenceDrawing.Draw(s.Sequence, s.Words, s.Block + (string.IsNullOrWhiteSpace(s.Title) ? "" : ": " + s.Title), s.Steps + " steps, as exported in " + export + ", not live. A text in “ ” is the comment of a tag.",
+                                                           LeftOut(s), (sheets.Count == 1 ? "" : "q" + (i + 1) + "-"), pages.Count + 1));
+            }
+            return Viewer.SequenceDrawing.Html(sheets.Count == 1 ? sheets[0].Block : sheets.Count + " sequences", pages);
+        }
+
+        static string Html(List<Sheet> sheets, string export)
         {
             string E(string text) => System.Net.WebUtility.HtmlEncode(text ?? "");
             var b = new StringBuilder("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>" + E(sheets.Count == 1 ? sheets[0].Block : sheets.Count + " sequences") + "</title><style>" +
                 "body{font:13px/1.4 'Segoe UI',Arial,sans-serif;color:#111;background:#fff;margin:24px}h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:18px 0 4px}p,li{max-width:110ch}table{border-collapse:collapse;width:100%;table-layout:fixed}" +
                 "th,td{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}li{overflow-wrap:anywhere;white-space:pre-wrap}th{background:#eee}td:first-child{font-weight:600}td:last-child{font-size:11px;color:#444}" +
                 "section+section{break-before:page;margin-top:40px}thead{display:table-header-group}tr{break-inside:avoid}@page{size:A4 landscape;margin:10mm}@media print{body{margin:0;font-size:10px}}</style></head><body>\n");
-            if (!full)
-            {
-                b.Replace("size:A4 landscape", "size:A4").Replace("td:last-child{font-size:11px;color:#444}", "td:first-child{font-weight:600}");
-                foreach (var s in sheets)
-                {
-                    b.Append("<section><h1>" + E(s.Block) + (string.IsNullOrWhiteSpace(s.Title) ? "" : ": " + E(s.Title)) + "</h1>\n<p>" + s.Steps + " steps, as exported in " + E(export) + ", not live. A text in “ ” is the comment of a tag.</p>\n<table><colgroup><col style=\"width:20%\"><col style=\"width:32%\"><col style=\"width:48%\"></colgroup><thead><tr>" +
-                             string.Concat(ShortHeads.Select(h => "<th>" + E(h) + "</th>")) + "</tr></thead><tbody>\n");
-                    foreach (var r in s.Rows) b.Append("<tr>" + string.Concat(r.Short.Select(x => "<td>" + E(x) + "</td>")) + "</tr>\n");
-                    b.Append("</tbody></table>\n<p>" + E(LeftOut(s)) + "</p></section>\n");
-                }
-                return b.Append("</body></html>\n").ToString();
-            }
             foreach (var s in sheets)
             {
                 b.Append("<section><h1>" + E(s.Block) + (string.IsNullOrWhiteSpace(s.Title) ? "" : ": " + E(s.Title)) + "</h1>\n<p>" + s.Steps + " steps, " + s.Transitions + " transitions. From the export " + E(export) +

@@ -999,8 +999,8 @@ Rules:
                 InputSchema = new Schema()
                     .Str("name", "Block or folder.", true)
                     .Bool("full", null, false)
-                    .Str("file", "Full path, .html or .csv.")
-                    .Bool("overwrite", "Only if the user agreed.", false)
+                    .Str("file", "Full path, .html (drawn) or .csv.")
+                    .Bool("overwrite", "Only if user agreed.", false)
                     .Str("export", null)
                     .Str("plc", null)
                     .Build(),

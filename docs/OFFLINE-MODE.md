@@ -129,9 +129,17 @@ and titles are compared separately, so a translation alone shows as *texts only*
 - A step nobody can leave, a step no transition leads to and a transition that is never true are always named.
 - The last line says what is not shown (supervision, interlock, permanent instructions, step times, what is shortened), with counts.
 
-Up to 60 lines come in the answer. More needs `file`: `.html` to read and print (A4), or `.csv` for Excel. A file that exists is replaced only with `overwrite=true`.
+Up to 60 lines come in the answer. More needs `file`: `.html` is the sequence as a drawing, to read and print, `.csv` is this table for Excel. A file that exists is replaced only with `overwrite=true`.
 
-`full=true` gives everything:
+The drawing (`.html`, one file, nothing from the internet) looks like the GRAPH editor, with the same words as the table:
+
+- Steps with their first three actions beside them, transitions with their condition. A double line: all paths at the same time.
+- Pages are A4 upright and split only between steps: *continues on page 2*, *from page 1*. A jump names its step and the page; on the screen it is a link.
+- Up to three paths stand side by side. More, or longer ones than a page, are listed one below the other with their condition (*to step 9 ..., page 4*), and each goes on as a part of its own that says where it comes from.
+- What is wrong is marked with a black "!": a step nobody can leave or no transition leads to, a transition that is never true.
+- The last lines say what is not shown.
+
+`full=true` gives everything, in every format as a table:
 
 - One line for each way out of a step, from left to right as drawn: what the step does, what this way waits for, where it goes. A second way out is marked *other way out*, a jump *(jump)*. Parallel paths are named at the step where they begin and at the steps where they end.
 - The conditions are in the words of `why_off`. Where a tag, a DB member or a local has a comment, the comment stands in “ ” and the column *Names* gives the name and the address. Two tags with the same comment keep their name beside it.
