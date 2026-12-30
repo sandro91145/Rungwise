@@ -96,8 +96,10 @@ same blocks in different folders. It compares:
   instances and the compare, and the same line heads the app's export views and the report for a ticket. A block deleted in the
   project but still called leaves the same trace, so the line says both. TIA Portal's own instructions are not counted.
 - **Several languages:** comments and titles count in the export's language only. An object where only another language's text
-  differs is the same, and is named under `same_but_another_language`. An export without its `.vci` folder does not say
-  its language: there every language counts, and the first text is shown.
+  differs is the same, and is named under `same_but_another_language`. The language
+  shown is the one with clearly more different texts in the tag tables (a language left over from a template repeats the same few);
+  when none stands out, the one the `.vci` folder names, and without that the first text of each object. `offline_open` says which
+  one and why, and takes another with `language`. Two exports that would show different languages are compared in one.
 - **Comments apart:** `code_only=true` leaves out changes to comments and blank lines of SCL (`.scl`) and STL code;
   such objects count as texts_only, and a line says when comments differ too. Logic changes first.
 - **DB start values:** in `start_value_changes`, grouped by DB, each member whose start value differs

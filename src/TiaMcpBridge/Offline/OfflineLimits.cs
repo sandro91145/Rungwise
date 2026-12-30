@@ -216,7 +216,7 @@ namespace TiaMcpBridge.Offline
                         OfflineOddLogic.Block(odd, item.Name, switches);
                         continue;
                     }
-                    var doc = Viewer.SimaticMl.Parse(text);
+                    var doc = Viewer.SimaticMl.Parse(text, item.TextLanguage);
                     OfflineTagNotes.MemberComments(doc, own);
                     foreach (var net in doc.Networks)
                     {

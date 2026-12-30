@@ -1,5 +1,9 @@
 # Unreleased
 
+**Offline: comments in the language somebody maintains.** An export was shown in one language chosen for all of it, even when only a template had filled that one in, so a robot signal could carry a wrong meaning. Now the language with clearly more different texts in the tag tables is shown, and `offline_open` says which one and why ("comments in German: 714 different texts in the tag tables, English 453"). `language` there chooses another. Two exports are compared in one language.
+
+**Shorter words in a sequence:** a signal of a robot or device now reads "Robot_1: in position, take part 1" and no longer begins with the comment of its whole interface. A comment that many signals share says nothing about any of them, so their name stands there instead. The full table keeps everything.
+
 **One operand in LAD and FBD:** "Use the other sensor in network 7", "make the time 3 seconds" or "make that contact normally closed" now changes exactly that place and leaves every other character of the block as it is. The bridge refuses an operand that does not exist or has another data type, lists the places when there are several, and says when an output is also written elsewhere.
 
 **Fixed: the chart of a GRAPH block in the app** let all paths of a branch meet at one place. Where some meet earlier than others, the meeting point was wrong and the rest of the sequence stood beside it as a separate piece. Now every line leads where the block leads.

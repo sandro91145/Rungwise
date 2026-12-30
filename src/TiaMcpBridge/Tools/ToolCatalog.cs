@@ -852,9 +852,9 @@ Rules:
                 Title = "Open an export folder (offline)",
                 Description = "Opens a folder TIA Portal exported, so the offline_ tools can answer about that PLC program without TIA Portal; call it " +
                               "first (the tia_ tools when TIA Portal has the project open). A VCI export or SimaticML files (.xml, .scl, .liblink; one " +
-                              "folder per PLC). Only read; read again when it changed. Answers its PLCs, language, version and unreadable files.",
-                InputSchema = new Schema().Str("folder", "The export folder, or one PLC's folder in it.", true).Build(),
-                Handler = a => Offline.OfflineExports.Open(a.Str("folder", true)),
+                              "folder per PLC). Only read; read again when it changed. Answers its PLCs, language and unreadable files.",
+                InputSchema = new Schema().Str("folder", "Of the export or one PLC in it.", true).Str("language", "Of comments.").Build(),
+                Handler = a => Offline.OfflineExports.Open(a.Str("folder", true), a.Str("language")),
             });
             all.Add(new Tool
             {
@@ -863,7 +863,7 @@ Rules:
                 Description = "What is in an opened export: its blocks, data types, tag tables and library links; use it to find a name for offline_read_networks. Per item folder, type, " +
                               "number, language, networks (GRAPH: steps; SCL: lines), an instance DB's block, and the file. Library links hold no code.",
                 InputSchema = new Schema()
-                    .Str("export", "Export name or path, when several.")
+                    .Str("export", "When several.")
                     .Str("plc", "PLC folder, when several.")
                     .Str("folder", "Only this folder and below, e.g. 'Line A/Conveyors'.")
                     .Str("name_contains", null)

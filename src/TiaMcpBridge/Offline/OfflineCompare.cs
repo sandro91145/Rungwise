@@ -49,11 +49,13 @@ namespace TiaMcpBridge.Offline
         public static Dictionary<string, object> Compare(string left, string right, string leftPlc, string rightPlc, string name, string match, int? from = null, int? to = null, bool codeOnly = false, List<Row> objects = null, bool brief = false, string rename = null)
         {
             var map = OfflineExport.NameMap.Parse(rename);
-            if (map == null) return CompareMapped(left, right, leftPlc, rightPlc, name, match, from, to, codeOnly, objects, brief, null);
             var before = OfflineExport.Renamed.Value;
+            var language = OfflineLanguage.Both.Value;
             try { return CompareMapped(left, right, leftPlc, rightPlc, name, match, from, to, codeOnly, objects, brief, map); }
-            finally { OfflineExport.Renamed.Value = before; }
+            finally { OfflineExport.Renamed.Value = before; OfflineLanguage.Both.Value = language; }
         }
+
+        static bool Same(string x, string y) => string.Equals(x, y, StringComparison.OrdinalIgnoreCase);
 
         static Dictionary<string, object> CompareMapped(string left, string right, string leftPlc, string rightPlc, string name, string match, int? from, int? to, bool codeOnly, List<Row> objects, bool brief, OfflineExport.NameMap map)
         {
@@ -86,6 +88,13 @@ namespace TiaMcpBridge.Offline
             var left1 = Objects(a, pa, map != null);
             var right1 = Objects(b, pb, false);
             var incomplete = OfflineIncomplete.OfCompare(a, pa, left1, b, pb, right1);      // before the renamed reading: it may build the index of uses, which is kept
+            // two exports may each show another language (item 65): one for both, the left one's where the right has it too
+            if (a.Language != b.Language)
+            {
+                bool Has(OfflineExport e, string l) => l != null && e.Items.Any(i => i.Texts.Contains(l, StringComparer.OrdinalIgnoreCase));
+                OfflineLanguage.Both.Value = Has(b, a.Language) ? a.Language : Has(a, b.Language) ? b.Language : null;
+            }
+            var shownLanguage = OfflineLanguage.Both.Value ?? a.Language;
             if (map != null)
             {
                 foreach (var i in left1.Values) map.Paths.Add(i.FullPath);
@@ -100,7 +109,8 @@ namespace TiaMcpBridge.Offline
             answer = OfflineIncomplete.Put(answer, incomplete);
             if (string.IsNullOrWhiteSpace(name)) answer["safety_program"] = null;      // what is checked first after a change: filled in below
             answer["read_only"] = "Compared from the exported files, without TIA Portal; nothing is changed.";
-            if (a.Language != b.Language) answer["languages"] = (a.Language ?? "?") + " / " + (b.Language ?? "?") + ": comments and titles may differ by translation only (counted as texts_only).";
+            if (a.Language != b.Language) answer["languages"] = OfflineLanguage.Both.Value != null ? OfflineLanguage.Both.Value + " for both; opened alone, " + (Same(OfflineLanguage.Both.Value, a.Language) ? b.Name + " shows " + (b.Language ?? "the first text") : a.Name + " shows " + (a.Language ?? "the first text")) + "."
+                : (a.Language ?? "?") + " / " + (b.Language ?? "?") + ": comments and titles may differ by translation only (counted as texts_only).";
             if (codeOnly) answer["code_only"] = "Changes to comments and blank lines of SCL and STL code are left out; such objects count as texts_only.";
             if (!a.Versions.SequenceEqual(b.Versions))
             {
@@ -165,7 +175,7 @@ namespace TiaMcpBridge.Offline
             var onlyRight = right1.Keys.Except(left1.Keys).Select(k => right1[k].Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
             answer["same"] = same;
             if (otherLanguage.Count > 0)
-                answer["same_but_another_language"] = otherLanguage.Count + " of them differ only in comments or titles in another language than " + a.Language + ": " +
+                answer["same_but_another_language"] = otherLanguage.Count + " of them differ only in comments or titles in another language than " + shownLanguage + ": " +
                     string.Join(", ", otherLanguage.Take(20)) + (otherLanguage.Count > 20 ? ", …" : "");
             if (headerOnly.Count > 0)
                 answer["same_but_author_missing"] = headerOnly.Count + " of them have an author, family and version only in the older TIA Portal's export. A newer TIA Portal leaves them out for some blocks, so this is not counted as a change: " +

@@ -43,7 +43,8 @@ namespace TiaMcpBridge.Offline
         public int? Constants { get; set; }
 
         /// <summary>The export's editing language (en-US), whose comments and titles are shown; null when the export does not say.</summary>
-        public string TextLanguage { get; set; }
+        public string TextLanguage { get => OfflineLanguage.Both.Value ?? own; set => own = value; }
+        string own;
         /// <summary>The languages this object has comments or titles in.</summary>
         public List<string> Texts { get; set; } = new List<string>();
         public List<string> OtherTexts => TextLanguage == null ? new List<string>() : Texts.Where(t => !string.Equals(t, TextLanguage, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -127,7 +128,12 @@ namespace TiaMcpBridge.Offline
 
         static readonly string[] Areas = { "Program blocks", "PLC data types", "PLC tags" };
 
-        public static OfflineExport Read(string folder)
+        /// <summary>The language the user asked for in offline_open, kept when the folder is read again; else null.</summary>
+        internal string AskedLanguage { get; private set; }
+        /// <summary>Why this language is shown, with the counts; null when there was nothing to choose.</summary>
+        internal string LanguageWhy { get; private set; }
+
+        public static OfflineExport Read(string folder, string language = null)
         {
             if (string.IsNullOrWhiteSpace(folder)) throw new UserError("'folder' is missing: the folder TIA Portal exported the PLC into.");
             string root;
@@ -141,7 +147,7 @@ namespace TiaMcpBridge.Offline
             var watch = Stopwatch.StartNew();
             // taken before the files are read: a file written while they are read makes the next look read the folder again
             var export = new OfflineExport { Folder = root, Name = Path.GetFileName(root), Fingerprint = FingerprintOf(root) };
-            export.Language = ReadLanguage(root);
+            export.AskedLanguage = string.IsNullOrWhiteSpace(language) ? null : language.Trim();
 
             // the folder is one PLC when it holds the areas or files itself; otherwise every folder in it is a PLC
             var plcFolders = IsPlcFolder(root)
@@ -165,6 +171,10 @@ namespace TiaMcpBridge.Offline
                 throw new UserError("No exported PLC in " + root + ": expected a folder per PLC with 'Program blocks', 'PLC data types' or 'PLC tags' " +
                                     "(TIA Portal's export for source control) and .xml, .scl or .liblink files in it. Export the PLC with TIA Portal's Version Control " +
                                     "Interface (docs/OFFLINE-MODE.md, 'Making the export') and give that folder.");
+
+            var choice = OfflineLanguage.Choose(files.Select(x => x.path).ToList(), ReadLanguage(root), export.AskedLanguage);
+            export.Language = choice.Language;
+            export.LanguageWhy = choice.Why;
 
             var versions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var (plc, path) in files)
@@ -421,11 +431,31 @@ namespace TiaMcpBridge.Offline
         {
             try
             {
-                for (var dir = Path.GetDirectoryName(Path.GetFullPath(file)); !string.IsNullOrEmpty(dir); dir = Path.GetDirectoryName(dir))
-                    if (Directory.Exists(Io(Path.Combine(dir, ".vci")))) return ReadLanguage(dir);
+                var path = Path.GetFullPath(file);
+                if (OfflineExports.OpenedWith(path) is OfflineExport opened) return opened.Language;      // as the user chose it there
+                string plc = null;
+                for (var dir = Path.GetDirectoryName(path); !string.IsNullOrEmpty(dir); dir = Path.GetDirectoryName(dir))
+                {
+                    if (Directory.Exists(Io(Path.Combine(dir, ".vci")))) return LanguageOf(dir);
+                    if (plc == null && Areas.Contains(Path.GetFileName(dir), StringComparer.OrdinalIgnoreCase)) plc = Path.GetDirectoryName(dir);
+                }
+                if (plc != null) return LanguageOf(plc);
             }
             catch (Exception e) when (!(e is OutOfMemoryException)) { /* the first language then */ }
             return null;
+        }
+
+        static readonly Dictionary<string, (string fingerprint, string language)> Chosen = new Dictionary<string, (string, string)>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The language of a folder nobody opened as an export, counted once as long as its files stay the same.</summary>
+        static string LanguageOf(string root)
+        {
+            var now = FingerprintOf(root);
+            lock (Chosen) if (now != null && Chosen.TryGetValue(root, out var known) && known.fingerprint == now) return known.language;
+            var files = Directory.EnumerateFiles(Io(root), "*.xml", SearchOption.AllDirectories).Select(Plain).Take(MaxFiles).ToList();
+            var language = OfflineLanguage.Choose(files, ReadLanguage(root), null).Language;
+            lock (Chosen) Chosen[root] = (now, language);
+            return language;
         }
 
         /// <summary>The export's language from .vci/workspace.vci.config (e.g. en-US); null when it is not there.</summary>
@@ -595,6 +625,12 @@ namespace TiaMcpBridge.Offline
 
         internal static void CloseAll() { lock (sync) open.Clear(); }
 
+        /// <summary>The opened export a file lies in, or null.</summary>
+        internal static OfflineExport OpenedWith(string path)
+        {
+            lock (sync) return open.FirstOrDefault(e => path.StartsWith(e.Folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+        }
+
         /// <summary>Work that opens exports of its own (the history's copies): the user's list is as before afterwards.</summary>
         internal static T KeepingOpen<T>(Func<T> work)
         {
@@ -625,9 +661,9 @@ namespace TiaMcpBridge.Offline
         public const string SafetyBlock = "a fail-safe block of the safety program. The bridge only reads it and never changes it; " +
                                           "a person changes it in TIA Portal with the safety password.";
 
-        public static Dictionary<string, object> Open(string folder)
+        public static Dictionary<string, object> Open(string folder, string language = null)
         {
-            var export = OfflineExport.Read(folder);
+            var export = OfflineExport.Read(folder, language);
             lock (sync)
             {
                 open.RemoveAll(e => string.Equals(e.Folder, export.Folder, StringComparison.OrdinalIgnoreCase));
@@ -677,7 +713,7 @@ namespace TiaMcpBridge.Offline
             if (all.Count == 1) return all[0];
             return string.Join(", ", all) + (export.Language == null
                 ? ": the export does not say which one is the project's editing language, so the first one with a text is shown"
-                : ": " + export.Language + " is shown, the export's language; where it has no text, another one");
+                : ": " + export.Language + " is shown, " + (export.LanguageWhy == null ? "the export's language" : export.LanguageWhy) + "; where it has no text, another one. Another language: offline_open with language");
         }
 
         static Dictionary<string, object> Describe(OfflineExport export, string plc)
@@ -779,7 +815,7 @@ namespace TiaMcpBridge.Offline
             var now = OfflineExport.FingerprintOf(known.Folder);
             if (now == null || now == known.Fingerprint) return known;
             OfflineExport again;
-            try { again = OfflineExport.Read(known.Folder); }
+            try { again = OfflineExport.Read(known.Folder, known.AskedLanguage); }
             catch (Exception e) when (!(e is OutOfMemoryException) && !(e is UserError)) { Log.Warn("The export folder " + known.Folder + " changed and could not be read again: " + e.Message); return known; }
             Log.Info("The export folder " + known.Folder + " changed since it was read: read again (" + again.Items.Count + " objects, " + again.Seconds + " s)");
             (readAgain ?? (readAgain = new List<string>())).Add(again.Name);
@@ -1303,7 +1339,7 @@ namespace TiaMcpBridge.Offline
             if (type == "InstanceDB")
                 return string.IsNullOrEmpty(item.InstanceOf) ? new List<Viewer.Usage>()
                     : new List<Viewer.Usage> { new Viewer.Usage { Operand = "\"" + item.InstanceOf + "\"", Access = "InstanceDB", Block = item.Name, BlockType = "InstanceDB", Context = item.InstanceOf } };
-            var parsed = Viewer.SimaticMl.Parse(OfflineExport.ReadText(item.FullPath));
+            var parsed = Viewer.SimaticMl.Parse(OfflineExport.ReadText(item.FullPath), item.TextLanguage);
             if (!item.IsBlock || type.EndsWith("DB", StringComparison.Ordinal))
                 return Viewer.CrossReference.FromInterface(parsed.Interface, item.Name, type);
             var usages = Viewer.CrossReference.FromBlock(parsed);

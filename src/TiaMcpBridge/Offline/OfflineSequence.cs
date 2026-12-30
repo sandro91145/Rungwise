@@ -97,7 +97,15 @@ namespace TiaMcpBridge.Offline
             readonly Func<string, string> address;
             /// <summary>What the row being written used: comment and name.</summary>
             public List<string> Used = new List<string>();
-            public Wording(Func<string, string> commentOf, Func<string, string> address) { this.commentOf = commentOf; this.address = address; }
+            /// <summary>The same in few words, for the short table and the drawing.</summary>
+            public readonly Wording Brief;
+
+            public Wording(Func<string, bool, string> commentOf, Func<string, string> address, bool brief = false)
+            {
+                this.commentOf = o => commentOf(o, brief);
+                this.address = address;
+                Brief = brief ? this : new Wording(commentOf, address, true);
+            }
 
             public string Say(string text, IEnumerable<string> operands)
             {
@@ -137,7 +145,7 @@ namespace TiaMcpBridge.Offline
         }
 
         /// <summary>The comment of a member: through structures and PLC data types. Null when nobody wrote one.</summary>
-        static string MemberComment(Func<string, Viewer.BlockDocument> doc, string block, List<string> path)
+        static string MemberComment(Func<string, Viewer.BlockDocument> doc, string block, List<string> path, string language)
         {
             var list = doc(block)?.Interface.Where(m => !m.IsSection).ToList();
             int from = 0, depth = 1, to = list?.Count ?? 0;
@@ -147,7 +155,14 @@ namespace TiaMcpBridge.Offline
                 var at = -1;
                 for (var n = from; n < to && list[n].Depth >= depth; n++) if (list[n].Depth == depth && string.Equals(list[n].Name, path[i], StringComparison.OrdinalIgnoreCase)) { at = n; break; }
                 if (at < 0) return null;
-                if (i == path.Count - 1) return string.IsNullOrWhiteSpace(list[at].Comment) ? null : Regex.Replace(list[at].Comment.Trim(), @"\s+", " ");
+                if (i == path.Count - 1) 
+                {
+                    var comment = list[at].Comment;
+                    if (string.IsNullOrWhiteSpace(comment)) return null;
+                    // the same words at many members of one structure say nothing about any of them: then the name stays
+                    if (list.Where(m => string.Equals(m.Comment, comment, StringComparison.OrdinalIgnoreCase)).Select(m => m.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() >= OfflineTagNotes.SaysNothing) return null;
+                    return OfflineLanguage.Marked(Regex.Replace(comment.Trim(), @"\s+", " "), list[at].CommentLanguage, language);
+                }
                 var end = at + 1;
                 while (end < to && list[end].Depth > depth) end++;
                 if (end > at + 1) { from = at + 1; to = end; depth++; continue; }
@@ -171,16 +186,20 @@ namespace TiaMcpBridge.Offline
                 return docs[name] = d;
             }
             var comments = OfflineTagNotes.CommentsOf(c.Export, c.Plc);
-            string CommentOf(string operand)
+            var empty = OfflineTagNotes.EmptyWords(c.Export, c.Plc);
+            var names = OfflineTagNotes.ShortNames(c.Export, c.Plc);
+            var language = item.TextLanguage;
+            string CommentOf(string operand, bool brief)
             {
                 var parts = Parts(operand);
                 if (parts.Count == 0) return null;
-                if (operand[0] == '#') return GraphValue(own, operand) is string value ? "\u0001" + value : MemberComment(DocOf, item.Name, parts);
+                if (operand[0] == '#') return GraphValue(own, operand) is string value ? "\u0001" + value : MemberComment(DocOf, item.Name, parts, language);
                 if (operand[0] != '"') return null;
-                if (!comments.TryGetValue(parts[0], out var tag)) return parts.Count == 1 ? null : MemberComment(DocOf, parts[0], parts.Skip(1).ToList());
-                if (parts.Count == 1 || tag.comment == null) return parts.Count == 1 ? tag.comment : null;
+                if (!comments.TryGetValue(parts[0], out var tag)) return parts.Count == 1 ? null : MemberComment(DocOf, parts[0], parts.Skip(1).ToList(), language);
+                if (parts.Count == 1) return tag.comment == null || empty.Contains(tag.comment) ? null : tag.comment;
                 var type = Regex.Match(tag.type ?? "", @"""([^""]+)""");
-                return type.Success && MemberComment(DocOf, type.Groups[1].Value, parts.Skip(1).ToList()) is string member ? tag.comment + ", " + member : null;
+                return type.Success && MemberComment(DocOf, type.Groups[1].Value, parts.Skip(1).ToList(), language) is string member
+                    ? brief || tag.comment == null ? (names.TryGetValue(parts[0], out var device) ? device : parts[0]) + ": " + member : tag.comment + ", " + member : null;
             }
             return new Wording(CommentOf, o => o[0] == '"' && Parts(o).Count == 1 && c.Addresses.TryGetValue(Parts(o)[0], out var a) ? a : null);
         }
@@ -258,7 +277,7 @@ namespace TiaMcpBridge.Offline
             var sources = transitions.Keys.ToDictionary(k => k, k => Beside(k, false).Where(s => steps.ContainsKey(s.key)).Select(s => s.key).ToList());
             var targets = transitions.Keys.ToDictionary(k => k, k => Beside(k, true));
 
-            (string text, string names) Row(Func<string> say) { words.Used = new List<string>(); var text = say(); return (text, string.Join("; ", words.Used)); }
+            (string text, string names) Row(Func<string> say) { words.Used = new List<string>(); words.Brief.Used = new List<string>(); var text = say(); return (text, string.Join("; ", words.Used)); }
             string Said(string transition, string step)
             {
                 var (needs, operands) = Needs(transitions[transition].Condition, "TrCoil");
@@ -290,7 +309,7 @@ namespace TiaMcpBridge.Offline
                 var text = needs == null ? "no condition is programmed" : needs == "TRUE" ? "at once" : needs == "FALSE" ? "never true: a fixed FALSE" : needs == "(open)" ? "never true: its input is open" : null;
                 if (text == null)
                 {
-                    text = Shorten(words.Say(needs, operands), out var cut);
+                    text = Shorten(words.Brief.Say(needs, operands), out var cut);
                     if (cut) sheet.CutConditions++;
                 }
                 sheet.Words.When[transition] = (text, needs == "FALSE" || needs == "(open)");
@@ -309,7 +328,7 @@ namespace TiaMcpBridge.Offline
                 var below = n + 1 < order.Count ? order[n + 1] : null;
                 var brief = key + (string.IsNullOrEmpty(step.Name) || step.Name == key ? "" : " " + step.Name) + (step.Init || into[key].Count > 0 ? "" : " (never active: no transition leads to it)");
                 var doing = new List<string>();
-                Row(() => { doing = ShortDoes(step, words, sheet); return ""; });
+                Row(() => { doing = ShortDoes(step, words.Brief, sheet); return ""; });
                 var does = doing.Count == 0 ? "waits" : string.Join("; ", doing);
                 sheet.Words.Does[key] = doing;
                 var (text, names) = Row(() => Does(step, words) + "\u0001" + Guard(step, words));

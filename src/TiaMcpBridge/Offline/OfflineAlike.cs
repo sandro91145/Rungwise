@@ -443,7 +443,7 @@ namespace TiaMcpBridge.Offline
             {
                 try
                 {
-                    var doc = item.Lines.HasValue ? null : SimaticMl.Parse(OfflineExport.ReadText(item.FullPath));
+                    var doc = item.Lines.HasValue ? null : SimaticMl.Parse(OfflineExport.ReadText(item.FullPath), item.TextLanguage);
                     if (item.TypeGuid != null) { result.OfLibrary++; continue; }        // each does something else, and it changes only through its type
                     if (doc == null || doc.Graph != null || doc.Networks.All(n => n.Graph == null)) { result.OtherLanguage++; continue; }
                     members.Add(Read(item.Name, doc, item.IsSafety));

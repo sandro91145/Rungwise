@@ -460,7 +460,7 @@ namespace TiaMcpBridge.Offline
 
         static Viewer.BlockDocument Doc(Context c, OfflineItem item)
         {
-            if (!c.Docs.TryGetValue(item.Name, out var doc)) c.Docs[item.Name] = doc = Viewer.SimaticMl.Parse(OfflineExport.ReadText(item.FullPath));
+            if (!c.Docs.TryGetValue(item.Name, out var doc)) c.Docs[item.Name] = doc = Viewer.SimaticMl.Parse(OfflineExport.ReadText(item.FullPath), item.TextLanguage);
             return doc;
         }
 

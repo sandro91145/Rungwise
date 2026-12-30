@@ -141,7 +141,7 @@ namespace TiaMcpBridge.Offline
             {
                 if (docs.TryGetValue(item.Name, out var known)) return known;
                 Viewer.BlockDocument doc = null;
-                try { doc = Viewer.SimaticMl.Parse(OfflineExport.ReadText(item.FullPath)); }
+                try { doc = Viewer.SimaticMl.Parse(OfflineExport.ReadText(item.FullPath), item.TextLanguage); }
                 catch (Exception e) when (!(e is OutOfMemoryException)) { }
                 return docs[item.Name] = doc;
             }

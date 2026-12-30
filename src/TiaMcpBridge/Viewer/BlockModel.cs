@@ -106,6 +106,8 @@ namespace TiaMcpBridge.Viewer
         public string Datatype { get; set; }
         public string StartValue { get; set; }
         public string Comment { get; set; }
+        /// <summary>The language the comment shown is in, when it is kept by language.</summary>
+        public string CommentLanguage { get; set; }
         public int Depth { get; set; }
         public bool IsSection { get; set; }
     }
@@ -370,13 +372,15 @@ namespace TiaMcpBridge.Viewer
 
         static void AddMember(List<InterfaceMember> list, string section, XElement member, int depth)
         {
+            var comment = Kid(member, "Comment")?.Elements().FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.Value));
             list.Add(new InterfaceMember
             {
                 Section = section,
                 Name = member.Attribute("Name")?.Value,
                 Datatype = member.Attribute("Datatype")?.Value,
                 StartValue = KidText(member, "StartValue"),
-                Comment = Kid(member, "Comment")?.Elements().Select(x => x.Value).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)),
+                Comment = comment?.Value,
+                CommentLanguage = comment == null ? null : CultureOf(comment),
                 Depth = depth,
             });
             foreach (var child in Kids(member, "Member")) AddMember(list, section, child, depth + 1);

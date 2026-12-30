@@ -222,6 +222,27 @@ namespace TiaMcpBridge.Tests
         }
 
         [Fact]
+        public void A_signal_of_a_device_has_the_short_name_of_the_device_and_the_comment_of_the_signal()
+        {
+            // the owner, 2026-12-30: "some texts on the transitions have too much text like 'periphery stuff'"
+            string Tag(string name, string type, string comment) => "<SW.Tags.PlcTag ID=\"1\" CompositionName=\"Tags\"><AttributeList><DataTypeName>" + type + "</DataTypeName><LogicalAddress>%I100.0</LogicalAddress><Name>" + name +
+                "</Name></AttributeList><ObjectList><MultilingualText ID=\"2\" CompositionName=\"Comment\"><ObjectList><MultilingualTextItem ID=\"3\" CompositionName=\"Items\"><AttributeList><Culture>en-US</Culture><Text>" + comment +
+                "</Text></AttributeList></MultilingualTextItem></ObjectList></MultilingualText></ObjectList></SW.Tags.PlcTag>";
+            string Member(string name, string comment) => "<Member Name=\"" + name + "\" Datatype=\"Bool\"><Comment><MultiLanguageText Lang=\"en-US\">" + comment + "</MultiLanguageText></Comment></Member>";
+            Save("PLC tags", "Robots", "<SW.Tags.PlcTagTable ID=\"0\"><AttributeList><Name>Robots</Name></AttributeList><ObjectList>" + Tag("Robot_1_PI_APPL", "&quot;UDT_Robot&quot;", "Periphery interface inputs of the application") +
+                Tag("Robot_2_PI_APPL", "&quot;UDT_Robot&quot;", "Periphery interface inputs of the application") + "</ObjectList></SW.Tags.PlcTagTable>");
+            Save("PLC data types", "UDT_Robot", "<SW.Types.PlcStruct ID=\"0\"><AttributeList><Interface><Sections xmlns=\"http://www.siemens.com/automation/Openness/SW/Interface/v5\"><Section Name=\"None\">" +
+                Member("Q0121", "in position, take part 1") + string.Concat(Enumerable.Range(1, 5).Select(i => Member("X" + i, "!* Action variable"))) + "</Section></Sections></Interface><Name>UDT_Robot</Name></AttributeList></SW.Types.PlcStruct>");
+            Graph("Program blocks", "Seq", Step(1, "Home") + Step(2, "Take"), Transition(1, "Go", new[] { "Robot_1_PI_APPL", "Q0121" }, new[] { "Robot_2_PI_APPL", "Q0121" }, new[] { "Robot_1_PI_APPL", "X3" }) + Transition(2, "End"), "", "S1>T1 T1>S2 S2>T2 T2>END");
+            var brief = Lines("Seq", full: false).Single(l => l.Contains("in position"));
+            Assert.Contains("“Robot_1: in position, take part 1” AND “Robot_2: in position, take part 1”", brief);
+            Assert.DoesNotContain("Periphery", brief);
+            Assert.DoesNotContain("Action variable", brief);                                                 // five members share it: the name says more
+            Assert.Contains("\"Robot_1_PI_APPL\".X3", brief);
+            Assert.Contains("“Periphery interface inputs of the application, in position, take part 1”", string.Join("\n", Lines("Seq")));      // the full table keeps the whole
+        }
+
+        [Fact]
         public void An_unknown_name_is_answered_with_the_sequences_there_are()
         {
             Station();

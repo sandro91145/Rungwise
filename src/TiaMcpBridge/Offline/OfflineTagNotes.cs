@@ -15,7 +15,7 @@ namespace TiaMcpBridge.Offline
     {
         const int MaxTags = 40, MaxComment = 80;
 
-        sealed class Tag { public string Name, Address, Comment, Type; }
+        sealed class Tag { public string Name, Address, Comment, Type, Table; }
 
         /// <summary>The PLC's tags with their addresses, for a search by address.</summary>
         internal static IEnumerable<KeyValuePair<string, Viewer.TagAt>> AddressesOf(OfflineExport export, string plc) =>
@@ -24,6 +24,41 @@ namespace TiaMcpBridge.Offline
         /// <summary>Comment and data type of every tag of the PLC, by name.</summary>
         internal static Dictionary<string, (string comment, string type)> CommentsOf(OfflineExport export, string plc) =>
             TagsOf(export, plc).ToDictionary(t => t.Key, t => (string.IsNullOrWhiteSpace(t.Value.Comment) ? null : t.Value.Comment, t.Value.Type), StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>As many different names in one table or data type with the same comment, and the comment says nothing about any of them ("!* Additional sensor 1").</summary>
+        internal const int SaysNothing = 5;
+
+        /// <summary>The comments of this PLC's tags that say nothing, because many tags of one table share them.</summary>
+        internal static HashSet<string> EmptyWords(OfflineExport export, string plc) =>
+            new HashSet<string>(TagsOf(export, plc).Values.Where(t => t.Comment != null).GroupBy(t => t.Table + "\u0001" + t.Comment, StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.Count() >= SaysNothing).Select(g => g.First().Comment), StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// The short name of the device behind each tag with a data type: "Robot_1_PI_APPL" → "Robot_1", when other such tags end in
+        /// the same words. Two tags of one data type that would get the same short name both keep their whole one.
+        /// </summary>
+        internal static Dictionary<string, string> ShortNames(OfflineExport export, string plc) =>
+            Shortened(TagsOf(export, plc).Values.Where(t => (t.Type ?? "").IndexOf('"') >= 0).Select(t => (t.Name, t.Type)).ToList());
+
+        internal static Dictionary<string, string> Shortened(IList<(string name, string type)> tags)
+        {
+            // the last words of a name, one more each time: "_APPL", "_PI_APPL"
+            IEnumerable<string> Endings(string name)
+            {
+                for (var at = name.LastIndexOf('_'); at > 0; at = name.LastIndexOf('_', at - 1))
+                {
+                    var word = name.Substring(at + 1).Split('_')[0];
+                    if (word.Length == 0 || word.Any(char.IsDigit)) yield break;            // a number tells the devices apart
+                    yield return name.Substring(at);
+                }
+            }
+            var shared = new HashSet<string>(tags.SelectMany(t => Endings(t.name)).GroupBy(e => e, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key), StringComparer.OrdinalIgnoreCase);
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var t in tags) result[t.name] = Endings(t.name).TakeWhile(shared.Contains).LastOrDefault() is string end ? t.name.Substring(0, t.name.Length - end.Length) : t.name;
+            foreach (var same in tags.GroupBy(t => t.type + "\u0001" + result[t.name], StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).ToList())
+                foreach (var t in same) result[t.name] = t.name;
+            return result;
+        }
 
         static readonly ConditionalWeakTable<OfflineExport, Dictionary<string, Dictionary<string, Tag>>> Cache =
             new ConditionalWeakTable<OfflineExport, Dictionary<string, Dictionary<string, Tag>>>();
@@ -52,13 +87,13 @@ namespace TiaMcpBridge.Offline
                                     Text = i.Descendants().FirstOrDefault(x => x.Name.LocalName == "Text")?.Value,
                                 })
                                 .Where(i => !string.IsNullOrWhiteSpace(i.Text)).ToList();
-                            var comment = (items.FirstOrDefault(i => string.Equals(i.Culture, export.Language, StringComparison.OrdinalIgnoreCase)) ?? items.FirstOrDefault())?.Text;
+                            var shown = items.FirstOrDefault(i => string.Equals(i.Culture, export.Language, StringComparison.OrdinalIgnoreCase)) ?? items.FirstOrDefault();
                             result[name] = new Tag
                             {
-                                Name = name,
+                                Name = name, Table = table.Name,
                                 Address = list.Elements().FirstOrDefault(x => x.Name.LocalName == "LogicalAddress")?.Value?.Replace(" ", ""),
                                 Type = list.Elements().FirstOrDefault(x => x.Name.LocalName == "DataTypeName")?.Value,
-                                Comment = comment == null ? null : Regex.Replace(comment.Trim(), @"\s+", " "),
+                                Comment = shown == null ? null : OfflineLanguage.Marked(Regex.Replace(shown.Text.Trim(), @"\s+", " "), shown.Culture, export.Language),
                             };
                         }
                     }
@@ -196,7 +231,7 @@ namespace TiaMcpBridge.Offline
                 if (perDb.TryGetValue(plc + "|" + db, out var known)) return known;
                 var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 var item = export.Items.FirstOrDefault(i => i.Plc == plc && (i.Type == "GlobalDB" || i.Type == "InstanceDB") && !i.IsLibraryLink && !i.Lines.HasValue && string.Equals(i.Name, db, StringComparison.OrdinalIgnoreCase));
-                try { if (item != null) MemberComments(Viewer.SimaticMl.Parse(OfflineExport.ReadText(item.FullPath)), result); }
+                try { if (item != null) MemberComments(Viewer.SimaticMl.Parse(OfflineExport.ReadText(item.FullPath), item.TextLanguage), result); }
                 catch (Exception e) when (!(e is OutOfMemoryException)) { /* no comment then; offline_open lists the file */ }
                 return perDb[plc + "|" + db] = result;
             }
