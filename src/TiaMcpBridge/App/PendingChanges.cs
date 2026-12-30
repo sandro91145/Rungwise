@@ -27,10 +27,11 @@ namespace TiaMcpBridge.App
             var p = new PendingPreview { Item = item, Title = string.Join(", ", item.Targets) };
             try
             {
-                if (item.Kind == Staging.Kinds.Module || item.Kind == Staging.Kinds.Network || item.Kind == Staging.Kinds.IoSystem)
+                if (item.Kind == Staging.Kinds.Module || item.Kind == Staging.Kinds.Network || item.Kind == Staging.Kinds.IoSystem || item.Kind == Staging.Kinds.Port)
                 {
                     (p.BeforeText, p.AfterText) = item.Kind == Staging.Kinds.Module ? ModulePlug.Preview(session, ModulePlug.Plan.Read(Staging.Payload(item)))
                         : item.Kind == Staging.Kinds.IoSystem ? IoSystems.Preview(session, IoSystems.Plan.Read(Staging.Payload(item)))
+                        : item.Kind == Staging.Kinds.Port ? PortSettings.Preview(session, PortSettings.Plan.Read(Staging.Payload(item)))
                         : NetworkSettings.Preview(session, NetworkSettings.Plan.Read(Staging.Payload(item)));
                     p.BeforeLabel = "station now";
                     p.Title = item.Summary;
@@ -193,6 +194,7 @@ namespace TiaMcpBridge.App
                 case Staging.Kinds.Module: return "new module";
                 case Staging.Kinds.Network: return "network settings";
                 case Staging.Kinds.IoSystem: return "IO system";
+                case Staging.Kinds.Port: return "port setting";
                 default: return item.Kind;
             }
         }

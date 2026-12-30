@@ -225,10 +225,15 @@ namespace TiaMcpBridge.Tia
         /// <summary>The old values, on disk before anything is written: a direct change has no pending change that keeps them.</summary>
         internal static string Keep(object project, Port target, JsonObject more = null)
         {
-            var file = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(ActivityJournal.FilePath), "network-settings-before.jsonl");
             var line = new JsonObject { ["time"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), ["project"] = TiaSession.ProjectPath(project), ["station"] = target.Station, ["interface"] = target.Interface };
             foreach (var name in Watched) line[name] = target[name];
             if (more != null) line["io"] = more;
+            return KeepLine(line);
+        }
+
+        internal static string KeepLine(JsonObject line)
+        {
+            var file = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(ActivityJournal.FilePath), "network-settings-before.jsonl");
             try { System.IO.File.AppendAllText(file, line.ToJsonString() + Environment.NewLine); }
             catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { throw Refused("the old values could not be saved first (" + Offline.PlainWords.Said(e) + ")."); }
             return file;

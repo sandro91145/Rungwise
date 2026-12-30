@@ -387,6 +387,9 @@ namespace Siemens.Engineering.HW
 
     public sealed class DeviceItemComposition : Composition<DeviceItem> { }
     public sealed class UngroupedDevices { public string Name => "Ungrouped devices"; public List<Device> Devices { get; } = new List<Device>(); }
+    /// <summary>The numbers are TIA Portal's own (tools/HwProbe portset).</summary>
+    public enum TransmissionRateAndDuplex { None = 0, AUI10Mbps = 1, Automatic = 2, TP10MbpsHalfDuplex = 10, TP10MbpsFullDuplex = 11, TP100MbpsFullDuplex = 16, X1000MbpsFullDuplex = 22, TP1000MbpsFullDuplex = 30 }
+
     public sealed class Subnet { public string Name { get; set; } public string NetType { get; set; } = "Ethernet"; public List<IoSystem> IoSystems { get; } = new List<IoSystem>(); internal readonly List<Siemens.Engineering.HW.Features.NetworkNode> Nodes = new List<Siemens.Engineering.HW.Features.NetworkNode>(); }
     public sealed class IoSystem
     {
@@ -572,8 +575,53 @@ namespace Siemens.Engineering.HW.Features
         public NetworkPort(Siemens.Engineering.HW.DeviceItem item) { Parent = item; }
         public Siemens.Engineering.HW.DeviceItem Parent { get; }
         public readonly Dictionary<string, object> Attributes = new Dictionary<string, object>();
-        public object GetAttribute(string name) => Attributes.TryGetValue(name, out var value) ? value : throw new EngineeringNotSupportedException("The attribute " + name + " is not supported");
+        public object GetAttribute(string name) => Attributes.TryGetValue(name, out var value) && !Hidden(name) ? value : throw new EngineeringNotSupportedException("The attribute " + name + " is not supported");
         public List<NetworkPort> ConnectedPorts { get; } = new List<NetworkPort>();
+
+        // As seen on V20 and V21 (tools/HwProbe portset, 2026-12-30), for ports made with Real(): a port that is off hides its other settings, a partner hides the
+        // boundary of the topology and brings a cable length; speed and monitoring change at both ports; a fixed speed switches monitoring on, and it stays on.
+        static readonly string[] AtBoth = { "TransmissionRateAndDuplex", "PortMonitoring" };
+        public string[] Speeds { get; set; } = { "Automatic", "TP100MbpsFullDuplex" };
+        /// <summary>Tests: called after a setting or the partner was written.</summary>
+        public Action<string> Written { get; set; }
+
+        public NetworkPort Real()
+        {
+            foreach (var (name, value) in new (string, object)[] { ("PortActivation", true), ("TransmissionRateAndDuplex", Siemens.Engineering.HW.TransmissionRateAndDuplex.Automatic), ("TransmissionRateAutoNegotiation", true), ("PortMonitoring", false),
+                                                                   ("EndOfTopologyDiscovery", false), ("EndOfDetectionOfAccessibleDevices", false), ("EndOfSyncDomain", false), ("AlternativePartnerPorts", false), ("CableLength", "Length100m") })
+                Attributes[name] = value;
+            real = true;
+            return this;
+        }
+        bool real;
+
+        bool Hidden(string name) => real && (name == "CableLength" ? ConnectedPorts.Count == 0 : name != "PortActivation" && Attributes["PortActivation"] is false || name == "EndOfTopologyDiscovery" && ConnectedPorts.Count > 0);
+
+        public void SetAttribute(string name, object value)
+        {
+            if (!Attributes.ContainsKey(name) || Hidden(name)) throw new EngineeringNotSupportedException("The attribute " + name + " is not supported");
+            if (name == "TransmissionRateAndDuplex" && !Speeds.Contains(value.ToString())) throw new EngineeringTargetInvocationException("Transmission rate/duplex cannot be set to value \"" + (int)value + "\".");
+            foreach (var port in AtBoth.Contains(name) ? ConnectedPorts.Concat(new[] { this }) : new[] { this })
+            {
+                port.Attributes[name] = value;
+                if (name == "TransmissionRateAndDuplex" && value.ToString() != "Automatic") port.Attributes["PortMonitoring"] = true;
+            }
+            Written?.Invoke(name);
+        }
+
+        public void ConnectToPort(NetworkPort other)
+        {
+            if (other == this || ConnectedPorts.Count > 0 || other.ConnectedPorts.Count > 0) throw new EngineeringTargetInvocationException("No interconnection can be created between these ports.");
+            ConnectedPorts.Add(other); other.ConnectedPorts.Add(this);
+            Written?.Invoke("partner");
+        }
+
+        public void DisconnectFromPort(NetworkPort other)
+        {
+            if (!ConnectedPorts.Remove(other)) throw new EngineeringTargetInvocationException("Port interconnection cannot be deleted.");
+            other.ConnectedPorts.Remove(this);
+            Written?.Invoke("partner");
+        }
     }
 
     /// <summary>Like Openness: address, mask and PROFINET name are attributes, not properties.</summary>

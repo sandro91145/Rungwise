@@ -232,7 +232,21 @@ namespace TiaMcpBridge.Tia
             port.On = Flag(service, "PortActivation");
             port.Monitoring = Flag(service, "PortMonitoring");
             port.Speed = Hardware.Text(service, "TransmissionRateAndDuplex");
-            foreach (var other in Late.Items(Late.TryGet(service, "ConnectedPorts")))
+            ReadPartners(port);
+            return port;
+        }
+
+        /// <summary>The same port with the partners it has now, for tia_set_port.</summary>
+        internal static Port Again(Port of)
+        {
+            var port = new Port { Station = of.Station, Interface = of.Interface, IoSystem = of.IoSystem, Path = of.Path, Name = of.Name, Service = of.Service };
+            ReadPartners(port);
+            return port;
+        }
+
+        static void ReadPartners(Port port)
+        {
+            foreach (var other in Late.Items(Late.TryGet(port.Service, "ConnectedPorts")))
             {
                 // the partner is a port again; the device item it belongs to is its parent
                 var at = Late.TryGet(other, "Parent");
@@ -246,7 +260,6 @@ namespace TiaMcpBridge.Tia
                     Speed = Hardware.Text(other, "TransmissionRateAndDuplex"),
                 });
             }
-            return port;
         }
 
         static string PortName(object item)

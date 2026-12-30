@@ -79,6 +79,10 @@ Stations with a safety side stay yours.
 the old controller loses. TIA Portal accepts a device number that another device has; the bridge refuses it. All other stations are read before and after, their I/O addresses too, and if one changed the device goes back where it was, with its device number and settings.
 The controller must have an IO system already. Stations and controllers with a safety side stay yours.
 
+**Claude can change a PROFINET port** (`tia_set_port`), in the project only: on or off, speed, monitoring, the boundaries, and its partner in the topology. One setting at a time, with old and new value in the review.
+TIA Portal changes speed and monitoring at the partner's port too, and can switch monitoring on with a fixed speed; Claude says so. All ports of the stations concerned are read before and after, and if anything else changed the old values are written back.
+Cables, signal delay and alternative partners are not changed. Stations with a safety side stay yours.
+
 **Ports worth a look: two IO systems of the same name are no longer counted as one.** Stations could be named as left out of the topology although nobody had drawn one for their IO system.
 
 **A few lines of an SCL block are changed without writing the whole block again** (`tia_edit_source`). The old lines must be there exactly once, if needed within one `REGION`; everything

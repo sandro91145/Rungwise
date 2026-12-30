@@ -242,7 +242,7 @@ Rules:
                         .Str("station", "Station or CPU name, or a part of it.")
                         .Str("what", "network: also IPs used twice.", false, "stations", "modules", "network", "all")
                         .Int("from", "First row (next page).")
-                        .Int("limit", "Most rows.")
+                        .Int("limit", null)
                         .Build(),
                     Handler = a => Hardware.List(s, a.Str("station"), a.Str("what"), a.Int("from"), a.Int("limit")),
                 },
@@ -256,7 +256,7 @@ Rules:
                         .Str("station", "As for tia_list_hardware; gives every setting.")
                         .Bool("only_to_check", "Only ports worth a look.", false)
                         .Int("from", "First row (next page).")
-                        .Int("limit", "Most rows.")
+                        .Int("limit", null)
                         .Build(),
                     Handler = a => Ports.List(s, a.Str("station"), a.Bool("only_to_check", false), a.Int("from"), a.Int("limit")),
                 },
@@ -264,13 +264,12 @@ Rules:
                 {
                     Name = "tia_add_device",
                     Title = "Add device",
-                    Description = "Adds a device (e.g. a CPU) to the project by type identifier, e.g. 'OrderNumber:6ES7 516-3AN02-0AB0/V2.9'. " +
-                                  "The firmware version must be one your TIA Portal supports.",
+                    Description = "Adds a device, e.g. a CPU. The firmware version must be one your TIA Portal supports.",
                     Writes = true,
                     InputSchema = new Schema()
-                        .Str("type_identifier", "'OrderNumber:<MLFB>/<firmware>'.", true)
-                        .Str("name", "Name of the CPU / device item, e.g. PLC_1.", true)
-                        .Str("device_name", "Name of the station (defaults to name).")
+                        .Str("type_identifier", "E.g. 'OrderNumber:6ES7 516-3AN02-0AB0/V2.9'.", true)
+                        .Str("name", "Of the CPU or head module, e.g. PLC_1.", true)
+                        .Str("device_name", "Of the station (default: name).")
                         .Build(),
                     Handler = a =>
                     {
@@ -291,10 +290,10 @@ Rules:
                     Description = "Plugs one module into a free slot of a station; only a server module moves, one slot on, to make room. Fail-safe modules are refused. Tell the user what 'safety' says.",
                     Writes = true,
                     InputSchema = new Schema()
-                        .Str("station", "Station or CPU name.", true)
+                        .Str("station", null, true)
                         .Str("order_number", "E.g. 6ES7 521-1BH00-0AB0.", true)
                         .Str("firmware", "Default: the newest that fits.")
-                        .Int("slot", "Default: the first free one.")
+                        .Int("slot", "Default: first free.")
                         .Str("name", null)
                         .Build(),
                     Handler = a => ModulePlug.Add(s, a.Str("station", true), a.Str("order_number", true), a.Str("firmware"), a.Int("slot"), a.Str("name"), Staging.ReviewMode),
@@ -307,7 +306,7 @@ Rules:
                     Description = "Sets the IP address, mask or PROFINET name of a station in the project. Refused: taken or wrong ones, stations with a safety side.",
                     Writes = true,
                     InputSchema = new Schema()
-                        .Str("station", "Station or CPU name.", true)
+                        .Str("station", null, true)
                         .Str("interface", "E.g. X1; needed if it has several.")
                         .Str("ip", null)
                         .Str("mask", null)
@@ -330,6 +329,20 @@ Rules:
                         .Bool("leave_subnet", "With '(none)'.")
                         .Build(),
                     Handler = a => IoSystems.Set(s, a.Str("station", true), a.Str("interface"), a.Str("controller", true), a.Str("controller_interface"), a.Int("device_number"), a.BoolOrNull("leave_subnet") ?? false, Staging.ReviewMode),
+                },
+                new Tool
+                {
+                    Name = "tia_set_port",
+                    Title = "Set a port or its partner",
+                    Description = "Sets one setting of a PROFINET port, or its partner in the topology; names and values as in tia_list_ports. Refused: stations with a safety side.",
+                    Writes = true,
+                    InputSchema = new Schema()
+                        .Str("station", null, true)
+                        .Str("port", "E.g. X1 P1R.", true)
+                        .Str("setting", "on, speed, monitoring, end_of_..., or partner.", true)
+                        .Str("value", "For partner: 'ET_1, X1 P2R' or '(none)'.", true)
+                        .Build(),
+                    Handler = a => PortSettings.Set(s, a.Str("station", true), a.Str("port", true), a.Str("setting", true), a.Str("value", true), Staging.ReviewMode),
                 },
 
                 // ------------------------------------------------------------ program
@@ -384,7 +397,7 @@ Rules:
                         .Str("source_type", "scl (default) also takes TYPE and DATA_BLOCK; awl = STL.", false, "scl", "db", "udt", "awl")
                         .Str("source_name", null)
                         .Bool("keep_source", "Keep it in the project.", false)
-                        .Bool("compile", "Compile the written blocks.", true)
+                        .Bool("compile", null, true)
                         .Bool("compile_all", "The whole PLC, callers too (slower).", false)
                         .Str("folder", "Folder (created if missing); a replaced block is moved there once it compiles.")
                         .Int("number", "Number for the one NEW block (default: the next free one).")
@@ -693,7 +706,7 @@ Rules:
                                           "Start values and retain only in an FB's input, output, in_out and static; start values also in constants.",
                     }, false)
                     .Str("return_type", "FC only (default Void).")
-                    .Int("number", "Default: the lowest free one.")
+                    .Int("number", "Default: lowest free.")
                     .Str("folder", "Folder (created if missing).")
                     .Str("title", null)
                     .Str("comment", null)
@@ -724,7 +737,7 @@ Rules:
                     .Bool("multi_instance", "FB only.", false)
                     .Str("instance_folder", "For a new instance DB (default: the FB's folder).")
                     .Int("after_network", "0 = at the start. Default: at the end.")
-                    .Str("title", "Default: 'Call <block>'.")
+                    .Str("title", null)
                     .Str("comment", null)
                     .Str("plc", PlcArg)
                     .Build(),
@@ -874,10 +887,10 @@ Rules:
                     .Str("export", "Export name or path, when several.")
                     .Str("plc", "PLC folder, when several.")
                     .Int("limit", "Most rows (default: 100; call_tree: 200).")
-                    .Int("from", "call_tree: first line of the next page.")
+                    .Int("from", "call_tree: next page.")
                     .Str("operand", "why_off: the bit to trace: Conveyor_Run, %Q10.0, or a block's own Counter#fault.")
                     .Str("other_plc", "For timers_and_limits.")
-                    .Str("other_export", "For timers_and_limits.")
+                    .Str("other_export", null)
                     .Bool("include_values", "written_twice: also moves, arithmetic, variable indexes.", false)
                     .Str("format", "what='all' only; 'markdown': a table for a ticket.", false, "json", "markdown")
                     .Build(),
@@ -916,7 +929,7 @@ Rules:
                     .Str("left", "Export name or path, when several.")
                     .Str("right", "The other export; leave out to compare two PLCs of the left one.")
                     .Str("left_plc", "PLC folder on the left, when several.")
-                    .Str("right_plc", "PLC folder on the right.")
+                    .Str("right_plc", null)
                     .Str("name", "One object: list its differences.")
                     .Str("match", "'folder' (default): pair by folder and name; 'name': by name in any folder.", false, "folder", "name")
                     .Int("from", "First changed object, for the next page.")

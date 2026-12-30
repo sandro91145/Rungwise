@@ -102,17 +102,18 @@ Tested in the test VM: uninstall, then install again, came back with the same Cl
 | "Add a 6ES7 521-1BH00-0AB0 to the station of PLC_1." | `tia_add_module` (never a fail-safe one) |
 | "Give ET_1 the address 192.168.0.20 and the name conveyor-1." | `tia_set_network` (in the project; not on the real device) |
 | "Put ET_1 into the IO system of PLC_1." | `tia_set_io_system` (in the project; also to another PLC, or out) |
+| "Set port P2 of ET_1 to 100 Mbit/s full duplex." | `tia_set_port` (in the project; also on/off, monitoring, boundaries, the partner port) |
 | "Export FB14 as XML." · "Import this LAD block." | `tia_export_xml`, `tia_import_xml` |
 | "Open the dashboard / the app." · "What is the TIA Portal status?" | `tia_open_dashboard`, `tia_open_app`, `tia_status` |
 
-All 50 tools:
+All 51 tools:
 
 | Area | Tools |
 |---|---|
 | Connection | `tia_status`, `tia_list_processes`, `tia_connect`, `tia_disconnect`, `tia_open_app`, `tia_open_dashboard` |
 | Review mode | `tia_pending_changes`, `tia_apply_pending_change`, `tia_discard_pending_change` |
 | Project | `tia_open_project`, `tia_create_project`, `tia_project_info`, `tia_save_project`, `tia_close_project` |
-| Hardware | `tia_list_plcs`, `tia_list_hardware`, `tia_list_ports`, `tia_add_device`, `tia_add_module` (a standard module into a free slot; an ET 200SP's server module makes room), `tia_set_network` (IP address, subnet mask, PROFINET device name), `tia_set_io_system` (into a controller's IO system, to another one, or out) |
+| Hardware | `tia_list_plcs`, `tia_list_hardware`, `tia_list_ports`, `tia_add_device`, `tia_add_module` (a standard module into a free slot; an ET 200SP's server module makes room), `tia_set_network` (IP address, subnet mask, PROFINET device name), `tia_set_io_system` (into a controller's IO system, to another one, or out), `tia_set_port` (one setting of a port, or its partner) |
 | Program | `tia_list_blocks` (with counts per type and language), `tia_read_block`, `tia_write_source` (SCL/DB/UDT/STL → blocks into a folder of your choice, then compiles those blocks), `tia_edit_source` (a few lines of an SCL block), `tia_compile`, `tia_find_references` |
 | Big blocks | `tia_read_networks` (overview, then single networks), `tia_edit_networks` (replace / insert / delete networks by number), `tia_copy_block` (copy under a new name and number), `tia_add_call` (a network calling an FB/FC, built from its interface, instance DB created), `tia_create_block` (a new LAD/FBD FC/FB with interface) |
 | Deleting | `tia_delete_block`, `tia_delete_tag_table`, `tia_delete_folder` (empty folders only); everything deleted is backed up first |
@@ -594,6 +595,7 @@ src/TiaMcpBridge/
   Tia/ModulePlug.cs        tia_add_module: a standard module into a free slot of a station
   Tia/NetworkSettings.cs   tia_set_network: IP address, mask and PROFINET name, with the checks TIA Portal does not make
   Tia/IoSystems.cs         tia_set_io_system: a device into an IO system, to another controller, or out
+  Tia/PortSettings.cs      tia_set_port: one setting of a port, or its partner in the topology
   Tia/SourceEdit.cs        tia_edit_source: a few lines of an SCL block, looked up in the source as it is now
   Tia/CallNetwork.cs       tia_add_call: a network calling an FB/FC, built from its interface
   Tia/NewBlock.cs          tia_create_block: a new LAD/FBD block in the project's own export format

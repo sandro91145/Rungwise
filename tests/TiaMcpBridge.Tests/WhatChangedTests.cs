@@ -804,6 +804,7 @@ namespace TiaMcpBridge.Tests
             "tia_copy_block", "tia_create_block",   // refuse a name that exists (below)
             "tia_set_network",              // keeps the old values in a file first (NetworkSettingsTests)
             "tia_set_io_system",            // the same (IoSystemsTests)
+            "tia_set_port",                 // the same (PortSettingsTests)
             "tia_discard_pending_change",   // drops a proposal, not the block
         };
 

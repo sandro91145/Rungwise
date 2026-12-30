@@ -72,6 +72,7 @@ uses it.
 | `tia_add_module` (small project): a standard module, one that leaves a gap, a fail-safe one | first free slot; the gap is said; refused |
 | `tia_set_network` (small project): a free address and a name; an address another station of the subnet has | old and new value, the converted name; refused |
 | `tia_set_io_system` (small project): a device in, with the device number of another one, out with `leave_subnet=true` | IP address, device number and I/O addresses named; refused; as before |
+| `tia_set_port` (small project): a fixed speed at a port with a partner and back, a speed the port cannot do, the partner off and on again | both ports named; refused; as before |
 | `tia_open_project` of an archive with `retrieve_to`; a block and a tag with comments in several languages, one line or one language changed | the archive as before; the other languages as before |
 | `tia_write_tags` again, then `tia_discard_pending_change` | discarded; nothing changed in TIA Portal |
 | `tia_delete_folder folder=ZZ_Claude_Test` | refused while it holds blocks ("is not empty ... delete its blocks first"); after the blocks are deleted, it deletes the empty folder |
