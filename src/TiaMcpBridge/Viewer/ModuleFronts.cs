@@ -53,7 +53,7 @@ namespace TiaMcpBridge.Viewer
         /// <summary>For a module without sockets of its own: where its inputs and outputs are pressed as a whole, on a place that is blank on the device.</summary>
         public Box? Whole;
 
-        public static readonly List<ModuleFront> All = new List<ModuleFront> { Cpx16(), CpxLink(), Breaker(4), Breaker(2), PowerF(), Digital8(false), Digital8(true), ValveInterface() };
+        public static readonly List<ModuleFront> All = new List<ModuleFront> { Cpx16(), CpxLink(), Breaker(4), Breaker(2), PowerF(), Digital8(false), Digital8(true), ValveInterface(), Supply(20), Supply(40) };
 
         public static ModuleFront For(string type) => type == null ? null : All.FirstOrDefault(f => f.Type.IsMatch(type));
 
@@ -139,6 +139,33 @@ namespace TiaMcpBridge.Viewer
         };
 
         /// <summary>
+        /// Phoenix Contact QUINT4-PS/3AC/24DC/20/IOL and /40/IOL, 70 or 120 x 130 mm: power supplies that a CAPAROC reads over IO-Link. The outputs are at the top, the mains at the bottom,
+        /// the signals with their lamps in a frame on the right.
+        /// </summary>
+        static ModuleFront Supply(int ampere)
+        {
+            var big = ampere == 40;
+            float frame = big ? 83 : 41, plug = big ? 97 : 55, lamp = big ? 87 : 45, first = 61;
+            var front = new ModuleFront
+            {
+                Type = new Regex(@"^GSD:GSDML-[^/]*CAPAROC[^/]*/M/IDM_QUINT_4_PS_" + ampere + "A_3P$", RegexOptions.IgnoreCase), Words = "QUINT4-PS/3AC/24DC/" + ampere + "/IOL", Width = big ? 120 : 70, Height = 130,
+                Source = "Phoenix Contact, data sheet " + (big
+                    ? "1151047 of 2024-01-09, pages 1 (photo, the number is printed on the front) and 7 (size), https://res.cloudinary.com/sonepar-fr/raw/upload/s--ESq3-hP4--/v1/documents/126/phoenix-contact-1151047-FR.pdf"
+                    : "1151048 of 2025-04-01, pages 1 (photo, the number is printed on the front) and 7 (size), https://docs.rs-online.com/022d/A700000013804729.pdf") + "; places read from the photo at an angle; 2026-12-30",
+                Spots = new List<SocketSpot>(), SlotAt = new Box(1.5f, 2, big ? 16 : 14, 6), Whole = big ? new Box(32, 56, 32, 26) : new Box(6, 56, 30, 26),
+                Marks = new List<Mark>
+                {
+                    Mark.Line(frame, 28, frame, 78), Mark.Line(frame, 28, big ? 120 : 70, 28), Mark.Line(frame, 78, big ? 120 : 70, 78), Mark.Panel(plug, 35, 9, 23), Mark.Label(big ? 40 : 15, 19, big ? 70 : 40, 6, "Output 24 V"),
+                    Mark.Label(big ? 12 : 6, 108, 36, 6, "Input 400 V"),
+                },
+            };
+            for (var i = 0; i < 5; i++) front.Marks.Add(Mark.Button((big ? 55 : 21.5f) + i * (big ? 10 : 6.8f), big ? 9 : 12, big ? 4 : 3, ""));
+            for (var i = 0; i < 4; i++) front.Marks.Add(Mark.Button((big ? 20 : 14.5f) + i * 6.6f, 121, 3, ""));
+            for (var i = 0; i < 5; i++) front.Marks.Add(Mark.Led(lamp, first + i * 3.4f, new[] { ">100%", ">75%", ">50%", "DC OK", "IO-Link" }[i], true));
+            return front;
+        }
+
+        /// <summary>
         /// Siemens F-PM-E 24VDC/8A PPM ST, 20 x 72 mm, on a BaseUnit C0: a fail-safe power module with two inputs and one output.
         /// </summary>
         static ModuleFront PowerF()
@@ -197,6 +224,8 @@ namespace TiaMcpBridge.Viewer
         internal float Scale => Least ?? (Spots.Any(s => s.Terminal) ? 4.4f : 3.19f);
         /// <summary>For a module that is higher than the others of its terminal: drawn smaller, so that all have one height.</summary>
         public float? Least;
+        /// <summary>Where the slot number stands when its usual place is taken on this front. The name of the module is then left to the card.</summary>
+        public Box? SlotAt;
 
         internal char AreaOf(SocketSpot spot) => spot?.Area ?? Area;
 

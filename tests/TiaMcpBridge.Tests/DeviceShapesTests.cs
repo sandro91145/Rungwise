@@ -243,7 +243,7 @@ namespace TiaMcpBridge.Tests
             var device = new DevicePicture { Name = "Power_1", Article = "1110986", Kind = DeviceKind.IoStation };
             device.Ports.Add(new PortPicture { Key = "1", Label = "P1R", Partner = "Switch_1, P3" });
             device.Ports.Add(new PortPicture { Key = "2", Label = "P2R" });
-            foreach (var (slot, type) in new[] { ("1", "CAPAROC_E4_12_24DC_1_10A"), ("2", "CAPAROC_E2_12_24DC_2_10A"), ("3", "CAPAROC_E4_12_24DC_1_4A") })
+            foreach (var (slot, type) in new[] { ("1", "CAPAROC_E4_12_24DC_1_10A"), ("2", "CAPAROC_E2_12_24DC_2_10A"), ("3", "CAPAROC_E4_12_24DC_1_4A"), ("17", "QUINT_4_PS_20A_3P"), ("18", "QUINT_4_PS_40A_3P") })
             {
                 var module = new ModulePicture { Slot = slot, Name = type, Front = ModuleFront.For(gsd + type), HasIo = slot != "3" };
                 device.Modules.Add(module);
@@ -254,10 +254,14 @@ namespace TiaMcpBridge.Tests
             Assert.True(layout.Ports.Single(p => p.port.Key == "1").box.Bottom <= layout.Ports.Single(p => p.port.Key == "2").box.Y);
             Assert.All(device.Modules, m => Assert.True(layout.ShowsFront(m), m.Slot));                          // also the one without I/O
             Assert.Equal("CAPAROC E2", device.Modules[1].Front.Words);
+            Assert.Equal(new[] { "QUINT4-PS/3AC/24DC/20/IOL", "QUINT4-PS/3AC/24DC/40/IOL" }, device.Modules.Skip(3).Select(m => m.Front.Words));
             Assert.Null(ModuleFront.For(gsd + "CAPAROC_E1_12_24DC_1A"));                                       // not looked up
             foreach (var (module, box) in layout.Modules)
+            {
+                if (module.Front.SlotAt is Box slotAt) Assert.All(module.Front.Marks, m => Assert.False(slotAt.Overlaps(m.Box), m.Kind + " " + m.Text));
                 foreach (var (_, press) in layout.Ports.Where(p => p.port.On == module))
                     Assert.All(module.Front.Marks.Where(m => m.Kind != MarkKind.Line), m => Assert.False(press.Overlaps(DeviceLayout.OnFront(module.Front, box, m.Box)), m.Kind + " " + m.Text));
+            }
 #if NETFRAMEWORK
             var folder = Environment.GetEnvironmentVariable("BRIDGE_TEST_PICTURES");
             foreach (var palette in new[] { TiaMcpBridge.App.Theme.Light, TiaMcpBridge.App.Theme.Dark })
