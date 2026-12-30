@@ -1337,7 +1337,14 @@ They were written from the desk: where the project or TIA Portal shows something
   - *Only with the simulated TIA Portal:* the block, the backup and the waiting change in the app (they use the same reading). A sequence got the same change but no try of its own.
   - *Also changed:* the titles in the saved list of uses, which the item did not name. After another language is set, the blocks with titles are read again once. The language is asked for each time and not once per project, so a changed setting counts at once.
 
-- [ ] **59. GRAPH: add and take out a step** `changes projects` (reviewer, 2026-12-30)
+- [x] **59. GRAPH: add and take out a step** `changes projects` (reviewer, 2026-12-30)
+  - **Done (2026-12-30), waits for the owner's look in the editor.** `tia_edit_networks` on a GRAPH block: `insert_after` a step or transition puts in one step with its transition, `delete` a step takes it out with the transition behind it (`Tia/GraphEdit.cs`). No new tool.
+    *First look (V20 and V21 alike, a scratch project, never saved):* a step and a transition put between a transition and what follows it came back exactly as sent, with their numbers (31 behind a gap, or a free low one) and their place in the lists; 0 errors, 0 warnings; the other numbers stay. The interface gets their two structures by itself.
+    **Taken out only in the sequence, the two structures stay in the interface and in the instance DB, and the block compiles without a word:** the bridge takes them out too. Then putting in and taking out gives the first export again, block and instance DB, 0 lines differ.
+    *Tried through the tools with the build from 2f9a995, V20 and V21 alike:* put in at a straight place, at the end of a path before the paths meet, and before parallel paths; each taken out again; an old step taken out and brought back from the backup. 8 compilations in each version, 0 errors and warnings, only the expected connections differ.
+    *Tried on the 83 real sequences (export files only, not imported):* every sixth step or transition: 942 times put in and taken out, each time the first text again; 336 old steps taken out, no connection left open and no structure left over. The other cases were refused with their reason.
+    *Refused:* the initial step, where a jump follows or arrives, a step beside a branch, a taken name or number, a step that the block's own logic or another step's action names, more than one such edit in a call. *Said in the answer:* the instance DB changes, the sequence starts anew after the download, and the look in the editor was not checked.
+    *Not tried:* a download, a real sequence imported, GRAPH of S7-300/400.
   - *What it gives:* "Put a step for the cylinder between 7 and 8" without the editor.
   - *Today:* Item 48 changes what is there. Steps and branches are added in TIA Portal.
   - *What to build:* First only look, on scratch projects in V20 and V21: a step with its transition put into a straight part, exported again, compiled, the interface and the step numbers compared. If that is safe: put one step and transition after a named one, and take one out, in straight parts only. If not: write down why, and leave it out.
@@ -1628,6 +1635,8 @@ entries before 2026-12-20 (built in the old checkout) are logged in the private 
 - 2026-12-30 16:22 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\langprobe\LanguageProbe.exe` · commit ea3fd9c (v0.15.0-rc.3-228-gea3fd9c)
 - 2026-12-30 16:24 UTC · V20 Whitelist refreshed, V21 AllowList refreshed · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\langprobe\LanguageProbe.exe` · commit f4b641c (v0.15.0-rc.3-229-gf4b641c)
 - 2026-12-30 16:27 UTC · V20 Whitelist **removed** Entry (hash tgBHo960...), V21 AllowList **removed** Entry (hash tgBHo960...) · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\langprobe\LanguageProbe.exe`
+- 2026-12-30 16:43 UTC · V20 Whitelist **removed** Entry (17) (hash mq8K5vLi...), V21 AllowList **removed** Entry (7) (hash mq8K5vLi...) · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe`
+- 2026-12-30 16:43 UTC · V20 Whitelist added, V21 AllowList added · `C:\Users\tia\AppData\Local\Temp\claude\s\071353568276\scratchpad\bridge\TiaMcpBridge.exe` · commit 2f9a995 (v0.15.0-rc.3-232-g2f9a995)
 
 ## Questions for the reviewer
 
@@ -1669,6 +1678,7 @@ before each item, act on the answers and delete answered questions once done. Cl
 
 ## Needs the owner
 
+- **Look at an added step in the GRAPH editor (item 59, 3 minutes; build 2f9a995 or newer):** on a `_Test` copy ask Claude: "put a step called Test_Step after step 3 of ...", apply it and open the block in TIA Portal. Does the new step stand where you expect it, and is the rest of the sequence still laid out as before? The export does not hold the places, so this cannot be checked here.
 - **Look at the chart of a GRAPH block again (bug 189, 2 minutes):** open in the app a sequence whose branches meet one after the other, beside the same block in TIA Portal. Do the paths meet in the same places now? It was checked by script on 83 exported sequences, not by eye beside the editor.
 - **Look at the map of the network (item 56, 3 minutes; build 461b936 or newer):** in *Ports* press *Map of the network*. Point at a switch: is it clear that the crosses are what stops when it fails? Press a device: it opens. Is something missing that you look for at a fault, and are the boxes in the order you expect?
 - **Look at a module without an exact drawing (item 62, 2 minutes; build f8ba0c1 or newer):** open *Ports* in the app and choose a station with an IO-Link master of eight ports, and a field block that was drawn wide before. Do they look closer to the plant? Beside a module with its real front a higher one hangs down below the others: is that clear, or does it look odd?
