@@ -33,6 +33,7 @@ namespace TiaMcpBridge.Viewer
                 using (var sideBrush = new SolidBrush(side))
                 using (var name = Font(15, FontStyle.Bold))
                 using (var small = Font(11, FontStyle.Regular))
+                using (var printed = Font(12, FontStyle.Bold))   // what stands on the device itself (owner, 2027-01-02: in bold it is easier to read)
                 using (var label = Font(14, FontStyle.Bold))
                 using (var centre = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
                 using (var left = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
@@ -54,25 +55,25 @@ namespace TiaMcpBridge.Viewer
                             {
                                 var s = DeviceLayout.OnFront(module.Front, box, unused.Socket);
                                 g.DrawEllipse(line, s.X, s.Y, s.W, s.H);
-                                g.DrawString(unused.Printed, small, inkBrush, Rect(s.X, s.Y, s.W, s.H), centre);
+                                g.DrawString(unused.Printed, printed, inkBrush, Rect(s.X, s.Y, s.W, s.H), centre);
                             }
                             var slim = box.W < 100;                                   // no room for the module's name: it is in the card
                             var place = module.Front.SlotAt is Box own ? DeviceLayout.OnFront(module.Front, box, own) : (Box?)null;
                             var slot = place is Box at ? Rect(at.X, at.Y, at.W, at.H) : slim ? Rect(box.X + 5, box.Y + 9, box.W - 10, 20) : Rect(box.X + 32, box.Y + 9, 58, 20);
                             g.FillRectangle(plateBrush, slot);
-                            g.DrawString(module.Slot ?? "", small, inkBrush, slot, centre);
+                            g.DrawString(module.Slot ?? "", printed, inkBrush, slot, centre);
                             if (module.FailSafe == null && !slim && place == null) g.DrawString(module.Name ?? "", small, inkBrush, Rect(box.X + 4, box.Bottom - 21, box.W - 8, 18), centre);
                         }
                         else
                         {
                         g.FillRectangle(plateBrush, box.X + 5, box.Y + 8, box.W - 10, 22);
-                        g.DrawString(module.Slot ?? "", small, inkBrush, Rect(box.X + 1, box.Y + 8, box.W - 2, 22), centre);
+                        g.DrawString(module.Slot ?? "", printed, inkBrush, Rect(box.X + 1, box.Y + 8, box.W - 2, 22), centre);
                         g.DrawString(module.Name ?? "", small, inkBrush, Rect(box.X + 14, box.Y + 36, 18, box.H - (module.FailSafe != null ? 66 : 44) - (layout.Ports.Any(o => o.port.IsModule && o.port.On == module) ? DeviceLayout.WholeH : 0)), upright);
                         }
                         // fail-safe in words, not only by the yellow
                         if (module.FailSafe == null) continue;
                         using (var yellow = new SolidBrush(C(0xF2C230))) g.FillRectangle(yellow, box.X + 4, box.Bottom - 26, box.W - 8, 18);
-                        using (var black = new SolidBrush(C(0x101214))) g.DrawString(module.FailSafe, small, black, Rect(box.X + 4, box.Bottom - 26, box.W - 8, 18), centre);
+                        using (var black = new SolidBrush(C(0x101214))) g.DrawString(module.FailSafe, printed, black, Rect(box.X + 4, box.Bottom - 26, box.W - 8, 18), centre);
                     }
 
                     var head = layout.Head;
@@ -94,7 +95,7 @@ namespace TiaMcpBridge.Viewer
                         var at = layout.FailSafeAt;
                         var mark = Rect(at.X, at.Y, at.W, at.H);
                         using (var yellow = new SolidBrush(C(0xF2C230))) g.FillRectangle(yellow, mark);
-                        using (var black = new SolidBrush(C(0x101214))) g.DrawString(layout.FailSafe, small, black, mark, centre);
+                        using (var black = new SolidBrush(C(0x101214))) g.DrawString(layout.FailSafe, printed, black, mark, centre);
                     }
 
                     // the socket of a combo port that the project does not use: only its outline
@@ -114,14 +115,14 @@ namespace TiaMcpBridge.Viewer
                         {
                             var module = layout.Modules.Find(m => m.module == port.On);
                             var real = layout.ShowsFront(port.On) ? port.Spot : null;
-                            if (port.Spot?.Terminal == true) { Terminal(g, port, box, p, port == selected, focused, ink, plate, edge, small, centre); continue; }
+                            if (port.Spot?.Terminal == true) { Terminal(g, port, box, p, port == selected, focused, ink, plate, edge, printed, centre); continue; }
                             Socket(g, port, box, real == null ? new Box(box.X + (box.W - 44) / 2, box.Y + 8, 44, 44) : DeviceLayout.OnFront(module.module.Front, module.box, real.Socket), p, port == selected, focused, ink, plate, edge, label, centre);
                             continue;
                         }
                         if (port.IoLink) { Round(g, port, box, p, port == selected, focused, ink, label, centre); continue; }
                         var spot = layout.Shape.Spots?.Find(s => s.Is(port));
                         if (spot == null) Port(g, port, box, p, port == selected, focused, ink, label, centre);
-                        else PortOnFront(g, port, box, layout.OnFront(spot.Socket), spot, p, port == selected, focused, ink, plate, edge, label, small, centre);
+                        else PortOnFront(g, port, box, layout.OnFront(spot.Socket), spot, p, port == selected, focused, ink, plate, edge, label, printed, centre);
                     }
                 }
             }
@@ -292,16 +293,20 @@ namespace TiaMcpBridge.Viewer
                         break;
                     case MarkKind.Led:
                         g.FillEllipse(fill, r); g.DrawEllipse(line, r);
-                        using (var tiny = Font(9, FontStyle.Regular))
+                        using (var tiny = Font(9.5f, FontStyle.Bold))
                         using (var beside = new StringFormat(centre) { Alignment = mark.TextRight ? StringAlignment.Near : StringAlignment.Far, Trimming = StringTrimming.None })
                             g.DrawString(mark.Text, tiny, ink, mark.TextRight ? Rect(b.Right + 1, b.Y - 4, 30, b.H + 8) : Rect(b.X - 31, b.Y - 4, 30, b.H + 8), beside);
                         break;
                     case MarkKind.Button:
                         g.FillEllipse(fill, r); g.DrawEllipse(line, r);
-                        using (var words = Font(11, FontStyle.Regular)) g.DrawString(mark.Text, words, ink, r, centre);
+                        using (var words = Font(12, FontStyle.Bold))
+                        using (var whole = new StringFormat(centre) { Trimming = StringTrimming.None, FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip })
+                            g.DrawString(mark.Text, words, ink, r, whole);
                         break;
                     case MarkKind.Label:
-                        using (var words = Font(11, FontStyle.Regular)) g.DrawString(mark.Text, words, ink, r, centre);
+                        using (var words = Font(12, FontStyle.Bold))
+                        using (var whole = new StringFormat(centre) { Trimming = StringTrimming.None, FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip })
+                            g.DrawString(mark.Text, words, ink, r, whole);
                         break;
                     case MarkKind.Switches:
                         g.FillRectangle(dark, r);
