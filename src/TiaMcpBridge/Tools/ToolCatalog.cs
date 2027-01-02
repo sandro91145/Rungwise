@@ -995,8 +995,8 @@ Rules:
             all.Add(new Tool
             {
                 Name = "offline_sequence_table",
-                Title = "A GRAPH sequence as a table (offline)",
-                Description = "One GRAPH block of an export, or all of a folder, as a short table: what each step does, when it goes on; one step: offline_check. " +
+                Title = "Draw a GRAPH sequence (offline)",
+                Description = "Draws a GRAPH block or folder of an export to print (.html, FBD), or gives a short table; one step: offline_check. " +
                               "Long ones need 'file'.",
                 WritesFiles = true,
                 InputSchema = new Schema()
