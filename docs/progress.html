@@ -191,8 +191,8 @@ details.fin[open] summary::before{content:"▾ "}
 <script>
 {
 /* ===== DATA: edit here when items finish. An item: [text, who ("vm" | "you"), done day or ""] ===== */
-const ASOF="2 Jan, 00:15 UTC · work now in Rungwise";
-const FIGS=[["1590","tests passing"],["502","backlog items done"],["12","open for the VM"],["16","of your tasks"],["1219","commits since v0.14.2"]];
+const ASOF="2 Jan, 00:29 UTC · work now in Rungwise";
+const FIGS=[["1590","tests passing"],["502","backlog items done"],["12","open for the VM"],["14","of your tasks"],["1220","commits since v0.14.2"]];
 const DAYS=[["4 Dec",48],["5 Dec",3],["6 Dec",17],["7 Dec",139],["8 Dec",23],["9 Dec",7],["10 Dec",73],["13 Dec",3],["14 Dec",95],["17 Dec",55],["18 Dec",92],["19 Dec",13],["20 Dec",21],["21 Dec",27],["22 Dec",13],["23 Dec",13],["24 Dec",16],["28 Dec",16],["29 Dec",39],["30 Dec",31]];
 const OPEN=12;
 /* What the VM works on, looked up at every check, and its session: [item exactly as in the list, so that it is marked there; when; link]. A new session after a restart has a new link. */
@@ -215,8 +215,6 @@ const COLS=[
 /* Your list: the open items under "Needs the owner" in docs/BACKLOG.md, in plain words.
    [what to do, how long, group, what it unlocks for the VM ("" when nothing)] */
 const YOU=[
- ["On a _Test copy, ask Claude to put a step after step 3 of a sequence, apply it and open the block in the GRAPH editor. Does the new step stand where you expect it, and is the rest laid out as before?","3 min","1","rc.4 can be released"],
- ["On a _Test copy, ask Claude to add a condition to a transition of a GRAPH block, apply it and open the block in the GRAPH editor. Does the sequence look as before, apart from that transition?","5 min","1","rc.4 can be released"],
  ["In Ports, press Map of the network and point at a switch. Is it clear that the crosses mark what loses its way to the controller? Is something missing that you look for at a fault?","3 min","2","change the map to what helps at a fault"],
  ["Ask Claude, on an export, to draw a sequence you know for printing. Would somebody at the machine understand it, and is the number of pages fine?","5 min","2","change the letters, the words or the split between pages"],
  ["Open in the app a sequence whose branches meet one after the other, beside the same block in TIA Portal. Do the paths meet in the same places?","2 min","2","close the check of a repaired bug"],
