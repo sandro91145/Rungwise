@@ -24,6 +24,7 @@ namespace TiaMcpBridge.Viewer
                 using (var bold = new Font("Segoe UI", 13, FontStyle.Bold, GraphicsUnit.Pixel))
                 using (var head = new Font("Segoe UI", 15, FontStyle.Bold, GraphicsUnit.Pixel))
                 using (var small = new Font("Segoe UI", 10.5f, FontStyle.Regular, GraphicsUnit.Pixel))
+                using (var port = new Font("Segoe UI", 13, FontStyle.Regular, GraphicsUnit.Pixel))   // as big as the names of the devices (owner, 2027-01-02: too small)
                 using (var left = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
                 using (var centre = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
                 using (var text = new SolidBrush(p.Text))
@@ -43,7 +44,7 @@ namespace TiaMcpBridge.Viewer
                         g.DrawLines(Touches(line.cable, selected) ? chosen : line.extra ? ring : cable, line.way.Select(w => new PointF(w.x, w.y)).ToArray());
                     foreach (var line in map.Lines)
                     {
-                        g.DrawString(line.cable.FromPort + " – " + line.cable.ToPort, small, muted, new RectangleF(line.label.X, line.label.Y, line.label.W, line.label.H), left);
+                        g.DrawString(line.cable.FromPort + " – " + line.cable.ToPort, port, text, new RectangleF(line.label.X, line.label.Y, line.label.W, line.label.H), left);
                         if (line.cable.Check == null) continue;
                         var (x, y) = line.way[line.way.Count - 1];
                         g.FillEllipse(warn, x - 18, y - 8, 16, 16);

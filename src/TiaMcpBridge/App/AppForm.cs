@@ -1382,7 +1382,7 @@ namespace TiaMcpBridge.App
         {
             var key = from + "|" + name + "|" + ioLink;
             if (signalWindows.FirstOrDefault(w => w.Name == key) is SignalsWindow open) { open.Activate(); return; }
-            var window = new SignalsWindow(ioLink == null ? name : from, ioLink == null ? "On " + from : "IO-Link port", w =>
+            var window = new SignalsWindow(ioLink == null ? name : from, ioLink == null ? "On " + from : SignalsWindow.KindOf(ioLink), w =>
             {
                 void Progress(string text) { try { BeginInvoke(new Action(() => w.Progress(text))); } catch { /* closed */ } }
                 worker.Run(s => PortSignals.Read(s, device, ioLink), found =>

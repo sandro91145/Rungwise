@@ -207,6 +207,9 @@ namespace TiaMcpBridge.App
             FillNote();
         }
 
+        /// <summary>What was pressed: a socket of an ordinary input module was called an IO-Link port too (bug 198).</summary>
+        internal static string KindOf(string key) => key.StartsWith("IO-Link ", StringComparison.Ordinal) ? "IO-Link port" : "Inputs and outputs";
+
         void FillNote()
         {
             note.Text = found.Plcs.Count == 0 ? "" :

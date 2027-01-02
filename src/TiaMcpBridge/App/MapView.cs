@@ -155,7 +155,7 @@ namespace TiaMcpBridge.App
         {
             if (Map == null) { AutoScrollMinSize = Size.Empty; Invalidate(); return; }
             // smaller than this the names cannot be read: then it scrolls
-            if (all) zoom = Theme.UiScale * Math.Max(.6f, Math.Min(1f, Math.Min(Width / Map.Width, Height / Map.Height) / Theme.UiScale));
+            if (all) zoom = Theme.UiScale * Math.Max(.75f, Math.Min(1f, Math.Min(Width / Map.Width, Height / Map.Height) / Theme.UiScale));
             var size = new Size((int)Math.Floor(Map.Width * zoom), (int)Math.Floor(Map.Height * zoom));
             if (size.Width <= Width && size.Height <= Height) size = Size.Empty;
             if (AutoScrollMinSize != size) AutoScrollMinSize = size;

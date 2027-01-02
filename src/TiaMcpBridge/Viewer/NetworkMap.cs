@@ -43,7 +43,7 @@ namespace TiaMcpBridge.Viewer
         /// <summary>Cables whose other end is in no device of the list.</summary>
         public readonly int Outside;
 
-        public const float BoxW = 216, BoxH = 30, Gap = 88, Pitch = 46, Margin = 24, HeadH = 34, LongRow = 8;
+        public const float BoxW = 216, BoxH = 30, Gap = 112, Pitch = 46, Margin = 24, HeadH = 34, LongRow = 8;
         const int LoneColumns = 5;
 
         public readonly List<Box> Boxes = new List<Box>();
@@ -211,20 +211,20 @@ namespace TiaMcpBridge.Viewer
                 way.Add((a.Right, ay));
                 if (by != ay) { way.Add((a.Right + 12, ay)); way.Add((a.Right + 12, by)); }
                 way.Add((b.X, by));
-                label = new Box(a.Right + 14, by - 15, Gap - 16, 14);
+                label = new Box(a.Right + 14, by - 19, Gap - 16, 18);
             }
             else if (tree)
             {
                 // back to the start of the line, one row lower
                 var between = a.Y + BoxH + (Pitch - BoxH) / 2;
                 way.AddRange(new[] { (a.Right, ay), (a.Right + 10, ay), (a.Right + 10, between), (b.X - 14, between), (b.X - 14, by), (b.X, by) });
-                label = new Box(a.Right + 14, ay - 15, Gap - 16, 14);
+                label = new Box(a.Right + 14, ay - 19, Gap - 16, 18);
             }
             else
             {
-                var right = Math.Max(a.Right, b.Right) + 66;
+                var right = Math.Max(a.Right, b.Right) + 100;   // past the names of the ports
                 way.AddRange(new[] { (a.Right, ay + 8), (right, ay + 8), (right, by + 8), (b.Right, by + 8) });
-                label = new Box(a.Right + 14, ay + 9, Gap - 16, 14);
+                label = new Box(a.Right + 14, ay + 9, Gap - 16, 18);
             }
             Lines.Add((cable, way, label, !tree));
         }
