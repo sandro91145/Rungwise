@@ -25,6 +25,28 @@ namespace TiaMcpBridge.Tests
         }
 
         [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void No_tool_has_an_empty_value_in_its_schema(bool readOnly)
+        {
+            // Claude Desktop, 2027-01-02: "schema/properties/full/description must be string", and the whole tool was not there
+            static System.Collections.Generic.IEnumerable<string> Empty(System.Text.Json.Nodes.JsonNode? node, string at) => node switch
+            {
+                null => new[] { at },
+                System.Text.Json.Nodes.JsonObject o => o.SelectMany(p => Empty(p.Value, at + "/" + p.Key)),
+                System.Text.Json.Nodes.JsonArray a => a.SelectMany((v, i) => Empty(v, at + "/" + i)),
+                _ => Array.Empty<string>(),
+            };
+            var tools = ToolCatalog.Build(new TiaSession(), readOnly);
+            Assert.Empty(tools.SelectMany(t => Empty(System.Text.Json.Nodes.JsonNode.Parse(t.InputSchema.ToJsonString()), t.Name)));
+            Assert.All(tools.SelectMany(t => ((System.Text.Json.Nodes.JsonObject)t.InputSchema["properties"]!).Select(p => p.Value!)), p =>
+            {
+                Assert.Equal(System.Text.Json.JsonValueKind.String, p["type"]!.GetValueKind());
+                if (p["description"] is { } text) Assert.Equal(System.Text.Json.JsonValueKind.String, text.GetValueKind());
+            });
+        }
+
+        [Theory]
         [InlineData(false, 35000)]      // 41,300 characters before 2026-12-19
         [InlineData(true, 21000)]
         public void The_whole_tool_list_stays_small(bool readOnly, int most)

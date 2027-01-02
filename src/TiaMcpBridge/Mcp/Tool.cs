@@ -67,12 +67,15 @@ namespace TiaMcpBridge.Mcp
             return Add(name, p, isRequired);
         }
 
-        public Schema Bool(string name, string description, bool defaultValue) =>
-            Add(name, new JsonObject { ["type"] = "boolean", ["description"] = description, ["default"] = defaultValue }, false);
+        public Schema Bool(string name, string description, bool defaultValue)
+        {
+            var p = Typed("boolean", description);      // never "description": null, a client drops the whole tool for it (bug 201)
+            p["default"] = defaultValue;
+            return Add(name, p, false);
+        }
 
         /// <summary>A boolean without a default: leaving it out means something of its own.</summary>
-        public Schema Bool(string name, string description) =>
-            Add(name, new JsonObject { ["type"] = "boolean", ["description"] = description }, false);
+        public Schema Bool(string name, string description) => Add(name, Typed("boolean", description), false);
 
         public Schema Int(string name, string description, int? defaultValue = null)
         {
