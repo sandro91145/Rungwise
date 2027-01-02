@@ -387,8 +387,10 @@ namespace TiaMcpBridge.Tia
                 if (own.Count == 0) throw new UserError("The structures of the steps and transitions were not found in the block's interface. Add the step in TIA Portal's GRAPH editor." + Nothing);
                 var member = own[own.Count - 1];
                 var version = Regex.Match(member.Value, " Version=\"[^\"]*\"").Value;
+                // like the others: TIA Portal refuses a block whose steps and transitions are retentive only in part (bug 196)
+                var retain = Regex.Match(member.Value, " Remanence=\"[^\"]*\"").Value;
                 xml = Behind(xml, member.Index, MemberLength(xml, member.Index),
-                    "<Member " + new XAttribute("Name", (string)parts[i].Attribute("Name")) + " Datatype=\"" + member.Groups["type"].Value + "\"" + version + " />");
+                    "<Member " + new XAttribute("Name", (string)parts[i].Attribute("Name")) + " Datatype=\"" + member.Groups["type"].Value + "\"" + version + retain + " />");
             }
             result.Xml = xml;
             result.Structure = keys[0] + " (" + (string)parts[0].Attribute("Name") + ") and " + keys[1] + " (" + (string)parts[1].Attribute("Name") + ") added after " + after;

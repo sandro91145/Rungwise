@@ -170,6 +170,23 @@ namespace TiaMcpBridge.Tests
             Assert.Equal(xml, Take(put.Xml, "S7").Xml);
         }
 
+        [Theory]
+        [InlineData("V20")]
+        [InlineData("V21")]
+        public void A_new_step_is_retentive_when_the_others_are(string version)
+        {
+            // the owner's real sequence, 2027-01-02: "The internal parameters have different retentivity settings"
+            static string[] Kept(string x) => System.Text.RegularExpressions.Regex.Matches(x, "<Member Name=\"[^\"]*\" Datatype=\"(?:&quot;)?G7_(?:Step|Transition)[^<>]*>").Cast<System.Text.RegularExpressions.Match>()
+                .Select(m => m.Value.Contains(" Remanence=\"Retain\"") ? "Retain" : "").ToArray();
+            var plain = Fixture(version);
+            Assert.All(Kept(Put(plain, "T2", NewStep(plain)).Xml), k => Assert.Equal("", k));
+            var xml = System.Text.RegularExpressions.Regex.Replace(plain, "(<Member Name=\"[^\"]*\" Datatype=\"G7_[^\"]*\"(?: Version=\"[^\"]*\")?)", "$1 Remanence=\"Retain\"");
+            var put = Put(xml, "T2", NewStep(xml)).Xml;
+            Assert.Equal(Kept(xml).Length + 2, Kept(put).Length);
+            Assert.All(Kept(put), k => Assert.Equal("Retain", k));
+            Assert.Equal(xml, Take(put, "S7").Xml);
+        }
+
         [Fact]
         public void A_step_that_was_there_is_taken_out_with_its_structures()
         {
